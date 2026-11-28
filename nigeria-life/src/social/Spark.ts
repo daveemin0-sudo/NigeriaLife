@@ -314,9 +314,9 @@ const DATE_VENUE_SPOTS: Record<string, DateVenueSpot> = {
   'amala-shitta': {
     venueKey: 'amala-shitta',
     venueName: 'Amala Shitta',
-    dateAt: [2.2, 1.4],
-    playerStand: [2.2, 2.7],
-    tableAt: [1.3, 2.0],
+    dateAt: [3.2, 1.8],
+    playerStand: [3.2, 3.4],
+    tableAt: [3.2, 2.6],
     facing: 0,
   },
 };

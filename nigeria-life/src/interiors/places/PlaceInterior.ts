@@ -247,7 +247,8 @@ export class PlaceInterior {
     const { width, length } = this.spec.room;
     const all = [...footprints, ...this.extraFootprints];
     // A spot inside something solid (a counter, a shelf) is never cleared: that cut holes to walk through
-    const inSolid = (x: number, z: number) => all.some((f) => f.height > 0.4 && x > f.minX && x < f.maxX && z > f.minZ && z < f.maxZ);
+    // (nor one so close to something solid that clearing round it would bite into it)
+    const inSolid = (x: number, z: number, margin = 0.45) => all.some((f) => f.height > 0.4 && x > f.minX - margin && x < f.maxX + margin && z > f.minZ - margin && z < f.maxZ + margin);
     const clearSpots: Array<{ x: number; z: number; radius?: number }> = [
       { x: 0, z: length / 2 - 1.6, radius: 0.7 },
       { x: 0, z: length / 2 - 1, radius: 0.55 },

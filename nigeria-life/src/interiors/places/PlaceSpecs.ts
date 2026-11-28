@@ -1,5 +1,7 @@
 import { AIRPORT_UPPER } from '../airport/AirportUpper';
 import { IKEJA_MALL } from '../mall/IkejaMall';
+import { AMALA_SHITTA } from './AmalaShitta';
+import { teachingHospital as realHospital } from './TeachingHospital';
 import { IKEJA_MALL_UPPER } from '../mall/IkejaMallUpper';
 import type * as THREE from 'three';
 import type { Builder } from '../../world/kit/ArchKit';
@@ -286,50 +288,6 @@ const MARKET: PlaceSpec = {
 };
 
 /** Lagos buka hall: pot counter, cooler, wall menu, wooden tables with benches */
-const bukaHall = (b: Builder, accent = 0x15803d) => {
-  counter(b, 0, -5, 8, accent);
-  for (let i = 0; i < 4; i++) {
-    b.cylinder(0x52525b, 0.35, 0.45, -3 + i * 2, 1.1, -5.1, { sides: 12 });
-    b.cylinder([0x1c1917, 0xfacc15, accent, 0x7c2d12][i], 0.3, 0.05, -3 + i * 2, 1.55, -5.1);
-  }
-  // Wall menu board
-  screen(b, 0, -6.7, 5, 1.1, 2.4, 0xfacc15);
-  // Cooler of drinks
-  b.box(0x1e3a8a, 1.4, 1.5, 0.7, 6.5, 0, -4.2);
-  b.box(0x7dd3fc, 1.2, 1.1, 0.04, 6.5, 0.25, -3.82, { glow: true });
-  // Shelf of plates / nylon packs behind counter
-  shelf(b, -6.5, -6.5, 2.4, [0xf8fafc, 0xfacc15, accent]);
-  // Dining tables
-  for (const [x, z] of [[-4.5, 0], [0, 0], [4.5, 0], [-4.5, 3.5], [0, 3.5], [4.5, 3.5]]) {
-    b.box(0x92400e, 2.2, 0.75, 0.9, x, 0, z, { solid: true });
-    bench(b, x, z - 0.9, 2.2);
-    bench(b, x, z + 0.9, 2.2);
-  }
-  // Ceiling fan suggestion
-  b.cylinder(0x57534e, 0.08, 0.4, 0, 3.2, 1, { solid: false });
-  b.box(0x57534e, 1.6, 0.04, 0.18, 0, 3.5, 1, { solid: false });
-  plant(b, 7, 5);
-};
-
-const buka = (key: string, name: string, district: string, sub: string): PlaceSpec => ({
-  key, name, district, room: { width: 18, length: 16, height: 4, floor: 0xd6d3d1, wall: 0xfacc15 },
-  sign: { text: name.toUpperCase(), sub, bg: '#15803d' },
-  build: (b) => { bukaHall(b, 0x15803d); },
-  staff: [
-    { name: 'Iya Shitta', title: 'Owner', at: [0, -6], facing: 0, outfit: 0x15803d, gender: 'female', chef: true, says: 'Sit down! Amala dey hot, gbegiri dey sweet!' },
-    { name: 'Boy Ade', title: 'Server', at: [3.5, -4.2], facing: Math.PI, outfit: 0xfacc15, gender: 'male', says: 'Table or takeaway?' },
-  ],
-  regulars: [{ at: [-4.5, -0.9], facing: 0, outfit: 0x2563eb, sit: true }, { at: [4.5, 0.9], facing: Math.PI, outfit: 0xf97316, sit: true, gender: 'female' }, { at: [0, 4.4], facing: Math.PI, outfit: 0x16a34a, sit: true }],
-  stations: [
-    { id: 'counter', name: '🍲 Order at the counter', at: [0, -5], stand: [0, -3.8], who: 'Iya Shitta', role: name, text: 'Wetin I go give you?', choices: [
-      { label: 'Amala, ewedu, gbegiri and assorted meat', price: 4500, note: 'Hunger +65', sit: true, seconds: 5, effect: need({ hunger: 65, fun: 5 }), said: 'Hot amala, soft and black, with gbegiri. Your hand smelt of it for hours.' },
-      { label: 'Amala with goat meat', price: 6000, note: 'Hunger +70', sit: true, seconds: 5, effect: need({ hunger: 70 }), said: 'Goat meat in pepper sauce over amala. Correct!' },
-      { label: 'A cold zobo', price: 800, note: 'Takeaway', arms: 'reach', effect: need({ hunger: 6 }), said: 'Cold zobo with ginger.' },
-      buy('Takeaway pack of amala for later', 4500, item('buka_takeaway', 'Takeaway amala & ewedu', '🥡', 4500, 'food', true, 20), 'Packed in nylon and foil, still hot.'),
-    ] },
-  ],
-});
-
 const MARINA_TOWERS: PlaceSpec = {
   key: 'marina-towers', name: 'Marina Towers', district: 'Marina · offices', room: { width: 22, length: 18, height: 5, floor: 0xe5e7eb, wall: 0x1e3a8a },
   sign: { text: 'MARINA TOWERS', sub: 'Offices · Banks · Shops', bg: '#1e3a8a' },
@@ -423,7 +381,7 @@ const anySpray = (s: (typeof SPRAY_HARD)[number]): StationChoice => {
 
 const SPECS: PlaceSpec[] = [
   MARKET,
-  buka('amala-shitta', 'Amala Shitta', 'Surulere · buka', 'Amala · Ewedu · Gbegiri · Assorted'),
+  AMALA_SHITTA,
   MARINA_TOWERS,
   venue('freedom-park', 'Freedom Park', 'Lagos Island · arts', 'Arts · Music · History', '#92400e', 0x4d7c0f, 0xb45309, (b) => {
     // Open lawn amphitheatre — no room shell. Paths, stage, old-prison art wall, food kiosk, trees.
@@ -895,25 +853,8 @@ const IKEJA: PlaceSpec[] = [
     { id: 'interstate', name: '🚍 Interstate buses', at: [6, -6], stand: [6, -4.7], who: 'Interstate clerk', role: 'Interstate buses', text: 'Where you dey go?', choices: [{ label: 'Buses to Abuja and Port Harcourt', note: 'Tickets', open: 'interstate' }] },
     { id: 'snacks', name: '🍩 Puff-puff', at: [9, 5], stand: [9, 6.3], who: 'Mama Puff', role: 'Snacks', text: 'How many?', choices: [buy('A nylon of puff-puff', 1000, item('puffpuff', 'Nylon of puff-puff', '🍩', 1000, 'food', true, 12), 'Ten hot puff-puff in a nylon.')] },
   ], [{ at: [-4, 3], facing: Math.PI, outfit: 0x2563eb, sit: true }, { at: [4, 3], facing: Math.PI, outfit: 0xdb2777, sit: true, gender: 'female' }, { at: [1, -2], facing: 0, outfit: 0xf97316 }], [22, 18]),
-  venue('lasuth', 'LASUTH', 'Ikeja · teaching hospital', 'A&E 24 hours · Clinics · Pharmacy', '#dc2626', 0xf1f5f9, 0xe0f2fe, (b) => {
-    teachingHospital(b, 0xdc2626);
-  }, [
-    { name: 'Nurse Amaka', title: 'Triage nurse', at: [-1, -7.2], facing: 0, outfit: 0x5eead4, gender: 'female', says: 'Your card, please. Take a seat — the doctor will call you.' },
-    { name: 'Dr Okeke', title: 'Consultant', at: [-7.5, -3.6], facing: 0, outfit: 0x1e3a8a, gender: 'male', says: 'Come in. Tell me what hurts.' },
-    { name: 'Pharmacist Bayo', title: 'Pharmacist', at: [7, -5.5], facing: 0, outfit: 0xf8fafc, gender: 'male', says: 'Prescription?' },
-  ], [
-    { id: 'clinic', name: '🩺 See a doctor', at: [-7.5, -2.5], stand: [-7.5, -1.1], who: 'Dr Okeke', role: 'LASUTH', text: 'What is the problem?', choices: [{ label: 'Consultation and treatment', price: 15000, note: 'Health +30', sit: true, seconds: 5, effect: need({ health: 30 }), said: 'The doctor checked you well and wrote a prescription.' }] },
-    { id: 'pharmacy', name: '💊 Pharmacy', at: [7, -4.5], stand: [7, -3.1], who: 'Pharmacist Bayo', role: 'Pharmacy', text: 'What do you need?', choices: [
-      buy('Malaria treatment', 6500, { id: 'malaria_pack', name: 'Malaria treatment pack', icon: '💊', price: 6500, category: 'medicine', usable: true, description: 'Three days of tablets. Finish the dose.' }, 'Three days of tablets. Finish the dose.'),
-      buy('Paracetamol', 1000, { id: 'paracetamol', name: 'Paracetamol', icon: '💊', price: 1000, category: 'medicine', usable: true, description: 'For headache and fever.' }, 'A strip of paracetamol.'),
-    ] },
-    { id: 'ward', name: '🛏️ Admission', at: [-3, 3.8], stand: [-3, 2.2], who: 'Nurse Amaka', role: 'Ward', text: 'Stay the night and rest.', choices: [{ label: 'Admitted overnight', price: 45000, note: 'Health +80, Energy full', sit: true, seconds: 6, effect: (be) => { need({ health: 80 })(be as never); (be as unknown as { rest(e: number, h: number): void }).rest(100, 20); }, said: 'Drip, rest, good care. You walk out strong.' }] },
-  ], [
-    { at: [-5, 7.2], facing: Math.PI, outfit: 0x60a5fa, sit: true },
-    { at: [-1.5, 7.2], facing: Math.PI, outfit: 0xf97316, sit: true, gender: 'female' },
-    // Waiting bench (not the ward mattress — that reads as tabletop height)
-    { at: [2, 7.2], facing: Math.PI, outfit: 0x94a3b8, sit: true },
-  ], [22, 20]),
+  realHospital({ key: 'lasuth', name: 'LASUTH', district: 'Ikeja · teaching hospital', sub: 'A&E 24 hours · Clinics · Pharmacy', accent: '#dc2626', fee: 15000,
+    staff: { nurse: 'Nurse Amaka', doctor: 'Dr Okeke', specialist: 'Dr Funmi Adeyemi', pharmacist: 'Pharmacist Bayo', records: 'Mrs Lawal', lab: 'Mr Ojo' } }),
   venue('ladipo-auto', 'Ladipo Auto Market', 'Mushin · auto parts', 'Parts · Mechanics · Panel beaters', '#78350f', 0x57534e, 0xd6d3d1, (b) => {
     b.box(0x7f1d1d, 2, 1.3, 4.4, -4, 0, -3).box(0x1e3a8a, 2, 1.3, 4.4, 2, 0, -3);
     for (let i = 0; i < 12; i++) b.cylinder(0x111111, 0.4, 0.25, 7 + (i % 3) * 0.9, Math.floor(i / 3) * 0.25, 4);
@@ -1550,23 +1491,8 @@ const ABUJA_SPECS: PlaceSpec[] = [
     { id: 'cinema', name: '🎬 Cinema', at: [-5, 8.6], stand: [-5, 7.4], who: 'Box office', role: 'Cinema', text: 'The new Nollywood picture is at 6.', choices: [{ label: 'A ticket and popcorn', price: 7500, note: 'Fun +30', sit: true, arms: 'rest', seconds: 8, effect: need({ fun: 30 }), said: 'The whole hall clapped at the end.' }] },
   ], [{ at: [5, 2.95], facing: Math.PI, outfit: 0x2563eb, sit: true }, { at: [-3, -3], facing: 0, outfit: 0xec4899, gender: 'female' }], [24, 20]), [-475, 416]),
 
-  abuja(venue('national-hospital-abuja', 'National Hospital Abuja', 'Garki · hospital', 'Emergency 24 hours · Clinics · Pharmacy', '#dc2626', 0xf1f5f9, 0xe0f2fe, (b) => {
-    teachingHospital(b, 0xdc2626);
-  }, [
-    { name: 'Nurse Aisha', title: 'Triage nurse', at: [-1, -7.2], facing: 0, outfit: 0x5eead4, gender: 'female', says: 'Your folder, please. The consultant will see you now.' },
-    { name: 'Dr Bello', title: 'Consultant', at: [-7.5, -3.6], facing: 0, outfit: 0x1e3a8a, gender: 'male', says: 'Sit. Tell me what hurts.' },
-    { name: 'Pharmacist Emeka', title: 'Pharmacist', at: [7, -5.5], facing: 0, outfit: 0xf8fafc, gender: 'male', says: 'Prescription?' },
-  ], [
-    { id: 'clinic', name: '🩺 See a doctor', at: [-7.5, -2.5], stand: [-7.5, -1.1], who: 'Dr Bello', role: 'National Hospital', text: 'What is the problem?', choices: [{ label: 'Consultation and treatment', price: 18000, note: 'Health +35', sit: true, seconds: 5, effect: need({ health: 35 }), said: 'The consultant listened, checked everything and wrote it all down.' }] },
-    { id: 'pharmacy', name: '💊 Pharmacy', at: [7, -4.5], stand: [7, -3.1], who: 'Pharmacist Emeka', role: 'Pharmacy', text: 'What do you need?', choices: [
-      buy('Malaria treatment', 7000, { id: 'malaria_pack', name: 'Malaria treatment pack', icon: '💊', price: 7000, category: 'medicine', usable: true, description: 'Three days of tablets. Finish the dose.' }, 'Three days of tablets. Finish the dose.'),
-      buy('Paracetamol', 1200, { id: 'paracetamol', name: 'Paracetamol', icon: '💊', price: 1200, category: 'medicine', usable: true, description: 'For headache and fever.' }, 'A strip of paracetamol.'),
-    ] },
-    { id: 'ward', name: '🛏️ Admission', at: [-3, 3.8], stand: [-3, 2.2], who: 'Nurse Aisha', role: 'Ward', text: 'Stay the night and rest.', choices: [{ label: 'Admitted overnight', price: 55000, note: 'Health +80, Energy full', sit: true, seconds: 6, effect: (be) => { need({ health: 80 })(be as never); (be as unknown as { rest(e: number, h: number): void }).rest(100, 20); }, said: 'Drip, rest, good care. You walk out strong.' }] },
-  ], [
-    { at: [-5, 7.2], facing: Math.PI, outfit: 0x60a5fa, sit: true },
-    { at: [2, 7.2], facing: Math.PI, outfit: 0x94a3b8, sit: true },
-  ], [22, 20]), [-290, 443]),
+  abuja(realHospital({ key: 'national-hospital-abuja', name: 'National Hospital Abuja', district: 'Garki · hospital', sub: 'Emergency 24 hours · Clinics · Pharmacy', accent: '#dc2626', fee: 18000,
+    staff: { nurse: 'Nurse Aisha', doctor: 'Dr Bello', specialist: 'Dr Ngozi Eze', pharmacist: 'Pharmacist Emeka', records: 'Mallam Isa', lab: 'Mrs Danjuma' } }), [-290, 443]),
 
   abuja(venue('abuja-police', 'FCT Police Command', 'Garki · police', 'Police is your friend · 112', '#1e3a8a', 0xcbd5e1, 0xe2e8f0, (b) => {
     counter(b, -6, -5, 4, 0x1e3a8a, 0xf8fafc);
