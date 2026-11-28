@@ -2552,6 +2552,12 @@ export class HUD {
     return true;
   }
 
+  /** The player's account, to pay cash in or take it out (the ATM's screen; a teller opens it too) */
+  public openCashScreen(): void {
+    this.hideInteractionCard();
+    this.atmModal.open();
+  }
+
   private handleCardAction(): void {
     if (!this.currentActiveObject) return;
     const id = this.currentActiveObject.id;

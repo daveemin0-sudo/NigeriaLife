@@ -441,6 +441,13 @@ export class Game {
     AirportInterior.playerAt = () => this.player?.position ?? null;
     MallPlayer.at = () => this.player?.position ?? null;
     Talk.cardOn = () => this.hud?.currentActiveObject?.id ?? null;
+    Talk.cashScreen = () => this.hud.openCashScreen();
+    Talk.useCard = (id) => {
+      const o = this.world.interiorManager.getActiveInteractiveObjects().find((x) => x.id === id);
+      if (!o) return;
+      this.hud.showInteractionCard(o);
+      document.getElementById('card-action-btn')?.click();
+    };
     // People who greet the player who walks up to them: where the player is, a card to speak with, sir or ma
     Talk.playerAt = () => this.player?.position ?? null;
     Talk.withHost = (run) => this.hud?.withPlaceHost(run);

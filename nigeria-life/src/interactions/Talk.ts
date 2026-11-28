@@ -21,6 +21,10 @@ export const Talk = {
   cardOn: (): string | null => null,
   /** When the player last used something (performance.now()): nobody talks over it */
   actedAt: 0,
+  /** Presses the card of something in the room (set by the game): a teller's choice opening the bank's screens */
+  useCard: (_id: string): void => undefined,
+  /** Opens the player's own account to pay in or take out cash, where they stand (set by the game) */
+  cashScreen: (): void => undefined,
 };
 
 export const sir = (): string => (Talk.woman() ? 'ma' : 'sir');
