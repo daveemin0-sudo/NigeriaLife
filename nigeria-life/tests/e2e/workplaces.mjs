@@ -9,6 +9,7 @@ const WORK = {
   'i-fitness': ['i-fitness-lekki'], 'ikeja-city-mall': ['shoprite-ikeja'], 'mmia-terminal': ['dana-checkin-desk', 'faan-aviation-sec'], 'dangote-refinery': ['dangote-refinery-ops'],
   lasuth: ['lasuth-nursing'], 'ladipo-auto': ['ladipo-mechanic'], 'computer-village': ['cv-phone-repair'], 'radio-house': ['naijafm-radio'],
   'eko-grand-hotel': ['eko-grand-staff'], 'chop-express': ['chop-express-crew'], 'ikeja-gra': ['gra-interiors'],
+  'chevron-hq': ['chevron-engineer'], 'chrisland-school': ['chrisland-teacher'], 'greensprings-school': ['greensprings-teacher'],
 };
 
 const enter = async (page, key) => {
@@ -133,7 +134,7 @@ export async function run(browser, check) {
   check('workplaces: without the banker certificate Mr Eze says which paper the bank asks for and that it is got in Courses on the phone; no offer is made',
     /Banker level 2 certificate/.test(noPaper) && /Courses/.test(noPaper) && !/Take the job/.test(noPaper) && stillOut, { noPaper: noPaper.slice(0, 300), stillOut });
   // Every paper in hand for the rest (the courses themselves are tested in their own suite)
-  await page.evaluate(() => { const q = window.game.modules.Qualifications.get(); for (const id of ['banker', 'doctor', 'chef', 'pilot', 'software']) q.levels[id] = 5; });
+  await page.evaluate(() => { const q = window.game.modules.Qualifications.get(); for (const id of ['banker', 'doctor', 'chef', 'pilot', 'software', 'engineer']) q.levels[id] = 5; });
 
   const taken = await hire(page, 'marina-towers', 'first-bank-marina');
   check('workplaces: Mr Eze states the terms, grade by grade, and takes the player on as a teller', /Ask Mr Eze for work/.test(taken.label ?? '') && /a round to start/.test(taken.offer) && taken.employed, taken);
@@ -169,7 +170,7 @@ export async function run(browser, check) {
     await leave(page);
   }
   const bad = rows.filter((r) => !r.name || !r.employed || !r.finished || r.paid !== r.pay - r.paye || r.done !== 1);
-  check(`workplaces: in all ${rows.length} other workplaces the player is taken on and works a whole shift, every task reached and acted out, paid once at the rate (less PAYE once the month's wages pass the free part)`, rows.length === 15 && bad.length === 0, bad.length ? bad : rows.map((r) => `${r.employer} ₦${r.paid}`));
+  check(`workplaces: in all ${rows.length} other workplaces the player is taken on and works a whole shift, every task reached and acted out, paid once at the rate (less PAYE once the month's wages pass the free part)`, rows.length === 18 && bad.length === 0, bad.length ? bad : rows.map((r) => `${r.employer} ₦${r.paid}`));
 
   // ------------------------------------------------------------------ On the phone
   await page.evaluate(() => window.game.hud.phoneModal.openApp('jobs'));

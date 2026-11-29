@@ -42,6 +42,10 @@ export const ROADSIDE: Array<{ id: string; side: -1 | 1; z: number; length: numb
   // Beside it, 1004's blocks of flats; across the road, the Army's Bonny Camp
   { id: 'estate-1004', side: -1, z: 970, length: 86, depth: 90 },
   { id: 'bonny-camp', side: 1, z: 1095, length: 160, depth: 90 },
+  // Lekki Phase 1's estate behind its gate, and two of the city's best-known schools
+  { id: 'lekki-phase-1', side: -1, z: 2950, length: 170, depth: 110 },
+  { id: 'greensprings-school', side: -1, z: 3240, length: 110, depth: 80 },
+  { id: 'chrisland-school', side: 1, z: 3892, length: 140, depth: 80 },
   { id: 'police-command', side: -1, z: 3520, length: 70, depth: 50 },
   { id: 'efcc-office', side: 1, z: 3680, length: 30, depth: 22 },
   { id: 'ikeja-golf', side: -1, z: 3860, length: 90, depth: 80 },

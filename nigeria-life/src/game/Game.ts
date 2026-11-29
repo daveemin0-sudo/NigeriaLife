@@ -3958,7 +3958,7 @@ export class Game {
       const H = EXPRESS.half;
       const W = EXPRESS.walk;
       const across = (side: number, z0: number, z1: number): Rect => (side < 0 ? { minX: -(H + W + 4), maxX: -H + 0.5, minZ: z0, maxZ: z1 } : { minX: H - 0.5, maxX: H + W + 4, minZ: z0, maxZ: z1 });
-      const takesCars = /^station-|motors|auto|airfield|marina|terminal|interchange|mall|hotel|village|police|lasuth|chop-express|chevron|estate-1004|bonny-camp/;
+      const takesCars = /^station-|motors|auto|airfield|marina|terminal|interchange|mall|hotel|village|police|lasuth|chop-express|chevron|estate-1004|bonny-camp|lekki-phase-1|chrisland-school|greensprings-school/;
       for (const place of ROADSIDE) if (takesCars.test(place.id)) ways.push(across(place.side, place.z - place.length / 2, place.z + place.length / 2));
       for (const road of SIDE_ROADS) ways.push(across(road.side, road.z - road.half - 2, road.z + road.half + 2));
       // Broad Street: the NaijaPetro forecourt (its pad 18 m along the road) and God's Grace Auto Works

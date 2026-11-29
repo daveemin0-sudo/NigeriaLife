@@ -493,6 +493,177 @@ export class Roadside {
         card = { name: 'Bonny Camp', category: 'Army barracks', description: 'The Nigerian Army\'s barracks on Victoria Island: the parade ground, the barrack blocks, the officers\' mess, and inside the gate the famous Mammy Market for pepper soup and cold drinks.' };
         break;
       }
+      case 'lekki-phase-1': {
+        // Lekki Phase 1: the estate gate under its arch with the barrier and the security post, the
+        // estate office by the gate, the avenue running in between palms and lamps, lanes either
+        // side, and the walled compounds along them: two-storey duplexes, some with hipped roofs and
+        // some flat and modern, each behind its wall and gate with a car in the drive
+        const L = place.length;
+        const D = place.depth;
+        const at = (d: number) => faceX + s * d;
+        const obstruct = (d0: number, d1: number, za: number, zb: number, height: number, structure = true) =>
+          this.obstructions.push({ owner: place.id, minX: Math.min(at(d0), at(d1)), maxX: Math.max(at(d0), at(d1)), minZ: za, maxZ: zb, height, structure });
+        b.ground(0x5b8a3a, D - 2, L - 2, at((D - 2) / 2 + 1), 0.018, place.z);
+        // The perimeter wall along the road, the gate, the arch and the barrier
+        for (const [za, zb] of [[z0 + 1, place.z - 6], [place.z + 6, z0 + L - 1]] as const) {
+          b.box(0xf1ede4, 0.4, 2.6, zb - za, at(1), 0, (za + zb) / 2);
+          b.box(0x1e3a5f, 0.42, 0.25, zb - za, at(1), 2.4, (za + zb) / 2, { solid: false });
+          obstruct(0.8, 1.2, za, zb, 2.6);
+        }
+        for (const dz of [-6, 6]) b.box(0xf1ede4, 1.2, 6, 1.2, at(1), 0, place.z + dz);
+        b.box(0x1e3a5f, 1.2, 1.3, 13.2, at(1), 6, place.z, { solid: false });
+        lettering(group, at(0.35), 6.65, place.z, s, ['LEKKI PHASE 1'], 9, 1.1, '#1e3a5f');
+        b.box(0xdc2626, 0.15, 0.15, 10, at(2.4), 1.0, place.z, { solid: false });
+        for (let i = 0; i < 5; i++) b.box(0xf8fafc, 0.16, 0.16, 0.9, at(2.4), 1.0, place.z - 4 + i * 2, { solid: false });
+        b.box(0xf8fafc, 2.4, 2.6, 2.4, at(4), 0, place.z - 8.5).box(0x1e3a5f, 2.7, 0.3, 2.7, at(4), 2.6, place.z - 8.5, { solid: false });
+        obstruct(2.8, 5.2, place.z - 9.7, place.z - 7.3, 2.6);
+        // The avenue in, the lanes either side of it
+        asphalt(b, at(1), at(D - 4), place.z - 5, place.z + 5);
+        for (const zs of [-1, 1]) asphalt(b, at(14), at(D - 2), place.z + zs * 30 - 3, place.z + zs * 30 + 3);
+        asphalt(b, at(102.5), at(D - 2), place.z - 33, place.z + 33);
+        for (let d = 6; d < D - 6; d += 6) b.ground(0xf8fafc, 2.4, 0.15, at(d), 0.03, place.z);
+        for (let d = 20; d < D - 6; d += 22) for (const zs of [-1, 1]) palm(b, at(d), place.z + zs * 6.6, 6.2 + (d % 3) * 0.4, d * zs);
+        for (let d = 33; d < D - 6; d += 22) for (const zs of [-1, 1]) {
+          b.cylinder(0x9ca3af, 0.09, 6, at(d), 0, place.z + zs * 5.6, { solid: true });
+          b.box(0xfff7d6, 1.0, 0.06, 0.3, at(d), 5.95, place.z + zs * 5.2, { solid: false, glow: true });
+        }
+        // The estate office by the gate
+        b.box(0xf8fafc, 9, 4, 12, at(9), 0, place.z + 16).box(0x1e3a5f, 9.4, 0.4, 12.4, at(9), 4, place.z + 16, { solid: false });
+        b.box(0x334155, 0.06, 2.2, 3, at(4.47), 0, place.z + 13, { solid: false });
+        lettering(group, at(4.42), 3.0, place.z + 17.5, s, ['ESTATE OFFICE'], 5, 0.7, '#1e3a5f');
+        obstruct(4.5, 13.5, place.z + 10, place.z + 22, 4.4);
+        // The compounds: four deep, two rows either side of the avenue, the gate facing the road in
+        const walls = [0xf5f0e6, 0xe7e5e4, 0xfaf7f0, 0xd6d3d1, 0xf1ead8];
+        const roofs = [0x7f1d1d, 0x374151, 0x92400e];
+        const bays: Bay[] = [];
+        let n = 0;
+        for (const dc of [26, 48, 70, 92]) for (const zs of [-1, 1]) for (const row of [16, 44]) {
+          const zc = place.z + zs * row;
+          const gateZ = zc - zs * 9;
+          n++;
+          // The wall round the compound, a gap for the gate on the side toward the road in
+          b.box(0xe7e2d6, 20, 2.2, 0.3, at(dc), 0, zc + zs * 9);
+          obstruct(dc - 10, dc + 10, zc + zs * 9 - 0.2, zc + zs * 9 + 0.2, 2.2);
+          for (const d of [dc - 10, dc + 10]) { b.box(0xe7e2d6, 0.3, 2.2, 18, at(d), 0, zc); obstruct(d - 0.2, d + 0.2, zc - 9, zc + 9, 2.2); }
+          for (const [d0, d1] of [[dc - 10, dc - 2], [dc + 3, dc + 10]] as const) {
+            b.box(0xe7e2d6, d1 - d0, 2.2, 0.3, at((d0 + d1) / 2), 0, gateZ);
+            obstruct(d0, d1, gateZ - 0.2, gateZ + 0.2, 2.2);
+          }
+          b.box(0x111827, 5, 2.0, 0.12, at(dc + 0.5), 0, gateZ, { solid: false });
+          obstruct(dc - 2, dc + 3, gateZ - 0.1, gateZ + 0.1, 2.0);
+          // The house: two storeys, windows all round, a balcony on the side toward the road in
+          const wall = walls[n % walls.length];
+          const hd = dc + 2;
+          const hz = zc + zs * 3;
+          b.box(wall, 11, 6.6, 11, at(hd), 0, hz);
+          obstruct(hd - 5.5, hd + 5.5, hz - 5.5, hz + 5.5, 6.6);
+          for (const fl of [0, 1]) for (let i = 0; i < 3; i++) {
+            b.box(0x1f2937, 1.6, 1.5, 0.06, at(hd - 3.5 + i * 3.5), 1.2 + fl * 3.3, hz - zs * 5.53, { solid: false });
+            b.box(0x1f2937, 0.06, 1.5, 1.6, at(hd - s * 0 - 5.53), 1.2 + fl * 3.3, hz - 3.5 + i * 3.5, { solid: false });
+          }
+          b.box(wall, 6, 0.2, 1.6, at(hd), 3.3, hz - zs * 6.3, { solid: false }).box(0x94a3b8, 6, 1.0, 0.05, at(hd), 3.5, hz - zs * 7.05, { solid: false });
+          b.box(0x6b4423, 1.4, 2.4, 0.08, at(hd + 3), 0, hz - zs * 5.54, { solid: false });
+          if (n % 2) b.cone(roofs[n % roofs.length], 8.4, 2.6, at(hd), 6.6, hz, 4, { yaw: Math.PI / 4, solid: false });
+          else b.box(wall, 11.4, 0.9, 11.4, at(hd), 6.6, hz, { solid: false }).box(0x334155, 3, 1.4, 3, at(hd + 2), 6.6, hz, { solid: false });
+          // A car in the drive (most of them)
+          if (n % 4 !== 0) bays.push({ x: at(dc + 0.5), z: gateZ + zs * 3.2, yaw: 0 });
+        }
+        for (const bay of bays) { const f = bayFootprint(bay); this.obstructions.push({ owner: place.id, ...f, height: 1.5, structure: false }); }
+        const cars = parkedCars(bays, 2950);
+        if (cars) group.add(cars);
+        palms(b, at(3), z0 + 4, place.z - 10, 9);
+        palms(b, at(3), place.z + 24, z0 + L - 4, 9);
+        pylon(b, group, at(1.2), z0 + L - 3, ['LEKKI PHASE 1', 'Lekki · Estate office inside the gate'], '#1e3a5f', 7, 4.2);
+        card = { name: 'Lekki Phase 1', category: 'Residential estate', description: 'The best-known estate on the Lekki side: duplexes behind their walls along Admiralty Way, a manned gate, the estate office by it. Rent or buy a house from the agent inside.' };
+        break;
+      }
+      case 'chrisland-school':
+      case 'greensprings-school': {
+        // A private school's campus: the fence and the gate under the school's name, the drive to
+        // the main block (three floors of classrooms behind long open corridors, the school colour
+        // along each floor), the second block, the assembly ground with the flags, the football
+        // field with its goals and the basketball court, the yellow school buses in a row
+        const green = place.id === 'greensprings-school';
+        const colour = green ? 0x166534 : 0x7f1d1d;
+        const ink = green ? '#166534' : '#7f1d1d';
+        const title = green ? 'GREENSPRINGS SCHOOL' : 'CHRISLAND SCHOOL';
+        const L = place.length;
+        const D = place.depth;
+        const at = (d: number) => faceX + s * d;
+        const obstruct = (d0: number, d1: number, za: number, zb: number, height: number, structure = true) =>
+          this.obstructions.push({ owner: place.id, minX: Math.min(at(d0), at(d1)), maxX: Math.max(at(d0), at(d1)), minZ: za, maxZ: zb, height, structure });
+        b.ground(0x6b8f3e, D - 2, L - 2, at((D - 2) / 2 + 1), 0.018, place.z);
+        // The fence along the road: a low wall with railings, the gate pillars and the name over them
+        for (const [za, zb] of [[z0 + 1, place.z - 6], [place.z + 6, z0 + L - 1]] as const) {
+          b.box(0xf5f5f4, 0.5, 1.0, zb - za, at(1), 0, (za + zb) / 2);
+          for (let z = za + 1; z < zb; z += 0.5) b.box(0x1f2937, 0.05, 1.4, 0.05, at(1), 1.0, z, { solid: false });
+          b.box(colour, 0.12, 0.1, zb - za, at(1), 2.4, (za + zb) / 2, { solid: false });
+          obstruct(0.7, 1.3, za, zb, 2.4);
+        }
+        for (const dz of [-6, 6]) b.box(colour, 1.2, 5.2, 1.2, at(1), 0, place.z + dz);
+        b.box(0xf5f5f4, 1.2, 1.3, 13.2, at(1), 5.2, place.z, { solid: false });
+        lettering(group, at(0.35), 5.85, place.z, s, [title], 11.5, 1.05, ink);
+        b.box(0xf8fafc, 2.4, 2.6, 2.4, at(4), 0, place.z - 8.5).box(colour, 2.7, 0.3, 2.7, at(4), 2.6, place.z - 8.5, { solid: false });
+        obstruct(2.8, 5.2, place.z - 9.7, place.z - 7.3, 2.6);
+        // The drive to the main block, the turning circle with the flags
+        asphalt(b, at(1), at(30), place.z - 5, place.z + 5);
+        asphalt(b, at(24), at(32), place.z - 18, place.z + 18);
+        for (const [dz, c] of [[-3, 0x15803d], [0, 0xf8fafc], [3, colour]] as const) {
+          b.cylinder(0xe5e7eb, 0.07, 9, at(20), 0, place.z + dz + 9, { solid: true });
+          obstruct(19.85, 20.15, place.z + dz + 8.85, place.z + dz + 9.15, 9);
+          b.box(c, 0.05, 1.0, 1.6, at(20), 7.9, place.z + dz + 9.8, { solid: false });
+        }
+        // The main block: three floors, an open corridor along the front of each with the school
+        // colour on its parapet, classroom windows and doors behind, the name on the roof edge
+        const md = 40;
+        const mw = Math.min(L - 30, 70);
+        b.box(0xfaf7f0, 12, 10.5, mw, at(md), 0, place.z);
+        obstruct(md - 6, md + 6, place.z - mw / 2, place.z + mw / 2, 10.5);
+        for (let fl = 0; fl < 3; fl++) {
+          const y = fl * 3.5;
+          if (fl > 0) b.box(0xfaf7f0, 2.2, 0.25, mw, at(md - 7.1), y, place.z, { solid: false });
+          if (fl > 0) b.box(colour, 0.15, 1.0, mw, at(md - 8.1), y + 0.25, place.z, { solid: false });
+          for (let z = place.z - mw / 2 + 3; z < place.z + mw / 2 - 2; z += 4) {
+            b.box(0x334155, 0.06, 1.4, 2.2, at(md - 6.03), y + 1.0, z, { solid: false });
+            b.box(0x7c4a1e, 0.06, 2.2, 0.9, at(md - 6.03), y, z + 1.8, { solid: false });
+          }
+          for (let z = place.z - mw / 2 + 2; z <= place.z + mw / 2 - 2; z += 8) { b.box(0xfaf7f0, 0.35, 3.5, 0.35, at(md - 8.0), y, z, { solid: fl === 0 }); if (fl === 0) obstruct(md - 8.2, md - 7.8, z - 0.2, z + 0.2, 3.5); }
+        }
+        b.box(colour, 12.4, 0.8, mw + 0.4, at(md), 10.5, place.z, { solid: false });
+        lettering(group, at(md - 8.4), 9.5, place.z, s, [title], 14, 1.2, ink);
+        // The second block at the back, the hall beside it
+        b.box(0xf1ede4, 10, 7, 30, at(D - 12), 0, place.z - L / 2 + 22).box(colour, 10.4, 0.6, 30.4, at(D - 12), 7, place.z - L / 2 + 22, { solid: false });
+        obstruct(D - 17, D - 7, place.z - L / 2 + 7, place.z - L / 2 + 37, 7.6);
+        for (let z = place.z - L / 2 + 10; z < place.z - L / 2 + 36; z += 4) for (const fl of [0, 1]) b.box(0x334155, 0.06, 1.3, 2.2, at(D - 17.03), 1 + fl * 3.4, z, { solid: false });
+        // The football field with its lines and goals, the basketball court
+        const fz = place.z + L / 2 - 26;
+        const fd = D - 20;
+        b.ground(0x4d9a2a, 26, 40, at(fd), 0.025, fz);
+        for (const [w, l, dd, zz] of [[26, 0.15, 0, -20], [26, 0.15, 0, 20], [0.15, 40, -13, 0], [0.15, 40, 13, 0], [26, 0.15, 0, 0]] as const) b.ground(0xf8fafc, w, l, at(fd + dd), 0.03, fz + zz);
+        for (const zz of [-20, 20]) {
+          for (const dd of [-3.6, 3.6]) { b.cylinder(0xf8fafc, 0.06, 2.4, at(fd + dd), 0, fz + zz, { solid: true }); obstruct(fd + dd - 0.1, fd + dd + 0.1, fz + zz - 0.1, fz + zz + 0.1, 2.4); }
+          b.box(0xf8fafc, 7.3, 0.1, 0.1, at(fd), 2.4, fz + zz, { solid: false });
+        }
+        b.ground(0xb45309, 15, 24, at(D - 12), 0.026, place.z - L / 2 + 50);
+        for (const zz of [-11, 11]) {
+          b.cylinder(0x6b7280, 0.08, 3.05, at(D - 12), 0, place.z - L / 2 + 50 + zz, { solid: true });
+          obstruct(D - 12.2, D - 11.8, place.z - L / 2 + 49.8 + zz, place.z - L / 2 + 50.2 + zz, 3);
+          b.box(0xf8fafc, 1.8, 1.05, 0.06, at(D - 12), 3.0, place.z - L / 2 + 50 + zz * 0.96, { solid: false });
+        }
+        // The school buses in a row by the fence, yellow with the name along the side
+        for (let i = 0; i < 4; i++) {
+          const z = z0 + 8 + i * 4;
+          b.box(0xfacc15, 9.5, 2.2, 2.5, at(10), 0.6, z, { solid: false }).box(0x1f2937, 8.2, 0.7, 2.52, at(10.3), 1.7, z, { solid: false }).box(colour, 9.52, 0.25, 2.52, at(10), 1.2, z, { solid: false });
+          for (const dd of [-3, 3]) for (const side of [-1, 1]) b.cylinder(0x111111, 0.5, 0.35, at(10 + dd), 0.5, z + side * 1.2, { pitch: Math.PI / 2, sides: 12, solid: false });
+          obstruct(5.2, 14.8, z - 1.3, z + 1.3, 2.8);
+        }
+        palms(b, at(3), place.z + 9, z0 + L - 4, 9);
+        pylon(b, group, at(1.2), z0 + L - 3, [title, green ? 'Lekki · British & Nigerian curriculum' : 'Lekki · Nursery, primary & secondary'], ink, 7, 4.2);
+        card = green
+          ? { name: 'Greensprings School', category: 'Private school', description: 'IGCSE, A-levels and WAEC, boarding and day, a campus with its own field and courts. Admissions inside.' }
+          : { name: 'Chrisland School', category: 'Private school', description: 'Chrisland\'s Lekki campus: nursery, primary and secondary, with its own field, courts and buses. Admissions inside.' };
+        break;
+      }
       case 'police-command': {
         // A walled compound: the gate with its barrier and the sentry's box, the yard with the patrol
         // vans and the cars brought in, the flags, and the headquarters of four floors with its portico
