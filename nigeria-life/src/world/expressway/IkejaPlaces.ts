@@ -2,7 +2,7 @@ import { signBoard, type Builder } from '../kit/ArchKit';
 import { palm } from '../landmarks/GrandTerminal';
 import { SignSheet, GADGET_SHOPS } from '../kit/SignSheet';
 import { lockups, tyreStack, bonnetUp, type Frame } from '../kit/AutoMarket';
-import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, type Bay } from './Facades';
+import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, tower, type Bay } from './Facades';
 import type { Card, PlaceShape } from './MorePlaces';
 
 /**
@@ -169,13 +169,44 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       return { name: 'Oshodi Transport Interchange', category: 'Bus terminal', description: 'Three terminals of buses to every part of Lagos and beyond. Buy a ticket and go.' };
     }
     case 'lasuth': {
-      b.box(0xf8fafc, place.depth - 8, 14, along - 8, depthMid + s * 4, 0, place.z);
-      for (let f = 1; f < 4; f++) b.box(0x1e3a8a, 0.08, 1.6, along - 10, at(8) - s * 0.05, f * 3.6 - 1.4, place.z);
-      b.box(0xdc2626, 0.15, 3, 1, at(8) - s * 0.1, 10, place.z).box(0xdc2626, 0.15, 1, 3, at(8) - s * 0.1, 11, place.z);
-      b.box(0xf8fafc, 2.2, 2.4, 5.6, at(3), 0, z0 + 8).box(0xdc2626, 2.22, 0.4, 5.62, at(3), 1.2, z0 + 8);
-      k.obstruct(Math.min(at(8), at(place.depth)), Math.max(at(8), at(place.depth)), z0 + 4, z0 + along - 4, 14);
-      k.label('LASUTH', 'Lagos State University Teaching Hospital · A&E 24 hrs', '#dc2626', 7, 24);
-      return { name: 'LASUTH', category: 'Hospital', description: 'The teaching hospital: emergency, clinics, pharmacy and a ward. Get treated and get well.' };
+      // A hospital campus behind its railings: the gate with the hospital's name, the A&E block with
+      // its ambulance bay and ambulances, the main block six floors high with the red cross, the
+      // car park, palms; a pylon by the road
+      const L = place.length;
+      asphalt(b, at(1.5), at(place.depth - 1), z0 + 1, z0 + L - 1);
+      for (const [za, zb] of [[z0 + 1, place.z - 6], [place.z + 6, z0 + L - 1]] as const) {
+        b.box(0xf8fafc, 0.5, 0.6, zb - za, at(1), 0, (za + zb) / 2);
+        for (let z = za; z < zb; z += 0.4) b.box(0x15803d, 0.05, 1.6, 0.05, at(1), 0.6, z, { solid: false });
+        k.obstruct(Math.min(at(0.7), at(1.3)), Math.max(at(0.7), at(1.3)), za, zb, 2.2);
+      }
+      for (const dz of [-6, 6]) b.box(0xf8fafc, 1, 4, 1, at(1), 0, place.z + dz);
+      b.box(0x15803d, 1.1, 1.3, 13, at(1), 4, place.z, { solid: false });
+      lettering(group, at(0.4), 4.65, place.z, s, ['LAGOS STATE UNIVERSITY TEACHING HOSPITAL'], 12.5, 1.1, '#15803d');
+      // The A&E block and its bay
+      b.box(0xf8fafc, 14, 7.2, 22, at(17), 0, z0 + 16);
+      b.box(0xdc2626, 14.2, 0.8, 22.2, at(17), 6.4, z0 + 16, { solid: false });
+      b.box(0x7dd3fc, 0.08, 2.6, 16, at(10.05), 0.4, z0 + 16, { solid: false, glow: true });
+      k.obstruct(Math.min(at(10), at(24)), Math.max(at(10), at(24)), z0 + 5, z0 + 27, 7.2);
+      canopy(b, at(8), z0 + 16, 4, 12, 3.6, 0xdc2626, true);
+      lettering(group, at(9.9), 5.4, z0 + 16, s, ['EMERGENCY · A&E 24 HOURS'], 9, 0.9, '#dc2626');
+      const amb = parkedCars([{ x: at(6.5), z: z0 + 12.5, yaw: Math.PI }, { x: at(6.5), z: z0 + 19.5, yaw: Math.PI }], 5001, ['highlander'], [0xf8fafc]);
+      if (amb) group.add(amb);
+      for (const z of [z0 + 12.5, z0 + 19.5]) { b.box(0xdc2626, 1.9, 0.25, 4.5, at(6.5), 1.05, z, { solid: false }); k.obstruct(Math.min(at(5.5), at(7.5)), Math.max(at(5.5), at(7.5)), z - 2.3, z + 2.3, 1.8); }
+      // The main block: six floors, the red cross high on its face
+      const top = tower(b, { x: at(41), z: place.z + 8, w: 20, d: 58, floors: 6, storey: 3.6, frame: 0xf8fafc, glass: 0x1e3a8a, band: 0x15803d, lit: 0.45, face: s < 0 ? 1 : -1 }, 5000);
+      k.obstruct(Math.min(at(31), at(51)), Math.max(at(31), at(51)), place.z - 21, place.z + 37, top);
+      b.box(0xdc2626, 0.2, 4, 1.4, at(30.8), top - 6, place.z + 8, { solid: false, glow: true }).box(0xdc2626, 0.2, 1.4, 4, at(30.8), top - 4.7, place.z + 8, { solid: false, glow: true });
+      lettering(group, at(30.7), top - 1.2, place.z + 8, s, ['LASUTH'], 10, 1.6, '#15803d');
+      // The car park, palms along the railings
+      const bays: Bay[] = [];
+      bays.push(...bayRow(b, at(12), place.z - 2, z0 + L - 4, (-s * Math.PI) / 2, 0.75, 5002));
+      bays.push(...bayRow(b, at(22), place.z - 2, z0 + L - 4, (s * Math.PI) / 2, 0.75, 5003));
+      for (const bay of bays) { const f = bayFootprint(bay); k.obstruct(f.minX, f.maxX, f.minZ, f.maxZ, 1.5); }
+      const cars = parkedCars(bays, 5004);
+      if (cars) group.add(cars);
+      palms(b, at(2.2), place.z + 9, z0 + L - 4, 8);
+      pylon(b, group, at(1.2), z0 + L - 3, ['LASUTH', 'A&E 24 hours · Clinics · Pharmacy'], '#15803d', 8, 4.2);
+      return { name: 'LASUTH', category: 'Hospital', description: 'Lagos State University Teaching Hospital: A&E open day and night, clinics, the lab, the pharmacy and the wards.' };
     }
     case 'ladipo-auto': {
       // Ladipo: three dusty lanes running in from the road under the market's gate, lockup shops
@@ -233,11 +264,34 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       return { name: 'Naija Fresh Supermarket', category: 'Supermarket', description: 'A neighbourhood supermarket on Ikorodu Road. Shop, or buy the business and run it: order the stock, lay out the shelves, stack them.' };
     }
     case 'chop-express': {
-      b.box(0xdc2626, place.depth, 5, along, depthMid, 0, place.z).box(0xfacc15, place.depth + 0.4, 0.6, along + 0.4, depthMid, 5, place.z);
-      b.box(0x93c5fd, 0.08, 2.6, along - 6, faceX - s * 0.05, 0.3, place.z);
-      k.footprint(5);
-      k.label('CHOP EXPRESS', 'Rice · Chicken · Meat pie · Ice cream', '#dc2626', 5.8, 16);
-      return { name: 'Chop Express', category: 'Fast food', description: 'Jollof and chicken, fried rice, meat pies and ice cream, fast.' };
+      // A fast-food restaurant set back behind its car park: a glass front in a red frame, the
+      // yellow band and the name, seats outside under umbrellas, the drive-through lane round it
+      const L = place.length;
+      asphalt(b, at(1.5), at(place.depth - 1), z0 + 1, z0 + L - 1);
+      b.box(0xdc2626, 18, 6, L - 10, at(29), 0, place.z);
+      b.box(0xfacc15, 18.4, 0.9, L - 9.6, at(29), 6, place.z, { solid: false });
+      b.box(0x7dd3fc, 0.08, 4.2, L - 16, at(19.95), 0.3, place.z, { solid: false, glow: true });
+      for (let z = place.z - (L - 16) / 2; z <= place.z + (L - 16) / 2 + 0.01; z += 2.4) b.box(0xdc2626, 0.2, 4.5, 0.18, at(20), 0, z, { solid: false });
+      k.obstruct(Math.min(at(20), at(38)), Math.max(at(20), at(38)), z0 + 5, z0 + L - 5, 6.9);
+      lettering(group, at(19.85), 6.45, place.z, s, ['CHOP EXPRESS', 'Jollof · Chicken · Meat pie · Ice cream'], 14, 1.8, '#dc2626');
+      canopy(b, at(18), place.z, 3, 10, 3.4, 0xfacc15, false);
+      // Seats outside under red umbrellas
+      for (const dz of [-8, -4, 4, 8]) {
+        b.box(0xf8fafc, 0.9, 0.75, 0.9, at(16), 0, place.z + dz).cylinder(0x3f3f46, 0.04, 2.4, at(16), 0.75, place.z + dz, { solid: false }).cone(0xdc2626, 1.3, 0.45, at(16), 3.1, place.z + dz, 8);
+        k.obstruct(Math.min(at(15.5), at(16.5)), Math.max(at(15.5), at(16.5)), place.z + dz - 0.45, place.z + dz + 0.45, 0.8);
+      }
+      // The drive-through: its lane painted round the back, the window and the menu board
+      b.ground(0xfacc15, 0.2, L - 6, at(39.5), 0.03, place.z);
+      b.box(0x111827, 0.3, 2.2, 1.6, at(39), 0, z0 + 6, { solid: false, glow: true });
+      lettering(group, at(38.8), 3.0, z0 + 6, s, ['DRIVE-THRU'], 3, 0.6, '#dc2626');
+      // The car park in front, two rows, cars in them
+      const bays: Bay[] = [];
+      bays.push(...bayRow(b, at(5), z0 + 4, z0 + L - 4, (-s * Math.PI) / 2, 0.7, 5701), ...bayRow(b, at(11), z0 + 4, z0 + L - 4, (s * Math.PI) / 2, 0.6, 5702));
+      for (const bay of bays) { const f = bayFootprint(bay); k.obstruct(f.minX, f.maxX, f.minZ, f.maxZ, 1.5); }
+      const cars = parkedCars(bays, 5703);
+      if (cars) group.add(cars);
+      pylon(b, group, at(1.2), z0 + 3, ['CHOP EXPRESS', 'Open 7 am – midnight · Drive-thru'], '#dc2626', 9, 4.2);
+      return { name: 'Chop Express', category: 'Fast food', description: 'Jollof and chicken, fried rice, meat pies and ice cream, fast. Eat in, sit outside, or take the drive-thru.' };
     }
     case 'faith-arena': {
       b.box(0xf5f5f4, place.depth - 10, 14, along - 10, depthMid + s * 5, 0, place.z);

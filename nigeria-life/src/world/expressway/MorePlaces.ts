@@ -3,6 +3,7 @@ import type { Builder } from '../kit/ArchKit';
 import type { PlaceHost } from '../../destinations/PlaceActions';
 import { buildIkejaPlace } from './IkejaPlaces';
 import { SignSheet } from '../kit/SignSheet';
+import { parkedCars } from './Facades';
 
 /**
  * The places the phone and the map name that had nowhere to stand: each one built along the
@@ -251,15 +252,40 @@ export function buildMorePlace(k: PlaceShape): Card | null {
       return { name: 'Balogun Market', category: 'Market', description: 'Lagos Island\'s great market: lanes of cloth hung from every floor, lace, Ankara and aso-oke, shoes and bags, and inside the food stalls, the butcher and the goats. Haggle hard.' };
     }
     case 'amala-shitta': {
-      // A small buka, yellow and green, benches outside, the smoke of the pots
-      b.box(0xfacc15, place.depth, 4, along, depthMid, 0, place.z).box(0x15803d, place.depth + 0.6, 0.4, along + 0.6, depthMid, 4, place.z);
-      b.box(0x15803d, 2.4, 0.15, along, at(-1.1), 3, place.z, { roll: s * 0.2 });
-      b.box(0x1f2937, 0.08, 2.4, 2, faceX - s * 0.05, 0, place.z);
-      for (const dz of [-6, -2.5, 2.5, 6]) b.box(0x92400e, 0.5, 0.45, 2.4, at(-1.6), 0, place.z + dz);
-      for (let i = 0; i < 4; i++) b.cylinder(0xe5e7eb, 0.25 + i * 0.1, 0.5, at(place.depth - 3), 4.4 + i * 0.5, place.z - 6 + i * 0.3, { sides: 8 });
-      k.footprint(4);
-      k.label('AMALA SHITTA', 'Amala · Ewedu · Gbegiri · Assorted', '#15803d', 4.5, 14);
-      return { name: 'Amala Shitta', category: 'Buka', description: 'The famous amala joint of Surulere: hot amala, ewedu, gbegiri and every kind of meat. Eat with your hand.' };
+      // The buka in Surulere: a low building painted green and yellow under a zinc roof, the board
+      // across it, the veranda in front with plastic tables and chairs under the canopy, the
+      // chimney smoking from the kitchen, okadas and a car by the road, the water drum by the door
+      const sheet = new SignSheet();
+      const L = along;
+      const g = k.group;
+      b.ground(0x9ca3af, place.depth - 1, L - 1, depthMid, 0.02, place.z);
+      b.box(0xfacc15, 12, 4.2, L - 6, at(17), 0, place.z).box(0x15803d, 12.2, 1.4, L - 5.8, at(17), 0, place.z, { solid: false });
+      b.box(0x8a7f72, 13.6, 0.12, L - 4.5, at(17), 4.6, place.z, { solid: false, roll: s * 0.12 });
+      k.obstruct(Math.min(at(11), at(23)), Math.max(at(11), at(23)), z0 + 3, z0 + L - 3, 4.4);
+      b.box(0x1f2937, 0.08, 2.4, 1.8, at(11) - s * 0.05, 0, place.z, { solid: false });
+      for (const dz of [-6, 6]) b.box(0x7dd3fc, 0.08, 1.2, 2.4, at(11) - s * 0.05, 1.4, place.z + dz, { solid: false, glow: true });
+      sheet.add(['AMALA SHITTA', 'Amala · Ewedu · Gbegiri · Assorted · Since 1980'], '#15803d', '#fde68a', L - 10, 1.6, at(10.9), 3.2, place.z, s < 0 ? Math.PI / 2 : -Math.PI / 2);
+      // The veranda: a green canopy on poles, plastic tables and chairs under it
+      b.box(0x15803d, 6, 0.15, L - 6, at(8), 3.0, place.z, { solid: false, roll: s * 0.1 });
+      for (const dz of [-(L - 8) / 2, 0, (L - 8) / 2]) for (const d of [5.3, 10.7]) b.cylinder(0x3f3f46, 0.06, 3, at(d), 0, place.z + dz, { solid: false });
+      for (const dz of [-8, -3, 3, 8]) {
+        const colour = Math.abs(dz) === 3 ? 0xc81e1e : 0xf3f3ef;
+        b.box(colour, 0.9, 0.72, 0.9, at(8), 0, place.z + dz);
+        for (const [cx, cz] of [[-0.75, 0], [0.75, 0], [0, -0.75], [0, 0.75]]) b.box(colour, 0.42, 0.45, 0.42, at(8 + cx), 0, place.z + dz + cz, { solid: false });
+        k.obstruct(Math.min(at(7.1), at(8.9)), Math.max(at(7.1), at(8.9)), place.z + dz - 0.9, place.z + dz + 0.9, 0.75);
+      }
+      // The chimney and its smoke, the water drum by the door
+      b.box(0x52525b, 1, 2.6, 1, at(21), 4.2, z0 + 5, { solid: false });
+      for (let i = 0; i < 5; i++) b.cylinder(0xe5e7eb, 0.4 + i * 0.15, 0.6, at(21 + i * 0.2), 7 + i * 0.7, z0 + 5 + i * 0.25, { sides: 8, solid: false });
+      b.cylinder(0x1e40af, 0.4, 1.0, at(10.2), 0, place.z + 2, { solid: false });
+      // Okadas and a car by the road
+      for (const dz of [-10, -8.6, 9.5]) b.box(0x111827, 0.35, 0.8, 1.7, at(2.2), 0.25, place.z + dz, { solid: false }).box(0xdc2626, 0.3, 0.25, 0.7, at(2.2), 0.9, place.z + dz, { solid: false });
+      const car = parkedCars([{ x: at(3.2), z: place.z + 2, yaw: 0 }], 425);
+      if (car) g.add(car);
+      k.obstruct(Math.min(at(2.2), at(4.2)), Math.max(at(2.2), at(4.2)), place.z - 0.4, place.z + 4.4, 1.5);
+      const signs = sheet.build('amala signs');
+      if (signs) g.add(signs);
+      return { name: 'Amala Shitta', category: 'Buka', description: 'The famous amala joint of Surulere: hot amala, ewedu, gbegiri and every kind of meat, eaten with the hand at plastic tables. The queue is out the door.' };
     }
     case 'viewing-centre': {
       // A hall with its doors open and a big screen showing the match, plastic chairs in rows
