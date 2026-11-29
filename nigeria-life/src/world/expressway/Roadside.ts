@@ -5,6 +5,7 @@ import type { InteractiveObject } from '../World';
 import { PlaceActions, type PlaceHost } from '../../destinations/PlaceActions';
 import { buildCarBody, CAR_SPECS, type CarSpec } from '../vehicles/CarBodyKit';
 import { EXPRESS, ROADSIDE } from './layout';
+import { palm } from '../landmarks/GrandTerminal';
 import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, tower, type Bay } from './Facades';
 import { buildJet, buildYacht } from './FleetModels';
 import { buildMorePlace, moreMenu, DESTINATIONS_HERE, FORECOURT_DEPTH } from './MorePlaces';
@@ -334,6 +335,60 @@ export class Roadside {
         palms(b, at(1), place.z + 9, z0 + L - 4, 7);
         pylon(b, group, at(1.4), z0 + L - 4, ['NICON HOTEL', 'Lekki toll gate · Rooms · Pool · Spa'], '#0f766e', 9, 4.6);
         card = { name: 'Nicon Hotel', category: 'Hotel', description: 'The twin glass towers by the toll gate: deluxe rooms and the presidential suite, the terrace restaurant, the bar and the pool. Lagos at its most expensive.' };
+        break;
+      }
+      case 'chevron-hq': {
+        // A guarded campus: a high green fence along the road, the gate with its barrier and guard
+        // house under the company's arch, a drive between lawns and palms to the glass headquarters
+        // fourteen floors high with a helipad on its roof, office blocks either side, the flags, a
+        // car park of staff SUVs
+        const L = place.length;
+        const at = (d: number) => faceX + s * d;
+        const obstruct = (d0: number, d1: number, za: number, zb: number, height: number, structure = true) =>
+          this.obstructions.push({ owner: place.id, minX: Math.min(at(d0), at(d1)), maxX: Math.max(at(d0), at(d1)), minZ: za, maxZ: zb, height, structure });
+        b.ground(0x4d7c0f, place.depth - 2, L - 2, at((place.depth - 2) / 2 + 1), 0.018, place.z);
+        asphalt(b, at(1), at(58), place.z - 5, place.z + 5);
+        // The fence and the gate
+        for (const [za, zb] of [[z0 + 1, place.z - 7], [place.z + 7, z0 + L - 1]] as const) {
+          for (let z = za; z < zb; z += 3) b.box(0x14532d, 0.12, 2.6, 0.12, at(1), 0, z, { solid: false });
+          b.box(0x166534, 0.05, 2.2, zb - za, at(1), 0.2, (za + zb) / 2, { solid: false });
+          obstruct(0.8, 1.2, za, zb, 2.6);
+        }
+        for (const dz of [-7, 7]) b.box(0x0c4a6e, 1, 5, 1, at(1), 0, place.z + dz);
+        b.box(0x0c4a6e, 1, 1.4, 15, at(1), 5, place.z, { solid: false });
+        lettering(group, at(0.4), 5.7, place.z, s, ['CHEVRON NIGERIA LIMITED · Lekki Campus'], 13.5, 1.1, '#0c4a6e');
+        b.box(0xdc2626, 0.15, 0.15, 9, at(3), 1.0, place.z, { solid: false });
+        b.box(0xf8fafc, 2.6, 2.8, 2.6, at(4.5), 0, place.z - 9).box(0x0c4a6e, 2.8, 0.3, 2.8, at(4.5), 2.8, place.z - 9, { solid: false });
+        obstruct(3.2, 5.8, place.z - 10.3, place.z - 7.7, 2.8);
+        // The headquarters and its helipad; the office blocks either side
+        const top = tower(b, { x: at(72), z: place.z, w: 26, d: 40, floors: 14, storey: 3.6, frame: 0xf8fafc, glass: 0x0c4a6e, band: 0xb91c1c, lit: 0.5, face: s < 0 ? 1 : -1, from: 2 }, 3185);
+        obstruct(59, 85, place.z - 20, place.z + 20, top);
+        b.cylinder(0x374151, 6, 0.1, at(72), top + 0.2, place.z, { solid: false, sides: 24 });
+        b.box(0xf8fafc, 0.7, 0.05, 4, at(72) - 1.2, top + 0.32, place.z, { solid: false }).box(0xf8fafc, 0.7, 0.05, 4, at(72) + 1.2, top + 0.32, place.z, { solid: false }).box(0xf8fafc, 2.4, 0.05, 0.7, at(72), top + 0.32, place.z, { solid: false });
+        lettering(group, at(58.9), top - 3, place.z, s, ['CHEVRON'], 16, 3, '#0c4a6e');
+        canopy(b, at(57), place.z, 5, 14, 4.6, 0x0c4a6e, true);
+        for (const dz of [-44, 44]) {
+          const t2 = tower(b, { x: at(60), z: place.z + dz, w: 24, d: 26, floors: 4, storey: 3.6, frame: 0xf1f5f9, glass: 0x1e3a8a, band: 0x0c4a6e, lit: 0.4, face: s < 0 ? 1 : -1 }, 3185 + dz);
+          obstruct(48, 72, place.z + dz - 13, place.z + dz + 13, t2);
+        }
+        // Lawns and palms along the drive, the flags, a fountain
+        palms(b, at(8), place.z + 10, z0 + L - 6, 9);
+        palms(b, at(8), z0 + 6, place.z - 12, 9);
+        for (let d = 12; d < 54; d += 8) for (const dz of [-6.5, 6.5]) palm(b, at(d), place.z + dz, 6.5, d);
+        for (const [dz, colour] of [[-3, 0x15803d], [0, 0x0c4a6e], [3, 0xb91c1c]] as const) {
+          b.cylinder(0xe5e7eb, 0.07, 12, at(52), 0, place.z + 10 + dz, { solid: true });
+          b.box(colour, 0.05, 1.3, 2.1, at(52), 10.4, place.z + 10 + dz + 1.05, { solid: false });
+        }
+        b.cylinder(0xd6d3d1, 3.2, 0.7, at(40), 0, place.z - 14, { sides: 28 }).cylinder(0x38bdf8, 2.9, 0.05, at(40), 0.66, place.z - 14, { sides: 28, glow: true });
+        obstruct(36.8, 43.2, place.z - 17.2, place.z - 10.8, 1);
+        // The staff car park: SUVs in rows
+        const bays: Bay[] = [];
+        bays.push(...bayRow(b, at(22), place.z + 14, z0 + L - 6, (-s * Math.PI) / 2, 0.85, 3186), ...bayRow(b, at(27), place.z + 14, z0 + L - 6, (s * Math.PI) / 2, 0.8, 3187));
+        asphalt(b, at(18), at(32), place.z + 12, z0 + L - 4);
+        for (const bay of bays) { const f = bayFootprint(bay); this.obstructions.push({ owner: place.id, ...f, height: 1.5, structure: false }); }
+        const cars = parkedCars(bays, 3188, ['lexus_rx', 'highlander', 'range_rover', 'gwagon', 'camry'], [0x111827, 0xf8fafc, 0x9ca3af, 0x1e293b]);
+        if (cars) group.add(cars);
+        card = { name: 'Chevron Nigeria', category: 'Oil & gas headquarters', description: 'The guarded Lekki campus of Chevron Nigeria: engineers with the right certificates are taken on, paid the best in Lagos and housed in the staff estate.' };
         break;
       }
       case 'police-command': {

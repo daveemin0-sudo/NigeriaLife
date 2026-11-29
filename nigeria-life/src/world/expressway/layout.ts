@@ -35,6 +35,8 @@ export const ROADSIDE: Array<{ id: string; side: -1 | 1; z: number; length: numb
   { id: 'private-airfield', side: 1, z: 2830, length: 240, depth: 140 },
   { id: 'shopwell-mall', side: -1, z: 3150, length: 56, depth: 32 },
   { id: 'eko-grand-hotel', side: 1, z: 3330, length: 80, depth: 50 },
+  // Chevron's headquarters on the Lekki side: a guarded campus
+  { id: 'chevron-hq', side: 1, z: 3185, length: 150, depth: 100 },
   // By the Lekki toll gate: the twin towers of the Nicon Hotel
   { id: 'nicon-hotel', side: -1, z: 1060, length: 80, depth: 60 },
   { id: 'police-command', side: -1, z: 3520, length: 70, depth: 50 },
