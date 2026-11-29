@@ -39,6 +39,9 @@ export const ROADSIDE: Array<{ id: string; side: -1 | 1; z: number; length: numb
   { id: 'chevron-hq', side: 1, z: 3185, length: 150, depth: 100 },
   // By the Lekki toll gate: the twin towers of the Nicon Hotel
   { id: 'nicon-hotel', side: -1, z: 1060, length: 80, depth: 60 },
+  // Beside it, 1004's blocks of flats; across the road, the Army's Bonny Camp
+  { id: 'estate-1004', side: -1, z: 970, length: 86, depth: 90 },
+  { id: 'bonny-camp', side: 1, z: 1095, length: 160, depth: 90 },
   { id: 'police-command', side: -1, z: 3520, length: 70, depth: 50 },
   { id: 'efcc-office', side: 1, z: 3680, length: 30, depth: 22 },
   { id: 'ikeja-golf', side: -1, z: 3860, length: 90, depth: 80 },

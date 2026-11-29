@@ -391,6 +391,108 @@ export class Roadside {
         card = { name: 'Chevron Nigeria', category: 'Oil & gas headquarters', description: 'The guarded Lekki campus of Chevron Nigeria: engineers with the right certificates are taken on, paid the best in Lagos and housed in the staff estate.' };
         break;
       }
+      case 'estate-1004': {
+        // 1004: the estate wall and its gate with the security post, the tall blocks of flats inside
+        // with a balcony on every floor, cars parked between them, a playground, palms
+        const L = place.length;
+        const at = (d: number) => faceX + s * d;
+        const obstruct = (d0: number, d1: number, za: number, zb: number, height: number, structure = true) =>
+          this.obstructions.push({ owner: place.id, minX: Math.min(at(d0), at(d1)), maxX: Math.max(at(d0), at(d1)), minZ: za, maxZ: zb, height, structure });
+        asphalt(b, at(1), at(place.depth - 1), z0 + 1, z0 + L - 1);
+        for (const [za, zb] of [[z0 + 1, place.z - 5], [place.z + 5, z0 + L - 1]] as const) {
+          b.box(0xe7e5e4, 0.4, 2.6, zb - za, at(1), 0, (za + zb) / 2);
+          b.box(0x0f766e, 0.42, 0.3, zb - za, at(1), 2.3, (za + zb) / 2, { solid: false });
+          obstruct(0.8, 1.2, za, zb, 2.6);
+        }
+        for (const dz of [-5, 5]) b.box(0x0f766e, 0.9, 3.6, 0.9, at(1), 0, place.z + dz);
+        b.box(0xdc2626, 0.15, 0.15, 8.5, at(2.2), 1.0, place.z, { solid: false });
+        b.box(0xf8fafc, 2.4, 2.6, 2.4, at(3.5), 0, place.z + 7).box(0x0f766e, 2.6, 0.3, 2.6, at(3.5), 2.6, place.z + 7, { solid: false });
+        obstruct(2.3, 4.7, place.z + 5.8, place.z + 8.2, 2.6);
+        lettering(group, at(0.4), 3.2, place.z - 14, s, ['1004 ESTATE'], 7, 1.2, '#0f766e');
+        // Four blocks of flats, fourteen floors, balconies on every floor of the face to the road
+        const face = (s < 0 ? 1 : -1) as -1 | 1;
+        for (const d of [36, 68]) for (const dz of [-22, 22]) {
+          const top = tower(b, { x: at(d), z: place.z + dz, w: 16, d: 24, floors: 14, storey: 3.1, frame: 0xf3ead8, glass: 0x334155, band: 0x0f766e, lit: 0.35, face }, 970 + d + dz);
+          for (let f = 1; f < 14; f++) for (let i = 0; i < 4; i++) {
+            const z = place.z + dz - 9 + i * 6;
+            b.box(0xf3ead8, 1.1, 0.12, 4.2, at(d - 8.5), f * 3.1, z, { solid: false });
+            b.box(0x94a3b8, 0.05, 1.0, 4.2, at(d - 9.05), f * 3.1 + 0.12, z, { solid: false });
+          }
+          obstruct(d - 8, d + 8, place.z + dz - 12, place.z + dz + 12, top);
+        }
+        // Cars parked in front of the blocks, a playground, palms along the wall
+        const bays: Bay[] = [];
+        for (const dz of [-22, 22]) bays.push(...bayRow(b, at(22), place.z + dz - 11, place.z + dz + 11, (s * Math.PI) / 2, 0.75, 971 + dz));
+        bays.push(...bayRow(b, at(52), z0 + 4, place.z - 10, (s * Math.PI) / 2, 0.7, 973), ...bayRow(b, at(52), place.z + 10, z0 + L - 4, (-s * Math.PI) / 2, 0.7, 974));
+        for (const bay of bays) { const f = bayFootprint(bay); this.obstructions.push({ owner: place.id, ...f, height: 1.5, structure: false }); }
+        const cars = parkedCars(bays, 975);
+        if (cars) group.add(cars);
+        b.ground(0xf97316, 8, 8, at(52), 0.03, place.z);
+        b.box(0xfacc15, 3, 0.15, 0.5, at(52), 1.6, place.z - 2, { solid: false }).box(0x2563eb, 0.12, 1.6, 0.12, at(50.6), 0, place.z - 2, { solid: false }).box(0x2563eb, 0.12, 1.6, 0.12, at(53.4), 0, place.z - 2, { solid: false });
+        b.box(0xdc2626, 0.8, 1.4, 3, at(53), 0, place.z + 2, { solid: false, pitch: 0.4 });
+        palms(b, at(3), z0 + 4, place.z - 9, 8);
+        palms(b, at(3), place.z + 11, z0 + L - 4, 8);
+        pylon(b, group, at(1.2), z0 + L - 3, ['1004 ESTATE', 'Victoria Island · Flats to let and sell'], '#0f766e', 7, 4.2);
+        card = { name: '1004 Estate', category: 'Residential estate', description: 'Victoria Island\'s great estate of flats: tall blocks with balconies over the lagoon, 24-hour power and security. Rent or buy at the estate office.' };
+        break;
+      }
+      case 'bonny-camp': {
+        // The barracks behind their wall, army green with a white top: the gate with its sentry box
+        // and the name over it, the parade ground with the flags, the long barrack blocks, the
+        // officers' mess, army trucks and an armoured carrier in a row
+        const L = place.length;
+        const at = (d: number) => faceX + s * d;
+        const obstruct = (d0: number, d1: number, za: number, zb: number, height: number, structure = true) =>
+          this.obstructions.push({ owner: place.id, minX: Math.min(at(d0), at(d1)), maxX: Math.max(at(d0), at(d1)), minZ: za, maxZ: zb, height, structure });
+        b.ground(0x8a8a6e, place.depth - 2, L - 2, at((place.depth - 2) / 2 + 1), 0.018, place.z);
+        for (const [za, zb] of [[z0 + 1, place.z - 6], [place.z + 6, z0 + L - 1]] as const) {
+          b.box(0x4d5b2a, 0.5, 3, zb - za, at(1), 0, (za + zb) / 2);
+          b.box(0xf3f3ef, 0.55, 0.35, zb - za, at(1), 3, (za + zb) / 2, { solid: false });
+          obstruct(0.7, 1.3, za, zb, 3.3);
+        }
+        for (const dz of [-6, 6]) b.box(0x4d5b2a, 1.2, 5, 1.2, at(1), 0, place.z + dz);
+        b.box(0x4d5b2a, 1.2, 1.4, 13.2, at(1), 5, place.z, { solid: false });
+        lettering(group, at(0.35), 5.7, place.z, s, ['NIGERIAN ARMY · BONNY CAMP'], 11.5, 1.1, '#4d5b2a');
+        b.box(0xdc2626, 0.15, 0.15, 10, at(2.4), 1.0, place.z, { solid: false });
+        for (let i = 0; i < 5; i++) b.box(0xf8fafc, 0.16, 0.16, 0.9, at(2.4), 1.0, place.z - 4 + i * 2, { solid: false });
+        b.box(0x4d5b2a, 2, 2.6, 2, at(3.5), 0, place.z - 8.5).box(0xf3f3ef, 2.2, 0.3, 2.2, at(3.5), 2.6, place.z - 8.5, { solid: false });
+        obstruct(2.5, 4.5, place.z - 9.5, place.z - 7.5, 2.6);
+        // The parade ground and its flags, the saluting dais
+        asphalt(b, at(14), at(50), place.z - 26, place.z + 26);
+        for (let i = 0; i < 6; i++) b.ground(0xf1f5f9, 0.2, 50, at(17 + i * 6), 0.03, place.z);
+        for (const [dz, colour] of [[-3, 0x15803d], [0, 0xdc2626], [3, 0x15803d]] as const) {
+          b.cylinder(0xe5e7eb, 0.08, 14, at(54), 0, place.z + dz, { solid: true });
+          b.box(colour, 0.05, 1.4, 2.2, at(54), 12.4, place.z + dz + 1.1, { solid: false });
+        }
+        b.box(0x4d5b2a, 4, 1.2, 8, at(55), 0, place.z + 12).box(0xf3f3ef, 4.4, 0.25, 8.4, at(55), 3.6, place.z + 12, { solid: false });
+        obstruct(53, 57, place.z + 8, place.z + 16, 1.2);
+        // The barrack blocks along each side, the officers' mess at the back
+        for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
+          const z = place.z + side * (36 + i * 0) ;
+          const d0 = 12 + i * 26;
+          b.box(0xe8e2c8, 22, 7, 12, at(d0 + 11), 0, z + side * 0);
+          b.box(0x4d5b2a, 22.4, 0.5, 12.4, at(d0 + 11), 7, z, { solid: false });
+          for (let w = 0; w < 7; w++) for (const fl of [0, 1]) b.box(0x1e293b, 1.2, 1.1, 0.06, at(d0 + 2 + w * 3), 1 + fl * 3.4, z - side * 6.03, { solid: false });
+          obstruct(d0, d0 + 22, z - 6, z + 6, 7.5);
+        }
+        b.box(0xf3f3ef, 16, 6.5, 22, at(76), 0, place.z).box(0x4d5b2a, 16.4, 0.6, 22.4, at(76), 6.5, place.z, { solid: false });
+        canopy(b, at(66.5), place.z, 3, 8, 3.6, 0x4d5b2a, true);
+        obstruct(68, 84, place.z - 11, place.z + 11, 7);
+        lettering(group, at(67.9), 5.4, place.z, s, ['OFFICERS\' MESS'], 7, 0.9, '#4d5b2a');
+        // Army trucks and an armoured carrier in a row by the wall
+        for (let i = 0; i < 4; i++) {
+          const z = z0 + 10 + i * 6;
+          const apc = i === 3;
+          b.box(0x4d5b2a, apc ? 2.8 : 2.4, apc ? 2.2 : 1.6, apc ? 6.5 : 7, at(8), 0.5, z, { solid: false });
+          if (!apc) b.box(0x3f4a22, 2.4, 1.4, 4.2, at(8), 2.1, z + 1.2, { solid: false }).box(0x1f2937, 2.3, 0.9, 1.4, at(8), 2.0, z - 2.4, { solid: false });
+          else b.box(0x3f4a22, 1.4, 0.7, 1.6, at(8), 2.7, z, { solid: false }).box(0x1f2937, 0.2, 0.2, 2.2, at(8), 3.0, z - 1.6, { solid: false });
+          for (const dz of [-2.2, 0, 2.2]) for (const side of [-1, 1]) b.cylinder(0x111111, 0.5, 0.4, at(8) + side * 1.25, 0.5, z + dz, { pitch: Math.PI / 2, sides: 12, solid: false });
+          obstruct(6.6, 9.4, z - 3.5, z + 3.5, 3);
+        }
+        pylon(b, group, at(1.2), z0 + L - 3, ['BONNY CAMP', 'Victoria Island · Mammy Market inside'], '#4d5b2a', 7, 4.2);
+        card = { name: 'Bonny Camp', category: 'Army barracks', description: 'The Nigerian Army\'s barracks on Victoria Island: the parade ground, the barrack blocks, the officers\' mess, and inside the gate the famous Mammy Market for pepper soup and cold drinks.' };
+        break;
+      }
       case 'police-command': {
         // A walled compound: the gate with its barrier and the sentry's box, the yard with the patrol
         // vans and the cars brought in, the flags, and the headquarters of four floors with its portico

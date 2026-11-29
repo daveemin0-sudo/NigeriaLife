@@ -6,6 +6,8 @@ import { LADIPO } from './LadipoMarket';
 import { POLICE_COMMAND } from './PoliceCommand';
 import { NICON_HOTEL } from './NiconHotel';
 import { CHEVRON_HQ } from './ChevronHQ';
+import { ESTATE_1004 } from './Estate1004';
+import { BONNY_CAMP } from './BonnyCamp';
 import { attachMarket } from './MarketLife';
 import { teachingHospital as realHospital } from './TeachingHospital';
 import { IKEJA_MALL_UPPER } from '../mall/IkejaMallUpper';
@@ -618,6 +620,8 @@ const SPECS: PlaceSpec[] = [
   POLICE_COMMAND,
   NICON_HOTEL,
   CHEVRON_HQ,
+  ESTATE_1004,
+  BONNY_CAMP,
   venue('efcc-office', 'EFCC Zonal Office', 'Ikoyi · government', 'Economic and Financial Crimes Commission', '#166534', 0xe5e7eb, 0xd6d3d1, (b) => {
     counter(b, 0, -5, 6, 0x166534); for (let i = 0; i < 3; i++) desk(b, -5 + i * 5, 2);
   }, [{ name: 'Officer Musa', title: 'EFCC officer', at: [0, -6], facing: 0, outfit: 0x166534, gender: 'male', says: 'Where did the money come from?' }], [
