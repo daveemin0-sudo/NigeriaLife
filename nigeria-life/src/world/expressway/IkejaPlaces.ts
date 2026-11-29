@@ -106,7 +106,7 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       // The arch over the mouth of the street
       for (const side of [-1, 1]) b.box(0x1d4ed8, 0.9, 7.5, 0.9, at(2), 0, zc + side * (street + 0.6));
       b.box(0x1d4ed8, 1, 1.6, 2 * street + 2.2, at(2), 7.5, zc, { solid: false });
-      for (const flip of [0, Math.PI]) sheet.add(['WELCOME TO COMPUTER VILLAGE', 'Otigba Street · Ikeja'], '#1d4ed8', '#ffffff', 2 * street + 1.6, 1.4, at(2) + (flip ? 0.52 : -0.52) * s, 8.3, zc, (flip ? 0 : Math.PI) + (s < 0 ? Math.PI / 2 : -Math.PI / 2));
+      for (const flip of [0, Math.PI]) sheet.add(['WELCOME TO COMPUTER VILLAGE', 'Otigba Street · Ikeja'], '#1d4ed8', '#ffffff', 2 * street + 1.6, 1.4, at(2) + (flip ? 0.52 : -0.52) * s, 8.3, zc, (flip ? Math.PI : 0) + (s < 0 ? Math.PI / 2 : -Math.PI / 2));
       const signs = sheet.build('otigba signs');
       if (signs) group.add(signs);
       return { name: 'Computer Village', category: 'Gadget market', description: 'Otigba Street, Ikeja: the biggest gadget market in Africa. Plazas of phones, laptops, earbuds and consoles, new and UK-used, and repairers at their tables on every pavement.' };
@@ -208,7 +208,7 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       for (let i = 0; i < 6; i++) tyreStack(b, at(2), zc + 14 + i * 1.0, 5 + (i % 2));
       for (const v of [-4.4, 4.4]) b.box(0x78350f, 0.9, 7, 0.9, at(2.5), 0, zc + v);
       b.box(0x78350f, 1, 1.6, 9.8, at(2.5), 7, zc, { solid: false });
-      for (const flip of [0, Math.PI]) sheet.add(['LADIPO INTERNATIONAL AUTO SPARE PARTS MARKET', 'Mushin · Parts · Mechanics · Panel beaters'], '#7c2d12', '#ffffff', 9.4, 1.4, at(2.5) + (flip ? 0.52 : -0.52) * s, 7.8, zc, (flip ? 0 : Math.PI) + (s < 0 ? Math.PI / 2 : -Math.PI / 2));
+      for (const flip of [0, Math.PI]) sheet.add(['LADIPO INTERNATIONAL AUTO SPARE PARTS MARKET', 'Mushin · Parts · Mechanics · Panel beaters'], '#7c2d12', '#ffffff', 9.4, 1.4, at(2.5) + (flip ? 0.52 : -0.52) * s, 7.8, zc, (flip ? Math.PI : 0) + (s < 0 ? Math.PI / 2 : -Math.PI / 2));
       const signs = sheet.build('ladipo signs');
       if (signs) group.add(signs);
       return { name: 'Ladipo Auto Market', category: 'Auto parts & mechanics', description: 'Mushin\'s great spare parts market: lanes of lockup shops full of tyres, engines and body parts, new and tokunbo, and mechanics who can fix anything. Drive your car in.' };

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Builder } from '../kit/ArchKit';
 import type { PlaceHost } from '../../destinations/PlaceActions';
 import { buildIkejaPlace } from './IkejaPlaces';
+import { SignSheet } from '../kit/SignSheet';
 
 /**
  * The places the phone and the map name that had nowhere to stand: each one built along the
@@ -198,20 +199,56 @@ export function buildMorePlace(k: PlaceShape): Card | null {
       return { name: 'Naija Radio House', category: 'Radio station', description: 'NaijaFM 99.1: request a song, give a shout-out, or be a guest on the evening show.' };
     }
     case 'balogun-market': {
-      // A three-floor market hall behind rows of stalls under umbrellas, cloth hung out
-      b.box(0xfde68a, place.depth - 14, 10, along, depthMid + s * 7, 0, place.z);
-      WINDOWS(b, at(14), s, z0, along, 3, 3.3, 0.2, 1);
-      for (let row = 0; row < 3; row++) {
-        for (let z = z0 + 3; z < z0 + along - 2; z += 4) {
-          const x = at(2.5 + row * 4);
-          const colour = [0xdc2626, 0x2563eb, 0x16a34a, 0xf59e0b, 0x7c3aed][Math.abs(Math.round(z + row)) % 5];
-          b.box(0x92400e, 1.6, 0.9, 2.6, x, 0, z).cylinder(0x3f3f46, 0.04, 2.4, x, 0, z).cone(colour, 1.8, 0.6, x, 2.3, z, 8);
-          b.box([0xe11d48, 0x0ea5e9, 0xfacc15, 0x10b981][Math.abs(Math.round(z)) % 4], 0.05, 1.3, 1.2, x - s * 0.8, 0.9, z + 0.6);
+      // Balogun from the road: market buildings four floors high shoulder to shoulder, cloth hung
+      // down from every floor, boards for lace and Ankara and shoes, stalls under umbrellas on the
+      // pavement, the arch over the lane into the market, keke and a danfo waiting
+      const sheet = new SignSheet();
+      const L = along;
+      const zc = place.z;
+      const CLOTH = [0xdc2626, 0x7c3aed, 0x0ea5e9, 0xfacc15, 0x16a34a, 0xdb2777, 0xea580c, 0x1e3a8a];
+      const NAMES: Array<[string, string, string]> = [['LACE WORLD', 'Swiss · Voile · Cord', '#7c3aed'], ['ANKARA PALACE', 'Wax · Hollandais', '#dc2626'], ['ASO-OKE HOUSE', 'Fila · Gele · Agbada', '#c2410c'], ['SHOE PLAZA', 'Ladies · Gents', '#be185d'], ['BAGS & MORE', 'Bags · Purses', '#0f766e'], ['GELE QUEEN', 'Headties', '#a21caf'], ['ALHAJA FABRICS', 'Wholesale · Retail', '#1e3a8a'], ['OWAMBE STORE', 'Party wear', '#ca8a04']];
+      b.ground(0x57534e, place.depth - 2, 7, at((place.depth - 2) / 2), 0.022, zc);
+      let n = 0;
+      for (const side of [-1, 1]) {
+        const za = zc + side * 3.5;
+        const zb = side > 0 ? z0 + L - 1 : z0 + 1;
+        const depth = Math.abs(zb - za);
+        for (let i = 0; i < 3; i++) {
+          const d0 = 3 + i * 12;
+          const floors = 4 - (i % 2);
+          const h = floors * 3.3;
+          b.box([0xfde68a, 0xe2e8f0, 0xfed7aa][(i + (side > 0 ? 1 : 0)) % 3], 11.5, h, depth, at(d0 + 5.75), 0, (za + zb) / 2);
+          k.obstruct(Math.min(at(d0), at(d0 + 11.5)), Math.max(at(d0), at(d0 + 11.5)), Math.min(za, zb), Math.max(za, zb), h);
+          // Cloth hung from every floor on the face to the lane, and boards over the shops
+          for (let f = 1; f < floors; f++) for (let j = 0; j < 5; j++) b.box(CLOTH[(i + j + f) % CLOTH.length], 0.9, 2.2, 0.05, at(d0 + 1.2 + j * 2.25), f * 3.3 - 1.6, za + side * -0.04, { solid: false });
+          for (let j = 0; j < 3; j++) {
+            const [nm, sb, bg] = NAMES[n++ % NAMES.length];
+            sheet.add([nm, sb], bg, '#ffffff', 3.4, 0.75, at(d0 + 2 + j * 3.75), 3.0, za - side * 0.05, side > 0 ? Math.PI : 0);
+          }
+          // On the face to the road too (the first building each side)
+          if (i === 0) for (let f = 0; f < floors; f++) for (let j = 0; j < Math.floor(depth / 3.2); j++) {
+            const z = Math.min(za, zb) + 1.6 + j * 3.2;
+            if (f > 0) b.box(CLOTH[(j + f) % CLOTH.length], 0.05, 2.2, 1.0, at(d0) - s * 0.04, f * 3.3 - 1.6, z, { solid: false });
+            else { const [nm, sb, bg] = NAMES[(j + 3) % NAMES.length]; sheet.add([nm, sb], bg, '#ffffff', 2.9, 0.7, at(d0) - s * 0.05, 3.0, z, s < 0 ? Math.PI / 2 : -Math.PI / 2); }
+          }
         }
       }
-      k.obstruct(Math.min(at(14), at(place.depth)), Math.max(at(14), at(place.depth)), z0, z0 + along, 10);
-      k.label('BALOGUN MARKET', 'Fabric · Lace · Ankara · Shoes · Bags', '#b45309', 10.5, 26);
-      return { name: 'Balogun Market', category: 'Market', description: 'The biggest cloth market in Lagos: Ankara, lace, aso-oke, shoes and bags. Haggle hard.' };
+      // Stalls under umbrellas on the pavement either side of the lane, cloth on the tables
+      for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+        const z = zc + side * (6 + i * 3.6);
+        if (Math.abs(z - zc) > L / 2 - 2) continue;
+        b.box(0x92400e, 1.4, 0.9, 2.4, at(1.6), 0, z).cylinder(0x3f3f46, 0.04, 2.4, at(1.6), 0, z).cone(CLOTH[(i + (side > 0 ? 3 : 0)) % CLOTH.length], 1.7, 0.6, at(1.6), 2.35, z, 8);
+        for (let j = 0; j < 4; j++) b.box(CLOTH[(i + j) % CLOTH.length], 0.5, 0.14, 0.5, at(1.6), 0.9 + j * 0.14, z - 0.4 + (j % 2) * 0.6, { solid: false });
+        k.obstruct(Math.min(at(0.9), at(2.3)), Math.max(at(0.9), at(2.3)), z - 1.2, z + 1.2, 0.9);
+      }
+      // The arch over the lane, keke and a danfo parked by it
+      for (const v of [-3.8, 3.8]) b.box(0xb45309, 0.8, 7, 0.8, at(2.6), 0, zc + v);
+      b.box(0xb45309, 0.9, 1.4, 8.4, at(2.6), 7, zc, { solid: false });
+      for (const flip of [0, Math.PI]) sheet.add(['BALOGUN MARKET', 'Lagos Island · Cloth · Food · Everything'], '#b45309', '#ffffff', 7.8, 1.3, at(2.6) + (flip ? 0.48 : -0.48) * s, 7.7, zc, (flip ? Math.PI : 0) + (s < 0 ? Math.PI / 2 : -Math.PI / 2));
+      for (let i = 0; i < 3; i++) b.box(0xfacc15, 1.2, 1.5, 2.2, at(5 + i * 2.6), 0, zc - 2.1, { solid: false }).box(0x111827, 1.24, 0.08, 2.24, at(5 + i * 2.6), 1.5, zc - 2.1, { solid: false });
+      const signs = sheet.build('balogun signs');
+      if (signs) k.group.add(signs);
+      return { name: 'Balogun Market', category: 'Market', description: 'Lagos Island\'s great market: lanes of cloth hung from every floor, lace, Ankara and aso-oke, shoes and bags, and inside the food stalls, the butcher and the goats. Haggle hard.' };
     }
     case 'amala-shitta': {
       // A small buka, yellow and green, benches outside, the smoke of the pots

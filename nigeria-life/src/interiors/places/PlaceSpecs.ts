@@ -5,6 +5,7 @@ import { COMPUTER_VILLAGE } from './ComputerVillage';
 import { LADIPO } from './LadipoMarket';
 import { POLICE_COMMAND } from './PoliceCommand';
 import { NICON_HOTEL } from './NiconHotel';
+import { attachMarket } from './MarketLife';
 import { teachingHospital as realHospital } from './TeachingHospital';
 import { IKEJA_MALL_UPPER } from '../mall/IkejaMallUpper';
 import type * as THREE from 'three';
@@ -186,7 +187,6 @@ const marketAtmosphere = (b: Builder) => {
     b.cylinder(0xfde68a, 0.08, 0.12, x, 3.7, -2, { glow: true, solid: false });
   }
   for (let i = 0; i < 6; i++) b.cylinder(0xa16207, 0.32, 0.32, -8 + i * 1.4, 0, 7.5, { sides: 10 }).dome([0xdc2626, 0xf97316, 0xfacc15][i % 3], 0.28, -8 + i * 1.4, 0.32, 7.5);
-  b.box(0xb45309, 18, 0.04, 3.2, 0, 4.6, 1.5, { pitch: 0.08, solid: false });
 };
 /** A goat: body, legs, head, little horns */
 const goat = (b: Builder, x: number, z: number, yaw: number, coat = 0xe7e5e4) => {
@@ -243,7 +243,7 @@ const MARKET: PlaceSpec = {
     { name: 'Alhaja Kudi', title: 'Cloth seller', at: [7, -2.4], facing: 0, outfit: 0x7c3aed, gender: 'female', says: 'Original lace, Ankara, aso-oke. Owambe ready!' },
     { name: 'Baba Sule', title: 'Goat seller', at: [10, 11], facing: Math.PI, outfit: 0xf8fafc, gender: 'male', says: 'Healthy goat! Ram for Sallah. Chicken too.' },
   ],
-  regulars: [{ at: [-8, 3], facing: 2.4, outfit: 0x2563eb }, { at: [-2, 4], facing: 0.8, outfit: 0xec4899, gender: 'female' }, { at: [3, 2.6], facing: -1, outfit: 0x16a34a }, { at: [-12, 9], facing: 3.1, outfit: 0xfacc15, gender: 'female' }],
+  attach: attachMarket,
   stations: [
     { id: 'pepper', name: '🌶️ Pepper & tomatoes', at: [-11, -8], stand: [-11, -6.6], who: 'Mama Bisi', role: 'Pepper & tomato seller', text: 'Wetin you want? I go add jara for you.', choices: [
       buy('A paint bucket of tomatoes', 8000, item('mkt_tomato', 'Paint bucket of tomatoes', '🍅', 8000), 'Mama Bisi tied the tomatoes in a black nylon and added two for jara.'),

@@ -40,7 +40,7 @@ function allSeats(): Seat[] {
   return seats;
 }
 const SEATS = allSeats();
-const CROWD_SEATS = SEATS.filter((s, i) => i % 3 === 0);
+const CROWD_SEATS = SEATS.filter((_, i) => i % 3 === 0);
 const FREE = SEATS.filter((s) => !CROWD_SEATS.includes(s));
 
 function build(b: Builder, group: THREE.Group): void {
