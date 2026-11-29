@@ -1,0 +1,179 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { signBoard, type Builder } from '../kit/ArchKit';
+import { buildKitCar } from '../vehicles/KitCar';
+import { bakeToGeometry } from '../../graphics/MeshBaker';
+import { palm } from '../landmarks/GrandTerminal';
+
+/**
+ * What the buildings along the road are made of from outside, the way the airport was made: real
+ * massing (a podium and a tower, glass between floor slabs, a crown, plant on the roof), entrance
+ * canopies, car parks with their bays painted and real cars parked in them, lamps, palms along the
+ * frontage, and a tall sign by the road. Positions are the world's (the plot's own coordinates).
+ */
+
+export interface Bay {
+  x: number;
+  z: number;
+  /** The way the car's nose points */
+  yaw: number;
+}
+
+/** A small repeatable random number for a seed */
+const rnd = (seed: number) => {
+  let n = seed | 0;
+  return () => ((n = (n * 1103515245 + 12345) & 0x7fffffff) >>> 16) / 32768;
+};
+
+/** A flat of asphalt */
+export function asphalt(b: Builder, x0: number, x1: number, z0: number, z1: number): void {
+  b.ground(0x2f3136, Math.abs(x1 - x0), Math.abs(z1 - z0), (x0 + x1) / 2, 0.021, (z0 + z1) / 2);
+}
+
+/**
+ * A row of bays along z, 2.6 m each, the cars' noses pointing `yaw` (±π/2 across the row): the lines
+ * painted, and a car in about `fill` of them. Returns the bays with a car in.
+ */
+export function bayRow(b: Builder, x: number, z0: number, z1: number, yaw: number, fill: number, seed: number): Bay[] {
+  const r = rnd(seed);
+  const out: Bay[] = [];
+  for (let z = z0; z <= z1 + 0.01; z += 2.6) b.ground(0xf1f5f9, 4.8, 0.1, x, 0.03, z);
+  for (let z = z0 + 1.3; z < z1; z += 2.6) if (r() < fill) out.push({ x, z, yaw });
+  return out;
+}
+
+/** Lamp posts with their heads lit, every `every` metres along z at x */
+export function lamps(b: Builder, x: number, z0: number, z1: number, every = 16, height = 8): void {
+  for (let z = z0; z <= z1; z += every) {
+    b.cylinder(0x9ca3af, 0.1, height, x, 0, z, { solid: true });
+    b.box(0x334155, 1.6, 0.16, 0.45, x, height, z, { solid: false });
+    b.box(0xfff7d6, 1.4, 0.06, 0.38, x, height - 0.05, z, { solid: false, glow: true });
+  }
+}
+
+/** Palms along z at x */
+export function palms(b: Builder, x: number, z0: number, z1: number, every = 9): void {
+  for (let z = z0; z <= z1; z += every) palm(b, x, z, 6.2 + ((Math.abs(z) * 7) % 3) * 0.4, z);
+}
+
+const MODELS = ['camry', 'corolla_2020', 'lexus_rx', 'highlander', 'accord', 'range_rover', 'corolla_2008', 'gwagon', 'suv', 'sedan', 'camry', 'corolla_2008'];
+const PAINTS = [0xf8fafc, 0x111827, 0x9ca3af, 0x1e3a8a, 0x7f1d1d, 0xe5e7eb, 0x374151, 0x14532d, 0xf8fafc, 0x111827];
+const baked = new Map<string, THREE.BufferGeometry | null>();
+
+/** The cars standing in the bays: real models in their own paint, one mesh for them all */
+export function parkedCars(bays: Bay[], seed: number, models: string[] = MODELS, paints: number[] = PAINTS): THREE.Mesh | null {
+  const r = rnd(seed);
+  const parts: THREE.BufferGeometry[] = [];
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const one = new THREE.Vector3(1, 1, 1);
+  for (const bay of bays) {
+    const model = models[Math.floor(r() * models.length) % models.length];
+    const paint = paints[Math.floor(r() * paints.length) % paints.length];
+    const key = `${model}|${paint}`;
+    if (!baked.has(key)) baked.set(key, bakeToGeometry(buildKitCar(model, paint, { light: true }).group));
+    const geo = baked.get(key);
+    if (!geo) continue;
+    const copy = geo.clone();
+    copy.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(bay.x, 0, bay.z), q.setFromAxisAngle(up, bay.yaw), one));
+    parts.push(copy);
+  }
+  if (!parts.length) return null;
+  const mesh = new THREE.Mesh(mergeGeometries(parts, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.35 }));
+  for (const p of parts) p.dispose();
+  mesh.name = 'parked cars';
+  // Measured for the city plan through each car's footprint (the bays), not the box round them all
+  mesh.userData.surface = true;
+  mesh.castShadow = true;
+  return mesh;
+}
+
+/** A parked car's footprint, for whatever keeps people and cars out of it */
+export function bayFootprint(bay: Bay): { minX: number; maxX: number; minZ: number; maxZ: number } {
+  const across = Math.abs(Math.sin(bay.yaw)) > 0.5;
+  return across
+    ? { minX: bay.x - 2.3, maxX: bay.x + 2.3, minZ: bay.z - 0.95, maxZ: bay.z + 0.95 }
+    : { minX: bay.x - 0.95, maxX: bay.x + 0.95, minZ: bay.z - 2.3, maxZ: bay.z + 2.3 };
+}
+
+export interface TowerSpec {
+  /** Its middle and its size on the ground (x across the plot, z along the road) */
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  floors: number;
+  storey?: number;
+  /** The frame (slab edges, columns), the glass, a band of colour, the crown */
+  frame: number;
+  glass: number;
+  band?: number;
+  /** Fraction of windows lit at night */
+  lit?: number;
+  /** Which face looks to the road (+1 or -1 in x) */
+  face: -1 | 1;
+  /** No glass on the ground floor (a podium below carries it) */
+  from?: number;
+}
+
+/**
+ * A building of floors: the slab edge of each floor, glass between them on every face, slim
+ * mullions, a lit window here and there, a parapet and plant on the roof. Returns its height.
+ */
+export function tower(b: Builder, t: TowerSpec, seed = 1): number {
+  const storey = t.storey ?? 3.4;
+  const h = t.floors * storey;
+  const r = rnd(seed);
+  const from = t.from ?? 0;
+  // The body, solid; the glass and slabs dress it
+  b.box(t.frame, t.w - 0.3, h, t.d - 0.3, t.x, 0, t.z);
+  for (let f = from; f < t.floors; f++) {
+    const y = f * storey;
+    b.box(t.frame, t.w + 0.2, 0.45, t.d + 0.2, t.x, y + storey - 0.45, t.z, { solid: false });
+    // Glass on the long faces (to and from the road) and the ends
+    for (const side of [-1, 1]) {
+      b.box(t.glass, 0.08, storey - 0.55, t.d - 0.4, t.x + side * (t.w / 2 - 0.05), y + 0.05, t.z, { solid: false });
+      b.box(t.glass, t.w - 0.4, storey - 0.55, 0.08, t.x, y + 0.05, t.z + side * (t.d / 2 - 0.05), { solid: false });
+    }
+    // Lit rooms on the face to the road
+    const panes = Math.max(2, Math.floor(t.d / 2.4));
+    for (let i = 0; i < panes; i++) if (r() < (t.lit ?? 0.3)) b.box(0xfde68a, 0.06, storey - 0.9, 1.6, t.x + t.face * (t.w / 2 + 0.01), y + 0.25, t.z - t.d / 2 + (i + 0.5) * (t.d / panes), { solid: false, glow: true });
+  }
+  // Mullions on the face to the road
+  for (let z = t.z - t.d / 2 + 1.2; z < t.z + t.d / 2; z += 2.4) b.box(t.frame, 0.14, h - from * storey, 0.14, t.x + t.face * (t.w / 2 + 0.03), from * storey, z, { solid: false });
+  if (t.band) b.box(t.band, t.w + 0.25, 0.5, t.d + 0.25, t.x, h - 1.2, t.z, { solid: false });
+  // The roof: a parapet, the lift room, water tanks, AC units
+  b.box(t.frame, t.w + 0.2, 0.9, t.d + 0.2, t.x, h, t.z, { solid: false });
+  b.box(0xd6d3d1, t.w * 0.3, 3, t.d * 0.25, t.x, h, t.z, { solid: false });
+  for (let i = 0; i < 3; i++) b.cylinder(0x1e3a8a, 0.7, 1.6, t.x - t.w * 0.25, h + 0.3, t.z - t.d * 0.3 + i * 1.8, { solid: false });
+  for (let i = 0; i < 4; i++) b.box(0x9ca3af, 1, 0.8, 1, t.x + t.w * 0.25, h + 0.3, t.z - t.d * 0.3 + i * 1.6, { solid: false });
+  return h + 1;
+}
+
+/** A tall sign by the road on two legs, lit, readable from both directions along it */
+export function pylon(b: Builder, group: THREE.Group, x: number, z: number, lines: [string, string], bg: string, height = 9, width = 4.4): void {
+  for (const dz of [-width * 0.35, width * 0.35]) b.box(0x334155, 0.35, height - 3, 0.35, x, 0, z + dz, { solid: true });
+  b.box(0x0f172a, 0.6, 3.2, width + 0.4, x, height - 3.2, z, { solid: false });
+  for (const flip of [0, Math.PI]) {
+    const board = signBoard(lines, width, 2.8, bg);
+    board.position.set(x + (flip ? -0.31 : 0.31), height - 1.6, z);
+    board.rotation.y = Math.PI / 2 + flip;
+    group.add(board);
+  }
+}
+
+/** A flat canopy on slim columns, over a door or a drop-off */
+export function canopy(b: Builder, x: number, z: number, w: number, d: number, h: number, colour: number, columns = true): void {
+  b.box(colour, w, 0.35, d, x, h, z, { solid: false });
+  b.box(0xfff7d6, w - 0.6, 0.04, d - 0.6, x, h - 0.03, z, { solid: false, glow: true });
+  if (columns) for (const dx of [-w / 2 + 0.3, w / 2 - 0.3]) for (const dz of [-d / 2 + 0.3, d / 2 - 0.3]) b.box(0xe5e7eb, 0.25, h, 0.25, x + dx, 0, z + dz, { solid: true });
+}
+
+/** Big lettering on a building, lit, facing the road */
+export function lettering(group: THREE.Group, x: number, y: number, z: number, faceRoad: -1 | 1, lines: string[], width: number, height: number, bg: string): void {
+  const board = signBoard(lines, width, height, bg);
+  board.position.set(x, y, z);
+  // (the same turn the road's own signs take: a place west of the road faces east)
+  board.rotation.y = faceRoad < 0 ? Math.PI / 2 : -Math.PI / 2;
+  group.add(board);
+}

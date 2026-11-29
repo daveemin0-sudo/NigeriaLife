@@ -1,6 +1,10 @@
 import { AIRPORT_UPPER } from '../airport/AirportUpper';
 import { IKEJA_MALL } from '../mall/IkejaMall';
 import { AMALA_SHITTA } from './AmalaShitta';
+import { COMPUTER_VILLAGE } from './ComputerVillage';
+import { LADIPO } from './LadipoMarket';
+import { POLICE_COMMAND } from './PoliceCommand';
+import { NICON_HOTEL } from './NiconHotel';
 import { teachingHospital as realHospital } from './TeachingHospital';
 import { IKEJA_MALL_UPPER } from '../mall/IkejaMallUpper';
 import type * as THREE from 'three';
@@ -610,21 +614,8 @@ const SPECS: PlaceSpec[] = [
     { at: [-3, 3.95], facing: Math.PI, outfit: 0x0f172a, sit: true },
     { at: [-6, 3.95], facing: Math.PI, outfit: 0xdb2777, sit: true, gender: 'female' },
   ], [24, 20]),
-  venue('police-command', 'Lagos State Police Command', 'Ikeja · police', 'Police is your friend · 112', '#1d4ed8', 0x94a3b8, 0x1e293b, (b) => {
-    counter(b, -4, -5, 5, 0x1e3a8a); desk(b, 4, -4);
-    for (const x of [6, 8]) b.box(0x3f3f46, 0.08, 3, 3, x, 0, 5);
-    for (let i = 0; i < 4; i++) b.box(0x3f3f46, 0.45, 0.45, 0.45, -6 + i, 0, 4);
-  }, [{ name: 'Sgt. Danladi', title: 'Desk sergeant', at: [-4, -6], facing: 0, outfit: 0x0f172a, gender: 'male', cap: true, says: 'Yes? Wetin happen?' }], [
-    { id: 'desk', name: '👮 Front desk', at: [-4, -5], stand: [-4, -3.6], who: 'Sgt. Danladi', role: 'Desk sergeant', text: 'State your business.', choices: [
-      { label: 'Report a crime', note: 'Free', arms: 'talk', seconds: 3, effect: () => {}, said: 'The sergeant writes it down: "We go look into am."' },
-      buy('Police character certificate', 3500, { id: 'police_cert', name: 'Police character certificate', icon: '📜', price: 3500, category: 'document', usable: false, description: 'A clean police report, for jobs and visas.' }, 'Stamped and signed. A clean report.', 'For jobs and visas'),
-    ] },
-    { id: 'escort', name: '🚨 Escorts & convoys', at: [4, -4], stand: [4, -2.6], who: 'Inspector Bello', role: 'Escort desk', text: 'For a big man moving round Lagos: we follow you, sirens on, and the road clears.', choices: [
-      { label: 'A police escort, three days', note: '₦450,000 · a patrol van', open: 'escort:escort' },
-      { label: 'A full convoy, three days', note: '₦3,600,000 · outriders, patrol van, two jeeps', open: 'escort:convoy' },
-      { label: 'Dismiss / Cancel escort', note: 'Stand down active escort team', open: 'escort:cancel' },
-    ] },
-  ], [{ at: [-5, 4], facing: Math.PI, outfit: 0xf97316, sit: true }], [18, 16]),
+  POLICE_COMMAND,
+  NICON_HOTEL,
   venue('efcc-office', 'EFCC Zonal Office', 'Ikoyi · government', 'Economic and Financial Crimes Commission', '#166534', 0xe5e7eb, 0xd6d3d1, (b) => {
     counter(b, 0, -5, 6, 0x166534); for (let i = 0; i < 3; i++) desk(b, -5 + i * 5, 2);
   }, [{ name: 'Officer Musa', title: 'EFCC officer', at: [0, -6], facing: 0, outfit: 0x166534, gender: 'male', says: 'Where did the money come from?' }], [
@@ -789,43 +780,9 @@ const mart = (key: string, name: string): PlaceSpec => venue(key, name, 'Filling
 
 // --- Ikeja, on Ikorodu Road ----------------------------------------------------------------------
 
-const gadget = (id: string, name: string, icon: string, price: number) => buy(name, price, { id, name, icon, price, category: 'gadget', usable: false, description: `Bought at Computer Village. ${name}, sealed, with warranty.` }, `${name}: unboxed, checked, sealed again in front of you. Warranty card stamped.`, 'Sealed, with warranty');
-/** A glass counter of gadgets with its seller behind it */
-const glassCase = (b: Builder, x: number, z: number, goods: number) => {
-  b.box(0x1f2937, 3, 0.9, 1, x, 0, z).box(0xbfe3ff, 3, 0.25, 1, x, 0.9, z);
-  for (let i = 0; i < 5; i++) b.box(goods, 0.25, 0.05, 0.45, x - 1.1 + i * 0.55, 0.95, z);
-  b.box(0x0f172a, 3, 1.6, 0.3, x, 1.2, z - 1.4);
-};
 
 const IKEJA: PlaceSpec[] = [
-  venue('computer-village', 'Computer Village', 'Ikeja · Otigba', 'Phones · Laptops · Audio · Watches · Consoles · Repairs', '#1d4ed8', 0xd4d4d8, 0xbfdbfe, (b) => {
-    glassCase(b, -8, -6, 0x111827); glassCase(b, -2, -6, 0x94a3b8); glassCase(b, 4, -6, 0xf8fafc); glassCase(b, 10, -6, 0x27272a);
-    b.box(0x78350f, 2.4, 0.9, 1, -8, 0, 3).box(0x22d3ee, 0.6, 0.02, 0.4, -8, 0.92, 3, { glow: true });
-    for (let i = 0; i < 6; i++) b.box([0xdc2626, 0x2563eb, 0xfacc15][i % 3], 0.1, 0.9, 2.6, -13.8, 2.6, -8 + i * 3);
-  }, [
-    { name: 'Emeka Phones', title: 'Phone dealer', at: [-8, -7.2], facing: 0, outfit: 0x2563eb, gender: 'male', says: 'Customer! Original phones, UK-used and new. Come check.' },
-    { name: 'Tunde Laptops', title: 'Laptop dealer', at: [-2, -7.2], facing: 0, outfit: 0x111827, gender: 'male', says: 'Laptops for school, for work, for gaming.' },
-    { name: 'Chioma', title: 'Audio & watches', at: [4, -7.2], facing: 0, outfit: 0xdb2777, gender: 'female', says: 'Earbuds, headphones, smartwatches. All original.' },
-    { name: 'Gamer Joe', title: 'Consoles', at: [10, -7.2], facing: 0, outfit: 0x7c3aed, gender: 'male', says: 'PS5? FIFA? I get am.' },
-    { name: 'Engineer Sola', title: 'Phone repairer', at: [-8, 1.8], facing: 0, outfit: 0xf59e0b, gender: 'male', says: 'Broken screen? Water damage? I go fix am now now.' },
-  ], [
-    { id: 'phones', name: '📱 Phones', at: [-8, -6], stand: [-8, -4.7], who: 'Emeka Phones', role: 'Phone dealer', text: 'Which one you want?', choices: [
-      gadget('ph_starter', 'Starter Android phone', '📱', 115000), gadget('ph_mid', 'Mid-range phone', '📱', 340000), gadget('ph_camera', 'Camera flagship phone', '📱', 1450000), gadget('ph_promax', 'Pro Max flagship phone', '📱', 2650000), gadget('ph_fold', 'Foldable phone', '📱', 3100000),
-    ] },
-    { id: 'laptops', name: '💻 Laptops & tablets', at: [-2, -6], stand: [-2, -4.7], who: 'Tunde Laptops', role: 'Laptop dealer', text: 'For work or for school?', choices: [
-      gadget('lt_student', 'Student laptop', '💻', 480000), gadget('lt_pro', 'Pro laptop', '💻', 2800000), gadget('tb_tablet', 'Tablet', '📲', 450000),
-    ] },
-    { id: 'audio', name: '🎧 Audio & watches', at: [4, -6], stand: [4, -4.7], who: 'Chioma', role: 'Audio & watches', text: 'Earbuds or a watch?', choices: [
-      gadget('au_wired', 'Wired earpiece', '🎧', 4500), gadget('au_buds', 'Wireless earbuds', '🎧', 32000), gadget('au_anc', 'Noise-cancelling earbuds', '🎧', 290000), gadget('wt_band', 'Fitness band', '⌚', 32000), gadget('wt_smart', 'Smartwatch', '⌚', 210000),
-    ] },
-    { id: 'consoles', name: '🎮 Consoles', at: [10, -6], stand: [10, -4.7], who: 'Gamer Joe', role: 'Consoles', text: 'You wan play?', choices: [
-      gadget('cn_stick', 'Retro game stick', '🎮', 48000), gadget('cn_hand', 'Handheld console', '🎮', 520000), gadget('cn_next', 'Next-gen console', '🎮', 980000),
-    ] },
-    { id: 'repair', name: '🔧 Phone repairs', at: [-8, 3], stand: [-8, 4.3], who: 'Engineer Sola', role: 'Phone repairer', text: 'Wetin happen to your phone?', choices: [
-      { label: 'Replace my cracked screen', price: 35000, note: 'While you wait', arms: 'reach', seconds: 5, effect: () => {}, said: 'Twenty minutes, one tiny screwdriver, and your screen is like new.' },
-      buy('A power bank, 20,000 mAh', 25000, { id: 'powerbank', name: 'Power bank, 20,000 mAh', icon: '🔋', price: 25000, category: 'gadget', usable: false, description: 'For when NEPA takes light.' }, 'Charged and tested.'),
-    ] },
-  ], [{ at: [0, 0], facing: 2, outfit: 0x16a34a }, { at: [6, 1], facing: -1, outfit: 0xec4899, gender: 'female' }], [30, 20]),
+  COMPUTER_VILLAGE,
   IKEJA_MALL,
   venue('allen-lounge', 'Allen Lounge', 'Ikeja · Allen Avenue', 'Afrobeats · Shisha · Small chops', '#db2777', 0x1c1917, 0x111827, (b) => {
     counter(b, 0, -6, 8, 0x111827, 0xdb2777); bottles(b, 0, -7.8, 8);
@@ -855,20 +812,7 @@ const IKEJA: PlaceSpec[] = [
   ], [{ at: [-4, 3], facing: Math.PI, outfit: 0x2563eb, sit: true }, { at: [4, 3], facing: Math.PI, outfit: 0xdb2777, sit: true, gender: 'female' }, { at: [1, -2], facing: 0, outfit: 0xf97316 }], [22, 18]),
   realHospital({ key: 'lasuth', name: 'LASUTH', district: 'Ikeja · teaching hospital', sub: 'A&E 24 hours · Clinics · Pharmacy', accent: '#dc2626', fee: 15000,
     staff: { nurse: 'Nurse Amaka', doctor: 'Dr Okeke', specialist: 'Dr Funmi Adeyemi', pharmacist: 'Pharmacist Bayo', records: 'Mrs Lawal', lab: 'Mr Ojo' } }),
-  venue('ladipo-auto', 'Ladipo Auto Market', 'Mushin · auto parts', 'Parts · Mechanics · Panel beaters', '#78350f', 0x57534e, 0xd6d3d1, (b) => {
-    b.box(0x7f1d1d, 2, 1.3, 4.4, -4, 0, -3).box(0x1e3a8a, 2, 1.3, 4.4, 2, 0, -3);
-    for (let i = 0; i < 12; i++) b.cylinder(0x111111, 0.4, 0.25, 7 + (i % 3) * 0.9, Math.floor(i / 3) * 0.25, 4);
-    shelf(b, -7, -7.5, 4, [0x52525b, 0xa16207, 0x111827]);
-  }, [
-    { name: 'Oga Mechanic', title: 'Mechanic', at: [-1, -3], facing: 0, outfit: 0x1e40af, gender: 'male', says: 'Bring your motor. I go fix am sharp sharp.' },
-    { name: 'Alhaji Parts', title: 'Parts seller', at: [-7, -6.5], facing: Math.PI, outfit: 0xf8fafc, gender: 'male', says: 'Original or tokunbo?' },
-  ], [
-    { id: 'mechanic', name: '🔧 The mechanic', at: [-1, -3], stand: [-1, -1.6], who: 'Oga Mechanic', role: 'Mechanic', text: 'Which motor?', choices: [{ label: 'Service and repair my vehicles', note: 'As good as new', open: 'repair' }] },
-    { id: 'parts', name: '⚙️ Spare parts', at: [-7, -7.5], stand: [-7, -6.2], who: 'Alhaji Parts', role: 'Parts seller', text: 'Wetin you need?', choices: [
-      buy('A new tyre', 85000, { id: 'tyre', name: 'New tyre', icon: '🛞', price: 85000, category: 'tool', usable: false, description: 'A new tyre for your car.' }, 'Rolled to your car.'),
-      buy('A car battery', 120000, { id: 'battery', name: 'Car battery', icon: '🔋', price: 120000, category: 'tool', usable: false, description: 'Starts first time, every time.' }, 'Tested on the spot.'),
-    ] },
-  ], [], [20, 18]),
+  LADIPO,
   venue('ikeja-gra', 'Ikeja GRA Estate Office', 'Ikeja GRA', 'Houses to rent and buy', '#14532d', 0xe7e5e4, 0xfef3c7, (b) => {
     desk(b, -3, -4); desk(b, 3, -4);
     // Reception coffee table + waiting chairs

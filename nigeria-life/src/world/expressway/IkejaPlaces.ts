@@ -1,5 +1,8 @@
 import { signBoard, type Builder } from '../kit/ArchKit';
 import { palm } from '../landmarks/GrandTerminal';
+import { SignSheet, GADGET_SHOPS } from '../kit/SignSheet';
+import { lockups, tyreStack, bonnetUp, type Frame } from '../kit/AutoMarket';
+import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, type Bay } from './Facades';
 import type { Card, PlaceShape } from './MorePlaces';
 
 /**
@@ -27,30 +30,125 @@ export function airliner(b: Builder, x: number, z: number, livery = 0x0b7a43): v
 }
 
 export function buildIkejaPlace(k: PlaceShape): Card | null {
-  const { b, place, faceX, s, depthMid, z0 } = k;
+  const { b, place, faceX, s, depthMid, z0, group } = k;
   const along = place.length;
   const at = (x: number) => faceX + s * x;
   switch (place.id) {
     case 'computer-village': {
-      // Plazas of little shops, three floors, signs and banners over every door, umbrellas on the pavement
-      for (let i = 0; i < 4; i++) {
-        const z = z0 + 10 + i * 20;
-        b.box([0xfde68a, 0xe2e8f0, 0xfecaca, 0xbfdbfe][i], place.depth - 6, 10, 18, depthMid + s * 3, 0, z);
-        for (let f = 0; f < 3; f++) for (let j = 0; j < 4; j++) b.box([0xdc2626, 0x2563eb, 0x16a34a, 0xf59e0b, 0x7c3aed][(i + f + j) % 5], 0.1, 0.7, 3.4, at(6) - s * 0.06, 2.3 + f * 3.3, z - 6.5 + j * 4.3);
+      // Otigba Street running in off Ikorodu Road under its arch: plazas three and four floors high
+      // both sides, a shop on every metre of their fronts with its board over it, lit glass, the
+      // umbrellas and tables of the repairers on the pavements, cars parked along the kerb, bunting
+      // over the street; more plazas behind, their boards facing the road
+      const L = place.length;
+      const zc = place.z;
+      const street = 4;
+      const walk = 2.6;
+      const sheet = new SignSheet();
+      asphalt(b, at(0), at(place.depth - 2), zc - street, zc + street);
+      for (const side of [-1, 1]) b.ground(0xa8a29e, place.depth - 2, walk, at((place.depth - 2) / 2), 0.03, zc + side * (street + walk / 2));
+      const colours = [0xfde68a, 0xe2e8f0, 0xfecaca, 0xbfdbfe, 0xd9f99d, 0xfed7aa];
+      let n = 0;
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 5; i++) {
+          const d0 = 4 + i * 13;
+          const floors = 3 + ((i + (side > 0 ? 1 : 0)) % 2);
+          const h = floors * 3.5;
+          const zf = zc + side * (street + walk);
+          const depth = 13;
+          const zm = zf + side * depth / 2;
+          b.box(colours[(i + (side > 0 ? 2 : 0)) % colours.length], 12, h, depth, at(d0 + 6), 0, zm);
+          k.obstruct(Math.min(at(d0), at(d0 + 12)), Math.max(at(d0), at(d0 + 12)), Math.min(zf, zf + side * depth), Math.max(zf, zf + side * depth), h);
+          const face = side > 0 ? Math.PI : 0;
+          for (let j = 0; j < 4; j++) {
+            const x = at(d0 + 1.5 + j * 3);
+            // The shop: lit glass under its board, the shutter rolled up over it
+            b.box(0x7dd3fc, 2.6, 2.6, 0.08, x, 0.2, zf + side * 0.05, { solid: false, glow: true });
+            b.box(0x52525b, 2.7, 0.35, 0.3, x, 2.85, zf + side * 0.1, { solid: false });
+            const [name, sub, bg] = GADGET_SHOPS[n++ % GADGET_SHOPS.length];
+            sheet.add([name, sub], bg, '#ffffff', 2.8, 0.75, x, 3.6, zf - side * 0.03, face);
+            for (let f = 1; f < floors; f++) {
+              b.box(0x1e293b, 2.2, 1.6, 0.08, x, f * 3.5 + 1.1, zf + side * 0.02, { solid: false });
+              if ((j + f + i) % 3 === 0) {
+                const [n2, s2, bg2] = GADGET_SHOPS[(n + f * 5) % GADGET_SHOPS.length];
+                sheet.add([n2, s2], bg2, '#ffffff', 2.6, 0.7, x, f * 3.5 + 2.9, zf - side * 0.04, face);
+              }
+            }
+          }
+          // Water tanks on the roof
+          b.cylinder(0x1e3a8a, 0.7, 1.5, at(d0 + 3), h, zm, { solid: false }).cylinder(0x111827, 0.6, 1.3, at(d0 + 8), h, zm, { solid: false });
+        }
+        // The plazas behind, facing the road with their boards
+        const zb = zc + side * (street + walk + 15);
+        const back = side > 0 ? zc + L / 2 - 1 : zc - L / 2 + 1;
+        const bd = Math.abs(back - zb);
+        if (bd > 6) {
+          b.box(0xe7e5e4, 22, 14, bd, at(15), 0, (zb + back) / 2);
+          k.obstruct(Math.min(at(4), at(26)), Math.max(at(4), at(26)), Math.min(zb, back), Math.max(zb, back), 14);
+          for (let r = 0; r < 3; r++) for (let j = 0; j < Math.floor(bd / 3.4); j++) {
+            const [nm, sb, bg] = GADGET_SHOPS[(r * 7 + j * 3 + (side > 0 ? 5 : 0)) % GADGET_SHOPS.length];
+            sheet.add([nm, sb], bg, '#ffffff', 3.0, 0.8, at(3.97), 3.6 + r * 3.6, Math.min(zb, back) + 1.7 + j * 3.4, s < 0 ? Math.PI / 2 : -Math.PI / 2);
+          }
+        }
+        // Umbrellas and the repairers' tables along the pavement, cars along the kerb
+        for (let d = 6; d < place.depth - 6; d += 7) {
+          const z = zc + side * (street + 1.0);
+          b.cylinder(0x3f3f46, 0.04, 2.3, at(d), 0, z, { solid: true }).cone([0xdc2626, 0x2563eb, 0xfacc15, 0x16a34a][Math.floor(d / 7) % 4], 1.4, 0.5, at(d), 2.3, z, 8);
+          b.box(0x78350f, 1.2, 0.8, 0.6, at(d + 1), 0, z, { solid: true }).box(0x22d3ee, 0.4, 0.02, 0.3, at(d + 1), 0.82, z, { solid: false, glow: true });
+        }
       }
-      for (let i = 0; i < 8; i++) b.cylinder(0x3f3f46, 0.04, 2.3, at(2), 0, z0 + 6 + i * 9.5).cone([0xdc2626, 0x2563eb, 0xfacc15][i % 3], 1.4, 0.5, at(2), 2.3, z0 + 6 + i * 9.5, 8);
-      k.obstruct(Math.min(at(6), at(place.depth)), Math.max(at(6), at(place.depth)), z0, z0 + along, 10);
-      k.label('COMPUTER VILLAGE', 'Phones · Laptops · Repairs · Otigba', '#1d4ed8', 10.6, 26);
-      return { name: 'Computer Village', category: 'Gadget market', description: 'The biggest gadget market in Africa: phones, laptops, tablets, earbuds, watches and consoles, new and UK-used, and repairs while you wait.' };
+      const kerbCars: Bay[] = [];
+      for (let d = 10; d < place.depth - 8; d += 5.6) if ((Math.round(d) % 3) !== 1) kerbCars.push({ x: at(d), z: zc - street + 1.2, yaw: Math.PI / 2 });
+      for (const c of kerbCars) { const f = bayFootprint(c); k.obstruct(f.minX, f.maxX, f.minZ, f.maxZ, 1.5); }
+      const cars = parkedCars(kerbCars, 4320);
+      if (cars) group.add(cars);
+      // Bunting over the street
+      for (let d = 12; d < place.depth - 4; d += 12) for (let i = 0; i < 9; i++) b.box([0xdc2626, 0xfacc15, 0x16a34a, 0x2563eb][i % 4], 0.05, 0.4, 0.5, at(d), 6.3 - Math.abs(i - 4) * 0.1, zc - street + 0.4 + i * (2 * street - 0.8) / 8, { solid: false });
+      // The arch over the mouth of the street
+      for (const side of [-1, 1]) b.box(0x1d4ed8, 0.9, 7.5, 0.9, at(2), 0, zc + side * (street + 0.6));
+      b.box(0x1d4ed8, 1, 1.6, 2 * street + 2.2, at(2), 7.5, zc, { solid: false });
+      for (const flip of [0, Math.PI]) sheet.add(['WELCOME TO COMPUTER VILLAGE', 'Otigba Street · Ikeja'], '#1d4ed8', '#ffffff', 2 * street + 1.6, 1.4, at(2) + (flip ? 0.52 : -0.52) * s, 8.3, zc, (flip ? 0 : Math.PI) + (s < 0 ? Math.PI / 2 : -Math.PI / 2));
+      const signs = sheet.build('otigba signs');
+      if (signs) group.add(signs);
+      return { name: 'Computer Village', category: 'Gadget market', description: 'Otigba Street, Ikeja: the biggest gadget market in Africa. Plazas of phones, laptops, earbuds and consoles, new and UK-used, and repairers at their tables on every pavement.' };
     }
     case 'ikeja-city-mall': {
-      b.box(0xe2e8f0, place.depth - 10, 12, along - 10, depthMid + s * 5, 0, place.z);
-      b.box(0x93c5fd, 0.15, 7, along * 0.5, at(10) - s * 0.08, 0, place.z).box(0xdc2626, 0.3, 2, along - 12, at(10) - s * 0.1, 9, place.z);
-      b.box(0x6b7280, 9, 0.03, along, at(4.5), 0.02, place.z);
-      for (let i = 0; i < 6; i++) b.box([0x111827, 0xf8fafc, 0x9ca3af, 0x1e3a8a][i % 4], 2, 1.4, 4.4, at(3 + (i % 2) * 3.5), 0, z0 + 10 + Math.floor(i / 2) * 22);
-      k.obstruct(Math.min(at(10), at(place.depth)), Math.max(at(10), at(place.depth)), z0 + 5, z0 + along - 5, 12);
-      k.label('IKEJA CITY MALL', 'Supermarket · Cinema · Food court', '#dc2626', 9.5, 26);
-      return { name: 'Ikeja City Mall', category: 'Mall', description: 'The mainland mall: a big supermarket, a cinema, a food court and every kind of shop, with generator light and cold AC.' };
+      // The car park in front, five rows of bays and real cars in them; the mall behind it: a long
+      // two-storey frontage of glass shopfronts, the tall glass atrium of the entrance with the name
+      // on it, the supermarket at one end and the cinema at the other; a pylon by the road
+      const L = place.length;
+      const nose = (-s * Math.PI) / 2;
+      asphalt(b, at(2), at(45), z0 + 2, z0 + L - 2);
+      const bays: Bay[] = [];
+      const rows: Array<[number, number]> = [[5, nose], [15.8, -nose], [20.6, nose], [31.4, -nose], [36.2, nose]];
+      rows.forEach(([d, yaw], i) => bays.push(...bayRow(b, at(d), z0 + 17, z0 + L - 17, yaw, 0.72, 4440 + i)));
+      for (const d of [10.4, 26, 41.5]) lamps(b, at(d), z0 + 20, z0 + L - 20, 16);
+      for (const d of [10.4, 26]) for (let z = z0 + 20; z < z0 + L - 20; z += 8) b.ground(0xf8fafc, 0.4, 2, at(d), 0.03, z);
+      palms(b, at(0.9), z0 + 18, z0 + L - 18, 8);
+      pylon(b, group, at(1.2), z0 + 8, ['IKEJA CITY MALL', 'Eko Fresh · Cinema · Food court'], '#b91c1c', 11, 5);
+      // The mall
+      const bx = at(62);
+      b.box(0xf1ece4, 32, 13, L - 8, bx, 0, place.z);
+      b.box(0x7dd3fc, 0.1, 4.6, L - 30, at(46.05), 0.3, place.z, { solid: false, glow: true });
+      for (let z = z0 + 6; z < z0 + L - 4; z += 3) b.box(0xd6d3d1, 0.2, 4.9, 0.2, at(46.1), 0, z, { solid: false });
+      b.box(0xb91c1c, 0.4, 1.4, L - 8, at(45.9), 5.4, place.z, { solid: false });
+      b.box(0xe7e5e4, 0.5, 5.6, L - 8, at(46.1), 7.1, place.z, { solid: false });
+      for (let i = 0; i < 6; i++) b.box([0x7c3aed, 0xdb2777, 0x0ea5e9, 0xf59e0b, 0x16a34a, 0x111827][i], 0.15, 4.4, 2.2, at(45.8), 7.6, z0 + 14 + i * (L - 28) / 5, { solid: false, glow: true });
+      // The atrium of the entrance: a tall glass box standing out toward the car park, its canopy
+      b.box(0x93c5fd, 4, 17, 22, at(44), 0, place.z, { glow: true });
+      for (let z = place.z - 10; z <= place.z + 10.01; z += 2.2) b.box(0xf8fafc, 4.1, 17.1, 0.18, at(44), 0, z, { solid: false });
+      for (let y = 3.4; y < 17; y += 3.4) b.box(0xf8fafc, 4.15, 0.2, 22.1, at(44), y, place.z, { solid: false });
+      canopy(b, at(40), place.z, 6, 14, 4.2, 0xb91c1c, true);
+      // On the roof: chillers and tanks
+      for (let i = 0; i < 6; i++) b.box(0x9ca3af, 2.4, 1.6, 2.4, at(66), 13, z0 + 14 + i * 13, { solid: false });
+      lettering(group, at(41.9), 15.2, place.z, s, ['IKEJA CITY MALL'], 18, 2.4, '#b91c1c');
+      lettering(group, at(45.6), 10.2, z0 + 18, s, ['EKO FRESH', 'Supermarket'], 12, 2.4, '#c8102e');
+      lettering(group, at(45.6), 10.2, z0 + L - 18, s, ['EKO CINEMAS'], 11, 1.8, '#111827');
+      k.obstruct(Math.min(at(46), at(78)), Math.max(at(46), at(78)), z0 + 4, z0 + L - 4, 13);
+      k.obstruct(Math.min(at(42), at(46)), Math.max(at(42), at(46)), place.z - 11, place.z + 11, 17);
+      for (const bay of bays) { const f = bayFootprint(bay); k.obstruct(f.minX, f.maxX, f.minZ, f.maxZ, 1.5); }
+      const cars = parkedCars(bays, 4440);
+      if (cars) group.add(cars);
+      return { name: 'Ikeja City Mall', category: 'Mall', description: 'The mainland mall: Eko Fresh supermarket, a cinema, a food court and every kind of shop, with a car park that never empties.' };
     }
     case 'allen-lounge': {
       b.box(0x111827, place.depth, 8, along, depthMid, 0, place.z);
@@ -80,13 +178,40 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       return { name: 'LASUTH', category: 'Hospital', description: 'The teaching hospital: emergency, clinics, pharmacy and a ward. Get treated and get well.' };
     }
     case 'ladipo-auto': {
-      b.box(0x78716c, place.depth, 0.05, along, depthMid, 0, place.z);
-      for (let i = 0; i < 3; i++) b.box(0x57534e, 12, 0.3, 14, at(26), 4, z0 + 12 + i * 22).box(0x3f3f46, 0.3, 4, 0.3, at(20), 0, z0 + 6 + i * 22).box(0x3f3f46, 0.3, 4, 0.3, at(32), 0, z0 + 6 + i * 22);
-      for (let i = 0; i < 6; i++) b.box([0x7f1d1d, 0x1e3a8a, 0x6b7280, 0x14532d][i % 4], 1.9, 1.3, 4.3, at(8 + (i % 2) * 5), 0, z0 + 8 + Math.floor(i / 2) * 22);
-      for (let i = 0; i < 10; i++) b.cylinder(0x111111, 0.4, 0.25, at(3 + (i % 3) * 0.9), (i % 4) * 0.25, z0 + 40 + Math.floor(i / 3) * 1.1);
-      k.obstruct(Math.min(at(20), at(32)), Math.max(at(20), at(32)), z0 + 5, z0 + along - 5, 4.3);
-      k.label('LADIPO AUTO MARKET', 'Spare parts · Mechanics · Panel beaters', '#78350f', 5, 24);
-      return { name: 'Ladipo Auto Market', category: 'Auto parts & mechanics', description: 'Every part for every car, new and tokunbo, and mechanics who can fix anything. Bring your car.' };
+      // Ladipo: three dusty lanes running in from the road under the market's gate, lockup shops
+      // shoulder to shoulder down both sides of each, their fronts piled with tyres, engines,
+      // bumpers and pipes; cars parked and cars up on jacks with their bonnets open
+      const sheet = new SignSheet();
+      const zc = place.z;
+      const frame = (zLane: number): Frame => (u, v) => [at(u), zLane + v];
+      const bays: Bay[] = [];
+      for (const [li, lane] of [zc - 30, zc, zc + 30].entries()) {
+        b.ground(0x6b6359, place.depth - 2, 7, at((place.depth - 2) / 2), 0.022, lane);
+        for (const side of [-1, 1] as const) {
+          lockups(b, sheet, frame(lane), side > 0 ? Math.PI : 0, side, 6, 10, 6, 4.2, 6, li * 7 + (side > 0 ? 3 : 0));
+          const za = lane + side * 4.2;
+          const zb = lane + side * 10.2;
+          k.obstruct(Math.min(at(6), at(66)), Math.max(at(6), at(66)), Math.min(za, zb), Math.max(za, zb), 3.4);
+        }
+        // Cars down the lane: parked along one edge, one on a jack with its bonnet up every so often
+        for (let u = 10; u < 62; u += 7) {
+          const car = { x: at(u), z: lane - 2.1, yaw: Math.PI / 2 };
+          bays.push(car);
+          if ((u + li) % 3 === 0) bonnetUp(b, car.x, car.z, car.yaw);
+        }
+      }
+      for (const c of bays) { const f = bayFootprint(c); k.obstruct(f.minX, f.maxX, f.minZ, f.maxZ, 1.5); }
+      const cars = parkedCars(bays, 5350);
+      if (cars) group.add(cars);
+      // Tyres stacked by the road, the gate over the main lane
+      for (let i = 0; i < 6; i++) tyreStack(b, at(2), zc - 14 - i * 1.0, 6 + (i % 3));
+      for (let i = 0; i < 6; i++) tyreStack(b, at(2), zc + 14 + i * 1.0, 5 + (i % 2));
+      for (const v of [-4.4, 4.4]) b.box(0x78350f, 0.9, 7, 0.9, at(2.5), 0, zc + v);
+      b.box(0x78350f, 1, 1.6, 9.8, at(2.5), 7, zc, { solid: false });
+      for (const flip of [0, Math.PI]) sheet.add(['LADIPO INTERNATIONAL AUTO SPARE PARTS MARKET', 'Mushin · Parts · Mechanics · Panel beaters'], '#7c2d12', '#ffffff', 9.4, 1.4, at(2.5) + (flip ? 0.52 : -0.52) * s, 7.8, zc, (flip ? 0 : Math.PI) + (s < 0 ? Math.PI / 2 : -Math.PI / 2));
+      const signs = sheet.build('ladipo signs');
+      if (signs) group.add(signs);
+      return { name: 'Ladipo Auto Market', category: 'Auto parts & mechanics', description: 'Mushin\'s great spare parts market: lanes of lockup shops full of tyres, engines and body parts, new and tokunbo, and mechanics who can fix anything. Drive your car in.' };
     }
     case 'ikeja-gra': {
       b.box(0xe7e5e4, 0.5, 3, along, at(1), 0, place.z).box(0x1f2937, 0.6, 2.6, 5, at(1), 0, place.z);

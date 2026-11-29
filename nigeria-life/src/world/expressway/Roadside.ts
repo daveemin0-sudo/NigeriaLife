@@ -5,6 +5,7 @@ import type { InteractiveObject } from '../World';
 import { PlaceActions, type PlaceHost } from '../../destinations/PlaceActions';
 import { buildCarBody, CAR_SPECS, type CarSpec } from '../vehicles/CarBodyKit';
 import { EXPRESS, ROADSIDE } from './layout';
+import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, tower, type Bay } from './Facades';
 import { buildJet, buildYacht } from './FleetModels';
 import { buildMorePlace, moreMenu, DESTINATIONS_HERE, FORECOURT_DEPTH } from './MorePlaces';
 import { STATIONS } from '../Fuel';
@@ -245,22 +246,143 @@ export class Roadside {
         break;
       }
       case 'eko-grand-hotel': {
-        b.box(0x1e3a8a, place.depth, 46, place.length, depthMid, 0, place.z);
-        for (let f = 1; f < 14; f++) b.box(f % 3 ? 0x1e293b : 0xfde68a, 0.06, 1.6, place.length - 2, faceX - s * 0.03, f * 3.2, place.z, { glow: f % 3 === 0 });
-        b.box(0xd4af37, 6, 0.4, 10, faceX + s * -2.5, 4, place.z);
-        footprint(46);
-        label('EKO GRAND HOTEL', '★★★★★ · Rooms · Pool · Restaurant', '#b45309', 6.2, 22);
-        card = { name: 'Eko Grand Hotel', category: 'Hotel', description: 'Air-conditioned rooms, soft beds, room service. Sleep like a big man.' };
+        // A five-star hotel: a drive in off the road round a fountain with the flags, the gold
+        // porte-cochère over the drop-off, the glass lobby, the tower of rooms above with its
+        // balconies and the name at the top; cars at the valet bays, palms along the frontage
+        const L = place.length;
+        const at = (d: number) => faceX + s * d;
+        const obstruct = (d0: number, d1: number, za: number, zb: number, height: number, structure = true) =>
+          this.obstructions.push({ owner: place.id, minX: Math.min(at(d0), at(d1)), maxX: Math.max(at(d0), at(d1)), minZ: za, maxZ: zb, height, structure });
+        asphalt(b, at(2), at(26), z0 + 2, z0 + L - 2);
+        b.ground(0xd6d3d1, 6, L - 4, at(29), 0.024, place.z);
+        // The fountain in the middle of the loop, the flags round it
+        b.cylinder(0x4d7c0f, 6, 0.4, at(14), 0, place.z, { sides: 32 });
+        b.cylinder(0xd6d3d1, 3.2, 0.7, at(14), 0, place.z, { sides: 28 }).cylinder(0x38bdf8, 2.9, 0.05, at(14), 0.66, place.z, { sides: 28, glow: true });
+        b.cylinder(0xe7e5e4, 0.6, 2.2, at(14), 0.7, place.z, { sides: 16, solid: false }).cylinder(0xe0f2fe, 0.15, 1.6, at(14), 2.9, place.z, { sides: 8, glow: true, solid: false });
+        obstruct(8, 20, place.z - 6, place.z + 6, 1);
+        for (const [dz, colour] of [[-4.5, 0x15803d], [0, 0xb45309], [4.5, 0x1e3a8a]] as const) {
+          b.cylinder(0xe5e7eb, 0.07, 12, at(9.2), 0, place.z + dz, { solid: true });
+          b.box(colour, 0.05, 1.3, 2.1, at(9.2), 10.4, place.z + dz + 1.05, { solid: false });
+        }
+        // The porte-cochère: gold, on four columns, lit underneath
+        canopy(b, at(27), place.z, 10, 18, 5.2, 0xb45309, true);
+        b.box(0xd4af37, 10.4, 0.5, 18.4, at(27), 5.55, place.z, { solid: false });
+        // The lobby: a glass podium two floors high
+        b.box(0xe7e5e4, 16, 9, 54, at(39), 0, place.z);
+        b.box(0x7dd3fc, 0.1, 7.6, 50, at(31.05), 0.4, place.z, { solid: false, glow: true });
+        for (let z = place.z - 25; z <= place.z + 25.01; z += 2.5) b.box(0xd4af37, 0.2, 8, 0.15, at(31.1), 0, z, { solid: false });
+        b.box(0xd4af37, 0.4, 0.6, 54.4, at(31), 9, place.z, { solid: false });
+        obstruct(31, 47, place.z - 27, place.z + 27, 9);
+        // The tower of rooms, with balconies on every floor, the gold band at the top
+        const top = tower(b, { x: at(41), z: place.z, w: 14, d: 62, floors: 18, storey: 3.3, frame: 0xf5f5f4, glass: 0x1e3a5f, band: 0xd4af37, lit: 0.35, face: s < 0 ? 1 : -1, from: 3 }, 3330);
+        for (let f = 3; f < 18; f++) b.box(0xf5f5f4, 1.2, 0.18, 60, at(33.4), f * 3.3, place.z, { solid: false });
+        obstruct(34, 48, place.z - 31, place.z + 31, top);
+        lettering(group, at(33.8), top - 2.2, place.z, s, ['EKO GRAND HOTEL'], 24, 3, '#b45309');
+        lettering(group, at(26.9), 6.9, place.z, s, ['★★★★★  EKO GRAND HOTEL'], 12, 1.2, '#78350f');
+        // Valet bays either side of the drop-off, palms on the frontage, lamps on the drive
+        const bays: Bay[] = [];
+        const nose = (s * Math.PI) / 2;
+        bays.push(...bayRow(b, at(22.2), z0 + 4, place.z - 11, nose, 0.8, 3331), ...bayRow(b, at(22.2), place.z + 11, z0 + L - 4, nose, 0.8, 3332));
+        for (const bay of bays) { const f = bayFootprint(bay); this.obstructions.push({ owner: place.id, ...f, height: 1.5, structure: false }); }
+        const cars = parkedCars(bays, 3330);
+        if (cars) group.add(cars);
+        palms(b, at(1), z0 + 4, place.z - 9, 7);
+        palms(b, at(1), place.z + 9, z0 + L - 4, 7);
+        lamps(b, at(3), place.z - 8, place.z + 8, 16, 7);
+        pylon(b, group, at(1.4), z0 + L - 4, ['EKO GRAND HOTEL', '★★★★★ · Rooms · Pool · Restaurant'], '#b45309', 9, 4.6);
+        card = { name: 'Eko Grand Hotel', category: 'Hotel', description: 'A five-star tower by the road: the drive round the fountain, the gold canopy, rooms with balconies, room service. Sleep like a big man.' };
+        break;
+      }
+      case 'nicon-hotel': {
+        // By the toll gate: two towers of green-blue glass rising from one podium, joined by a sky
+        // bridge near the top, the gold canopy over the drop-off, the drive round a fountain with the
+        // flags, valet bays and palms; the name lit on both towers
+        const L = place.length;
+        const at = (d: number) => faceX + s * d;
+        const obstruct = (d0: number, d1: number, za: number, zb: number, height: number) =>
+          this.obstructions.push({ owner: place.id, minX: Math.min(at(d0), at(d1)), maxX: Math.max(at(d0), at(d1)), minZ: za, maxZ: zb, height, structure: true });
+        asphalt(b, at(2), at(24), z0 + 2, z0 + L - 2);
+        b.cylinder(0x4d7c0f, 5.5, 0.4, at(13), 0, place.z, { sides: 32 });
+        b.cylinder(0xd6d3d1, 3, 0.7, at(13), 0, place.z, { sides: 28 }).cylinder(0x22d3ee, 2.7, 0.05, at(13), 0.66, place.z, { sides: 28, glow: true });
+        b.cylinder(0xe0f2fe, 0.18, 2.4, at(13), 0.7, place.z, { sides: 8, glow: true, solid: false });
+        obstruct(8, 18, place.z - 5.5, place.z + 5.5, 1);
+        for (const [dz, colour] of [[-4, 0x15803d], [0, 0xc8a24a], [4, 0x15803d]] as const) {
+          b.cylinder(0xe5e7eb, 0.07, 12, at(8.5), 0, place.z + dz, { solid: true });
+          b.box(colour, 0.05, 1.3, 2.1, at(8.5), 10.4, place.z + dz + 1.05, { solid: false });
+        }
+        canopy(b, at(25), place.z, 9, 20, 5.4, 0xc8a24a, true);
+        // The podium, glass and gold
+        b.box(0xf5f5f4, 18, 10, L - 12, at(38), 0, place.z);
+        b.box(0x5eead4, 0.1, 8.4, L - 16, at(29.05), 0.5, place.z, { solid: false, glow: true });
+        for (let z = z0 + 8; z <= z0 + L - 8.01; z += 2.6) b.box(0xc8a24a, 0.2, 9, 0.15, at(29.1), 0, z, { solid: false });
+        obstruct(29, 47, z0 + 6, z0 + L - 6, 10);
+        // The towers and the sky bridge between them
+        const face = s < 0 ? 1 : -1;
+        const tops: number[] = [];
+        for (const dz of [-17, 17]) tops.push(tower(b, { x: at(38), z: place.z + dz, w: 16, d: 22, floors: 24, storey: 3.3, frame: 0xf8fafc, glass: 0x0f766e, band: 0xc8a24a, lit: 0.35, face: face as -1 | 1, from: 3 }, 1060 + dz));
+        b.box(0x0f766e, 10, 6.6, 12, at(38), 66, place.z, { solid: false }).box(0xc8a24a, 10.4, 0.5, 12.4, at(38), 72.6, place.z, { solid: false });
+        for (const dz of [-17, 17]) obstruct(30, 46, place.z + dz - 11, place.z + dz + 11, tops[0]);
+        for (const dz of [-17, 17]) lettering(group, at(29.95), tops[0] - 3, place.z + dz, s, ['NICON'], 12, 2.6, '#0f766e');
+        lettering(group, at(24.4), 7, place.z, s, ['NICON HOTEL'], 10, 1.3, '#1c1917');
+        const bays: Bay[] = [];
+        const nose = (s * Math.PI) / 2;
+        bays.push(...bayRow(b, at(20.5), z0 + 4, place.z - 12, nose, 0.8, 1061), ...bayRow(b, at(20.5), place.z + 12, z0 + L - 4, nose, 0.8, 1062));
+        for (const bay of bays) { const f = bayFootprint(bay); this.obstructions.push({ owner: place.id, ...f, height: 1.5, structure: false }); }
+        const cars = parkedCars(bays, 1060, ['range_rover', 'gwagon', 'lexus_rx', 'cayenne', 'camry'], [0x111827, 0xf8fafc, 0x1e293b, 0x9ca3af]);
+        if (cars) group.add(cars);
+        palms(b, at(1), z0 + 4, place.z - 9, 7);
+        palms(b, at(1), place.z + 9, z0 + L - 4, 7);
+        pylon(b, group, at(1.4), z0 + L - 4, ['NICON HOTEL', 'Lekki toll gate · Rooms · Pool · Spa'], '#0f766e', 9, 4.6);
+        card = { name: 'Nicon Hotel', category: 'Hotel', description: 'The twin glass towers by the toll gate: deluxe rooms and the presidential suite, the terrace restaurant, the bar and the pool. Lagos at its most expensive.' };
         break;
       }
       case 'police-command': {
-        b.box(0xf8fafc, place.depth, 10, place.length, depthMid, 0, place.z);
-        b.box(0x1d4ed8, place.depth + 0.4, 1.4, place.length + 0.4, depthMid, 10, place.z);
-        for (let z = z0 + 3; z < z0 + place.length - 2; z += 3) b.box(0x1e3a8a, 0.06, 1.6, 1.6, faceX - s * 0.03, 5, z);
-        b.cylinder(0x9ca3af, 0.08, 9, faceX + s * -3, 0, place.z - 8).box(0x16a34a, 0.05, 1.2, 2, faceX + s * -3, 7.8, place.z - 9);
-        footprint(10);
-        label('LAGOS STATE POLICE COMMAND', 'Police is your friend · Emergency 112', '#1d4ed8', 7.6, 28);
-        card = { name: 'Lagos State Police Command', category: 'Police', description: 'Report a crime, ask for help, or bail somebody out.' };
+        // A walled compound: the gate with its barrier and the sentry's box, the yard with the patrol
+        // vans and the cars brought in, the flags, and the headquarters of four floors with its portico
+        const L = place.length;
+        const at = (d: number) => faceX + s * d;
+        const wall = (d0: number, d1: number, za: number, zb: number) => {
+          const x0 = Math.min(at(d0), at(d1)) - 0.12;
+          const x1 = Math.max(at(d0), at(d1)) + 0.12;
+          b.box(0xf8fafc, x1 - x0, 2.4, zb - za, (x0 + x1) / 2, 0, (za + zb) / 2);
+          b.box(0x1d4ed8, x1 - x0 + 0.02, 0.35, zb - za + 0.02, (x0 + x1) / 2, 1.5, (za + zb) / 2, { solid: false });
+          this.obstructions.push({ owner: place.id, minX: x0, maxX: x1, minZ: za, maxZ: zb, height: 2.4, structure: true });
+        };
+        asphalt(b, at(1), at(place.depth - 1), z0 + 1, z0 + L - 1);
+        wall(1, 1, z0 + 0.5, place.z - 5);
+        wall(1, 1, place.z + 5, z0 + L - 0.5);
+        wall(1, place.depth - 0.5, z0 + 0.3, z0 + 0.7);
+        wall(1, place.depth - 0.5, z0 + L - 0.7, z0 + L - 0.3);
+        wall(place.depth - 0.5, place.depth - 0.5, z0 + 0.5, z0 + L - 0.5);
+        // The gate: its pillars, the barrier across, the sentry's box
+        for (const dz of [-5, 5]) b.box(0x1d4ed8, 0.9, 3.2, 0.9, at(1), 0, place.z + dz);
+        b.box(0xdc2626, 0.15, 0.15, 8.5, at(2.2), 1.0, place.z, { solid: false });
+        for (let i = 0; i < 5; i++) b.box(0xf8fafc, 0.16, 0.16, 0.8, at(2.2), 1.0, place.z - 3.5 + i * 1.8, { solid: false });
+        b.box(0xf8fafc, 2.4, 2.7, 2.4, at(3.6), 0, place.z + 7).box(0x1d4ed8, 2.6, 0.3, 2.6, at(3.6), 2.7, place.z + 7, { solid: false }).box(0x7dd3fc, 0.05, 0.9, 1.6, at(3.6) - s * 1.21, 1.2, place.z + 7, { solid: false });
+        this.obstructions.push({ owner: place.id, minX: Math.min(at(2.4), at(4.8)), maxX: Math.max(at(2.4), at(4.8)), minZ: place.z + 5.8, maxZ: place.z + 8.2, height: 2.7, structure: true });
+        // The flags in front of the building
+        for (const [dz, colour] of [[-3, 0x15803d], [3, 0x1d4ed8]] as const) {
+          b.cylinder(0xe5e7eb, 0.07, 11, at(20), 0, place.z + dz, { solid: true });
+          b.box(colour, 0.05, 1.3, 2.1, at(20), 9.4, place.z + dz + 1.05, { solid: false });
+        }
+        // The headquarters: four floors, the portico, the name
+        const top = tower(b, { x: at(37), z: place.z, w: 18, d: 50, floors: 4, storey: 3.6, frame: 0xf8fafc, glass: 0x1e3a8a, band: 0x1d4ed8, lit: 0.4, face: s < 0 ? 1 : -1 }, 3520);
+        this.obstructions.push({ owner: place.id, minX: Math.min(at(28), at(46)), maxX: Math.max(at(28), at(46)), minZ: place.z - 25, maxZ: place.z + 25, height: top, structure: true });
+        canopy(b, at(26), place.z, 4, 12, 4.4, 0x1d4ed8, true);
+        lettering(group, at(27.9), top - 2.6, place.z, s, ['NIGERIA POLICE FORCE · LAGOS STATE COMMAND'], 30, 1.6, '#1d4ed8');
+        lettering(group, at(23.9), 5.2, place.z, s, ['POLICE IS YOUR FRIEND · 112'], 10, 1.0, '#0f172a');
+        // Patrol vans in a row by the building, the cars brought in by the wall
+        const vans: Bay[] = [];
+        for (let z = z0 + 6; z < place.z - 8; z += 3) vans.push({ x: at(23), z, yaw: (s * Math.PI) / 2 });
+        const seized: Bay[] = [];
+        for (let z = place.z + 12; z < z0 + L - 4; z += 3.2) seized.push({ x: at(8), z, yaw: (-s * Math.PI) / 2 + ((z * 13) % 5) * 0.06 });
+        for (const c of [...vans, ...seized]) { const f = bayFootprint(c); this.obstructions.push({ owner: place.id, ...f, height: 1.5, structure: false }); }
+        const vanMesh = parkedCars(vans, 3520, ['suv', 'highlander'], [0x111827, 0x1e3a8a]);
+        if (vanMesh) group.add(vanMesh);
+        const seizedMesh = parkedCars(seized, 3521);
+        if (seizedMesh) group.add(seizedMesh);
+        pylon(b, group, at(0.8), z0 + 4, ['LAGOS STATE POLICE COMMAND', 'Ikeja · Emergency 112'], '#1d4ed8', 7, 4.4);
+        card = { name: 'Lagos State Police Command', category: 'Police', description: 'The command headquarters behind its wall: report a crime, get your police report, ask for an escort, or bail somebody out. Bail is free.' };
         break;
       }
       case 'nis-passport': {
