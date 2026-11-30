@@ -12,40 +12,56 @@ Use `--texture-size 512` (or 256) for small pieces. Do not commit Draco or KTX2.
 
 ## Step 1 — parlour twelve (shipped)
 
-| Kind | File | Source | Licence | Notes |
-| --- | --- | --- | --- | --- |
-| `sofa_emerald` / `sectional_sofa` | `sofa_02.glb` | [Poly Haven sofa_02](https://polyhaven.com/a/sofa_02) | CC0 | Shared GLB; colour via fabric tint |
-| `armchair` | `armchair_01.glb` | [ArmChair_01](https://polyhaven.com/a/ArmChair_01) | CC0 | |
-| `coffee_table` | `coffee_table_01.glb` | [modern_coffee_table_01](https://polyhaven.com/a/modern_coffee_table_01) | CC0 | |
-| `tv_75` | `television_01.glb` | [Television_01](https://polyhaven.com/a/Television_01) | CC0 | |
-| `potted_plant` | `potted_plant_01.glb` | [potted_plant_01](https://polyhaven.com/a/potted_plant_01) | CC0 | Heavy simplify for phone tris |
-| `bookshelf` | `bookshelf_worn.glb` | [wooden_bookshelf_worn](https://polyhaven.com/a/wooden_bookshelf_worn) | CC0 | |
-| `wall_mirror` | `ornate_mirror_01.glb` | [ornate_mirror_01](https://polyhaven.com/a/ornate_mirror_01) | CC0 | Wall |
-| `wall_clock` | `wall_clock.glb` | [wall_clock](https://polyhaven.com/a/wall_clock) | CC0 | Wall |
-| `crystal_chandelier` | `chandelier_01.glb` | [Chandelier_01](https://polyhaven.com/a/Chandelier_01) | CC0 | Ceiling |
-| `ottoman` | `ottoman_01.glb` | [Ottoman_01](https://polyhaven.com/a/Ottoman_01) | CC0 | |
-| `floor_lamp` | `desk_lamp_arm_01.glb` | [desk_lamp_arm_01](https://polyhaven.com/a/desk_lamp_arm_01) | CC0 | Scaled as floor lamp |
-| `wall_art` | `picture_frame_01.glb` | [fancy_picture_frame_01](https://polyhaven.com/a/fancy_picture_frame_01) | CC0 | Wall |
+| Kind | File | Source | Licence |
+| --- | --- | --- | --- |
+| `sofa_emerald` / colour sofas | `sofa_02.glb` | [sofa_02](https://polyhaven.com/a/sofa_02) | CC0 |
+| `armchair` | `armchair_01.glb` | [ArmChair_01](https://polyhaven.com/a/ArmChair_01) | CC0 |
+| `coffee_table` | `coffee_table_01.glb` | [modern_coffee_table_01](https://polyhaven.com/a/modern_coffee_table_01) | CC0 |
+| `tv_*` | `television_01.glb` | [Television_01](https://polyhaven.com/a/Television_01) | CC0 |
+| `potted_plant` | `potted_plant_01.glb` | [potted_plant_01](https://polyhaven.com/a/potted_plant_01) | CC0 |
+| `bookshelf` | `bookshelf_worn.glb` | [wooden_bookshelf_worn](https://polyhaven.com/a/wooden_bookshelf_worn) | CC0 |
+| `wall_mirror` | `ornate_mirror_01.glb` | [ornate_mirror_01](https://polyhaven.com/a/ornate_mirror_01) | CC0 |
+| `wall_clock` | `wall_clock.glb` | [wall_clock](https://polyhaven.com/a/wall_clock) | CC0 |
+| `crystal_chandelier` | `chandelier_01.glb` | [Chandelier_01](https://polyhaven.com/a/Chandelier_01) | CC0 |
+| `ottoman` | `ottoman_01.glb` | [Ottoman_01](https://polyhaven.com/a/Ottoman_01) | CC0 |
+| `floor_lamp` | `desk_lamp_arm_01.glb` | [desk_lamp_arm_01](https://polyhaven.com/a/desk_lamp_arm_01) | CC0 |
+| `wall_art` | `picture_frame_01.glb` | [fancy_picture_frame_01](https://polyhaven.com/a/fancy_picture_frame_01) | CC0 |
 
-Fetch script: `tools/decor/fetch-parlour12.mjs`.
-
-## Step 2 — room materials (in progress)
+## Step 2 — room materials
 
 | Surface | Files | Source | Licence |
 | --- | --- | --- | --- |
-| Wood floor | `wood_floor_{diff,nor,rough}.webp` | [wood_floor](https://polyhaven.com/a/wood_floor) | CC0 |
-| Herringbone | `herringbone_{diff,nor,rough}.webp` | [herringbone_parquet](https://polyhaven.com/a/herringbone_parquet) | CC0 |
-| Marble | `marble_{diff,nor,rough}.webp` | [marble_01](https://polyhaven.com/a/marble_01) | CC0 |
-| Wall plaster | `plaster_{diff,nor,rough}.webp` | [painted_plaster_wall](https://polyhaven.com/a/painted_plaster_wall) | CC0 |
-
-Loader: `src/housing/real/RoomMaterials.ts` (shared TextureLoader, applied from `ResidentialInterior.dressFloor` / `dressWalls`).
-
-| Env | File | Source | Licence |
-| --- | --- | --- | --- |
+| Wood / herringbone / marble / plaster | `textures/decor/*` | Poly Haven | CC0 |
 | Interior HDRI | `anniversary_lounge_1k.hdr` | [anniversary_lounge](https://polyhaven.com/a/anniversary_lounge) | CC0 |
 
-Loader: `src/housing/real/InteriorEnv.ts` (RGBE → PMREM once on first home entry).
+## Step 3 — catalogue (B) must-own unique GLBs
+
+| Kind | File | Licence |
+| --- | --- | --- |
+| `blender_toaster` | `toaster.glb` | CC BY (Objaverse) |
+| `bathroom_vanity` | `bathroom_vanity.glb` | CC BY |
+| `towel_rack` | `towel_rack.glb` | CC BY |
+| `ergonomic_chair` | `ergonomic_chair.glb` | CC BY |
+| `crystal_chandelier` | `chandelier_01.glb` | CC0 |
+| `curtains_velvet` | `curtains.glb` | CC BY |
+| `pool_lounger` | `pool_lounger.glb` | CC BY |
+| `outdoor_fountain` | `fountain.glb` | CC BY |
+| `wine_wall` | `display_shelves.glb` | CC0 |
+| `massage_chair` | `massage_chair.glb` | CC BY |
+| `walkin_closet` | `chinese_cabinet.glb` | CC0 |
+| `kitchen_island` | `kitchen_island.glb` | CC BY |
+| `rain_shower` | `rain_shower.glb` | CC BY (CAD/tiles stripped) |
+| `creator_ringlight` | `ring_light.glb` | CC BY |
+| `home_cinema` | `tv_console.glb` | CC0 |
+
+Plus beds, dining, cooker, toilet, bathtub, piano, generator, and **40+ new catalogue kinds** in `src/housing/real/RealCatalogue.ts`. Full list: `src/data/decorCredits.json`.
+
+Fetch scripts: `tools/decor/fetch-parlour12.mjs`, `tools/decor/fetch-catalogue-batch.mjs`.
+
+## Limits (section 5)
+
+`public/models/decor` + `public/textures/decor` together stay under 45 MB (currently ~10.5 MB).
 
 ## Still to do
 
-Lamp wall-glow polish (F), fuller catalogue audit (B), 40+ new pieces (C), outdoor compound, proof suites — see `docs/CURSOR_PROMPT_HOMES.md`.
+Step 4 outdoor compound wiring, step 5 proof suite `tests/e2e/realhomes.mjs`, full photo set, hotel/presidential bed unique GLBs (currently size variants of `bed_gothic`), bunk vs single unique GLBs (both `bed_frame` for now).

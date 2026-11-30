@@ -1,5 +1,6 @@
 import type { CatalogueItem } from './HouseDecorationSystem';
 import { BED_FINISHES, SOFA_FINISHES, DOOR_STYLES } from './MoreFurniture';
+import { REAL_NEW_ITEMS } from './real/RealCatalogue';
 
 /**
  * Pieces for every pocket, so a first room can be furnished for little and a big house for a
@@ -47,6 +48,9 @@ export const EXTRA_ITEMS: CatalogueItem[] = [
     { id: `double_bed_${f.id}`, name: `Double bed · ${f.name}`, category: 'furniture', price: 160000, icon: '🛏️', description: `A wooden double bed made up in ${f.name.toLowerCase()}.`, modelType: `double_bed_${f.id}`, isNew: true },
     { id: `king_bed_${f.id}`, name: `King bed · ${f.name}`, category: 'furniture', price: 300000, icon: '🛏️', description: `A wide king bed made up in ${f.name.toLowerCase()}, with a tall headboard.`, modelType: `king_bed_${f.id}`, isNew: true },
   ]),
+
+  // Step 3C — 40+ real GLB pieces (CURSOR_PROMPT_HOMES.md)
+  ...REAL_NEW_ITEMS,
 ];
 
 /** Prices that were out of line with the rest */

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { AssetManager } from '../../assets/AssetManager';
 import { assetUrl } from '../../assets/assetUrl';
 import { RENDER_LAYERS } from '../../interiors/InteriorTypes';
+import { REAL_NEW_SPECS } from './RealCatalogue';
 
 /** Async GLB children must match the interior layer or the camera will skip them. */
 function markInterior(root: THREE.Object3D): void {
@@ -73,28 +74,226 @@ const PLANT: RealFurnitureSpec = {
   glb: 'models/decor/potted_plant_01.glb',
   size: { x: 0.55, y: 1.15, z: 0.55 },
 };
+const BED_KING: RealFurnitureSpec = {
+  glb: 'models/decor/bed_gothic.glb',
+  size: { x: 2.1, y: 1.35, z: 2.2 },
+};
+const BED_DAY: RealFurnitureSpec = {
+  glb: 'models/decor/day_bed.glb',
+  size: { x: 2.0, y: 0.95, z: 1.1 },
+  seatTop: 0.5,
+  seats: [{ x: 0, z: 0.1, top: 0.5 }],
+  fabricHints: ['fabric', 'cloth', 'cushion', 'mattress'],
+};
+const BED_FRAME: RealFurnitureSpec = {
+  glb: 'models/decor/bed_frame.glb',
+  size: { x: 1.1, y: 0.85, z: 2.0 },
+};
 
-/** First twelve parlour pieces — step 1 of CURSOR_PROMPT_HOMES.md (plus starter aliases). */
+/**
+ * Catalogue kinds → unique GLBs (CC0 / CC BY).
+ * Colour-only variants may share a base GLB (sofa3_*, armchair_*, tv_*, plastic_set_red).
+ */
 export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
+  // —— Parlour / seating ——
   sofa_emerald: SOFA3,
-  sectional_sofa: { ...SOFA3, size: { x: 2.4, y: 0.9, z: 1.0 } },
-  velvet_looveseat: SOFA2,
+  sectional_sofa: {
+    glb: 'models/decor/chinese_sofa.glb',
+    size: { x: 2.4, y: 0.95, z: 1.05 },
+    seatTop: 0.48,
+    seats: sofaSeats(3, 0.48),
+    fabricHints: ['fabric', 'cloth', 'leather', 'sofa'],
+  },
+  velvet_looveseat: {
+    glb: 'models/decor/sofa_03.glb',
+    size: { x: 1.65, y: 0.9, z: 0.9 },
+    yaw: Math.PI,
+    seatTop: 0.48,
+    seats: sofaSeats(2, 0.48),
+    fabricHints: ['fabric', 'cloth', 'velvet', 'sofa', 'leather'],
+  },
   armchair: ARMCHAIR,
+  chaise_longue: {
+    glb: 'models/decor/lounge_chair.glb',
+    size: { x: 0.85, y: 0.9, z: 1.55 },
+    seatTop: 0.42,
+    seats: [{ x: 0, z: 0.15, top: 0.42 }],
+    fabricHints: ['fabric', 'leather', 'cushion'],
+  },
+  ottoman: {
+    glb: 'models/decor/ottoman_01.glb',
+    size: { x: 0.7, y: 0.42, z: 0.7 },
+    seatTop: 0.4,
+    seats: [{ x: 0, z: 0, top: 0.4 }],
+    fabricHints: ['fabric', 'cloth', 'velvet'],
+  },
   coffee_table: {
     glb: 'models/decor/coffee_table_01.glb',
     size: { x: 1.2, y: 0.42, z: 0.7 },
   },
+  massage_chair: {
+    glb: 'models/decor/massage_chair.glb',
+    size: { x: 0.9, y: 1.15, z: 1.1 },
+    seatTop: 0.48,
+    seats: [{ x: 0, z: 0.05, top: 0.48 }],
+    fabricHints: ['fabric', 'leather', 'cushion', 'seat'],
+  },
+  ergonomic_chair: {
+    glb: 'models/decor/ergonomic_chair.glb',
+    size: { x: 0.7, y: 1.15, z: 0.7 },
+    seatTop: 0.48,
+    seats: [{ x: 0, z: 0, top: 0.48 }],
+    fabricHints: ['fabric', 'leather', 'mesh', 'seat'],
+  },
+  pool_lounger: {
+    glb: 'models/decor/pool_lounger.glb',
+    size: { x: 0.7, y: 0.85, z: 1.9 },
+    seatTop: 0.42,
+    seats: [{ x: 0, z: 0.2, top: 0.42 }],
+    fabricHints: ['fabric', 'cushion', 'cloth'],
+  },
+
+  // —— Beds & storage ——
+  king_bed: BED_KING,
+  queen_canopy_bed: { ...BED_DAY, size: { x: 1.9, y: 1.2, z: 2.1 } },
+  bunk_bed: { ...BED_FRAME, size: { x: 1.05, y: 1.6, z: 2.0 } },
+  single_bed: BED_FRAME,
+  hotel_king_bed: { ...BED_KING, size: { x: 2.3, y: 1.4, z: 2.3 } },
+  super_king_bed: { ...BED_KING, size: { x: 2.5, y: 1.45, z: 2.4 } },
+  presidential_bed: { ...BED_KING, size: { x: 2.8, y: 1.55, z: 2.5 } },
+  wardrobe: {
+    glb: 'models/decor/gothic_cabinet.glb',
+    size: { x: 1.3, y: 2.1, z: 0.55 },
+  },
+  walkin_closet: {
+    glb: 'models/decor/chinese_cabinet.glb',
+    size: { x: 1.6, y: 2.0, z: 0.6 },
+  },
+  nightstand: {
+    glb: 'models/decor/nightstand.glb',
+    size: { x: 0.5, y: 0.65, z: 0.45 },
+  },
+  bathroom_vanity: {
+    glb: 'models/decor/bathroom_vanity.glb',
+    size: { x: 1.1, y: 0.95, z: 0.55 },
+  },
+  calabar_chest: {
+    glb: 'models/decor/vintage_cabinet.glb',
+    size: { x: 1.2, y: 0.85, z: 0.55 },
+  },
+
+  // —— Kitchen & dining ——
+  dining_table_6: {
+    glb: 'models/decor/dining_table.glb',
+    size: { x: 1.1, y: 0.76, z: 2.2 },
+    seatTop: 0.505,
+    seats: [
+      { x: -0.95, z: -0.5, top: 0.505 },
+      { x: 0.95, z: -0.5, top: 0.505 },
+      { x: -0.95, z: 0.5, top: 0.505 },
+      { x: 0.95, z: 0.5, top: 0.505 },
+    ],
+  },
+  dining_table_10: {
+    glb: 'models/decor/wooden_table.glb',
+    size: { x: 1.2, y: 0.76, z: 3.4 },
+    seatTop: 0.505,
+    seats: [
+      { x: -0.95, z: -1.2, top: 0.505 },
+      { x: 0.95, z: -1.2, top: 0.505 },
+      { x: -0.95, z: -0.4, top: 0.505 },
+      { x: 0.95, z: -0.4, top: 0.505 },
+      { x: -0.95, z: 0.4, top: 0.505 },
+      { x: 0.95, z: 0.4, top: 0.505 },
+      { x: -0.95, z: 1.2, top: 0.505 },
+      { x: 0.95, z: 1.2, top: 0.505 },
+    ],
+  },
+  kitchen_island: {
+    glb: 'models/decor/kitchen_island.glb',
+    size: { x: 1.8, y: 0.95, z: 0.9 },
+    seatTop: 0.72,
+    seats: [{ x: 0, z: 0.85, top: 0.72 }],
+  },
+  cooker: {
+    glb: 'models/decor/electric_stove.glb',
+    size: { x: 0.7, y: 0.95, z: 0.65 },
+  },
+  kerosene_stove: {
+    glb: 'models/decor/barrel_stove.glb',
+    size: { x: 0.55, y: 0.85, z: 0.55 },
+  },
+  microwave_oven: {
+    glb: 'models/decor/microwave.glb',
+    size: { x: 0.55, y: 0.35, z: 0.4 },
+  },
+  blender_toaster: {
+    glb: 'models/decor/toaster.glb',
+    size: { x: 0.35, y: 0.28, z: 0.25 },
+  },
+
+  // —— Bath ——
+  bathtub: {
+    glb: 'models/decor/bathtub.glb',
+    size: { x: 1.7, y: 0.65, z: 0.8 },
+  },
+  rain_shower: {
+    glb: 'models/decor/rain_shower.glb',
+    size: { x: 1.0, y: 2.2, z: 1.0 },
+  },
+  toilet_wc: {
+    glb: 'models/decor/toilet.glb',
+    size: { x: 0.45, y: 0.85, z: 0.7 },
+    seatTop: 0.43,
+    seats: [{ x: 0, z: 0, top: 0.43 }],
+  },
+  towel_rack: {
+    glb: 'models/decor/towel_rack.glb',
+    size: { x: 0.7, y: 0.9, z: 0.2 },
+    wall: true,
+    elevation: 1.6,
+  },
+
+  // —— Entertainment ——
   tv_75: TV,
   tv_24: { ...TV, size: { x: 0.85, y: 0.85, z: 0.4 } },
   tv_32: { ...TV, size: { x: 1.0, y: 0.9, z: 0.4 } },
   tv_43: { ...TV, size: { x: 1.25, y: 1.0, z: 0.42 } },
   tv_55: { ...TV, size: { x: 1.45, y: 1.05, z: 0.42 } },
   tv_65: { ...TV, size: { x: 1.6, y: 1.1, z: 0.45 } },
-  potted_plant: PLANT,
+  home_cinema: {
+    glb: 'models/decor/tv_console.glb',
+    size: { x: 2.2, y: 0.55, z: 0.5 },
+  },
+  grand_piano: {
+    glb: 'models/decor/grand_piano.glb',
+    size: { x: 1.55, y: 1.05, z: 2.0 },
+    seatTop: 0.52,
+    seats: [{ x: 0, z: 0.85, top: 0.52 }],
+  },
+  wine_wall: {
+    glb: 'models/decor/display_shelves.glb',
+    size: { x: 1.4, y: 2.0, z: 0.4 },
+  },
+
+  // —— Work ——
+  executive_desk: {
+    glb: 'models/decor/office_desk.glb',
+    size: { x: 1.5, y: 0.78, z: 0.75 },
+    seatTop: 0.5,
+    seats: [{ x: 0, z: 0.55, top: 0.5 }],
+  },
+  creator_ringlight: {
+    glb: 'models/decor/ring_light.glb',
+    size: { x: 0.55, y: 1.7, z: 0.55 },
+  },
   bookshelf: {
     glb: 'models/decor/bookshelf_worn.glb',
     size: { x: 1.05, y: 1.9, z: 0.4 },
   },
+
+  // —— Decor & lighting ——
+  potted_plant: PLANT,
   wall_mirror: {
     glb: 'models/decor/ornate_mirror_01.glb',
     size: { x: 0.7, y: 1.1, z: 0.08 },
@@ -113,13 +312,6 @@ export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
     wall: true,
     elevation: 2.85,
   },
-  ottoman: {
-    glb: 'models/decor/ottoman_01.glb',
-    size: { x: 0.7, y: 0.42, z: 0.7 },
-    seatTop: 0.4,
-    seats: [{ x: 0, z: 0, top: 0.4 }],
-    fabricHints: ['fabric', 'cloth', 'velvet'],
-  },
   floor_lamp: {
     glb: 'models/decor/desk_lamp_arm_01.glb',
     size: { x: 0.45, y: 1.55, z: 0.45 },
@@ -130,6 +322,30 @@ export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
     wall: true,
     elevation: 2.0,
   },
+  curtains_velvet: {
+    glb: 'models/decor/curtains.glb',
+    size: { x: 1.6, y: 2.4, z: 0.25 },
+    wall: true,
+    elevation: 2.4,
+    fabricHints: ['fabric', 'cloth', 'curtain', 'velvet'],
+  },
+  smart_mirror: {
+    glb: 'models/decor/standing_mirror.glb',
+    size: { x: 0.6, y: 1.7, z: 0.35 },
+  },
+
+  // —— Power ——
+  generator_small: {
+    glb: 'models/decor/portable_generator.glb',
+    size: { x: 0.7, y: 0.65, z: 0.5 },
+  },
+
+  // —— Outdoor ——
+  outdoor_fountain: {
+    glb: 'models/decor/fountain.glb',
+    size: { x: 1.2, y: 1.4, z: 1.2 },
+  },
+  ...REAL_NEW_SPECS,
 };
 
 /** Resolve catalogue modelTypes (sofa3_leather, armchair_navy, …) onto a real spec. */
@@ -139,6 +355,20 @@ export function resolveRealSpec(modelType: string): RealFurnitureSpec | null {
   if (/^sofa2_/.test(modelType)) return SOFA2;
   if (/^armchair_/.test(modelType)) return ARMCHAIR;
   if (/^tv_\d+$/.test(modelType)) return REAL_SPECS[modelType] ?? TV;
+  if (/^double_bed_/.test(modelType)) return { ...BED_KING, size: { x: 1.6, y: 1.2, z: 2.1 } };
+  if (/^king_bed_/.test(modelType)) return BED_KING;
+  if (modelType === 'plastic_set' || modelType === 'plastic_set_red') {
+    return {
+      glb: 'models/decor/plastic_chair.glb',
+      size: { x: 1.0, y: 0.85, z: 1.0 },
+      seatTop: 0.46,
+      seats: [
+        { x: -0.36, z: 0.45, top: 0.46 },
+        { x: 0.36, z: 0.45, top: 0.46 },
+      ],
+      fabricHints: ['plastic', 'chair'],
+    };
+  }
   return null;
 }
 

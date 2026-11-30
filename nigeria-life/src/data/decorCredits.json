@@ -6,16 +6,25 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/sofa_02",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 1k; scaled to 2.2\u00d70.9\u00d70.95 m"
+    "changed": "meshopt + webp"
   },
   {
     "kind": "sectional_sofa",
-    "file": "models/decor/sofa_02.glb",
-    "name": "Sofa 02",
+    "file": "models/decor/chinese_sofa.glb",
+    "name": "Chinese Sofa",
     "author": "Poly Haven",
-    "source": "https://polyhaven.com/a/sofa_02",
+    "source": "https://polyhaven.com/a/chinese_sofa",
     "licence": "CC0 1.0",
-    "changed": "same GLB as sofa_emerald; colour via fabric tint only"
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "velvet_looveseat",
+    "file": "models/decor/sofa_03.glb",
+    "name": "Sofa 03",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/sofa_03",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
   },
   {
     "kind": "armchair",
@@ -24,7 +33,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/ArmChair_01",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 512; scaled to ~0.95 m"
+    "changed": "meshopt + webp 512"
   },
   {
     "kind": "coffee_table",
@@ -33,7 +42,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/modern_coffee_table_01",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 1k; scaled to 1.2\u00d70.42\u00d70.7 m"
+    "changed": "meshopt + webp"
   },
   {
     "kind": "tv_75",
@@ -42,7 +51,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/Television_01",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 512; screen mesh renamed tv_screen when present"
+    "changed": "meshopt + webp 512"
   },
   {
     "kind": "potted_plant",
@@ -51,7 +60,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/potted_plant_01",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 256; aggressive simplify for phone triangle budget"
+    "changed": "meshopt + webp 256"
   },
   {
     "kind": "bookshelf",
@@ -60,7 +69,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/wooden_bookshelf_worn",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 512; scaled to ~1.05\u00d71.9\u00d70.4 m"
+    "changed": "meshopt + webp 512"
   },
   {
     "kind": "wall_mirror",
@@ -69,7 +78,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/ornate_mirror_01",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 512; wall-mounted"
+    "changed": "meshopt + webp 512"
   },
   {
     "kind": "wall_clock",
@@ -78,7 +87,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/wall_clock",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 512; wall-mounted"
+    "changed": "meshopt + webp 512"
   },
   {
     "kind": "crystal_chandelier",
@@ -87,7 +96,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/Chandelier_01",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 512; hung at ceiling height"
+    "changed": "meshopt + webp 512"
   },
   {
     "kind": "ottoman",
@@ -96,7 +105,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/Ottoman_01",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 512; seat top 0.4 m"
+    "changed": "meshopt + webp 512"
   },
   {
     "kind": "floor_lamp",
@@ -105,7 +114,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/desk_lamp_arm_01",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 512; scaled as a tall floor lamp (~1.55 m)"
+    "changed": "scaled as floor lamp"
   },
   {
     "kind": "wall_art",
@@ -114,7 +123,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/fancy_picture_frame_01",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 512; wall-mounted"
+    "changed": "meshopt + webp 512"
   },
   {
     "kind": "floor_wood",
@@ -123,7 +132,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/wood_floor",
     "licence": "CC0 1.0",
-    "changed": "diff/nor/rough to 512 webp; ~1 m tile for plank scale"
+    "changed": "diff/nor/rough 512 webp"
   },
   {
     "kind": "floor_herringbone",
@@ -132,7 +141,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/herringbone_parquet",
     "licence": "CC0 1.0",
-    "changed": "diff/nor/rough to 512 webp"
+    "changed": "diff/nor/rough 512 webp"
   },
   {
     "kind": "floor_marble",
@@ -141,7 +150,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/marble_01",
     "licence": "CC0 1.0",
-    "changed": "diff/nor/rough to 512 webp; ~1 m tile"
+    "changed": "diff/nor/rough 512 webp"
   },
   {
     "kind": "wall_plaster",
@@ -150,7 +159,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/painted_plaster_wall",
     "licence": "CC0 1.0",
-    "changed": "diff/nor/rough to 512 webp; tinted by wall paint colour"
+    "changed": "diff/nor/rough 512 webp"
   },
   {
     "kind": "interior_hdri",
@@ -159,6 +168,690 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/anniversary_lounge",
     "licence": "CC0 1.0",
-    "changed": "1k HDR; PMREM once on first home entry"
+    "changed": "1k HDR; PMREM once"
+  },
+  {
+    "kind": "chaise_longue",
+    "file": "models/decor/lounge_chair.glb",
+    "name": "Mid Century Lounge Chair",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/mid_century_lounge_chair",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "king_bed",
+    "file": "models/decor/bed_gothic.glb",
+    "name": "Gothic Bed 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/GothicBed_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "queen_canopy_bed",
+    "file": "models/decor/day_bed.glb",
+    "name": "Vintage Day Bed",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/vintage_day_bed",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "single_bed",
+    "file": "models/decor/bed_frame.glb",
+    "name": "Old Bed Frame",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/old_bed_frame",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "wardrobe",
+    "file": "models/decor/gothic_cabinet.glb",
+    "name": "Gothic Cabinet 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/GothicCabinet_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "walkin_closet",
+    "file": "models/decor/chinese_cabinet.glb",
+    "name": "Chinese Cabinet",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/chinese_cabinet",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "nightstand",
+    "file": "models/decor/nightstand.glb",
+    "name": "Classic Nightstand 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/ClassicNightstand_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "calabar_chest",
+    "file": "models/decor/vintage_cabinet.glb",
+    "name": "Vintage Cabinet 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/vintage_cabinet_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "dining_table_6",
+    "file": "models/decor/dining_table.glb",
+    "name": "Dining Table",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/dining_table",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "dining_table_10",
+    "file": "models/decor/wooden_table.glb",
+    "name": "Wooden Table 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/WoodenTable_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "cooker",
+    "file": "models/decor/electric_stove.glb",
+    "name": "Electric Stove",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/electric_stove",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "kerosene_stove",
+    "file": "models/decor/barrel_stove.glb",
+    "name": "Barrel Stove",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/barrel_stove",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "microwave_oven",
+    "file": "models/decor/microwave.glb",
+    "name": "Vintage Microwave",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/vintage_microwave",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "generator_small",
+    "file": "models/decor/portable_generator.glb",
+    "name": "Portable Generator",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/portable_generator",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp 256"
+  },
+  {
+    "kind": "home_cinema",
+    "file": "models/decor/tv_console.glb",
+    "name": "Classic Console 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/ClassicConsole_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "wine_wall",
+    "file": "models/decor/display_shelves.glb",
+    "name": "Wooden Display Shelves 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/wooden_display_shelves_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "executive_desk",
+    "file": "models/decor/office_desk.glb",
+    "name": "Metal Office Desk",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/metal_office_desk",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp"
+  },
+  {
+    "kind": "plastic_set",
+    "file": "models/decor/plastic_chair.glb",
+    "name": "Plastic Monobloc Chair 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/plastic_monobloc_chair_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp; chair stands for set"
+  },
+  {
+    "kind": "bathtub",
+    "file": "models/decor/bathtub.glb",
+    "name": "Angelo Freestanding Bath",
+    "author": "tissinouk",
+    "source": "https://sketchfab.com/3d-models/dcd691724f6b4d29a6d16def24d14e6e",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse dcd691724f6b4d29a6d16def24d14e6e"
+  },
+  {
+    "kind": "toilet_wc",
+    "file": "models/decor/toilet.glb",
+    "name": "Toilet",
+    "author": "HippoStance",
+    "source": "https://sketchfab.com/3d-models/132a8ee2af3a40d39d270fbed3d3666c",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse 132a8ee2af3a40d39d270fbed3d3666c"
+  },
+  {
+    "kind": "outdoor_fountain",
+    "file": "models/decor/fountain.glb",
+    "name": "Water Fountain",
+    "author": "KawaiiManami",
+    "source": "https://sketchfab.com/3d-models/0d3786d7865a45e0a0bf4a14e4644bf2",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse 0d3786d7865a45e0a0bf4a14e4644bf2"
+  },
+  {
+    "kind": "pool_lounger",
+    "file": "models/decor/pool_lounger.glb",
+    "name": "Beach chair",
+    "author": "Yacob",
+    "source": "https://sketchfab.com/3d-models/b1e7c2810f8340a982d138d0349111b5",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse b1e7c2810f8340a982d138d0349111b5"
+  },
+  {
+    "kind": "ergonomic_chair",
+    "file": "models/decor/ergonomic_chair.glb",
+    "name": "Office Chair Modern",
+    "author": "thethieme",
+    "source": "https://sketchfab.com/3d-models/675f34f7304e4d92812a41e9750539aa",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse 675f34f7304e4d92812a41e9750539aa"
+  },
+  {
+    "kind": "bathroom_vanity",
+    "file": "models/decor/bathroom_vanity.glb",
+    "name": "Bathroom Sink Cabinet",
+    "author": "jimbogies",
+    "source": "https://sketchfab.com/3d-models/e5cf10304ffb4c11bc7841b584ccd706",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse e5cf10304ffb4c11bc7841b584ccd706"
+  },
+  {
+    "kind": "grand_piano",
+    "file": "models/decor/grand_piano.glb",
+    "name": "Old Wooden Grand Piano",
+    "author": "Mikael H.",
+    "source": "https://sketchfab.com/3d-models/c7c82e2445544191b541f2240ae8c4e7",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse c7c82e2445544191b541f2240ae8c4e7"
+  },
+  {
+    "kind": "massage_chair",
+    "file": "models/decor/massage_chair.glb",
+    "name": "Comfortable Chair",
+    "author": "Nội Thất Đương Đại",
+    "source": "https://sketchfab.com/3d-models/0cef2d3d24ff49ce965682714788ff7b",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse 0cef2d3d24ff49ce965682714788ff7b"
+  },
+  {
+    "kind": "kitchen_island",
+    "file": "models/decor/kitchen_island.glb",
+    "name": "Island counter",
+    "author": "SillyPyxL",
+    "source": "https://sketchfab.com/3d-models/bab4f1912c9f457491c251764571b557",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse bab4f1912c9f457491c251764571b557"
+  },
+  {
+    "kind": "creator_ringlight",
+    "file": "models/decor/ring_light.glb",
+    "name": "NeonRingAni",
+    "author": "Akabuki",
+    "source": "https://sketchfab.com/3d-models/d745702ff1b94415a1c3afb517bb8b8c",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse d745702ff1b94415a1c3afb517bb8b8c"
+  },
+  {
+    "kind": "beach_umbrella",
+    "file": "models/decor/beach_umbrella.glb",
+    "name": "Parasol lowpoly",
+    "author": "Harold.Llanos",
+    "source": "https://sketchfab.com/3d-models/bac8486298ab41ab884fccb867f1527b",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse bac8486298ab41ab884fccb867f1527b"
+  },
+  {
+    "kind": "towel_rack",
+    "file": "models/decor/towel_rack.glb",
+    "name": "Heated towel rail Atlant",
+    "author": "Eugene Gorun / Laris",
+    "source": "https://sketchfab.com/3d-models/6be3bba8ac6c452caf5cbdad6aaff656",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse 6be3bba8ac6c452caf5cbdad6aaff656"
+  },
+  {
+    "kind": "blender_toaster",
+    "file": "models/decor/toaster.glb",
+    "name": "Toaster",
+    "author": "Artem P",
+    "source": "https://sketchfab.com/3d-models/0dd620043178479db6752ab103b1e04e",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse 0dd620043178479db6752ab103b1e04e"
+  },
+  {
+    "kind": "curtains_velvet",
+    "file": "models/decor/curtains.glb",
+    "name": "Curtains",
+    "author": "CommunicationNode",
+    "source": "https://sketchfab.com/3d-models/e5b01c717dbd4244b861168eddd67375",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse e5b01c717dbd4244b861168eddd67375"
+  },
+  {
+    "kind": "rain_shower",
+    "file": "models/decor/rain_shower.glb",
+    "name": "Shower cubicle",
+    "author": "stu82",
+    "source": "https://sketchfab.com/3d-models/a8ebef3c06e2452a93a4ef89703db446",
+    "licence": "CC BY 4.0",
+    "changed": "tile/CAD meshes stripped; meshopt; via Objaverse a8ebef3c06e2452a93a4ef89703db446"
+  },
+  {
+    "kind": "smart_mirror",
+    "file": "models/decor/standing_mirror.glb",
+    "name": "Cosmetic Mirror 3",
+    "author": "plaggy",
+    "source": "https://sketchfab.com/3d-models/659afc7b5cd84c91beaf3911888acb30",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse 659afc7b5cd84c91beaf3911888acb30"
+  },
+  {
+    "kind": "fireplace_mantel",
+    "file": "models/decor/fireplace.glb",
+    "name": "Sketchup Fireplace",
+    "author": "Narutonic",
+    "source": "https://sketchfab.com/3d-models/c95276929eda4cfb842f73d29b071893",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse c95276929eda4cfb842f73d29b071893"
+  },
+  {
+    "kind": "pendant_lamp",
+    "file": "models/decor/ceiling_lamp.glb",
+    "name": "Modern Ceiling Lamp 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/modern_ceiling_lamp_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "ring_chandelier",
+    "file": "models/decor/chandelier_02.glb",
+    "name": "Chandelier 02",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/Chandelier_02",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "crystal_chandelier_ring",
+    "file": "models/decor/chandelier_03.glb",
+    "name": "Chandelier 03",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/Chandelier_03",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "wall_sconce",
+    "file": "models/decor/wall_sconce.glb",
+    "name": "Industrial Wall Sconce",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/industrial_wall_sconce",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "ceiling_fan",
+    "file": "models/decor/ceiling_fan.glb",
+    "name": "Ceiling Fan",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/ceiling_fan",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "study_desk",
+    "file": "models/decor/school_desk.glb",
+    "name": "School Desk 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/SchoolDesk_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "boutique_shelves",
+    "file": "models/decor/shelf_01.glb",
+    "name": "Shelf 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/Shelf_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "brass_palm_vase",
+    "file": "models/decor/brass_vase.glb",
+    "name": "Brass Vase 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/brass_vase_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "throw_pillows_set",
+    "file": "models/decor/throw_pillows.glb",
+    "name": "Throw Pillows 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/throw_pillows_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "bar_stool",
+    "file": "models/decor/bar_stool.glb",
+    "name": "Bar Chair Round 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/bar_chair_round_01",
+    "licence": "CC0 1.0",
+    "changed": "aggressive simplify"
+  },
+  {
+    "kind": "wine_cabinet",
+    "file": "models/decor/wine_bottles.glb",
+    "name": "Wine Bottles 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/wine_bottles_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "dining_chair",
+    "file": "models/decor/dining_chair.glb",
+    "name": "Dining Chair 02",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/dining_chair_02",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "modern_lounge",
+    "file": "models/decor/modern_armchair.glb",
+    "name": "Modern Arm Chair 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/modern_arm_chair_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "green_parlour_chair",
+    "file": "models/decor/green_chair.glb",
+    "name": "Green Chair 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/GreenChair_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "drawer_chest",
+    "file": "models/decor/drawer_cabinet.glb",
+    "name": "Drawer Cabinet",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/drawer_cabinet",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "painted_cabinet",
+    "file": "models/decor/painted_cabinet.glb",
+    "name": "Painted Wooden Cabinet",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/painted_wooden_cabinet",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "wooden_sideboard",
+    "file": "models/decor/wooden_cabinet.glb",
+    "name": "Modern Wooden Cabinet",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/modern_wooden_cabinet",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "round_coffee_table",
+    "file": "models/decor/coffee_table_round.glb",
+    "name": "Coffee Table 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/CoffeeTable_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "side_table",
+    "file": "models/decor/side_table.glb",
+    "name": "Side Table 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/side_table_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "tall_side_table",
+    "file": "models/decor/side_table_tall.glb",
+    "name": "Side Table Tall 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/side_table_tall_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "rocking_chair",
+    "file": "models/decor/rocking_chair.glb",
+    "name": "Rockingchair 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/Rockingchair_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "outdoor_lounge_set",
+    "file": "models/decor/outdoor_set.glb",
+    "name": "Outdoor Table Chair Set 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "stone_fire_pit",
+    "file": "models/decor/fire_pit.glb",
+    "name": "Stone Fire Pit",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/stone_fire_pit",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "electric_kettle",
+    "file": "models/decor/kettle.glb",
+    "name": "Vintage Electric Kettle",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/vintage_electric_kettle",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "hanging_frame",
+    "file": "models/decor/hanging_frame.glb",
+    "name": "Hanging Picture Frame 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/hanging_picture_frame_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "sofa_classic",
+    "file": "models/decor/sofa_01.glb",
+    "name": "Sofa 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/Sofa_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "chinese_armchair",
+    "file": "models/decor/chinese_armchair.glb",
+    "name": "Chinese Armchair",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/chinese_armchair",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "ceramic_vase",
+    "file": "models/decor/ceramic_vase.glb",
+    "name": "Ceramic Vase 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/ceramic_vase_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "tea_set",
+    "file": "models/decor/tea_set.glb",
+    "name": "Tea Set 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/tea_set_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "planter_box_wood",
+    "file": "models/decor/planter_box_ph.glb",
+    "name": "Planter Box 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/planter_box_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "chess_set",
+    "file": "models/decor/chess_set.glb",
+    "name": "Chess Set",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/chess_set",
+    "licence": "CC0 1.0",
+    "changed": "meshopt slim"
+  },
+  {
+    "kind": "mantel_clock",
+    "file": "models/decor/mantel_clock.glb",
+    "name": "Mantel Clock 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/mantel_clock_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "lantern_chandelier",
+    "file": "models/decor/lantern_chandelier.glb",
+    "name": "Lantern Chandelier 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/lantern_chandelier_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt slim"
+  },
+  {
+    "kind": "caged_pendant",
+    "file": "models/decor/caged_light.glb",
+    "name": "Caged Hanging Light",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/caged_hanging_light",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "coffee_table_low",
+    "file": "models/decor/coffee_table_02.glb",
+    "name": "Modern Coffee Table 02",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/modern_coffee_table_02",
+    "licence": "CC0 1.0",
+    "changed": "meshopt slim"
+  },
+  {
+    "kind": "gallinera_chair",
+    "file": "models/decor/gallinera_chair.glb",
+    "name": "Gallinera Chair",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/gallinera_chair",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "marble_bust",
+    "file": "models/decor/marble_bust.glb",
+    "name": "Marble Bust 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/marble_bust_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "horse_statue",
+    "file": "models/decor/horse_statue.glb",
+    "name": "Horse Statue 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/horse_statue_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "antique_vase",
+    "file": "models/decor/antique_vase.glb",
+    "name": "Antique Ceramic Vase 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/antique_ceramic_vase_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt"
+  },
+  {
+    "kind": "potted_palm",
+    "file": "models/decor/potted_plant_02.glb",
+    "name": "Potted Plant 02",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/potted_plant_02",
+    "licence": "CC0 1.0",
+    "changed": "meshopt slim"
+  },
+  {
+    "kind": "full_length_mirror",
+    "file": "models/decor/standing_mirror.glb",
+    "name": "Cosmetic Mirror 3",
+    "author": "plaggy",
+    "source": "https://sketchfab.com/3d-models/659afc7b5cd84c91beaf3911888acb30",
+    "licence": "CC BY 4.0",
+    "changed": "taller scale than smart_mirror; via Objaverse 659afc7b5cd84c91beaf3911888acb30"
   }
 ]

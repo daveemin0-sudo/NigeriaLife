@@ -5,6 +5,7 @@ import { Builder } from '../world/kit/ArchKit';
 import { MORE_KINDS, MORE_MAKERS } from './MoreFurniture';
 import { fineBathtub, fineBed, fineDining, fineFan, fineFridge, fineLamp, fineSofa, fineToilet, fineWardrobe } from './FineFurniture';
 import { buildRealFurniture } from './real/RealFurniture';
+import { REAL_NEW_KINDS } from './real/RealCatalogue';
 
 /**
  * Furniture that reads as furniture, made with the building kit: a sofa has a seat, a back,
@@ -685,3 +686,4 @@ export function buildFurniture(modelType: string): THREE.Group | null {
 
 // The pieces in more sizes and colours, and the ones that had borrowed another's shape
 Object.assign(FURNITURE, MORE_KINDS);
+Object.assign(FURNITURE, REAL_NEW_KINDS);
