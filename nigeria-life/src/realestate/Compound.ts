@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Builder, signBoard } from '../world/kit/ArchKit';
 import type { Obstruction, Rect } from '../world/plan/CityPlan';
+import { dressEstateOutdoor } from '../housing/real/CompoundOutdoor';
 
 /**
  * The compound round a finished house: what every house on a good street in Lagos has.
@@ -580,6 +581,15 @@ export function drawCompound(o: CompoundOptions): CompoundDrawing {
     const spot = spotAt(v);
     if (!overlaps(spot.rect, houseRect)) generatorSpots.push(spot);
   }
+
+  // Grand estates: pool deck, fountain, loungers, outdoor set (real GLBs)
+  if (W >= 18 && vBack - hv1 > 6.5) {
+    const poolU = Math.max(uL + 4.2, Math.min(uR - 4.2, (hu0 + hu1) / 2));
+    const poolV = (hv1 + vBack) / 2;
+    dressEstateOutdoor(group, at, poolU, poolV, alongX);
+    fixed.push(solid('Estate pool', 0.6, poolU - 3.6, poolU + 3.6, poolV - 2.5, poolV + 2.5));
+  }
+
   return {
     group,
     leaf,
