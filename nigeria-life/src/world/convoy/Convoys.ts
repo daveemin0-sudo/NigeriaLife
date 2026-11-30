@@ -41,7 +41,7 @@ function convoyCar(kind: VehicleKind): ConvoyCar {
     lightBar(group, 1.05, -0.8, 0.36);
     return { kind, group, length: 2 };
   }
-  const spec = kind === 'principal' ? 'cullinan' : kind === 'jeep' ? 'lexus_rx' : 'highlander';
+  const spec = kind === 'principal' ? 'cullinan' : kind === 'jeep' ? 'gwagon' : 'hilux';
   const paint = kind === 'patrol' ? 0x1e3a8a : kind === 'ambulance' ? 0xf8fafc : 0x0a0a0a;
   const car = buildKitCar(spec, paint, { light: true });
   const group = car.group;

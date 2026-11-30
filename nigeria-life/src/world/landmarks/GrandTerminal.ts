@@ -25,8 +25,8 @@ export const DECK = { top: 6, edge: -96, rampFoot: -181 };
 /** The multi-storey car park beside the ramp */
 export const CAR_PARK = { west: -181, east: -155, north: -92, south: -68, levels: 4, storey: 3.1 };
 
-const GLASS = 0x2c5878;
-const LIT = 0xd4ecfa;
+const GLASS = 0x16324a;
+const LIT = 0x6d8494;
 const WHITE = 0xf8fafc;
 const GREEN = 0x0b7a43;
 const STONE = 0xd6d3d1;
@@ -399,7 +399,7 @@ type Parked = { x: number; z: number; yaw: number; car: string; paint: number; y
 /** Where the parked and stopping cars stand: x, z, which way they face, and what they are */
 function parked(rows: 1 | 2): Parked[] {
   const out: Parked[] = [];
-  const models = ['camry', 'corolla_2020', 'lexus_rx', 'highlander', 'accord', 'range_rover', 'corolla_2008', 'gwagon', 'bmw_7', 'suv'];
+  const models = ['luxury_sedan', 'sedan', 'gwagon', 'hilux', 'sedan', 'range_rover', 'corolla_2008', 'gwagon', 'luxury_sedan', 'hilux'];
   const paints = [0xf8fafc, 0x111827, 0x9ca3af, 0x1e3a8a, 0x7f1d1d, 0xe5e7eb, 0x374151, 0x14532d];
   let n = 11;
   // (the high bits: the low bits of this generator repeat every few calls, and every car came out white)
@@ -421,12 +421,12 @@ function parked(rows: 1 | 2): Parked[] {
     }
   }
   // Picking up at the arrivals kerb, under the deck
-  out.push({ x: -126, z: -98.3, yaw: Math.PI / 2, car: 'camry', paint: 0xf8fafc });
+  out.push({ x: -126, z: -98.3, yaw: Math.PI / 2, car: 'luxury_sedan', paint: 0xf8fafc });
   out.push({ x: -95, z: -98.3, yaw: Math.PI / 2, car: 'taxi', paint: 0xfacc15 });
   out.push({ x: -89, z: -98.3, yaw: Math.PI / 2, car: 'taxi', paint: 0xfacc15 });
-  out.push({ x: -71, z: -98.3, yaw: Math.PI / 2, car: 'lexus_rx', paint: 0x111827 });
+  out.push({ x: -71, z: -98.3, yaw: Math.PI / 2, car: 'gwagon', paint: 0x111827 });
   // Dropping off on the deck, at the departures doors
-  for (const [x, model, paint] of [[-138, 'lexus_rx', 0x111827], [-131, 'taxi', 0xfacc15], [-111, 'camry', 0x9ca3af], [-95, 'gwagon', 0x111827], [-90, 'taxi', 0xfacc15], [-77, 'highlander', 0xf8fafc]] as const) {
+  for (const [x, model, paint] of [[-138, 'gwagon', 0x111827], [-131, 'taxi', 0xfacc15], [-111, 'luxury_sedan', 0x9ca3af], [-95, 'gwagon', 0x111827], [-90, 'taxi', 0xfacc15], [-77, 'hilux', 0xf8fafc]] as const) {
     out.push({ x, z: -98.2, yaw: Math.PI / 2, car: model, paint, y: DECK.top });
   }
   return out;

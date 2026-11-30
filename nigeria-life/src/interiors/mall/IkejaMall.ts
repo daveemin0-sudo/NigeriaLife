@@ -565,7 +565,7 @@ function build(room: PlaceInterior): void {
     k.cyl(M.chrome, 0.03, 0.04, 0.95, -3.9 + Math.sin(a) * 2.9, 0, -11.5 + Math.cos(a) * 2.9, 8);
     k.box(M.red, 0.04, 0.04, 3.0, -3.9 + Math.sin(a + Math.PI / 6) * 2.5, 0.85, -11.5 + Math.cos(a + Math.PI / 6) * 2.5, a + Math.PI / 6 + Math.PI / 2);
   }
-  const car = buildKitCar('lexus_rx', 0xb91c1c, { light: true }).group;
+  const car = buildKitCar('gwagon', 0xb91c1c, { light: true }).group;
   car.position.set(-3.9, 0.22, -11.5);
   car.rotation.y = 0.7;
   g.add(car);

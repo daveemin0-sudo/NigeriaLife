@@ -189,7 +189,7 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       k.obstruct(Math.min(at(10), at(24)), Math.max(at(10), at(24)), z0 + 5, z0 + 27, 7.2);
       canopy(b, at(8), z0 + 16, 4, 12, 3.6, 0xdc2626, true);
       lettering(group, at(9.9), 5.4, z0 + 16, s, ['EMERGENCY · A&E 24 HOURS'], 9, 0.9, '#dc2626');
-      const amb = parkedCars([{ x: at(6.5), z: z0 + 12.5, yaw: Math.PI }, { x: at(6.5), z: z0 + 19.5, yaw: Math.PI }], 5001, ['highlander'], [0xf8fafc]);
+      const amb = parkedCars([{ x: at(6.5), z: z0 + 12.5, yaw: Math.PI }, { x: at(6.5), z: z0 + 19.5, yaw: Math.PI }], 5001, ['van'], [0xf8fafc]);
       if (amb) group.add(amb);
       for (const z of [z0 + 12.5, z0 + 19.5]) { b.box(0xdc2626, 1.9, 0.25, 4.5, at(6.5), 1.05, z, { solid: false }); k.obstruct(Math.min(at(5.5), at(7.5)), Math.max(at(5.5), at(7.5)), z - 2.3, z + 2.3, 1.8); }
       // The main block: six floors, the red cross high on its face

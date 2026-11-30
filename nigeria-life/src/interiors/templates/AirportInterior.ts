@@ -1,6 +1,10 @@
 import { addWork } from '../places/WorkSite';
 import { AIRPORT_WORK } from '../places/PlaceJobs';
 import * as THREE from 'three';
+import { AssetManager } from '../../assets/AssetManager';
+import { Builder } from '../../world/kit/ArchKit';
+import { buildKitCar } from '../../world/vehicles/KitCar';
+import { assetUrl } from '../../assets/assetUrl';
 import type { InteriorDefinition, InteriorNPCDef } from '../InteriorTypes';
 import { InteriorPrefabs } from '../InteriorPrefabs';
 import { InteriorNPCMesh } from '../InteriorNPCMesh';
@@ -428,6 +432,24 @@ export class AirportInterior {
     // The hall is far bigger than a phone screen: the view follows the player through a part of it
     shell.userData.view = { width: 24, length: 18 };
 
+    // The roof overhead: warm timber slats and lines of light. It faces down only, so whoever looks into
+    // the hall from above does not see it, and whoever stands in it does
+    shell.add(this.buildCeiling());
+    // Outside its glass front: the pavement, the road, and taxis waiting
+    const outside = new Builder();
+    outside.box(0xd6d9dc, W + 24, 0.1, 5, 0, -0.16, L / 2 + 3, { solid: false });
+    outside.box(0x2b2f36, W + 24, 0.1, 9, 0, -0.22, L / 2 + 10, { solid: false });
+    outside.box(0xd6d9dc, W + 24, 0.1, 2, 0, -0.16, L / 2 + 15.5, { solid: false });
+    outside.box(0x3f7d2a, W + 24, 0.1, 14, 0, -0.22, L / 2 + 23, { solid: false });
+    for (let x = -36; x < 38; x += 6) outside.box(0xf8fafc, 2.4, 0.02, 0.15, x, -0.11, L / 2 + 10, { solid: false });
+    shell.add(outside.build('airport road'));
+    for (const [x, car, paint, taxi] of [[-18, 'corolla_2008', 0, 1], [-11.5, 'corolla_2008', 0, 1], [9, 'luxury_sedan', 0x111827, 0], [16, 'corolla_2008', 0, 1], [23, 'range_rover', 0x111827, 0]] as Array<[number, string, number, number]>) {
+      const parked = buildKitCar(car, paint, { light: true, taxi: !!taxi }).group;
+      parked.position.set(x, -0.12, L / 2 + 7.2);
+      parked.rotation.y = Math.PI / 2;
+      shell.add(parked);
+    }
+
     // The polished stone floor, a tile every three metres, on a slab so its edges never show the sky
     const floor = new THREE.Mesh(floorPlane(W, L, 3), M.floor);
     floor.name = 'interior_floor_mesh';
@@ -819,6 +841,8 @@ export class AirportInterior {
     }
     // Plants at the edge of the café
     for (const [px, pz] of [[-15.6, -11.4], [-15.6, -1.2]]) this.plant(k, px, pz);
+    // And along the hall: beside the doors, the lift and the information desk
+    for (const [px, pz] of [[-6.5, 18.2], [9.4, 18.2], [0.6, 14.2], [16.5, 14.8], [-20, 14.6]]) this.plant(k, px, pz);
     const g = k.build('cafe');
     const sign = signMesh(['Buka Express Café'], 4.2, 0.7, { bg: '#7c2d12', fg: '#fde68a', density: 140 });
     sign.position.set(-27.15, 3.4, -6);
@@ -1459,13 +1483,59 @@ export class AirportInterior {
     }
   }
 
+  private buildCeiling(): THREE.Mesh {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 512;
+    const c = canvas.getContext('2d')!;
+    c.fillStyle = '#7a4d27';
+    c.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 32; i++) {
+      const tone = 34 + ((i * 37) % 13);
+      c.fillStyle = `hsl(27, 48%, ${tone}%)`;
+      c.fillRect(i * 16 + 1, 0, 12, 512);
+      c.fillStyle = 'rgba(0,0,0,0.5)';
+      c.fillRect(i * 16 + 13, 0, 3, 512);
+    }
+    const glow = document.createElement('canvas');
+    glow.width = glow.height = 512;
+    const g = glow.getContext('2d')!;
+    g.fillStyle = '#1d1208';
+    g.fillRect(0, 0, 512, 512);
+    for (const x of [120, 376]) {
+      c.fillStyle = g.fillStyle = '#fff6e0';
+      c.fillRect(x, 0, 18, 512);
+      g.fillRect(x, 0, 18, 512);
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    const light = new THREE.CanvasTexture(glow);
+    for (const t of [map, light]) {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(W / 8, L / 8);
+    }
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: light, emissiveIntensity: 0.9, roughness: 0.7 }));
+    ceiling.name = 'airport ceiling';
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.y = H - 0.05;
+    return ceiling;
+  }
+
   private plant(k: Kit, x: number, z: number): void {
     k.cyl(M.plantPot, 0.32, 0.26, 0.6, x, 0, z, 16);
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2;
-      const leaf = new THREE.ConeGeometry(0.12, 1.1, 5);
-      k.geo(i % 2 ? M.leaf : M.leafLight, leaf, x + Math.sin(a) * 0.12, 1.1, z + Math.cos(a) * 0.12, a, Math.sin(a) * 0.35, Math.cos(a) * 0.35);
-    }
+    // A real money tree in it
+    void AssetManager.getInstance().instantiate(assetUrl('models/airport/pachira.glb')).then((tree) => {
+      if (!tree) return;
+      tree.scale.setScalar(1.05);
+      tree.position.set(x, 0.55, z);
+      tree.rotation.y = x * 1.7 + z;
+      const mask = this.group.children[0]?.layers.mask ?? 1;
+      tree.traverse((o) => {
+        o.layers.mask = mask;
+        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (m?.map) m.alphaTest = Math.max(m.alphaTest, 0.4);
+      });
+      this.group.add(tree);
+    });
     this.nav.blockRect(x, z, 0.4, 0.4);
   }
 

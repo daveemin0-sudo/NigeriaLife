@@ -499,7 +499,7 @@ export class RideStreet {
       if (!geo) return null;
       return { geo, length: geo.boundingBox!.max.z - geo.boundingBox!.min.z };
     };
-    const cars = ['corolla_2008', 'corolla_2020', 'camry', 'accord', 'sedan', 'lexus_rx', 'highlander', 'suv', 'range_rover', 'gwagon', 'bmw_7', 'camry'];
+    const cars = ['corolla_2008', 'sedan', 'luxury_sedan', 'sedan', 'sedan', 'gwagon', 'hilux', 'hilux', 'range_rover', 'gwagon', 'luxury_sedan', 'luxury_sedan'];
     const made: Array<{ geo: THREE.BufferGeometry; length: number } | null> = [];
     cars.forEach((id) => made.push(bake(buildKitCar(id, PAINTS[Math.floor(r() * PAINTS.length)], { light: true }).group)));
     for (let i = 0; i < 2; i++) made.push(bake(buildKitCar('corolla_2008', undefined, { taxi: true, light: true }).group));

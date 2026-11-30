@@ -519,6 +519,7 @@ Object.assign(CAR_SPECS, {
   urus: { ...S.suv, brand: 'lamborghini', length: 5.11, width: 2.02, clearance: 0.24, roof: 1.64, belt: 1.05, noseTop: 0.9, screenFoot: 1.15, screenTop: 0.15, backTop: -1.4, backFoot: -2.3, tumblehome: 0.2, roundness: 0.9, spare: false, flares: false, lamps: 'slim', grille: 'mesh', paint: 0xeab308 },
   danfo: { ...S.suv, length: 4.75, width: 1.85, roof: 1.95, spare: false, paint: 0xf5b301 },
   hilux: { ...S.suv, length: 5.2, width: 1.85, roof: 1.8, spare: false, paint: 0x18181b },
+  van: { ...S.suv, length: 5.3, width: 2.0, roof: 2.1, spare: false, paint: 0xf8fafc },
   ghost: { ...S.luxury_sedan, brand: 'rolls_royce', length: 5.4, width: 1.95, roof: 1.55, paint: 0x0f172a },
   cullinan: { ...S.gwagon, brand: 'rolls_royce', length: 5.34, width: 2.0, roof: 1.84, belt: 1.25, screenFoot: 1.15, screenTop: 0.7, backTop: -2.45, backFoot: -2.55, frontAxle: 1.7, rearAxle: -1.6, roundness: 0.25, spare: false, flares: false, grille: 'chrome', lamps: 'square', paint: 0x1f2937 },
   // Sports and super cars

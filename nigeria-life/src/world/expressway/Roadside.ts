@@ -328,7 +328,7 @@ export class Roadside {
         const nose = (s * Math.PI) / 2;
         bays.push(...bayRow(b, at(20.5), z0 + 4, place.z - 12, nose, 0.8, 1061), ...bayRow(b, at(20.5), place.z + 12, z0 + L - 4, nose, 0.8, 1062));
         for (const bay of bays) { const f = bayFootprint(bay); this.obstructions.push({ owner: place.id, ...f, height: 1.5, structure: false }); }
-        const cars = parkedCars(bays, 1060, ['range_rover', 'gwagon', 'lexus_rx', 'cayenne', 'camry'], [0x111827, 0xf8fafc, 0x1e293b, 0x9ca3af]);
+        const cars = parkedCars(bays, 1060, ['range_rover', 'gwagon', 'gwagon', 'cullinan', 'luxury_sedan'], [0x111827, 0xf8fafc, 0x1e293b, 0x9ca3af]);
         if (cars) group.add(cars);
         palms(b, at(1), z0 + 4, place.z - 9, 7);
         palms(b, at(1), place.z + 9, z0 + L - 4, 7);
@@ -385,7 +385,7 @@ export class Roadside {
         bays.push(...bayRow(b, at(22), place.z + 14, z0 + L - 6, (-s * Math.PI) / 2, 0.85, 3186), ...bayRow(b, at(27), place.z + 14, z0 + L - 6, (s * Math.PI) / 2, 0.8, 3187));
         asphalt(b, at(18), at(32), place.z + 12, z0 + L - 4);
         for (const bay of bays) { const f = bayFootprint(bay); this.obstructions.push({ owner: place.id, ...f, height: 1.5, structure: false }); }
-        const cars = parkedCars(bays, 3188, ['lexus_rx', 'highlander', 'range_rover', 'gwagon', 'camry'], [0x111827, 0xf8fafc, 0x9ca3af, 0x1e293b]);
+        const cars = parkedCars(bays, 3188, ['gwagon', 'hilux', 'range_rover', 'gwagon', 'luxury_sedan'], [0x111827, 0xf8fafc, 0x9ca3af, 0x1e293b]);
         if (cars) group.add(cars);
         card = { name: 'Chevron Nigeria', category: 'Oil & gas headquarters', description: 'The guarded Lekki campus of Chevron Nigeria: engineers with the right certificates are taken on, paid the best in Lagos and housed in the staff estate.' };
         break;
@@ -739,7 +739,7 @@ export class Roadside {
         const seized: Bay[] = [];
         for (let z = place.z + 12; z < z0 + L - 4; z += 3.2) seized.push({ x: at(8), z, yaw: (-s * Math.PI) / 2 + ((z * 13) % 5) * 0.06 });
         for (const c of [...vans, ...seized]) { const f = bayFootprint(c); this.obstructions.push({ owner: place.id, ...f, height: 1.5, structure: false }); }
-        const vanMesh = parkedCars(vans, 3520, ['suv', 'highlander'], [0x111827, 0x1e3a8a]);
+        const vanMesh = parkedCars(vans, 3520, ['hilux', 'hilux'], [0x111827, 0x1e3a8a]);
         if (vanMesh) group.add(vanMesh);
         const seizedMesh = parkedCars(seized, 3521);
         if (seizedMesh) group.add(seizedMesh);

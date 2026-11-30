@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from '../../materials/SurfaceDetail';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Obstruction } from '../plan/CityPlan';
 import { shouldSolidify } from '../plan/CollisionSpace';
@@ -185,7 +186,9 @@ export class Builder {
     const group = new THREE.Group();
     group.name = name;
     if (this.solidParts.length > 0) {
-      const mesh = new THREE.Mesh(mergeGeometries(this.solidParts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: finish.roughness ?? 0.85, metalness: finish.metalness ?? 0.04 }));
+      const look = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: finish.roughness ?? 0.85, metalness: finish.metalness ?? 0.04 });
+      // The grain of real ground, grass and plaster (not on what is polished: an aircraft, a glass case)
+      const mesh = new THREE.Mesh(mergeGeometries(this.solidParts), look.roughness >= 0.5 ? surface(look) : look);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       // Measured for the city plan through its footprints, not through this one big mesh
