@@ -61,7 +61,7 @@ export function sofaSitLocals(seats: number): SitSpot[] {
   const inside = Math.max(1, seats) * each;
   return Array.from({ length: Math.max(1, seats) }, (_, i) => ({
     x: -inside / 2 + (i + 0.5) * each,
-    z: 0.14,
+    z: 0.18,
     top: 0.55,
   }));
 }
@@ -90,12 +90,12 @@ export function sitSpots(kind: FurnitureKind): Array<Required<SitSpot>> {
 
 export const FURNITURE: Record<string, FurnitureKind> = {
   // Comfort & Seating — hips on cushion top (≈0.55), back against the backrest
-  sofa_emerald: { solid: true, use: 'seat', seat: { x: 0, z: 0.14, top: 0.55 }, seats: sofaSitLocals(3) },
-  sectional_sofa: { solid: true, use: 'seat', seat: { x: 0, z: 0.14, top: 0.55 }, seats: sofaSitLocals(3) },
+  sofa_emerald: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.55 }, seats: sofaSitLocals(3) },
+  sectional_sofa: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.55 }, seats: sofaSitLocals(3) },
   armchair: { solid: true, use: 'seat', seat: { x: 0, z: 0.12, top: 0.55 }, seats: sofaSitLocals(1) },
-  chaise_longue: { solid: true, use: 'seat', seat: { x: 0, z: 0.14, top: 0.55 } },
+  chaise_longue: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.55 } },
   ottoman: { solid: true, use: 'seat', seat: { x: 0, z: 0, top: 0.42 } },
-  velvet_looveseat: { solid: true, use: 'seat', seat: { x: 0, z: 0.14, top: 0.55 }, seats: sofaSitLocals(2) },
+  velvet_looveseat: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.55 }, seats: sofaSitLocals(2) },
 
   // Bedroom & Sleep
   king_bed: { solid: true, use: 'bed', bed: { x: 0, z: 0.75, top: 0.7, side: 1.05 } },

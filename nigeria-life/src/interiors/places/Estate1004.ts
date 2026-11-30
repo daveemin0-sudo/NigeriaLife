@@ -18,8 +18,8 @@ const H = 3.4;
 
 function allSeats(): Seat[] {
   const seats: Seat[] = [];
-  for (const t of [-0.8, 0, 0.8]) seats.push({ x: -6 + t, z: 1.6, yaw: Math.PI, top: 0.44, group: 'sofa', forward: 0.22 });
-  for (const t of [-0.55, 0.55]) seats.push({ x: -8.7, z: -0.4 + t, yaw: Math.PI / 2, top: 0.44, group: 'sofa_side', forward: 0.22 });
+  for (const t of [-0.8, 0, 0.8]) seats.push({ x: -6 + t, z: 1.6, yaw: Math.PI, top: 0.44, group: 'sofa', forward: 0.04 });
+  for (const t of [-0.55, 0.55]) seats.push({ x: -8.7, z: -0.4 + t, yaw: Math.PI / 2, top: 0.44, group: 'sofa_side', forward: 0.04 });
   seats.push(...chairsRound(-5.5, -5.6, 1.8, 0.9, 0, 'dining'));
   seats.push({ x: 6.2, z: -2.3, yaw: Math.PI, top: 0.46, group: 'agent', from: [7, -2.3] }, { x: 7.4, z: -2.3, yaw: Math.PI, top: 0.46, group: 'agent', from: [8.2, -2.3] });
   return seats;

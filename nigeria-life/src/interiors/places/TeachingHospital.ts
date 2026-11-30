@@ -43,12 +43,13 @@ function allSeats(): Seat[] {
     for (let i = 0; i < 6; i++) seats.push({ x: bx + (i - 2.5) * SEAT_GAP, z, yaw: Math.PI, top: 0.46, group: `wait_${r}_${b}` });
   }));
   ROOMS.forEach((x, i) => seats.push({ x: x + 0.6, z: -7.7, yaw: Math.PI, top: 0.46, group: `room_${i}`, from: [x + 1.3, -7.7] }));
-  BEDS.forEach((x, i) => seats.push({ x: x + 0.7, z: BED_Z + 0.3, yaw: Math.PI / 2, top: 0.62, group: `bed_${i}`, forward: 0.1, from: [x + 1.35, BED_Z + 0.3] }));
+  BEDS.forEach((x, i) => seats.push({ x: x + 0.3, z: BED_Z + 0.3, yaw: Math.PI / 2, top: 0.62, group: `bed_${i}`, from: [x + 1.35, BED_Z + 0.3] }));
   return seats;
 }
 const SEATS = allSeats();
-const CROWD_SEATS = SEATS.filter((s, i) => (s.group.startsWith('wait') && (i % 5 === 0 || i % 5 === 2 || i % 7 === 3)) || s.group === 'bed_0' || s.group === 'bed_2');
-const FREE_SEATS = SEATS.filter((s) => !CROWD_SEATS.includes(s));
+const CROWD_SEATS = SEATS.filter((s, i) => (s.group.startsWith('wait') && (i % 5 === 0 || i % 5 === 2 || i % 7 === 3)) || s.group === 'bed_0');
+// (two of the beds have patients lying in them)
+const FREE_SEATS = SEATS.filter((s) => !CROWD_SEATS.includes(s) && s.group !== 'bed_1' && s.group !== 'bed_3');
 
 const SHEET = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 });
 const BLANKET = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.85 });

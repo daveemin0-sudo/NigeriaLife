@@ -4,6 +4,7 @@ import { OnlineAccount } from '../online/OnlineAccount';
 import { MessageService } from '../phone/services/MessageService';
 import { Figure } from '../interiors/places/Worship';
 import { Builder } from '../world/kit/ArchKit';
+import { chair } from '../interiors/places/RoomFurniture';
 import { PlaceInterior, PlaceOpeners } from '../interiors/places/PlaceInterior';
 import type { PlaceHost } from '../destinations/PlaceActions';
 import { Sequence, steps } from '../interactions/Sequence';
@@ -308,7 +309,7 @@ const DATE_VENUE_SPOTS: Record<string, DateVenueSpot> = {
     venueName: 'Chop Express',
     dateAt: [2.2, 2.0],
     playerStand: [2.2, 3.3],
-    tableAt: [1.3, 2.6],
+    tableAt: [0.4, 7.2],
     facing: 0,
   },
   'amala-shitta': {
@@ -316,7 +317,7 @@ const DATE_VENUE_SPOTS: Record<string, DateVenueSpot> = {
     venueName: 'Amala Shitta',
     dateAt: [3.2, 1.8],
     playerStand: [3.2, 3.4],
-    tableAt: [3.2, 2.6],
+    tableAt: [9.3, 6.4],
     facing: 0,
   },
 };
@@ -757,6 +758,14 @@ export function attachSparkDate(room: PlaceInterior, key: string): void {
     .cylinder(0xe11d48, 0.06, 0.18, tx - 0.08, 0.78, tz, { sides: 10 })
     .cone(0xf43f5e, 0.09, 0.14, tx - 0.08, 0.96, tz, 10)
     .cylinder(0xfef08a, 0.04, 0.12, tx + 0.1, 0.78, tz + 0.06, { glow: true });
+  // A chair each side of it: the date's to the left, the player's to the right
+  const dateSeat: [number, number] = [tx - 0.82, tz];
+  const mySeat: [number, number] = [tx + 0.82, tz];
+  const mySide: [number, number] = [tx + 0.82, tz + 0.8];
+  chair(b, dateSeat[0], dateSeat[1], Math.PI / 2, 0x9f1239);
+  chair(b, mySeat[0], mySeat[1], -Math.PI / 2, 0x9f1239);
+  room.block(tx, tz, 0.45, 0.45, 0.8);
+  room.block(dateSeat[0], dateSeat[1], 0.22, 0.22, 0.5);
   dateGroup.add(b.build(`spark_table_${key}`, { roughness: 0.5 }));
 
   room.group.add(dateGroup);
@@ -790,10 +799,10 @@ export function attachSparkDate(room: PlaceInterior, key: string): void {
         `spark-date-${profile.id}`,
         profile.name,
         profile.look,
-        spot.dateAt,
-        spot.facing,
+        dateSeat,
+        Math.PI / 2,
       );
-      dateFig.pose('stand', 'wave');
+      dateFig.pose('sit', 'wave');
       currentProfileId = profile.id;
     }
     dateFig.root.visible = true;
@@ -839,33 +848,36 @@ export function attachSparkDate(room: PlaceInterior, key: string): void {
     if (host.director.interrupt(player) === 'locked') return;
     dating = true;
 
-    const standWorld = room.at(spot.playerStand[0], spot.playerStand[1]);
-    const figWorld = room.at(spot.dateAt[0], spot.dateAt[1]);
+    const standWorld = room.at(mySide[0], mySide[1]);
+    const figWorld = room.at(dateSeat[0], dateSeat[1]);
 
     const seq = new Sequence(`spark_date_${profile.id}`, [player, fig.actor]);
     seq.maxSeconds = 60;
     seq.add(
       steps.walk(player, standWorld, { speed: 2.6, ifStuck: 'snap' }),
       steps.face(player, figWorld),
-      steps.face(fig.actor, standWorld),
       steps.call('greet', () => {
-        fig.pose('stand', 'wave');
+        fig.pose('sit', 'wave');
         fig.say(profile.dateGreeting, 3.0);
         host.say(`💘 ${profile.name}: "${profile.dateGreeting}"`, 'info');
       }),
       steps.animate(player, { arms: 'wave', legs: 'stand' }, 1.4),
+      steps.face(player, -Math.PI / 2),
+      steps.slide(player, room.at(mySeat[0], mySeat[1]), 0.5),
+      steps.setPose(player, { legs: 'sit', arms: 'rest', height: 0.46 }),
       steps.call('toast', () => {
-        fig.pose('stand', 'talk');
+        fig.pose('sit', 'talk');
         fig.say(profile.dateToast, 3.2);
       }),
-      steps.animate(player, { arms: 'talk', legs: 'stand' }, 2.2),
+      steps.animate(player, { arms: 'talk', legs: 'sit', height: 0.46 }, 2.2),
+      steps.animate(player, { arms: 'eat', legs: 'sit', height: 0.46 }, 2.6),
       steps.settle(`date_settle_${profile.id}`, async () => {
         const res = await spark.completeDate(profile.id, key);
         if (!res.ok) {
           host.say(res.reason ?? 'Could not complete the date.', 'warning');
           return false;
         }
-        fig.pose('stand', 'wave');
+        fig.pose('sit', 'wave');
         fig.say(profile.afterDateText, 3.5);
         host.say(
           `💘 Date with ${profile.name} at ${profile.venueName} complete! Paid ₦${(res.paid ?? profile.dateBill).toLocaleString()} · Social +35, Fun +30, Hunger +40 · Closeness ${res.closeness ?? 60}/100.`,
@@ -875,8 +887,9 @@ export function attachSparkDate(room: PlaceInterior, key: string): void {
       }),
     );
 
+    seq.add(steps.setPose(player, { legs: 'stand', arms: 'rest' }), steps.slide(player, standWorld, 0.5));
     seq.onEnd(() => {
-      fig.pose('stand', 'rest');
+      fig.pose('sit', 'rest');
       dating = false;
     });
 
@@ -889,8 +902,8 @@ export function attachSparkDate(room: PlaceInterior, key: string): void {
     id: `spark_date_${key}`,
     name: `💘 Spark Date Table`,
     description: `A candlelit table at ${spot.venueName}.`,
-    at: spot.dateAt,
-    stand: spot.playerStand,
+    at: spot.tableAt,
+    stand: mySide,
     label: () => {
       const active = spark.activeDate();
       if (active && active.venueKey === key) {

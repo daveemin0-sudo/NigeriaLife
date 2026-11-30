@@ -1547,7 +1547,7 @@ export class AirportInterior {
     // (the crowd puts its sitters SIT_FORWARD in front of a seat and SIT_UP above its y: where the player would sit)
     const seat = (s: AirportSeat, crowd: boolean) => {
       if (!crowd) return this.freeSeats.push(s);
-      const more = SEAT_FORWARD[s.kind] - 0.17;
+      const more = SEAT_FORWARD[s.kind] + 0.03;
       return seats.push({ x: s.x + Math.sin(s.yaw) * more, z: s.z + Math.cos(s.yaw) * more, yaw: s.yaw, y: seatLift(s.top) - 0.07 });
     };
     let k = 0;

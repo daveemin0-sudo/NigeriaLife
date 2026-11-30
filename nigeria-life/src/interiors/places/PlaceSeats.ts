@@ -17,14 +17,11 @@ export interface Seat {
   top: number;
   /** One card per group (a table's chairs, a bench) */
   group: string;
-  /** How far forward of the seat's middle the hips go (a deep armchair more) */
+  /** How far forward of the seat's middle the sitter goes (a deep armchair, a little) */
   forward?: number;
   /** Where the sitter walks up to before sitting (beside a chair pulled up to a table); else in front of it */
   from?: [number, number];
 }
-
-/** The lift the sitting pose needs for a cushion at `top` (the pose is made for a 0.45 m chair) */
-const lift = (top: number) => Math.max(0, top - 0.45) + 0.28;
 
 export function addSeats(room: PlaceInterior, seats: Seat[], card: { name: string; description: string } = { name: '🪑 Seats', description: 'Sit down a while.' }): void {
   const groups = new Map<string, Seat[]>();
@@ -32,6 +29,7 @@ export function addSeats(room: PlaceInterior, seats: Seat[], card: { name: strin
   // Numbered on from any seats the room already has, so two lists of seats never share a card
   const prefix = `place_${room.spec.key}_sit_`;
   let n = room.interactiveList.filter((o) => o.id.startsWith(prefix)).length;
+  room.offered?.push(...seats);
   for (const [, list] of groups) {
     const id = `${prefix}${n++}`;
     const mx = list.reduce((a, s) => a + s.x, 0) / list.length;
@@ -67,9 +65,12 @@ export function sitOn(room: PlaceInterior, host: PlaceHost, seat: Seat, key: str
   const fx = Math.sin(seat.yaw);
   const fz = Math.cos(seat.yaw);
   const front = seat.from ? room.at(seat.from[0], seat.from[1]) : room.at(seat.x + fx * 0.6, seat.z + fz * 0.6);
-  const forward = seat.forward ?? 0.17;
-  const on = room.at(seat.x + fx * forward, seat.z + fz * forward);
-  const pose = { legs: 'sit' as const, arms: 'rest' as const, height: lift(seat.top) };
+  // On the seat as it really is: its cushion's height, its back, its front edge
+  const fit = room.fitSeat?.(seat.x, seat.z, seat.yaw, 0.2) ?? null;
+  const same = fit && Math.cos(fit.yaw - seat.yaw) > 0.9;
+  const forward = seat.forward ?? 0;
+  const on = same ? room.at(fit.x, fit.z) : room.at(seat.x + fx * forward, seat.z + fz * forward);
+  const pose = { legs: 'sit' as const, arms: 'rest' as const, height: same ? fit.top : seat.top };
   const sit = new Sequence('sit down', [player]).add(
     steps.walk(player, front, { nav: room.nav, ifStuck: 'snap' }),
     steps.face(player, seat.yaw),

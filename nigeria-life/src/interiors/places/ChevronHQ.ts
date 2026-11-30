@@ -23,7 +23,7 @@ const LOUNGE: Array<[number, number]> = [[-11, 2.5], [-11, 6]];
 
 function allSeats(): Seat[] {
   const seats: Seat[] = [];
-  LOUNGE.forEach(([x, z], i) => { for (const t of [-0.7, 0, 0.7]) seats.push({ x: x + t, z, yaw: Math.PI / 2 * 0 + (i ? Math.PI : 0), top: 0.44, group: `lounge_${i}`, forward: 0.22 }); });
+  LOUNGE.forEach(([x, z], i) => { for (const t of [-0.7, 0, 0.7]) seats.push({ x: x + t, z, yaw: Math.PI / 2 * 0 + (i ? Math.PI : 0), top: 0.44, group: `lounge_${i}`, forward: 0.04 }); });
   seats.push({ x: 11, z: -6.2, yaw: Math.PI, top: 0.46, group: 'hr', from: [11.7, -6.2] }, { x: 12.2, z: -6.2, yaw: Math.PI, top: 0.46, group: 'hr', from: [12.9, -6.2] });
   return seats;
 }

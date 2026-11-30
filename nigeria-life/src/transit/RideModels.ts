@@ -38,6 +38,7 @@ export function seatFigure(rig: HumanRig, scale = 0.92, legs: 'car' | 'bike' | '
   const root = new THREE.Group();
   rig.group.scale.setScalar(scale);
   rig.group.position.y = -0.77 * scale;
+  rig.group.userData.vehicleSeat = true;
   rig.nameTag.visible = false;
   if (rig.phoneMesh) rig.phoneMesh.visible = false;
   const thigh = legs === 'bike' ? -1.15 : -1.42;

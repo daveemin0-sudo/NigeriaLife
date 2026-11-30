@@ -1,10 +1,12 @@
 import { AIRPORT_UPPER } from '../airport/AirportUpper';
 import { IKEJA_MALL } from '../mall/IkejaMall';
 import { AMALA_SHITTA } from './AmalaShitta';
+import { CHOP_EXPRESS } from './ChopExpress';
 import { COMPUTER_VILLAGE } from './ComputerVillage';
 import { LADIPO } from './LadipoMarket';
 import { POLICE_COMMAND } from './PoliceCommand';
 import { NICON_HOTEL } from './NiconHotel';
+import { NICON_ROOMS } from './NiconRooms';
 import { CHEVRON_HQ } from './ChevronHQ';
 import { ESTATE_1004 } from './Estate1004';
 import { BONNY_CAMP } from './BonnyCamp';
@@ -18,12 +20,14 @@ import type { Builder } from '../../world/kit/ArchKit';
 import { fineFridge, fineSofa } from '../../housing/FineFurniture';
 import { furnishLobby, furnishOffice, layFine, type CityLook } from './CityDress';
 import { HOTEL_SPECS } from './Hotel';
+import { chair as fineChair, coffeeTable, goodsShelf, loungeSofa, officeDesk, plasticChair, pottedPlant, roundTable, serviceCounter, slatBench, styleChair, waitingRow } from './RoomFurniture';
 import type { PlaceSpec, StationChoice } from './PlaceInterior';
 import type { Item } from '../../backend/types';
 import { SUPERMARKET_SPEC } from './SupermarketRoom';
 import { buildKitCar } from '../../world/vehicles/KitCar';
 import { FX_BUNDLES, SPRAY_HARD, buyCost, sellProceeds, formatHard, FX_BUY, FX_SELL } from '../../life/HardCurrency';
 import { attachOpenAirBeach, attachOpenAirLake } from './OpenAirBeach';
+import { attachOpenAirPark } from './OpenAirPark';
 
 /**
  * The insides of the places along the expressway: each laid out for what is done there, with
@@ -32,39 +36,14 @@ import { attachOpenAirBeach, attachOpenAirLake } from './OpenAirBeach';
 
 // --- Furniture ---------------------------------------------------------------------------------
 
-const counter = (b: Builder, x: number, z: number, w: number, colour = 0x7c4a1e, top = 0xe7e5e4, d = 0.9) => {
-  b.box(colour, w, 1.05, d, x, 0, z).box(top, w + 0.1, 0.06, d + 0.1, x, 1.05, z, { solid: false });
-  b.occupy(x - w / 2, x + w / 2, z - d / 2, z + d / 2, 1.1);
-};
-const table = (b: Builder, x: number, z: number, top = 0x92400e, chairs = 4, chair = 0x1f2937) => {
-  b.cylinder(0x3f3f46, 0.07, 0.72, x, 0, z, { solid: false }).cylinder(top, 0.62, 0.05, x, 0.72, z, { sides: 18, solid: false });
-  // One footprint for the whole table top (and seats around it stay walkable beside it)
-  b.occupy(x - 0.62, x + 0.62, z - 0.62, z + 0.62, 0.77);
-  for (let i = 0; i < chairs; i++) {
-    const a = (i / chairs) * Math.PI * 2;
-    const cx = x + Math.sin(a) * 0.95;
-    const cz = z + Math.cos(a) * 0.95;
-    b.box(chair, 0.42, 0.45, 0.42, cx, 0, cz).box(chair, 0.42, 0.5, 0.06, x + Math.sin(a) * 1.15, 0.45, z + Math.cos(a) * 1.15, { yaw: a, solid: false });
-    b.occupy(cx - 0.22, cx + 0.22, cz - 0.22, cz + 0.22, 0.55);
-  }
-};
-const bench = (b: Builder, x: number, z: number, len: number, colour = 0x78350f) => {
-  b.box(colour, len, 0.08, 0.4, x, 0.45, z, { solid: false }).box(colour, 0.08, 0.45, 0.35, x - len / 2 + 0.2, 0, z, { solid: false }).box(colour, 0.08, 0.45, 0.35, x + len / 2 - 0.2, 0, z, { solid: false });
-  b.occupy(x - len / 2, x + len / 2, z - 0.22, z + 0.22, 0.55);
-};
-const shelf = (b: Builder, x: number, z: number, w: number, goods: number[], yaw = 0) => {
-  b.box(0x57534e, w, 2.1, 0.5, x, 0, z, { yaw });
-  for (let row = 0; row < 3; row++) for (let i = 0; i < Math.floor(w / 0.35); i++) b.box(goods[(i + row) % goods.length], 0.26, 0.32, 0.3, x - w / 2 + 0.2 + i * 0.35, 0.25 + row * 0.62, z + 0.05, { yaw, solid: false });
-};
-const plant = (b: Builder, x: number, z: number) => {
-  b.cylinder(0x78350f, 0.28, 0.5, x, 0, z).dome(0x15803d, 0.55, x, 0.5, z).cone(0x16a34a, 0.35, 1.1, x, 0.7, z, 6);
-  b.occupy(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 1.2);
-};
+const counter = serviceCounter;
+const table = roundTable;
+const bench = (b: Builder, x: number, z: number, len: number, colour = 0x78350f) => slatBench(b, x, z, len, colour);
+const shelf = goodsShelf;
+const plant = (b: Builder, x: number, z: number) => pottedPlant(b, x, z);
 const screen = (b: Builder, x: number, z: number, w: number, h: number, y = 1.4, glow = 0x22c55e) => b.box(0x0a0a0a, w + 0.2, h + 0.2, 0.12, x, y - 0.1, z, { solid: false }).box(glow, w, h, 0.02, x, y, z + 0.07, { glow: true, solid: false });
 const stage = (b: Builder, x: number, z: number, w: number, d: number, colour = 0x1f2937) => b.box(colour, w, 0.7, d, x, 0, z).box(0x111827, w, 0.05, d, x, 0.7, z, { solid: false });
-const desk = (b: Builder, x: number, z: number, colour = 0xd6d3d1) => {
-  b.box(colour, 1.6, 0.75, 0.75, x, 0, z).box(0x0f172a, 0.6, 0.4, 0.05, x, 0.78, z - 0.2, { solid: false }).box(0x38bdf8, 0.54, 0.32, 0.02, x, 0.82, z - 0.17, { glow: true, solid: false }).box(0x1f2937, 0.5, 0.5, 0.5, x, 0, z + 0.75);
-};
+const desk = officeDesk;
 /** Hospital bed: steel frame, mattress, sheet, pillow, IV stand and monitor cart */
 const hospitalBed = (b: Builder, x: number, z: number, sheet = 0x93c5fd) => {
   b.box(0xcbd5e1, 1.15, 0.5, 2.3, x, 0, z);
@@ -113,6 +92,126 @@ const grandLobby = (b: Builder, accent = 0xb45309, withBar = false) => {
 };
 
 /**
+ * Eko Grand Hotel lobby (VI): reception, concierge, lounge, restaurant, bar, pool deck, lift bay.
+ * Station anchors unchanged: restaurant (−6,3), pool (6,5); Hotel.ts reception/lift at (−5,−6) / (10.78,−7.5).
+ */
+const ekoGrandHotelLobby = (b: Builder, accent = 0xb45309) => {
+  const wall = 0xe7d3b3;
+  const cream = 0xf5f5f4;
+  const marble = 0xf8fafc;
+  const wood = 0x5b3a1e;
+  const gold = 0xd4af37;
+  const walnut = 0x7c2d12;
+
+  for (let x = -10; x <= 10; x += 3.2) {
+    for (let z = -9; z <= 9; z += 3.2) {
+      b.box(0xe2ddd5, 2.9, 0.04, 2.9, x, 4.85, z, { solid: false });
+      b.box(0xfffbeb, 0.35, 0.06, 0.35, x + 1.0, 4.78, z - 1.0, { glow: true, solid: false });
+    }
+  }
+
+  screen(b, 0, -9.1, 8.5, 1.0, 2.5, accent);
+  b.box(gold, 5.2, 0.65, 0.06, 0, 3.15, -9.06, { solid: false });
+  b.box(marble, 4.8, 0.42, 0.03, 0, 3.15, -9.02, { solid: false });
+  b.box(accent, 2.2, 0.5, 0.06, -9, 2.35, -9.06, { solid: false });
+  b.box(0x0284c7, 1.8, 0.4, 0.03, -9, 2.35, -9.02, { glow: true, solid: false });
+
+  for (const wx of [-8, -4, 0, 4, 8]) hospitalWindow(b, wx, -9.05, 2.3);
+  for (const wz of [-5.5, -1.5, 2.5, 6.5]) {
+    hospitalWindow(b, -11.95, wz, 2.1, 1.4, false);
+    hospitalWindow(b, 11.95, wz, 2.1, 1.4, false);
+  }
+
+  b.box(0x334155, 3.4, 2.85, 0.16, 0, 0, 9.88);
+  b.box(0xbae6fd, 1.35, 2.45, 0.04, -1.0, 1.42, 9.93, { glow: true, solid: false });
+  b.box(0xbae6fd, 1.35, 2.45, 0.04, 1.0, 1.42, 9.93, { glow: true, solid: false });
+  b.box(gold, 3.5, 0.12, 0.08, 0, 2.85, 9.92, { solid: false });
+
+  hospitalWallX(b, 0.5, -11, 11, wall, -5.8);
+  hospitalWallZ(b, 3.8, -9.2, 3.5, 0xf3e8d8, 0.2);
+  hospitalWallZ(b, -3.2, 2.5, 8.8, 0xf3e8d8, 5.8);
+  b.box(gold, 0.08, 2.5, 3.2, 3.8, 0, -2.8, { solid: false });
+  b.box(gold, 0.08, 2.5, 3.2, -3.2, 0, 5.5, { solid: false });
+
+  counter(b, -5, -6, 7, accent, marble, 1.08);
+  for (const x of [-7, -5, -3]) {
+    b.box(0x0f172a, 0.42, 0.32, 0.05, x, 1.52, -6.28, { solid: false });
+    b.box(0x38bdf8, 0.36, 0.26, 0.02, x, 1.54, -6.23, { glow: true, solid: false });
+  }
+  for (let i = 0; i < 5; i++) {
+    b.cylinder(0x94a3b8, 0.035, 0.95, -4 + i * 1.1, 0, -3.8, { solid: false });
+    b.box(gold, 1.0, 0.02, 0.02, -4 + i * 1.1, 0.92, -3.8, { solid: false });
+  }
+
+  desk(b, 2.5, -7.4, cream);
+  b.box(gold, 1.3, 0.38, 0.04, 2.5, 1.05, -7.52, { glow: true, solid: false });
+  desk(b, -9.2, -3.2, 0xe7e5e4);
+  b.box(0x1e3a8a, 0.55, 0.45, 0.08, -9.2, 1.05, -3.2, { solid: false });
+
+  b.box(0xc4b5a0, 3.0, 0.012, 18, 0, 0.01, -1.5, { solid: false });
+  b.box(gold, 0.1, 0.015, 18, -1.35, 0.012, -1.5, { solid: false });
+  b.box(gold, 0.1, 0.015, 18, 1.35, 0.012, -1.5, { solid: false });
+  b.box(0x9a3412, 12, 0.02, 4.5, 0, 0.01, 3.5, { solid: false });
+
+  b.cylinder(gold, 0.12, 1.35, 0, 3.65, 0).dome(0xfde68a, 1.1, 0, 3.25, 0, { glow: true });
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    b.cylinder(0xfacc15, 0.035, 0.28, Math.sin(a) * 1.0, 3.35, Math.cos(a) * 1.0, { glow: true, solid: false });
+  }
+
+  const sofa = (x: number, z: number, w: number, col: number) => {
+    loungeSofa(b, x, z, Math.max(2, Math.round((w - 0.3) / 0.64)), 0, col, 0xb45309);
+  };
+  sofa(-8, -0.5, 2.6, walnut);
+  sofa(-1.5, 0.8, 2.2, 0x1e3a8a);
+  sofa(1.5, -0.2, 2.4, walnut);
+  for (const [x, z] of [[-6.5, 2.2], [-3.5, 1.8], [3.5, 1.5]] as const) bench(b, x, z, 2.2, wood);
+
+  counter(b, -8, 4.2, 2.8, wood, marble, 0.95);
+  b.box(gold, 1.6, 0.35, 0.04, -8, 1.05, 4.15, { solid: false });
+  for (const [x, z] of [[-7.2, 3.0], [-4.8, 3.2], [-6.5, 5.2], [-4, 5.8], [-8.2, 6.2]] as const) table(b, x, z, marble, 4, wood);
+
+  counter(b, 4.5, -5.2, 4.2, 0x1c1917, gold, 1.05);
+  bottles(b, 4.5, -7.0, 3.8);
+  for (const z of [-5.5, -4.2]) {
+    b.box(0x78350f, 0.75, 0.08, 0.4, 3.2, 0.72, z, { solid: false });
+    b.cylinder(0xfacc15, 0.07, 0.22, 3.2, 0.82, z, { glow: true, solid: false });
+    b.occupy(2.85, 3.55, z - 0.22, z + 0.22, 0.9);
+  }
+
+  b.box(0x0284c7, 7, 0.08, 4.2, 6, 0.01, 5.2, { glow: true });
+  b.occupy(2.5, 9.5, 3.1, 7.3, 0.2);
+  for (const z of [3.4, 7.0]) {
+    b.box(marble, 0.75, 0.38, 1.85, 9.0, 0, z);
+    b.box(marble, 0.75, 0.58, 0.12, 9.0, 0.38, z - 0.88, { solid: false });
+    b.box(accent, 0.55, 0.25, 0.08, 9.0, 0.55, z - 0.82, { solid: false });
+  }
+  b.box(0x0ea5e9, 1.1, 0.55, 0.45, 7.5, 0, 6.5);
+  for (let i = 0; i < 4; i++) b.box([0xf8fafc, 0x38bdf8, 0xfacc15, 0xf8fafc][i], 0.35, 0.22, 0.2, 7.5, 0.38 + i * 0.28, 6.35, { solid: false });
+
+  b.box(0x334155, 1.7, 2.55, 0.14, 10.5, 0, -7.5);
+  b.box(0xcbd5e1, 0.72, 2.25, 0.04, 10.15, 0.1, -7.42, { solid: false });
+  b.box(0xcbd5e1, 0.72, 2.25, 0.04, 10.85, 0.1, -7.42, { solid: false });
+  b.box(walnut, 0.85, 2.2, 0.1, 9.0, 0, -7.5, { solid: false });
+  b.box(gold, 0.65, 0.35, 0.04, 9.0, 1.8, -7.44, { glow: true, solid: false });
+
+  b.box(0x64748b, 0.95, 0.92, 0.6, 2, 0, -7.2);
+  b.box(0x1e3a8a, 0.72, 0.48, 0.42, 2, 0.95, -7.2, { solid: false });
+  b.box(0x64748b, 0.55, 0.85, 0.55, -1.5, 0, -7.2);
+  for (const dx of [-0.22, 0.22]) b.cylinder(0x1f2937, 0.16, 0.06, 2 + dx, 0.45, -6.85, { solid: false });
+
+  for (const [x, z, col] of [[-10, 6.5, 0x7c2d12], [10, -6, 0x5b3a1e], [-9.5, -7.5, accent], [9.5, 7, 0x78350f]] as const) {
+    plant(b, x, z);
+    b.box(col, 0.65, 1.1, 0.06, x, 1.1, z, { solid: false });
+  }
+  for (const [x, z] of [[-7, 7.5], [5, 7.8], [0, 7.2]] as const) bench(b, x, z, 2.4, 0x57534e);
+  b.box(0x0f172a, 1.4, 1.6, 0.08, 6.5, 0.8, -8.2, { solid: false });
+  b.box(gold, 1.1, 1.3, 0.04, 6.5, 0.8, -8.16, { glow: true, solid: false });
+  b.box(0x44403c, 0.22, 0.35, 0.25, -6, 0.92, -2.5, { solid: false });
+  b.box(0x44403c, 0.22, 0.35, 0.25, 5.5, 0.92, 2.8, { solid: false });
+};
+
+/**
  * High-street bank hall: teller glass, queue, ATM bay, manager desk, security gate.
  * Station anchors stay near (0,-5) teller, (±6.9,6.6) ATM, (6,3) officer.
  */
@@ -126,10 +225,7 @@ const branchBank = (b: Builder, accent = 0x1e3a8a, atmLeft = true) => {
   }
   for (let i = 0; i < 5; i++) b.cylinder(0x94a3b8, 0.04, 0.95, -3 + i * 1.4, 0, -1.5, { solid: false });
   b.box(0xcbd5e1, 5.6, 0.02, 0.02, -0.2, 0.9, -1.5, { solid: false });
-  for (let i = 0; i < 4; i++) {
-    b.box(accent, 0.5, 0.45, 0.5, -3 + i, 0, 2);
-    b.box(accent, 0.5, 0.55, 0.08, -3 + i, 0.45, 1.75, { solid: false });
-  }
+  waitingRow(b, -1.5, 2, 7, Math.PI, accent);
   const atmXs = atmLeft ? [-7.5, -6.3] : [6.3, 7.5];
   for (const x of atmXs) {
     b.box(0x0284c7, 1.0, 2.2, 0.7, x, 0, 6.6);
@@ -170,6 +266,181 @@ const teachingHospital = (b: Builder, accent = 0xdc2626) => {
   }
   plant(b, 9, 7);
 };
+
+/** Partial wall: runs along z at fixed x, with an optional door gap centred at `gapAt` (metres, room-local). */
+const hospitalWallZ = (b: Builder, x: number, z0: number, z1: number, colour = 0xcbd5e1, gapAt?: number, gapW = 1.4) => {
+  const lo = Math.min(z0, z1);
+  const hi = Math.max(z0, z1);
+  if (gapAt === undefined) {
+    b.box(colour, 0.14, 2.55, hi - lo, x, 0, (lo + hi) / 2);
+    b.box(0x94a3b8, 0.16, 0.08, hi - lo, x, 2.55, (lo + hi) / 2, { solid: false });
+    b.occupy(x - 0.1, x + 0.1, lo, hi, 2.6);
+    return;
+  }
+  const g0 = gapAt - gapW / 2;
+  const g1 = gapAt + gapW / 2;
+  if (g0 > lo + 0.2) {
+    const seg = g0 - lo;
+    b.box(colour, 0.14, 2.55, seg, x, 0, lo + seg / 2);
+    b.box(0x94a3b8, 0.16, 0.08, seg, x, 2.55, lo + seg / 2, { solid: false });
+    b.occupy(x - 0.1, x + 0.1, lo, g0, 2.6);
+  }
+  if (hi > g1 + 0.2) {
+    const seg = hi - g1;
+    b.box(colour, 0.14, 2.55, seg, x, 0, g1 + seg / 2);
+    b.box(0x94a3b8, 0.16, 0.08, seg, x, 2.55, g1 + seg / 2, { solid: false });
+    b.occupy(x - 0.1, x + 0.1, g1, hi, 2.6);
+  }
+};
+
+/** Wall strip along x at fixed z (optional door gap). */
+const hospitalWallX = (b: Builder, z: number, x0: number, x1: number, colour = 0xcbd5e1, gapAt?: number, gapW = 1.6) => {
+  const lo = Math.min(x0, x1);
+  const hi = Math.max(x0, x1);
+  const place = (a: number, seg: number) => {
+    b.box(colour, seg, 2.55, 0.14, a + seg / 2, 0, z);
+    b.box(0x94a3b8, seg, 0.08, 0.16, a + seg / 2, 2.55, z, { solid: false });
+    b.occupy(a, a + seg, z - 0.1, z + 0.1, 2.6);
+  };
+  if (gapAt === undefined) { place(lo, hi - lo); return; }
+  const g0 = gapAt - gapW / 2;
+  const g1 = gapAt + gapW / 2;
+  if (g0 > lo + 0.2) place(lo, g0 - lo);
+  if (hi > g1 + 0.2) place(g1, hi - g1);
+};
+
+/** Window bay on a wall plane at (x,z), facing +z when `alongX` is true. */
+const hospitalWindow = (b: Builder, x: number, z: number, w: number, h = 1.35, alongX = true) => {
+  const y = 1.55;
+  if (alongX) {
+    b.box(0x64748b, w, h, 0.1, x, y, z, { solid: false });
+    b.box(0xbae6fd, w - 0.22, h - 0.28, 0.03, x, y, z + 0.06, { glow: true, solid: false });
+    for (let i = 0; i < 4; i++) b.box(0x475569, 0.04, h - 0.2, 0.04, x - w / 2 + 0.12 + i * ((w - 0.24) / 3), y, z + 0.05, { solid: false });
+  } else {
+    b.box(0x64748b, 0.1, h, w, x, y, z, { solid: false });
+    b.box(0xbae6fd, 0.03, h - 0.28, w - 0.22, x + 0.06, y, z, { glow: true, solid: false });
+    for (let i = 0; i < 4; i++) b.box(0x475569, 0.04, h - 0.2, 0.04, x + 0.05, y, z - w / 2 + 0.12 + i * ((w - 0.24) / 3), { solid: false });
+  }
+};
+
+/**
+ * Eko Commercial Bank, Allen Avenue: security gate, queue rails, teller glass, waiting/forms, manager suite, ATM bay.
+ * Station anchors: teller (−2,−5), ATM (−6.9,6.6), officer (6,3).
+ */
+const allenBankBranchFloor = (b: Builder, accent = 0x1e3a8a, atmLeft = true) => {
+  const wall = 0xe2e8f0;
+  const navy = 0x1e3a8a;
+  const granite = 0xf8fafc;
+  const gold = 0xd4af37;
+  const charcoal = 0x334155;
+
+  for (let x = -9; x <= 9; x += 2.5) {
+    for (let z = -7; z <= 7; z += 2.5) {
+      b.box(0xe2e8f0, 2.2, 0.04, 2.2, x, 4.72, z, { solid: false });
+      b.box(0xf0f9ff, 0.38, 0.06, 0.28, x + 0.65, 4.66, z - 0.65, { glow: true, solid: false });
+    }
+  }
+
+  screen(b, 0, -7.55, 7.2, 0.95, 2.0, accent);
+  b.box(gold, 4.8, 0.55, 0.06, 0, 2.55, -7.52, { solid: false });
+  b.box(0x0284c7, 4.2, 0.38, 0.03, 0, 2.55, -7.48, { glow: true, solid: false });
+  b.box(accent, 2.4, 0.48, 0.06, -8.2, 2.35, -7.52, { solid: false });
+  b.box(granite, 2.0, 0.32, 0.03, -8.2, 2.35, -7.48, { solid: false });
+
+  for (const wx of [-7.5, -3.5, 0.5, 4.5, 8]) hospitalWindow(b, wx, -7.5, 2.0);
+  for (const wz of [-4.5, -0.5, 3.5, 6.5]) {
+    hospitalWindow(b, -9.85, wz, 1.85, 1.25, false);
+    hospitalWindow(b, 9.85, wz, 1.85, 1.25, false);
+  }
+
+  // Security gate at entrance (+z)
+  for (const x of [-2.1, 2.1]) {
+    b.box(charcoal, 0.14, 2.35, 0.55, x, 0, 7.65, { solid: false });
+    b.box(0x64748b, 0.08, 2.1, 0.5, x, 0.12, 7.68, { solid: false });
+  }
+  b.box(charcoal, 4.4, 0.22, 0.55, 0, 2.35, 7.65, { solid: false });
+  b.box(0x16a34a, 0.55, 0.35, 0.05, 0, 2.55, 7.62, { glow: true, solid: false });
+  b.cylinder(0x94a3b8, 0.32, 0.95, -3.4, 0, 6.9, { sides: 12 });
+  b.cylinder(0xfacc15, 0.12, 0.15, -3.4, 0.95, 6.9, { glow: true, solid: false });
+  b.box(0x1f2937, 0.22, 0.35, 0.28, -3.4, 0.92, 6.75, { solid: false });
+
+  hospitalWallZ(b, 4.8, -7.5, 2.8, wall, 6.0);
+  hospitalWallZ(b, -4.2, 3.2, 7.2, 0xf1f5f9, 5.0);
+  hospitalWallX(b, 2.5, -10, 10, wall, 5.5);
+
+  // Queue rails → teller row (station −2,−5)
+  counter(b, -2, -5, 10, accent, granite, 1.05);
+  b.box(0xbfe3ff, 10, 1.42, 0.04, -2, 1.82, -5);
+  for (const x of [-5.5, -2, 1.5, 4.5]) {
+    b.box(0xcbd5e1, 0.55, 0.06, 0.38, x, 1.1, -4.55, { solid: false });
+    b.box(0x0f172a, 0.42, 0.34, 0.05, x, 1.52, -5.28, { solid: false });
+    b.box(0x38bdf8, 0.36, 0.28, 0.02, x, 1.54, -5.22, { glow: true, solid: false });
+  }
+  for (let i = 0; i < 6; i++) {
+    b.cylinder(0x94a3b8, 0.04, 0.92, -4.5 + i * 1.1, 0, -1.8, { solid: false });
+    b.box(gold, 0.02, 0.9, 0.02, -4.5 + i * 1.1, 0.92, -1.8, { solid: false });
+  }
+  b.box(0xcbd5e1, 6.5, 0.02, 0.02, -2.5, 0.9, -1.8, { solid: false });
+  for (let i = 0; i < 5; i++) {
+    b.box(accent, 0.48, 0.42, 0.48, -4.8 + i * 1.1, 0, 1.5);
+    b.box(navy, 0.48, 0.52, 0.08, -4.8 + i * 1.1, 0.42, 1.72, { solid: false });
+  }
+
+  // Forms desk + waiting gallery
+  desk(b, -8.2, 2.2, 0xe7e5e4);
+  b.box(0xf8fafc, 0.45, 0.06, 0.32, -8.2, 0.78, 2.05, { solid: false });
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+    b.box(0xfef3c7, 0.28, 0.02, 0.2, -8.8 + c * 0.32, 0.36 + r * 0.12, 2.38, { solid: false });
+  }
+  for (let i = 0; i < 4; i++) bench(b, -7 + i * 2.6, 6.5, 2.4, [0x1e3a8a, 0x2563eb, 0x1e40af, 0x1d4ed8][i]);
+  bench(b, 7.5, 5.8, 2.5, charcoal);
+  screen(b, 2.5, 7.8, 3.2, 0.85, 1.95, accent);
+  b.box(0xdc2626, 0.28, 0.28, 0.28, 8.5, 2.65, -7.2, { solid: false });
+  b.box(0x111827, 0.12, 0.12, 0.5, 8.5, 2.9, -6.95, { solid: false });
+  b.box(0xdc2626, 0.22, 0.22, 0.22, -9.0, 2.55, 0.5, { solid: false });
+  b.box(0x111827, 0.1, 0.1, 0.45, -9.0, 2.78, 0.72, { solid: false });
+
+  // Manager suite (officer station 6,3)
+  desk(b, 6, 3);
+  b.box(gold, 1.35, 0.35, 0.04, 6, 1.05, 3.38, { solid: false });
+  b.box(charcoal, 0.14, 2.45, 3.8, 3.2, 0, 4.2);
+  b.box(0xbae6fd, 0.04, 2.15, 3.4, 2.95, 0.15, 4.2, { glow: true, solid: false });
+  b.box(wall, 3.6, 2.45, 0.14, 7.5, 0, 2.5);
+  b.box(accent, 1.1, 0.45, 0.06, 7.8, 2.0, 2.44, { solid: false });
+  shelf(b, 8.5, 4.8, 2.0, [0x1e3a8a, 0xf8fafc, gold, 0x16a34a]);
+  b.box(0x1f2937, 0.65, 0.5, 0.55, 5.2, 0, 5.5);
+  b.box(0x1f2937, 0.65, 0.55, 0.1, 5.2, 0.5, 5.35, { solid: false });
+  b.occupy(4.88, 5.52, 5.25, 5.75, 0.55);
+
+  // ATM bay (station −6.9,6.6)
+  const atmXs = atmLeft ? [-7.5, -6.3] : [6.3, 7.5];
+  for (const x of atmXs) {
+    b.box(0x0284c7, 1.05, 2.15, 0.72, x, 0, 6.55);
+    b.box(0x38bdf8, 0.52, 0.4, 0.03, x, 1.42, 6.22, { glow: true });
+    b.box(0xcbd5e1, 0.38, 0.06, 0.05, x, 1.02, 6.22, { solid: false });
+    b.occupy(x - 0.55, x + 0.55, 6.15, 7.0, 2.2);
+  }
+  b.box(charcoal, 0.12, 2.2, 2.8, atmLeft ? -8.35 : 8.35, 0, 6.5, { solid: false });
+  b.box(0x64748b, 0.04, 2.0, 2.6, atmLeft ? -8.28 : 8.28, 0.1, 6.5, { solid: false });
+  screen(b, atmLeft ? -6.9 : 6.9, 7.5, 2.2, 0.75, 1.85, accent);
+
+  // Brochure shelves, water cooler, plants
+  shelf(b, 9.2, -5.5, 2.2, [0xf8fafc, accent, 0x16a34a, gold]);
+  b.cylinder(0x1f2937, 0.22, 1.05, 8.8, 0, -6.5);
+  b.cylinder(0x38bdf8, 0.14, 0.22, 8.8, 1.05, -6.5, { glow: true, solid: false });
+  b.box(0xd6d3d1, 0.55, 0.45, 0.35, -9.2, 0, -4.5);
+  for (let r = 0; r < 2; r++) b.box(0xf8fafc, 0.42, 0.02, 0.28, -9.2, 0.38 + r * 0.32, -4.62, { solid: false });
+  for (const [x, z, col] of [[-9, 6.8, 0x15803d], [9.5, -2, accent], [3.5, -7, charcoal], [-5, 4.5, gold]] as const) {
+    plant(b, x, z);
+    b.box(col, 0.55, 1.0, 0.06, x, 1.05, z, { solid: false });
+  }
+  b.box(0x64748b, 0.95, 0.92, 0.6, 1.5, 0, -6.8);
+  b.box(navy, 0.7, 0.48, 0.42, 1.5, 0.92, -6.8, { solid: false });
+  b.box(charcoal, 0.15, 2.4, 0.6, 3.5, 0, 7.2, { solid: false });
+  b.box(charcoal, 0.15, 2.4, 0.6, 5.1, 0, 7.2, { solid: false });
+  b.box(charcoal, 1.8, 0.25, 0.6, 4.3, 2.4, 7.2, { solid: false });
+};
+
 const bottles = (b: Builder, x: number, z: number, w: number) => {
   b.box(0x1c1917, w, 2.4, 0.4, x, 0, z);
   for (let r = 0; r < 3; r++) for (let i = 0; i < Math.floor(w / 0.25); i++) b.cylinder([0xfacc15, 0x16a34a, 0xdc2626, 0x7c2d12, 0xe0f2fe][(i + r) % 5], 0.06, 0.32, x - w / 2 + 0.15 + i * 0.25, 0.55 + r * 0.6, z + 0.1, { glow: r === 1, sides: 8, solid: false });
@@ -193,6 +464,7 @@ const marketAtmosphere = (b: Builder) => {
   }
   for (let i = 0; i < 6; i++) b.cylinder(0xa16207, 0.32, 0.32, -8 + i * 1.4, 0, 7.5, { sides: 10 }).dome([0xdc2626, 0xf97316, 0xfacc15][i % 3], 0.28, -8 + i * 1.4, 0.32, 7.5);
 };
+
 /** A goat: body, legs, head, little horns */
 const goat = (b: Builder, x: number, z: number, yaw: number, coat = 0xe7e5e4) => {
   const f = { x: Math.sin(yaw), z: Math.cos(yaw) };
@@ -205,7 +477,9 @@ const pews = (b: Builder, rows: number, z0: number, span: number) => {
   for (let r = 0; r < rows; r++) for (const side of [-1, 1]) {
     const x = side * (span / 2 + 0.8);
     const z = z0 + r * 1.4;
-    b.box(0x78350f, span, 0.45, 0.5, x, 0, z).box(0x78350f, span, 0.6, 0.08, x, 0.45, z + 0.25, { solid: false });
+    slatBench(b, x, z, span, 0x78350f);
+    b.box(0x78350f, span, 0.4, 0.05, x, 0.5, z + 0.24, { solid: false });
+    for (const e of [-1, 1]) b.box(0x5b3a1e, 0.06, 0.95, 0.52, x + e * span / 2, 0, z + 0.02, { solid: false });
     b.occupy(x - span / 2, x + span / 2, z - 0.28, z + 0.28, 0.55);
   }
 };
@@ -297,6 +571,80 @@ const MARKET: PlaceSpec = {
 };
 
 /** Lagos buka hall: pot counter, cooler, wall menu, wooden tables with benches */
+
+/**
+ * Mai Suya Spot — Allen Avenue roadside grill: coal pits, yaji station, chiller, plastic seating.
+ * Station anchor unchanged: grill (0,−3.5) / stand (0,−2.2). Tables at (−3,2), (0,2), (3,2).
+ */
+const maiSuyaSpotFloor = (b: Builder, accent = 0xb45309) => {
+  const wall = 0xfed7aa;
+  const ember = 0xf97316;
+  const sackCol = 0xfef3c7;
+
+  for (let x = -5; x <= 5; x += 2.6) {
+    for (let z = -5; z <= 5; z += 2.6) {
+      b.box(0xd6d3d1, 2.4, 0.04, 2.4, x, 3.65, z, { solid: false });
+      b.cylinder(0x57534e, 0.04, 0.35, x, 3.75, z, { solid: false });
+      b.box(0xfde68a, 0.14, 0.06, 0.14, x, 3.35, z, { glow: true, solid: false });
+    }
+  }
+  b.box(accent, 3.8, 0.55, 0.08, 0, 2.35, -5.92, { solid: false });
+  b.box(0xf8fafc, 3.4, 0.4, 0.04, 0, 2.35, -5.88, { solid: false });
+  for (const wx of [-4.5, 0, 4.5]) hospitalWindow(b, wx, -5.05, 1.65);
+  hospitalWindow(b, -5.95, 0, 1.5, 1.2, false);
+  hospitalWindow(b, 5.95, 0, 1.5, 1.2, false);
+
+  hospitalWallZ(b, -2.8, -5.2, 3.5, wall, 2.5);
+  b.box(0x166534, 0.85, 0.35, 0.06, 0, 2.05, 2.44, { solid: false });
+
+  b.box(0x111827, 3.2, 0.92, 1.15, 0, 0, -3.5);
+  b.box(ember, 2.9, 0.05, 0.85, 0, 0.92, -3.5, { glow: true, solid: false });
+  for (let i = 0; i < 10; i++) b.box(0x7c2d12, 0.08, 0.06, 0.55, -1.4 + i * 0.31, 1.0, -3.5);
+  b.box(0x57534e, 2.6, 0.06, 0.9, 2.8, 0.01, -3.5, { solid: false });
+  b.box(ember, 2.4, 0.04, 0.75, 2.8, 0.88, -3.5, { glow: true, solid: false });
+  for (let i = 0; i < 6; i++) b.box(0x7c2d12, 0.07, 0.05, 0.5, 2.2 + i * 0.3, 0.95, -3.5);
+
+  counter(b, -4.2, -3.8, 2.2, 0x78350f, sackCol, 0.85);
+  for (let i = 0; i < 5; i++) b.box([0xdc2626, 0xfacc15, 0x7c2d12][i % 3], 0.22, 0.16, 0.22, -4.6 + i * 0.28, 0.92, -3.8, { solid: false });
+  pile(b, -4.2, -2.8, 0xfef3c7, 0.28);
+  pile(b, -3.6, -2.6, 0xe7e5e4, 0.25);
+  b.box(0x1c1917, 0.55, 0.4, 0.4, -3.2, 0.92, -3.6, { solid: false });
+
+  // East back bay (x≈5, z≤−3.6) kept clear for the customers' toilet door on the back wall.
+  b.box(0x1e3a8a, 1.1, 1.45, 0.6, 4.5, 0, -1.6);
+  b.box(0x7dd3fc, 0.9, 1.1, 0.05, 4.5, 0.25, -1.22, { glow: true, solid: false });
+  shelf(b, 4.5, -0.2, 1.6, [0xfacc15, 0x16a34a, 0xdc2626]);
+
+  for (const [x, z] of [[-3, 2], [0, 2], [3, 2]] as const) {
+    table(b, x, z, 0xf8fafc, 4, 0xdc2626);
+    for (const side of [-1, 1]) {
+      const cx = x + side * 1.2;
+      b.box(0xf97316, 0.38, 0.48, 0.38, cx, 0, z, { solid: false });
+      b.box(0xf97316, 0.38, 0.5, 0.07, cx, 0.48, z + 0.18, { solid: false });
+    }
+    b.box(0xf8fafc, 0.32, 0.06, 0.28, x, 0.8, z, { solid: false });
+    b.box(0x7c2d12, 0.28, 0.05, 0.24, x - 0.15, 0.84, z, { solid: false });
+  }
+  bench(b, -4.5, 4.2, 2.0, 0x78350f);
+  bench(b, 4.5, 4.2, 2.0, 0x78350f);
+
+  for (let i = 0; i < 3; i++) {
+    b.cylinder(0x94a3b8, 0.03, 0.75, -1.5 + i * 1.5, 0, 5.0, { solid: false });
+    b.box(ember, 0.4, 0.3, 0.3, -1.5 + i * 1.5, 0.78, 5.0, { solid: false });
+  }
+  screen(b, 0, 5.2, 3.5, 0.75, 1.8, accent);
+
+  counter(b, 2.2, -1.4, 2.0, 0x64748b, 0xe0f2fe, 0.75);
+  b.cylinder(0x0284c7, 0.22, 0.5, 2.2, 0, -0.8, { sides: 10 });
+  b.box(0x7dd3fc, 0.18, 0.16, 0.18, 2.2, 0.52, -0.8, { solid: false });
+  for (let i = 0; i < 4; i++) b.box(0xf8fafc, 0.38, 0.06, 0.38, 1.6, 0.55 + i * 0.12, -0.4, { solid: false });
+
+  b.box(0x15803d, 0.48, 0.68, 0.48, -4.8, 0, -2.0);
+  b.box(0x1c1917, 2.2, 0.85, 0.12, 0, 0.85, -5.3, { solid: false });
+  b.box(accent, 1.8, 0.65, 0.05, 0, 1.55, -5.28, { glow: true, solid: false });
+  plant(b, -4.8, 4.5);
+};
+
 const MARINA_TOWERS: PlaceSpec = {
   key: 'marina-towers', name: 'Marina Towers', district: 'Marina · offices', room: { width: 22, length: 18, height: 5, floor: 0xe5e7eb, wall: 0x1e3a8a },
   sign: { text: 'MARINA TOWERS', sub: 'Offices · Banks · Shops', bg: '#1e3a8a' },
@@ -392,20 +740,31 @@ const SPECS: PlaceSpec[] = [
   MARKET,
   AMALA_SHITTA,
   MARINA_TOWERS,
-  venue('freedom-park', 'Freedom Park', 'Lagos Island · arts', 'Arts · Music · History', '#92400e', 0x4d7c0f, 0xb45309, (b) => {
+  venue('freedom-park', 'Freedom Park', 'Lagos Island · arts', 'Arts · Music · History', '#92400e', 0x4d7c0f, 0xb45309, (b, room) => {
+    // Horizon lawns, fringe trees, walkers, crowd/highlife ambience (OpenAirPark) — not a platform in a void
+    if (room) attachOpenAirPark(room, 36, 40);
     // Open lawn amphitheatre — no room shell. Paths, stage, old-prison art wall, food kiosk, trees.
     b.box(0xa8a29e, 4, 0.04, 28, 0, 0.02, 2, { solid: false });
     b.box(0xa8a29e, 22, 0.04, 3.2, 0, 0.02, 10, { solid: false });
+    b.box(0xa8a29e, 3.2, 0.04, 18, -10, 0.02, -2, { solid: false });
+    b.box(0xa8a29e, 3.2, 0.04, 14, 10, 0.02, 4, { solid: false });
     stage(b, 0, -10, 12, 5, 0x57534e);
     b.box(0xf8fafc, 13, 0.25, 5.5, 0, 4.4, -10);
+    // Stage PA / speaker stacks — colonial-prison → live arts venue
+    b.box(0x1f2937, 0.9, 1.6, 0.7, -5.5, 0.7, -11.5).box(0x1f2937, 0.9, 1.6, 0.7, 5.5, 0.7, -11.5);
+    b.box(0x111827, 0.7, 0.5, 0.5, -5.5, 2.4, -11.5).box(0x111827, 0.7, 0.5, 0.5, 5.5, 2.4, -11.5);
     for (let r = 0; r < 5; r++) bench(b, 0, -4 + r * 1.7, 10);
     for (let i = 0; i < 5; i++) b.box([0xdc2626, 0x2563eb, 0xfacc15, 0x16a34a, 0xf97316][i], 0.12, 1.8, 1.4, -16, 1, -8 + i * 3.2);
     // Remnant prison wall stub (open-air memorial), not a full enclosure
     b.box(0x78716c, 18, 2.4, 0.5, -2, 0, -16);
     for (let i = 0; i < 4; i++) b.box(0x44403c, 1.4, 1.8, 0.08, -8 + i * 4, 0.3, -15.7);
+    // Heritage plaque plinths along the path
+    b.box(0x57534e, 0.9, 1.1, 0.5, -8, 0, 8).box(0xe7e5e4, 0.7, 0.55, 0.06, -8, 0.7, 8.3, { solid: false });
+    b.box(0x57534e, 0.9, 1.1, 0.5, 8, 0, 8).box(0xe7e5e4, 0.7, 0.55, 0.06, 8, 0.7, 8.3, { solid: false });
     counter(b, 12, 8, 3.5, 0xb45309);
     palm(b, -18, 12); palm(b, 18, 6); palm(b, -14, -6); palm(b, 16, -12);
-    for (const [x, z] of [[-10, 14], [8, 14], [-6, 16]] as Array<[number, number]>) {
+    palm(b, -6, 16); palm(b, 10, 16);
+    for (const [x, z] of [[-10, 14], [8, 14], [4, -14], [-18, -2], [18, -8], [0, 15]] as Array<[number, number]>) {
       b.cylinder(0x57534e, 0.22, 3.2, x, 0, z, { topRadius: 0.16 });
       b.dome(0x166534, 1.6, x, 3.0, z);
     }
@@ -482,7 +841,9 @@ const SPECS: PlaceSpec[] = [
     { id: 'shower', name: '🚿 Shower', at: [9.85, -4.2], stand: [9.15, -4.2], who: 'Changing room', role: 'i-Fitness', text: 'Towels and soap at the desk. Hot water today.', choices: [{ label: 'Shower and change', note: 'Hygiene full', arms: 'reach', seconds: 5, effect: (be) => { (be as unknown as { takeShower(): void }).takeShower(); }, said: '🚿 Hot water, soap and a clean towel. Fresh again.' }] },
     { id: 'desk', name: '💳 Membership', at: [-6, 6], stand: [-6, 4.7], who: 'Front desk', role: 'i-Fitness', text: 'Monthly membership?', choices: [{ label: 'Monthly membership', price: 120000, note: 'Health +15', effect: need({ health: 15 }), said: 'Card on your phone. See you every morning by six.' }] },
   ], [{ at: [-5.8, -6], facing: Math.PI, outfit: 0x2563eb }, { at: [6.5, 2.5], facing: 0, outfit: 0xdb2777, gender: 'female' }]),
-  venue('lekki-conservation', 'Lekki Conservation Centre', 'Lekki · nature park', 'Canopy walk · Nature trail', '#166534', 0x3f6212, 0x166534, (b) => {
+  venue('lekki-conservation', 'Lekki Conservation Centre', 'Lekki · nature park', 'Canopy walk · Nature trail', '#166534', 0x3f6212, 0x166534, (b, room) => {
+    // Horizon forest past the rails — no grey void
+    if (room) attachOpenAirPark(room, 44, 52);
     // Open forest canopy — trees, boardwalk, picnic clearings; no walls or roof.
     for (let i = 0; i < 28; i++) {
       const x = -22 + (i * 11) % 44;
@@ -500,10 +861,18 @@ const SPECS: PlaceSpec[] = [
     // Ticket / ranger hut (small open pavilion, not a building shell)
     counter(b, 14, -16, 3.5, 0x78350f);
     b.cone(0xd6b46a, 3.2, 1.2, 14, 2.5, -16.5, 4);
-    // Canopy-walk towers + rope suggestion
-    b.box(0x78716c, 1.4, 8, 1.4, -18, 0, -8);
-    b.box(0x78716c, 1.4, 8, 1.4, 18, 0, 8);
-    b.box(0xa8a29e, 0.12, 0.12, 28, 0, 7.2, 0, { solid: false });
+    // Canopy walk ~12 m above the trees: towers, deck, rope rails
+    b.box(0x78716c, 1.6, 12.5, 1.6, -18, 0, -8);
+    b.box(0x78716c, 1.6, 12.5, 1.6, 18, 0, 8);
+    b.box(0xa8a29e, 36, 0.2, 2.2, 0, 11.8, 0);
+    b.box(0xd6b46a, 36, 0.08, 0.1, 0, 12.9, -1.05);
+    b.box(0xd6b46a, 36, 0.08, 0.1, 0, 12.9, 1.05);
+    for (let i = 0; i < 10; i++) {
+      b.box(0xd6b46a, 0.1, 1.1, 0.1, -18 + i * 4, 11.8, -1.05);
+      b.box(0xd6b46a, 0.1, 1.1, 0.1, -18 + i * 4, 11.8, 1.05);
+    }
+    // Access stairs from the ranger hut up to the deck
+    for (let s = 0; s < 10; s++) b.box(0xa8a29e, 2.2, 0.18, 1.0, 14, 0.3 + s * 1.15, -14 + s * 0.85);
   }, [
     { name: 'Ranger Chuks', title: 'Ranger', at: [14, -17], facing: 0, outfit: 0x166534, gender: 'male', says: 'Welcome to the forest! Mind the monkeys.' },
     { name: 'Guide Nneka', title: 'Nature guide', at: [-4, 2], facing: Math.PI / 2, outfit: 0x15803d, gender: 'female', says: 'Look up — monkeys dey for the canopy.' },
@@ -541,7 +910,7 @@ const SPECS: PlaceSpec[] = [
   ]),
   venue('viewing-centre', 'Oga Sunday Viewing Centre', 'Mushin · football', 'EPL · La Liga · AFCON live', '#14532d', 0x52525b, 0x166534, (b) => {
     screen(b, 0, -6.8, 6, 3.4, 2.2);
-    for (let r = 0; r < 4; r++) for (let i = 0; i < 6; i++) b.box([0xdc2626, 0x2563eb, 0xf8fafc][(i + r) % 3], 0.5, 0.45, 0.5, -3.75 + i * 1.5, 0, -2 + r * 1.6);
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) plasticChair(b, -3.75 + i * 0.94, -2 + r * 1.35, Math.PI, [0xdc2626, 0x2563eb, 0xf8fafc][(i + r) % 3]);
     counter(b, 5, 5, 2.4, 0x14532d);
   }, [{ name: 'Oga Sunday', title: 'Owner', at: [5, 4], facing: 0, outfit: 0x14532d, gender: 'male', says: 'Arsenal dey play! Pay at the door.' }], [
     { id: 'match', name: '⚽ Watch the match', at: [-0.75, -6.4], stand: [-0.75, -2], who: 'Oga Sunday', role: 'Viewing centre', text: 'Na ₦1,000.', choices: [{ label: 'Sit and watch the match', price: 1000, note: 'Fun +25, Social +15', sit: true, arms: 'rest', seconds: 8, effect: need({ fun: 25, social: 15 }), said: 'Last-minute goal. The whole hall stood on the chairs.' }] },
@@ -551,7 +920,7 @@ const SPECS: PlaceSpec[] = [
     for (const x of [-5, 0]) b.box(0x92400e, 2.6, 0.78, 1, x, 0, -4).box(0xf8fafc, 0.6, 0.6, 0.6, x + 0.8, 0.78, -4.1);
     for (let i = 0; i < 3; i++) b.box(0x166534, 1.1, 2, 0.08, 5 + i * 1.4, 0, -6).box(0x166534, 0.08, 2, 1, 4.45 + i * 1.4, 0, -5.5);
     b.box(0xf8fafc, 0.6, 0.7, 0.6, 7.5, 0, -2).box(0x15803d, 0.62, 0.08, 0.62, 7.5, 0.7, -2);
-    for (let i = 0; i < 6; i++) b.box(0x2563eb, 0.45, 0.45, 0.45, -6 + i * 1, 0, 3);
+    waitingRow(b, -3.5, 3, 9, Math.PI, 0x2563eb);
   }, [
     { name: 'Mr Adebayo', title: 'INEC officer', at: [-5, -5], facing: 0, outfit: 0x166534, gender: 'male', says: 'Bring your voter card. One man, one vote.' },
     { name: 'Miss Halima', title: 'NIMC officer', at: [0, -5], facing: 0, outfit: 0x1e3a8a, gender: 'female', says: 'NIN enrolment: fingerprints, photo, and you are done.' },
@@ -597,26 +966,36 @@ const SPECS: PlaceSpec[] = [
     { id: 'sales', name: '🚗 Talk to sales', at: [-6, 6], stand: [-6, 7.4], who: 'Mr Kunle', role: 'Sales manager', text: 'Corolla or Chiron, we have it.', choices: [{ label: 'See every car and buy', note: 'Opens Cars', open: 'app:garage' }] },
   ], [{ at: [2, 0], facing: -0.6, outfit: 0xf8fafc }], [24, 18]),
   venue('shopwell-mall', 'The Palms Mall', 'Lekki · mall', 'Supermarket · Food court · Cinema', '#dc2626', 0xf1f5f9, 0xf8fafc, (b) => {
-    for (let i = 0; i < 4; i++) shelf(b, -8 + i * 3.5, -6, 2.8, [0xdc2626, 0xfacc15, 0x2563eb, 0x16a34a, 0xf8fafc]);
-    for (const x of [-6, -3]) counter(b, x, 0, 1.6, 0xdc2626);
-    counter(b, 7, -3, 4, 0xf59e0b); for (const [x, z] of [[5, 2], [8, 2], [5, 5.5], [8, 5.5]]) table(b, x, z, 0xf8fafc, 2, 0xdc2626);
-    screen(b, -5, 8.7, 4, 1.4, 2.4, 0x7c3aed);
+    palmsMallFloor(b, 0xdc2626);
   }, [{ name: 'Cashier Nkem', title: 'Cashier', at: [-6, -1], facing: Math.PI, outfit: 0xdc2626, gender: 'female', says: 'Next customer!' }, { name: 'Chef Ali', title: 'Shawarma', at: [7, -4], facing: 0, outfit: 0xf8fafc, gender: 'male', chef: true, says: 'Shawarma with double sausage?' }], [
     { id: 'shelves', name: '🛒 Shop the shelves', at: [-3, -6], stand: [-3, -4.8], who: 'Supermarket', role: 'The Palms', text: 'Everything under one roof.', choices: [{ label: 'Shop', note: 'Opens Shopping', open: 'app:shopping' }] },
     { id: 'food', name: '🌯 Food court', at: [7, -3], stand: [7, -1.7], who: 'Chef Ali', role: 'Shawarma', text: 'Wetin you want?', choices: [{ label: 'Shawarma and a Coke', price: 5500, note: 'Hunger +45', sit: true, seconds: 5, effect: need({ hunger: 45 }), said: 'Double sausage, extra cream. Correct shawarma.' }] },
     { id: 'cinema', name: '🎬 Cinema', at: [-5, 8.6], stand: [-5, 7.4], who: 'Box office', role: 'Cinema', text: 'Nollywood blockbuster at 7.', choices: [{ label: 'A ticket and popcorn', price: 7000, note: 'Fun +30', sit: true, arms: 'rest', seconds: 8, effect: need({ fun: 30 }), said: 'Funke Akindele had the whole hall laughing.' }] },
-  ], [{ at: [5, 2.95], facing: Math.PI, outfit: 0x2563eb, sit: true }, { at: [-3, -3], facing: 0, outfit: 0xec4899, gender: 'female' }], [24, 20]),
+  ], [
+    { at: [5, 2.95], facing: Math.PI, outfit: 0x2563eb, sit: true },
+    { at: [-3, -3], facing: 0, outfit: 0xec4899, gender: 'female' },
+    { at: [-7, 2], facing: 0.4, outfit: 0x16a34a },
+    { at: [2, 5.8], facing: Math.PI, outfit: 0xf59e0b, sit: true },
+    { at: [-9, -5], facing: 0.8, outfit: 0x7c3aed, gender: 'female' },
+    { at: [9, 1], facing: -1.1, outfit: 0x1e3a8a },
+    { at: [0, 6.5], facing: Math.PI, outfit: 0xfacc15 },
+  ], [24, 20]),
   venue('eko-grand-hotel', 'Eko Grand Hotel', 'Mainland · hotel', '★★★★★ · Rooms · Restaurant', '#b45309', 0xf5f5f4, 0xe7d3b3, (b) => {
-    grandLobby(b, 0xb45309, false);
+    ekoGrandHotelLobby(b, 0xb45309);
   }, [
     { name: 'Front desk', title: 'Receptionist', at: [-5, -7], facing: 0, outfit: 0xb45309, gender: 'female', says: 'Welcome to Eko Grand. How can we help?' },
     { name: 'Porter Tunde', title: 'Bellboy', at: [2, -6.2], facing: 0, outfit: 0x1e3a8a, gender: 'male', says: 'Your bags, sir? I take them up.' },
+    { name: 'Mr Lawal', title: 'Hotel manager', at: [-9.2, -4.2], facing: 0, outfit: 0xb45309, gender: 'male', tie: true, says: 'Five-star service. Can you give it?' },
+    { name: 'Concierge Adaeze', title: 'Concierge', at: [2.5, -8.4], facing: 0, outfit: 0x1e3a8a, gender: 'female', says: 'Theatre tickets, airport pickup, anything — just ask.' },
+    { name: 'Chef Emeka', title: 'Restaurant', at: [-8, 5], facing: Math.PI / 2, outfit: 0xf8fafc, gender: 'male', chef: true, says: 'Seafood okra is the special today.' },
+    { name: 'Waiter Kunle', title: 'Dining', at: [-4, 4.2], facing: 0, outfit: 0x0f172a, gender: 'male', tie: true, says: 'Your table is ready, sir.' },
     { name: 'Pool attendant', title: 'Pool', at: [8.5, 5], facing: -Math.PI / 2, outfit: 0x0284c7, gender: 'male', says: 'Towel and a lounger ready.' },
+    { name: 'Barman Segun', title: 'Lobby bar', at: [4.5, -6.4], facing: 0, outfit: 0x111827, gender: 'male', says: 'Chapman or a Heineken?' },
   ], [
     { id: 'restaurant', name: '🍽️ Restaurant', at: [-6, 3], stand: [-6, 3.95], who: 'Waiter', role: 'Eko Grand Hotel', text: 'Lunch?', choices: [{ label: 'Seafood okra and pounded yam', price: 18000, note: 'Hunger +60', sit: true, seconds: 6, effect: need({ hunger: 60, fun: 10 }), said: 'Seafood okra, five-star style.' }] },
     { id: 'pool', name: '🏊 The pool', at: [6, 5], stand: [3.5, 5], who: 'Pool attendant', role: 'Eko Grand Hotel', text: 'Towel?', choices: [{ label: 'A swim', price: 10000, note: 'Fun +25, Hygiene +20', arms: 'swing', seconds: 6, effect: need({ fun: 25, hygiene: 20 }), said: 'Cool water, warm sun. You floated for an hour.' }] },
   ], [
-    { at: [-3, 3.95], facing: Math.PI, outfit: 0x0f172a, sit: true },
+    { at: [-4.8, 4.2], facing: Math.PI, outfit: 0x0f172a, sit: true },
     { at: [-6, 3.95], facing: Math.PI, outfit: 0xdb2777, sit: true, gender: 'female' },
   ], [24, 20]),
   POLICE_COMMAND,
@@ -639,7 +1018,10 @@ const SPECS: PlaceSpec[] = [
     counter(b, 0, -6, 6, 0x166534, 0xd4af37);
     for (let f = 0; f < 3; f++) b.box(f === 1 ? 0xffffff : 0x16a34a, 0.8, 1.6, 0.05, -0.8 + f * 0.8, 3, -8.8);
     for (const x of [-7, 7]) b.cylinder(0xf8fafc, 0.4, 5, x, 0, -4);
-    for (let i = 0; i < 6; i++) b.box(0x7c2d12, 0.5, 0.45, 0.5, -3 + i * 1.2, 0, 3);
+    loungeSofa(b, -3, 3, 3, Math.PI, 0x7c2d12, 0xb45309);
+    loungeSofa(b, 3, 3, 3, Math.PI, 0x7c2d12, 0xb45309);
+    coffeeTable(b, -3, 1.6);
+    coffeeTable(b, 3, 1.6);
   }, [{ name: 'Chief of Staff', title: 'Chief of Staff', at: [0, -7], facing: 0, outfit: 0x111827, gender: 'male', tie: true, says: 'His Excellency is in a meeting.' }], [
     { id: 'house', name: '🏛️ Lagos State House', at: [0, -6], stand: [0, -4.6], who: 'Chief of Staff', role: 'Government House', text: 'Laws, the cabinet and the election.', choices: [{ label: 'Open the State House', note: 'Pay is collected here', open: 'house' }] },
   ]),
@@ -647,7 +1029,8 @@ const SPECS: PlaceSpec[] = [
   venue('nis-passport', 'Federal Passport Office, Alagbon', 'Ikoyi · immigration', 'Capture · Payment · Collection', '#166534', 0xe7e5e4, 0xf8fafc, (b) => {
     counter(b, -4, -5, 6, 0x166534, 0xf8fafc);
     desk(b, 4, -4, 0xe7e5e4);
-    for (let i = 0; i < 5; i++) b.box(0x3f3f46, 0.45, 0.45, 0.45, -6 + i * 1.1, 0, 3);
+    waitingRow(b, -3.8, 3, 9, Math.PI, 0x166534);
+    waitingRow(b, -3.8, 4.6, 9, Math.PI, 0x166534);
     for (const f of [0, 1, 2]) b.box(f === 1 ? 0xffffff : 0x16a34a, 0.7, 1.4, 0.05, -0.7 + f * 0.7, 3.2, -7.5);
     b.box(0x0f172a, 1.2, 1.6, 0.4, 6, 0, 5); b.box(0x38bdf8, 0.9, 0.7, 0.05, 6, 0.7, 5.25, { glow: true });
   }, [
@@ -668,7 +1051,7 @@ const SPECS: PlaceSpec[] = [
   venue('consular-visa', 'Visa & Consular Desk', 'Lagos Island · consular', 'Travel visas · Stamps', '#1e3a8a', 0xf1f5f9, 0xe2e8f0, (b) => {
     counter(b, 0, -5, 7, 0x1e3a8a, 0xf8fafc);
     desk(b, -6, 2, 0xe2e8f0); desk(b, 6, 2, 0xe2e8f0);
-    for (let i = 0; i < 4; i++) b.box(0x64748b, 0.45, 0.45, 0.45, -3 + i * 1.2, 0, 5);
+    waitingRow(b, 0, 4.4, 8, Math.PI, 0x1e3a8a);
     b.box(0x0f172a, 2.2, 1.8, 0.08, 0, 1.2, -7.2); b.box(0xd4af37, 1.6, 1.1, 0.04, 0, 1.4, -7.15, { glow: true });
   }, [
     { name: 'Consul Bello', title: 'Visa officer', at: [0, -6], facing: 0, outfit: 0x1e3a8a, gender: 'male', tie: true, says: 'Passport first. Then we talk visa.' },
@@ -792,6 +1175,47 @@ const mart = (key: string, name: string): PlaceSpec => venue(key, name, 'Filling
 // --- Ikeja, on Ikorodu Road ----------------------------------------------------------------------
 
 
+/** The Palms Mall — supermarket aisles, tills, food court, cinema zone (stations unchanged). */
+const palmsMallFloor = (b: Builder, accent = 0xdc2626) => {
+  const wall = 0xf1f5f9;
+  const marble = 0xf8fafc;
+
+  for (let x = -10; x <= 10; x += 2.8) {
+    for (let z = -9; z <= 9; z += 2.8) {
+      b.box(0xe2e8f0, 2.6, 0.04, 2.6, x, 4.82, z, { solid: false });
+      b.box(0xfff7ed, 0.38, 0.06, 0.38, x, 4.75, z, { glow: true, solid: false });
+    }
+  }
+  screen(b, -5, -9.05, 6, 1.0, 2.3, 0x7c3aed);
+  b.box(accent, 4.5, 0.55, 0.08, 0, 2.55, -9.02, { solid: false });
+  for (const wx of [-8, -4, 0, 4, 8]) hospitalWindow(b, wx, -9.0, 2.0);
+  for (const wz of [-6, -2, 2, 6]) {
+    hospitalWindow(b, -11.9, wz, 1.9, 1.3, false);
+    hospitalWindow(b, 11.9, wz, 1.9, 1.3, false);
+  }
+  hospitalWallZ(b, 4.2, -9.2, 0.5, wall, 3.2);
+  hospitalWallX(b, -1.5, -11, 11, wall, 4.5);
+  hospitalWallZ(b, -6.5, 3.5, 8.5, marble, 6.5);
+
+  for (let i = 0; i < 4; i++) shelf(b, -8 + i * 3.5, -6, 2.8, [0xdc2626, 0xfacc15, 0x2563eb, 0x16a34a, 0xf8fafc]);
+  shelf(b, -9.5, -3.5, 2.2, [0xf8fafc, accent, 0x16a34a]);
+  for (const x of [-6, -3]) counter(b, x, 0, 1.6, accent);
+  for (let t = 0; t < 3; t++) {
+    b.cylinder(0x94a3b8, 0.28, 0.7, -9 + t * 2.5, 0, 1.5, { sides: 12 });
+    b.box(marble, 0.65, 0.42, 0.08, -9 + t * 2.5, 0.72, 1.5, { solid: false });
+  }
+  counter(b, 7, -3, 4, 0xf59e0b);
+  b.box(0xf97316, 0.9, 0.38, 0.06, 7, 1.05, -3.35, { solid: false });
+  for (const [x, z] of [[5, 2], [8, 2], [5, 5.5], [8, 5.5]]) table(b, x, z, marble, 2, accent);
+  b.box(0x78350f, 1.1, 0.85, 0.55, 6.2, 0, -5.5);
+  screen(b, -5, 8.7, 4, 1.4, 2.4, 0x7c3aed);
+  for (const z of [-6.5, -4.8, 6.2]) bench(b, -10.5, z, 2.4, 0x64748b);
+  for (const [x, z] of [[-1, -3], [2, 1], [9, 4]] as const) plant(b, x, z);
+  b.box(0x64748b, 0.15, 2.4, 0.6, 3.5, 0, 7.2, { solid: false });
+  b.box(0x64748b, 0.15, 2.4, 0.6, 5.1, 0, 7.2, { solid: false });
+  b.box(0x475569, 1.8, 0.25, 0.6, 4.3, 2.4, 7.2, { solid: false });
+};
+
 const IKEJA: PlaceSpec[] = [
   COMPUTER_VILLAGE,
   IKEJA_MALL,
@@ -850,30 +1274,7 @@ const IKEJA: PlaceSpec[] = [
     { at: [-2.2, 2], facing: Math.PI, outfit: 0xf59e0b, sit: true, gender: 'female' },
     { at: [2.2, 2], facing: Math.PI, outfit: 0x2563eb, sit: true },
   ], [20, 18]),
-  venue('chop-express', 'Chop Express', 'Ikeja · fast food', 'Rice · Chicken · Meat pie · Ice cream', '#dc2626', 0xf8fafc, 0xfde68a, (b) => {
-    counter(b, 0, -5, 8, 0xdc2626, 0xfacc15);
-    screen(b, 0, -6.8, 6, 1.2, 2.6, 0xfacc15);
-    // Fryer / warmer tray on the counter
-    for (const x of [-2.5, -0.5, 1.5]) b.box(0x1c1917, 1.2, 0.2, 0.55, x, 1.12, -5.1, { solid: false });
-    b.box(0xf97316, 1.0, 0.08, 0.4, -2.5, 1.32, -5.1, { glow: true, solid: false });
-    // Drink fridge
-    b.box(0xe2e8f0, 1.3, 1.8, 0.7, 6.2, 0, -5.5);
-    b.box(0x7dd3fc, 1.1, 1.4, 0.04, 6.2, 0.2, -5.12, { glow: true });
-    // Ice cream freezer
-    b.box(0xf8fafc, 1.4, 0.85, 0.8, -6.2, 0, -4.5);
-    b.box(0xfce7f3, 1.2, 0.08, 0.65, -6.2, 0.85, -4.5, { solid: false });
-    for (const [x, z] of [[-4, 1], [0, 1], [4, 1], [-4, 4], [4, 4]]) table(b, x, z, 0xfacc15, 2, 0xdc2626);
-    plant(b, 7, 5);
-  }, [
-    { name: 'Server Kemi', title: 'Server', at: [0, -6], facing: 0, outfit: 0xdc2626, gender: 'female', says: 'Welcome to Chop Express! What can I get you?' },
-    { name: 'Fryer Boy', title: 'Kitchen', at: [-3.5, -6.2], facing: 0, outfit: 0xf97316, gender: 'male', chef: true, says: 'Chicken dey hot!' },
-  ], [
-    { id: 'counter', name: '🍗 Order', at: [0, -5], stand: [0, -3.7], who: 'Server Kemi', role: 'Chop Express', text: 'Eat in or takeaway?', choices: [
-      { label: 'Jollof rice and chicken', price: 4800, note: 'Hunger +55', sit: true, seconds: 5, effect: need({ hunger: 55 }), said: 'Party jollof and a big chicken thigh.' },
-      buy('A meat pie', 1500, item('meatpie', 'Meat pie', '🥧', 1500, 'food', true, 12), 'Hot meat pie in a paper bag.'),
-      { label: 'Ice cream', price: 2500, note: 'Fun +8', effect: need({ fun: 8, hunger: 8 }), said: 'Vanilla with chocolate sauce.' },
-    ] },
-  ], [{ at: [-4, 1.95], facing: Math.PI, outfit: 0x2563eb, sit: true }, { at: [4, 4.95], facing: Math.PI, outfit: 0xec4899, sit: true, gender: 'female' }], [18, 16]),
+  CHOP_EXPRESS,
   venue('faith-arena', 'Faith Arena', 'Ikeja · church', 'Sunday 7, 9 & 11 am', '#1e3a8a', 0xe7e5e4, 0xdbeafe, (b) => {
     pews(b, 8, -4, 9);
     stage(b, 0, -10, 14, 4, 0x1e3a8a);
@@ -930,13 +1331,17 @@ const palm = (b: Builder, x: number, z: number) => {
 
 const OUTDOOR: PlaceSpec[] = [
   venue('lagoon-beach', 'Elegushi Beach', 'Lekki · beach', 'Beach bar · Cabanas · Horses · Swim · Beach party', '#0e7490', 0xe8d5a3, 0x7dd3fc, (b, room) => {
-    // Horizon sea, foam and swim line (shared shader sea — no boxed water tray)
-    if (room) attachOpenAirBeach(room, 48);
-    // Soft wet sand strip at the shore
-    b.box(0xd6c29a, 70, 0.04, 5, 0, 0.01, -20, { solid: false });
-    for (let i = 0; i < 10; i++) umbrella(b, -22 + i * 5, -8, [0xdc2626, 0xfacc15, 0x16a34a, 0x2563eb, 0xf97316, 0xdb2777][i % 6]);
-    // Cabanas: curtained beds under white roofs
-    for (const x of [-16, -8, 2]) b.box(0xf8fafc, 3.2, 0.1, 3.2, x, 2.6, 6).box(0xfef3c7, 2.5, 0.5, 2.2, x, 0, 6).box(0xf8fafc, 0.08, 2.6, 0.08, x - 1.5, 0, 4.5).box(0xf8fafc, 0.08, 2.6, 0.08, x + 1.5, 0, 4.5);
+    // Horizon sea past the rails, wet/dry sand, swim bobbers, horses, vendors (OpenAirBeach)
+    if (room) attachOpenAirBeach(room, 48, 72);
+    for (let i = 0; i < 12; i++) umbrella(b, -26 + i * 4.5, -8 + (i % 3) * 0.4, [0xdc2626, 0xfacc15, 0x16a34a, 0x2563eb, 0xf97316, 0xdb2777][i % 6]);
+    // Cabanas / beach huts: curtained beds under white roofs
+    for (const x of [-20, -12, -4, 4]) b.box(0xf8fafc, 3.2, 0.1, 3.2, x, 2.6, 6).box(0xfef3c7, 2.5, 0.5, 2.2, x, 0, 6).box(0xf8fafc, 0.08, 2.6, 0.08, x - 1.5, 0, 4.5).box(0xf8fafc, 0.08, 2.6, 0.08, x + 1.5, 0, 4.5);
+    // Thatch beach huts near the entrance
+    for (const x of [-28, 22]) {
+      b.box(0xb45309, 3.6, 2.2, 3.2, x, 0, 14);
+      b.cone(0xd6b46a, 3.4, 1.4, x, 2.4, 14, 5);
+      b.box(0x78350f, 1.2, 1.8, 0.08, x, 0, 12.4);
+    }
     // Beach bar hut, DJ booth, speakers
     counter(b, 14, 8, 5, 0xb45309); b.cone(0xd6b46a, 4.2, 1.5, 14, 2.7, 7.2, 4);
     b.box(0x111827, 2.2, 0.9, 0.9, -2, 0, -2).box(0x22d3ee, 2, 0.04, 0.65, -2, 0.91, -2, { glow: true }).box(0x111827, 0.85, 1.6, 0.85, -4.2, 0, -2).box(0x111827, 0.85, 1.6, 0.85, 0.2, 0, -2);
@@ -945,9 +1350,13 @@ const OUTDOOR: PlaceSpec[] = [
     for (let i = 0; i < 5; i++) b.cylinder(0x92400e, 0.2, 0.35, -12 + i * 0.55, 0, 12, { topRadius: 0.18 });
     // Football pitch markings on the sand (near entrance)
     b.box(0xf8fafc, 12, 0.02, 0.08, 0, 0.03, 16, { solid: false }).box(0xf8fafc, 0.08, 0.02, 8, -6, 0.03, 16, { solid: false }).box(0xf8fafc, 0.08, 0.02, 8, 6, 0.03, 16, { solid: false });
-    // Palms along the plot (shared builder pieces)
-    for (const [x, z] of [[-28, 10], [-24, -6], [24, -4], [28, 12], [-20, 18], [18, 18]] as Array<[number, number]>) palm(b, x, z);
-    // Horses near the water
+    // Palms along the plot and past the rails toward the sea
+    for (const [x, z] of [
+      [-28, 10], [-24, -6], [24, -4], [28, 12], [-20, 18], [18, 18],
+      [-32, 2], [-30, -10], [30, -8], [32, 6], [-16, 20], [12, 20],
+      [-8, -12], [8, -14], [-26, 16], [26, 16],
+    ] as Array<[number, number]>) palm(b, x, z);
+    // Waiting horses by Baba Horse (moving riders are spawned by OpenAirBeach)
     for (const [x, c] of [[-22, 0x78350f], [-19.5, 0xf5f5f4]] as Array<[number, number]>) b.box(c, 0.5, 0.8, 1.8, x, 1, 10).box(c, 0.3, 0.7, 0.5, x, 1.6, 10.9, { pitch: -0.5 }).box(0x44403c, 0.12, 1, 0.12, x - 0.15, 0, 9.4).box(0x44403c, 0.12, 1, 0.12, x + 0.15, 0, 10.6);
   }, [
     { name: 'Kunle', title: 'Beach bar', at: [14, 7], facing: 0, outfit: 0xf97316, gender: 'male', says: 'Coconut, Chapman, suya! Cold cold!' },
@@ -990,9 +1399,15 @@ const OUTDOOR: PlaceSpec[] = [
     { at: [-10, 6.5], facing: Math.PI, outfit: 0x0ea5e9, sit: true, gender: 'female' },
     { at: [2, 15.5], facing: 0.4, outfit: 0x22c55e },
     { at: [-3, 15.2], facing: -0.5, outfit: 0xf97316 },
+    { at: [10, -6], facing: Math.PI, outfit: 0x7c3aed, sit: true, gender: 'female' },
+    { at: [-18, -5], facing: 0.8, outfit: 0xea580c },
+    { at: [16, 4], facing: -1.2, outfit: 0xf8fafc },
+    { at: [0, 10], facing: Math.PI, outfit: 0x2563eb },
   ], [72, 48], true),
 
-  venue('ikeja-golf', 'Ikeja Golf Club', 'Ikeja · golf', 'Clubhouse · Pro shop · Putting green · 9 holes', '#14532d', 0x4d7c0f, 0x166534, (b) => {
+  venue('ikeja-golf', 'Ikeja Golf Club', 'Ikeja · golf', 'Clubhouse · Pro shop · Putting green · 9 holes', '#14532d', 0x4d7c0f, 0x166534, (b, room) => {
+    // Horizon fairway past the rails — no grey void
+    if (room) attachOpenAirPark(room, 36, 48);
     // Open course: fairway, putting green, open pavilion clubhouse — no room shell.
     b.box(0x65a30d, 40, 0.04, 8, 0, 0.02, -14, { solid: false });
     b.cylinder(0x4d7c0f, 4.2, 0.08, -8, 0, -2, { sides: 28 });
@@ -1060,7 +1475,9 @@ const OUTDOOR: PlaceSpec[] = [
     // Glass onto the apron at the back, the handling desk, leather seats, a bar, the crew room door
     b.box(0x7dd3fc, 22, 2.8, 0.1, 0, 0.6, -8.9, { glow: true });
     counter(b, -6, -6, 4, 0x1e3a8a, 0xf8fafc);
-    for (const [x, z] of [[2, 1], [5, 1], [2, 4], [5, 4]]) b.box(0x3b2416, 1, 0.45, 1, x, 0, z).box(0x3b2416, 1, 0.55, 0.2, x, 0.45, z + 0.4);
+    for (const [x, z] of [[2, 1.4], [5, 1.4], [2, 4.4], [5, 4.4]]) loungeSofa(b, x, z, 1, Math.PI, 0x3b2416, 0x5b3a1e);
+    coffeeTable(b, 3.5, 0.2, 1.4);
+    coffeeTable(b, 3.5, 3.1, 1.4);
     counter(b, 7, -6, 3, 0x111827, 0xd4af37); bottles(b, 7, -7.8, 3);
     b.box(0x78350f, 1.2, 2.2, 0.1, -9.8, 0, 6);
   }, [
@@ -1084,10 +1501,7 @@ const OUTDOOR: PlaceSpec[] = [
 // --- The side streets off Ikorodu Road: Allen Avenue and Obafemi Awolowo Way --------------------
 
 /** A barber's chair: a black seat on a chrome post, a mirror on the wall in front */
-const barberChair = (b: Builder, x: number, z: number) => {
-  b.cylinder(0xd1d5db, 0.25, 0.4, x, 0, z).box(0x111827, 0.7, 0.2, 0.7, x, 0.45, z).box(0x111827, 0.7, 0.7, 0.15, x, 0.65, z + 0.3);
-  b.box(0xbfdbfe, 1, 1.2, 0.05, x, 1.1, z - 1.3).box(0x78350f, 1.2, 0.1, 0.4, x, 0.95, z - 1.15);
-};
+const barberChair = styleChair;
 
 const SIDE: PlaceSpec[] = [
   venue('allen-salon', 'Allen Hair & Barbing Salon', 'Allen Avenue · salon', 'Braids · Fades · Nails', '#db2777', 0xf5f5f4, 0xfbcfe8, (b) => {
@@ -1113,24 +1527,36 @@ const SIDE: PlaceSpec[] = [
   ], [{ at: [5, -3.6], facing: Math.PI, outfit: 0x2563eb, sit: true }, { at: [2, 4.4], facing: Math.PI, outfit: 0xfacc15, sit: true, gender: 'female' }], [16, 14]),
 
   venue('allen-suya', 'Mai Suya Spot', 'Allen Avenue · suya', 'Suya · Kilishi · Cold drinks', '#b45309', 0x57534e, 0xfed7aa, (b) => {
-    // The grill, its coals glowing, sticks of meat on it
-    b.box(0x111827, 3, 0.9, 1, 0, 0, -3.5).box(0xf97316, 2.8, 0.05, 0.8, 0, 0.9, -3.5, { glow: true });
-    for (let i = 0; i < 8; i++) b.box(0x7c2d12, 0.08, 0.06, 0.6, -1.2 + i * 0.34, 1, -3.5);
-    for (const [x, z] of [[-3, 2], [0, 2], [3, 2]]) table(b, x, z, 0xf8fafc, 2, 0xdc2626);
-  }, [{ name: 'Mai Suya', title: 'Suya man', at: [0, -4.4], facing: 0, outfit: 0xf8fafc, gender: 'male', says: 'Hot suya! Plenty yaji, plenty onions!' }], [
+    maiSuyaSpotFloor(b, 0xb45309);
+  }, [
+    { name: 'Mai Suya', title: 'Suya man', at: [0, -4.4], facing: 0, outfit: 0xf8fafc, gender: 'male', says: 'Hot suya! Plenty yaji, plenty onions!' },
+    { name: 'Musa', title: 'Apprentice', at: [2.5, -3.8], facing: -Math.PI / 2, outfit: 0xf97316, gender: 'male', says: 'Fan the coals. Customer dey wait.' },
+    { name: 'Mallam Sani', title: 'Night grill', at: [-2.5, -3.6], facing: Math.PI / 2, outfit: 0x1c1917, gender: 'male', says: 'Kilishi dry, yaji sharp.' },
+  ], [
     { id: 'grill', name: '🍢 The grill', at: [0, -3.5], stand: [0, -2.2], who: 'Mai Suya', role: 'Suya man', text: 'How much suya?', choices: [
       { label: 'Suya with onions and yaji', price: 2500, note: 'Hunger +25', sit: true, seconds: 4, effect: need({ hunger: 25, fun: 5 }), said: 'Wrapped in newspaper, hot, peppery. You ate it at the table under the lights.' },
       buy('Suya and kilishi to take away', 6000, item('suya_pack', 'Suya and kilishi, wrapped', '🍢', 6000, 'food', true, 18), 'Wrapped in newspaper and foil, still smoking.'),
       { label: 'A cold Chapman', price: 3000, note: 'Fun +8', effect: need({ fun: 8, hunger: 4 }), said: 'Cold Chapman in a tall glass.' },
     ] },
-  ], [{ at: [-3, 2.95], facing: Math.PI, outfit: 0x16a34a, sit: true }, { at: [3, 1.05], facing: 0, outfit: 0xdb2777, sit: true, gender: 'female' }], [14, 12]),
+  ], [
+    { at: [-3, 2.95], facing: Math.PI, outfit: 0x16a34a, sit: true },
+    { at: [0, 2.95], facing: Math.PI, outfit: 0x2563eb, sit: true },
+    { at: [3, 2.95], facing: Math.PI, outfit: 0xdb2777, sit: true, gender: 'female' },
+    { at: [-3, 0.5], facing: 0, outfit: 0xfacc15, sit: true },
+    { at: [3, 0.8], facing: Math.PI, outfit: 0x7c2d12, sit: true },
+    { at: [0, 4.5], facing: Math.PI, outfit: 0xdc2626 },
+    { at: [-4.5, 4.5], facing: 0.6, outfit: 0x0f172a, gender: 'female' },
+    { at: [4.2, 4.8], facing: -0.8, outfit: 0x15803d },
+  ], [14, 12]),
 
   venue('allen-bank', 'Eko Commercial Bank, Allen', 'Allen Avenue · bank', 'Allen Avenue branch · ATM', '#1e3a8a', 0xe5e7eb, 0xf8fafc, (b) => {
-    branchBank(b, 0x1e3a8a, true);
+    allenBankBranchFloor(b, 0x1e3a8a, true);
   }, [
     { name: 'Teller', title: 'Teller', at: [-2, -6], facing: 0, outfit: 0x1e3a8a, gender: 'female', says: 'Next customer, please.' },
     { name: 'Mr Ajayi', title: 'Account officer', at: [6, 2.2], facing: 0, outfit: 0x0f172a, gender: 'male', tie: true, says: 'Accounts, loans, cards. How can I help?' },
     { name: 'Guard Musa', title: 'Security', at: [4.3, 6.5], facing: Math.PI, outfit: 0x334155, gender: 'male', cap: true, says: 'Walk through the detector. No weapons.' },
+    { name: 'Adeola', title: 'Customer service', at: [-8.2, 3], facing: Math.PI / 2, outfit: 0x2563eb, gender: 'female', says: 'Account opening forms? BVN update? Sit, I will help.' },
+    { name: 'Teller Bola', title: 'Teller', at: [1.5, -6], facing: 0, outfit: 0x1e3a8a, gender: 'female', says: 'Cash or transfer?' },
   ], [
     { id: 'teller', name: '🏦 The teller', at: [-2, -5], stand: [-2, -3.7], who: 'Teller', role: 'Eko Commercial Bank', text: 'Paying in or taking out?', choices: [
       { label: 'Pay ₦10,000 cash into my account', note: 'From your wallet', arms: 'reach', seconds: 2.5, effect: (be) => { be.depositToBank(10000); }, said: 'Counted, stamped, and the teller hands back your slip.' },
@@ -1141,6 +1567,14 @@ const SIDE: PlaceSpec[] = [
   ], [
     { at: [-1, 2.05], facing: Math.PI, outfit: 0xf59e0b, sit: true },
     { at: [-3, 2.05], facing: Math.PI, outfit: 0x16a34a, sit: true, gender: 'female' },
+    { at: [-3.5, -1.2], facing: Math.PI, outfit: 0x7c3aed, gender: 'female' },
+    { at: [-1.2, -0.5], facing: 0, outfit: 0x0f172a, gender: 'male' },
+    { at: [0.8, 0.6], facing: Math.PI, outfit: 0xdb2777, gender: 'female' },
+    { at: [-6.8, 5.2], facing: -0.3, outfit: 0x15803d, gender: 'male' },
+    { at: [-7.2, 6.8], facing: Math.PI, outfit: 0xf97316, sit: true, gender: 'male' },
+    { at: [2.5, 6.2], facing: Math.PI, outfit: 0x0369a1, sit: true, gender: 'female' },
+    { at: [5.8, 5.6], facing: -Math.PI / 2, outfit: 0x57534e },
+    { at: [5.0, 4.8], facing: 0, outfit: 0x1e3a8a, sit: true, gender: 'male' },
   ], [20, 16]),
 
   venue('awolowo-fashion', 'Awolowo Way Fashion House', 'Obafemi Awolowo Way · fashion', 'Bespoke · Agbada · Kaftan · Ankara', '#7c3aed', 0xf5f5f4, 0xede9fe, (b) => {
@@ -1161,7 +1595,8 @@ const SIDE: PlaceSpec[] = [
 
   venue('awolowo-pharmacy', 'Awolowo Way Pharmacy', 'Obafemi Awolowo Way · pharmacy', 'Medicines · Checks · Advice', '#16a34a', 0xf1f5f9, 0xdcfce7, (b) => {
     shelf(b, -3, -5.2, 5, [0xf8fafc, 0x22c55e, 0xdc2626, 0x2563eb]); counter(b, 0, -3, 5, 0x16a34a, 0xf8fafc);
-    b.box(0x1f2937, 0.5, 0.45, 0.5, 4, 0, 2).box(0xf8fafc, 0.4, 0.3, 0.3, 4.6, 0.8, 2);
+    fineChair(b, 4, 2, 0, 0x16a34a);
+    b.box(0xe5e7eb, 0.5, 0.75, 0.5, 4.7, 0, 2).box(0xf8fafc, 0.34, 0.26, 0.26, 4.7, 0.75, 2, { solid: false });
   }, [{ name: 'Pharmacist Nkechi', title: 'Pharmacist', at: [0, -4], facing: 0, outfit: 0xf8fafc, gender: 'female', says: 'What do you need? Any prescription?' }], [
     { id: 'counter', name: '💊 The counter', at: [0, -3], stand: [0, -1.7], who: 'Pharmacist Nkechi', role: 'Pharmacist', text: 'Tell me how you feel.', choices: [
       buy('Malaria treatment', 6500, { id: 'malaria_pack', name: 'Malaria treatment pack', icon: '💊', price: 6500, category: 'medicine', usable: true, description: 'Three days of tablets. Finish the dose.' }, 'Three days of tablets. Finish the dose.'),
@@ -1345,7 +1780,9 @@ const ABUJA_SPECS: PlaceSpec[] = [
     { id: 'phones', name: '📱 Phones and gadgets', at: [4, -6], stand: [4, -4.5], who: 'Phone seller', role: 'Wuse Market', text: 'New and fairly used.', choices: [{ label: 'See the phones and gadgets', note: 'Opens Shopping', open: 'app:shopping' }] },
   ], [{ at: [-3, -3], facing: Math.PI, outfit: 0xdb2777, gender: 'female' }, { at: [3, 1], facing: 0, outfit: 0x2563eb }], [26, 22]), [-175, 178]),
 
-  abuja(venue('millennium-park', 'Millennium Park', 'Maitama Green Corridor, Near Unity Fountain', 'Lawns · Fountain · Shade', '#14532d', 0x5aa83f, 0x166534, (b) => {
+  abuja(venue('millennium-park', 'Millennium Park', 'Maitama Green Corridor, Near Unity Fountain', 'Lawns · Fountain · Shade', '#14532d', 0x5aa83f, 0x166534, (b, room) => {
+    // Horizon lawns + walkers past the rails — no grey void
+    if (room) attachOpenAirPark(room, 40, 48);
     // Open lawns around the Italian fountain — no walls. Paths cross the green.
     b.box(0xe7e5e4, 4, 0.04, 40, 0, 0.02, 0, { solid: false });
     b.box(0xe7e5e4, 40, 0.04, 4, 0, 0.02, 0, { solid: false });
@@ -1469,7 +1906,8 @@ const ABUJA_SPECS: PlaceSpec[] = [
   abuja(venue('abuja-passport', 'Federal Passport Office, Abuja', 'Garki · immigration', 'Capture · Payment · Collection', '#166534', 0xe7e5e4, 0xf8fafc, (b) => {
     counter(b, -4, -5, 6, 0x166534, 0xf8fafc);
     desk(b, 4, -4, 0xe7e5e4);
-    for (let i = 0; i < 5; i++) b.box(0x3f3f46, 0.45, 0.45, 0.45, -6 + i * 1.1, 0, 3);
+    waitingRow(b, -3.8, 3, 9, Math.PI, 0x166534);
+    waitingRow(b, -3.8, 4.6, 9, Math.PI, 0x166534);
     for (const f of [0, 1, 2]) b.box(f === 1 ? 0xffffff : 0x16a34a, 0.7, 1.4, 0.05, -0.7 + f * 0.7, 3.2, -7.5);
   }, [
     { name: 'Officer Habiba', title: 'Passport officer', at: [-4, -6], facing: 0, outfit: 0x166534, gender: 'female', says: 'Form filled? Biometrics next. This is Abuja, not Lagos.' },
@@ -1526,7 +1964,10 @@ const PH_SPECS: PlaceSpec[] = [
     counter(b, 0, -6, 6, 0x7c2d12, 0xd4af37);
     for (let f = 0; f < 3; f++) b.box(f === 1 ? 0xffffff : 0x16a34a, 0.8, 1.6, 0.05, -0.8 + f * 0.8, 3, -8.8);
     for (const x of [-7, 7]) b.cylinder(0xf8fafc, 0.4, 5, x, 0, -4);
-    for (let i = 0; i < 6; i++) b.box(0x7c2d12, 0.5, 0.45, 0.5, -3 + i * 1.2, 0, 3);
+    loungeSofa(b, -3, 3, 3, Math.PI, 0x7c2d12, 0xb45309);
+    loungeSofa(b, 3, 3, 3, Math.PI, 0x7c2d12, 0xb45309);
+    coffeeTable(b, -3, 1.6);
+    coffeeTable(b, 3, 1.6);
   }, [{ name: 'Chief of Staff', title: 'Chief of Staff', at: [0, -7], facing: 0, outfit: 0x111827, gender: 'male', tie: true, says: 'His Excellency is in Exco. Can I help you?' }], [
     { id: 'petition', name: '📜 Leave a petition', at: [0, -6], stand: [0, -4.6], who: 'Chief of Staff', role: 'Government House', text: 'Write it down. It will get to his desk.', choices: [{ label: 'About the roads in your area', note: 'Social +10', arms: 'reach', seconds: 3, effect: need({ social: 10 }), said: 'Stamped, signed, filed. "We will look into it."' }] },
     { id: 'house', name: '🏛️ The State House', at: [3, 3], stand: [3, 4.4], who: 'Chief of Staff', role: 'Government House', text: 'Laws, the cabinet and the election.', choices: [{ label: 'Open the State House', note: 'Pay is collected here', open: 'house' }] },
@@ -1553,7 +1994,7 @@ const PH_SPECS: PlaceSpec[] = [
   abuja(venue('ph-police', 'Rivers State Police Command', 'Port Harcourt · police', 'Police is your friend · 112', '#14532d', 0xd6d3d1, 0xf5f5f4, (b) => {
     counter(b, 5, -5, 4, 0x14532d, 0xfde68a);
     bench(b, -4, 2, 4, 0x78350f);
-    for (let i = 0; i < 3; i++) b.box(0x14532d, 0.5, 0.45, 0.5, -2 + i * 1.4, 0, -3);
+    waitingRow(b, -1.5, -2.2, 5, Math.PI, 0x14532d);
     b.box(0x334155, 0.08, 2.4, 2.2, -7, 0, 4);
     plant(b, 7, 4);
   }, [{ name: 'Sgt. Briggs', title: 'Desk sergeant', at: [5, -6], facing: 0, outfit: 0x14532d, gender: 'male', cap: true, says: 'Wetin happen? This is Port Harcourt.' }], [
@@ -1570,7 +2011,8 @@ const PH_SPECS: PlaceSpec[] = [
   abuja(venue('ph-passport', 'Federal Passport Office, Port Harcourt', 'Old GRA · immigration', 'Capture · Payment · Collection', '#166534', 0xe7e5e4, 0xf8fafc, (b) => {
     counter(b, -4, -5, 6, 0x166534, 0xf8fafc);
     desk(b, 4, -4, 0xe7e5e4);
-    for (let i = 0; i < 5; i++) b.box(0x3f3f46, 0.45, 0.45, 0.45, -6 + i * 1.1, 0, 3);
+    waitingRow(b, -3.8, 3, 9, Math.PI, 0x166534);
+    waitingRow(b, -3.8, 4.6, 9, Math.PI, 0x166534);
     for (const f of [0, 1, 2]) b.box(f === 1 ? 0xffffff : 0x16a34a, 0.7, 1.4, 0.05, -0.7 + f * 0.7, 3.2, -7.5);
   }, [
     { name: 'Officer Tamuno', title: 'Passport officer', at: [-4, -6], facing: 0, outfit: 0x166534, gender: 'male', says: 'Form filled? Biometrics next. Rivers State issue.' },
@@ -1584,7 +2026,9 @@ const PH_SPECS: PlaceSpec[] = [
     ] },
   ], [{ at: [-5, 3], facing: Math.PI, outfit: 0x0ea5e9, sit: true }], [18, 16]), [240, 20]),
 
-  abuja(venue('pleasure-park', 'Pleasure Park', 'Aba Road (Between Bori Camp & Air Force Base)', 'Big wheel · Lawns · Picnic · Kiosk', '#14532d', 0x5aa83f, 0x166534, (b) => {
+  abuja(venue('pleasure-park', 'Pleasure Park', 'Aba Road (Between Bori Camp & Air Force Base)', 'Big wheel · Lawns · Picnic · Kiosk', '#14532d', 0x5aa83f, 0x166534, (b, room) => {
+    // Horizon lawns + walkers past the rails — no grey void
+    if (room) attachOpenAirPark(room, 40, 44);
     // Open fairground: lawns, path, big-wheel suggestion, picnic — no walls.
     b.box(0xe7e5e4, 4, 0.04, 36, 0, 0.02, 0, { solid: false });
     b.box(0xe7e5e4, 36, 0.04, 4, 0, 0.02, 0, { solid: false });
@@ -1817,7 +2261,7 @@ const QUIET_FLOOR: Record<string, string> = {
   'mile-one-market': 'parquet_wood',
   'ph-mall': 'ceramic_white',
   'rivers-govt-house': 'chevron_oak',
-  lasuth: 'ceramic_white',
+  lasuth: 'terrazzo',
 };
 for (const spec of [...ABUJA_SPECS, ...PH_SPECS]) {
   spec.sign = undefined;
@@ -1826,9 +2270,28 @@ for (const spec of [...ABUJA_SPECS, ...PH_SPECS]) {
 }
 {
   const lasuth = IKEJA.find((s) => s.key === 'lasuth');
-  if (lasuth) lasuth.room.finish = 'ceramic_white';
+  if (lasuth) lasuth.room.finish = 'terrazzo';
   const bank = [...IKEJA, ...SIDE].find((s) => s.key === 'allen-bank');
   if (bank) bank.room.finish = 'grey_granite';
+  const amala = SPECS.find((s) => s.key === 'amala-shitta');
+  if (amala) amala.room.finish = 'grey_granite';
+  const ekoLobby = SPECS.find((s) => s.key === 'eko-grand-hotel');
+  if (ekoLobby) ekoLobby.room.finish = 'calacatta_gold';
 }
 
-export const PLACE_SPECS: PlaceSpec[] = [...SPECS, ...IKEJA, ...OUTDOOR, ...SIDE, LAGOS_BARBERS, SUPERMARKET_SPEC, mart('station-island', 'NaijaPetro Mart, Island'), mart('station-bridge', 'NaijaPetro Mart, Bridge End'), mart('station-mainland', 'NaijaPetro Mart, Mainland'), mart('station-ikeja', 'NaijaPetro Mart, Ikeja'), ...HOTEL_SPECS, ...ABUJA_SPECS, ...PH_SPECS, ...townRooms('abuja', 'Abuja'), ...townRooms('port_harcourt', 'Port Harcourt'), AIRPORT_UPPER, IKEJA_MALL_UPPER];
+{
+  const beach = OUTDOOR.find((s) => s.key === 'lagoon-beach');
+  if (beach) beach.room.finish = 'beach_sand';
+  const park = SPECS.find((s) => s.key === 'freedom-park');
+  if (park) park.room.finish = 'park_lawn';
+  for (const key of ['lekki-conservation', 'ikeja-golf'] as const) {
+    const s = [...SPECS, ...OUTDOOR].find((p) => p.key === key);
+    if (s) s.room.finish = 'park_lawn';
+  }
+  for (const key of ['millennium-park', 'pleasure-park', 'jabi-lake-park'] as const) {
+    const s = ABUJA_SPECS.find((p) => p.key === key) ?? PH_SPECS.find((p) => p.key === key);
+    if (s) s.room.finish = 'park_lawn';
+  }
+}
+
+export const PLACE_SPECS: PlaceSpec[] = [...SPECS, ...IKEJA, ...OUTDOOR, ...SIDE, LAGOS_BARBERS, SUPERMARKET_SPEC, mart('station-island', 'NaijaPetro Mart, Island'), mart('station-bridge', 'NaijaPetro Mart, Bridge End'), mart('station-mainland', 'NaijaPetro Mart, Mainland'), mart('station-ikeja', 'NaijaPetro Mart, Ikeja'), ...HOTEL_SPECS, ...NICON_ROOMS, ...ABUJA_SPECS, ...PH_SPECS, ...townRooms('abuja', 'Abuja'), ...townRooms('port_harcourt', 'Port Harcourt'), AIRPORT_UPPER, IKEJA_MALL_UPPER];

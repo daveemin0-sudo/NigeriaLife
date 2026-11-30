@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Player } from '../player/Player';
 import { World, type InteractiveObject, type InteractionTarget } from '../world/World';
+import { TOUCH_FROM, type EnterHere, type Ground } from './EnterHere';
 import { HUD } from '../ui/HUD';
 import type { GameCamera } from './Camera';
 import { DestinationRegistry } from '../destinations/DestinationRegistry';
@@ -43,12 +44,16 @@ export class InputManager {
   private cursorState: 'default' | 'walk' | 'interact' | 'grab' = 'default';
   public hoveredObject: InteractiveObject | null = null;
   private pendingInteraction: InteractiveObject | null = null;
+  /** The places that can be gone into from where the player is, and by touching their buildings (set by the game) */
+  public enterHere: EnterHere | null = null;
   private lastLoggedTargetId: string | null = null;
 
   public keys: Record<string, boolean> = {};
   public virtualJoystick: VirtualJoystick;
   /** Keys the joystick is holding down now, so they are let go of when it is released */
   private joystickHeld = new Set<string>();
+  /** Parked at a place and going in: out of the vehicle first */
+  public onEnterFromCar?: (ground: Ground) => void;
   public onToggleVehicle?: () => void;
   public onHonkVehicle?: () => void;
   /** J or G pressed while driving: buy from the hawker at the window, if one is there */
@@ -342,6 +347,13 @@ export class InputManager {
       }
     }
 
+    if (!isInside && this.enterHere?.touched(this.raycaster.ray, floorHits[0]?.distance ?? 400)) {
+      this.hoveredObject = null;
+      this.hoverReticle.visible = false;
+      this.setCursor('interact');
+      return;
+    }
+
     this.hoveredObject = null;
 
     if (floorHits.length > 0) {
@@ -509,6 +521,15 @@ export class InputManager {
 
       if (isDirectInteractiveClick) {
         const hitObj = this.findInteractiveParent(closestBuildingHit.object);
+        // A building touched goes straight in (its door's own card is for things with no inside)
+        const own = !isInside && hitObj ? this.enterHere?.of(hitObj) : null;
+        const body = !isInside ? this.enterHere?.touched(this.raycaster.ray, closestBuildingHit.distance - 0.2) : null;
+        const plot = hitObj?.id.startsWith('plot_') ? this.enterHere?.touched(this.raycaster.ray, closestBuildingHit.distance + 3) : null;
+        const into = plot?.ground.home ? plot.ground : own ?? body?.ground ?? null;
+        if (into && !actor.hold) {
+          this.goInto(into);
+          return;
+        }
         if (hitObj) {
           if (actor.hold) {
             // Seated: look at who or what was clicked without getting up (to wave across the room, say)
@@ -518,6 +539,15 @@ export class InputManager {
           this.approachAndInteract(hitObj);
           return;
         }
+      }
+    }
+
+    // 2b. The wall of a building with a way in: straight in, from any side of it
+    if (!isInside && !actor.hold) {
+      const body = this.enterHere?.touched(this.raycaster.ray, floorHits[0]?.distance ?? 400);
+      if (body && body.point.y > 0.3) {
+        this.goInto(body.ground);
+        return;
       }
     }
 
@@ -533,6 +563,21 @@ export class InputManager {
       this.spawnClickMarker(clickPoint, 0x00ff88); // Emerald target
       this.hud.hideInteractionCard();
     }
+  }
+
+  /** Into a place: at once when the player is anywhere near it, else walked to first */
+  public goInto(ground: Ground): void {
+    const at = this.player.position;
+    this.pendingInteraction = null;
+    this.hud.hideInteractionCard();
+    if (this.player.isDriving) return;
+    if ((this.enterHere?.distance(ground, at.x, at.z) ?? 0) <= TOUCH_FROM) {
+      this.player.stopMoving();
+      ground.go();
+      return;
+    }
+    this.spawnClickMarker(ground.door, 0xfacc15);
+    this.walkPlayerTo(ground.door, () => ground.go());
   }
 
   /**
@@ -807,7 +852,7 @@ export class InputManager {
         id: obj.id,
         name: obj.name,
         category: obj.category,
-        label: `📋 Inspect the plot at ${obj.name}`,
+        label: `📋 The plot at ${obj.name}`,
         action: 'interact',
         distance: dist,
         interactionPoint: obj.interactionPoint,
@@ -916,6 +961,7 @@ export class InputManager {
 
   public updateProximityTarget(): void {
     if (this.hud.currentNavMode === 'map') {
+      this.hud.setEnterHere(null);
       if (this.hud.currentInteractionTarget) {
         this.hud.setProximityTarget(null);
       }
@@ -925,6 +971,7 @@ export class InputManager {
     // No prompt while walking through a doorway or sitting at a table
     const actor = this.player.actor;
     if ((actor.sequence && !actor.sequence.interruptible) || actor.hold) {
+      this.hud.setEnterHere(null);
       if (this.hud.currentInteractionTarget) this.hud.setProximityTarget(null);
       return;
     }
@@ -985,6 +1032,21 @@ export class InputManager {
         nearestCandidate = obj;
       }
     }
+
+    // The place whose grounds these are: its button is always there, beside whatever else is close
+    const driving = this.player.isDriving;
+    const standing = !driving || Math.abs(this.player.currentVehicle?.currentSpeed ?? 0) < 1.2;
+    const ground = !isInside && standing ? this.enterHere?.at(this.player.position.x, this.player.position.z) ?? null : null;
+    const sameDoor = !!ground && !!nearestCandidate && (ground.object === nearestCandidate || (ground.home && /^(plot_|villa-compound|palm-view)/.test(nearestCandidate.id)));
+    if (ground && !driving && (!nearestCandidate || sameDoor)) {
+      this.hud.setEnterHere(null);
+      this.hud.setProximityTarget({
+        id: ground.object?.id ?? ground.id, name: ground.name, category: ground.object?.category ?? 'Home', label: ground.label, action: 'enter-interior',
+        distance: nearestCandidate ? minDistance : 0, interactionPoint: ground.door, interactiveObject: ground.object ?? nearestCandidate!, type: 'building', run: () => this.goInto(ground),
+      });
+      return;
+    }
+    this.hud.setEnterHere(ground ? { label: ground.label, home: ground.home, run: () => (driving ? this.onEnterFromCar?.(ground) : this.goInto(ground)) } : null);
 
     if (nearestCandidate) {
       const target = this.createInteractionTarget(nearestCandidate, minDistance);

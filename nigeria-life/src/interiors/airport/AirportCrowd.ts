@@ -112,7 +112,7 @@ const WOMEN: Array<Partial<StreetLook> & { set?: boolean }> = [
 ];
 
 const QUEUE_GAP = 0.82;
-const SIT_FORWARD = 0.17;
+const SIT_FORWARD = -0.03;
 const SIT_UP = 0.07;
 /** How close two people walking may come before they step round each other */
 const PERSONAL = 0.62;

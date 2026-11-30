@@ -57,6 +57,8 @@ export class RoomCutaway {
   private targets: THREE.Mesh[] = [];
   private owner = new Map<THREE.Object3D, Piece>();
   private walls: Wall[] = [];
+  /** Ceiling tiles and the lamps on them: shown only to an eye that is under them */
+  private overhead: THREE.Object3D | null = null;
   private sinceCheck = CHECK_EVERY;
   /** True when the camera is high enough that the whole plan should read as a cutaway dollhouse */
   private dollhouse = false;
@@ -85,6 +87,8 @@ export class RoomCutaway {
     wall('shell_wall_left', 'x', -1);
     wall('shell_wall_right', 'x', 1);
 
+    this.overhead = room.getObjectByName('room_overhead') ?? null;
+
     const box = new THREE.Box3();
     const center = new THREE.Vector3();
     // The floor upstairs in a two-storey home: its walls and furniture faded one by one, like those downstairs
@@ -94,7 +98,7 @@ export class RoomCutaway {
       else roots.push(root);
     }
     for (const root of roots) {
-      if (root === shell || root.name === 'interior_ground_plot' || root.name.startsWith('interior_npc_') || root.name.startsWith('upper_wall_')) continue;
+      if (root === shell || root === this.overhead || root.name === 'interior_ground_plot' || root.name.startsWith('interior_npc_') || root.name.startsWith('upper_wall_')) continue;
       // People are never cut away (faded, a person showed as a head over a pair of legs): staff, guests, anyone
       let person = false;
       root.traverse((child) => { if ((child as THREE.SkinnedMesh).isSkinnedMesh || RigRegistry.entryOfGroup(child)) person = true; });
@@ -114,7 +118,8 @@ export class RoomCutaway {
       const piece: Piece = {
         root, meshes, fade: 1, target: 1, linger: 0, swapped: false,
         solid: new Map(), clear: new Map(),
-        wall: this.wallBeside(center.x - origin.x, center.z - origin.z),
+        // (a room's door in the corridor, the lift: what the player came to use stays to be seen)
+        wall: /^(room door|lift)/.test(root.name) ? null : this.wallBeside(center.x - origin.x, center.z - origin.z),
         mounted: box.min.y - origin.y - base > 0.9,
       };
       this.pieces.push(piece);
@@ -150,6 +155,8 @@ export class RoomCutaway {
       for (const material of piece.clear.values()) material.dispose();
     }
     for (const wall of this.walls) this.applyWall(wall, 0);
+    if (this.overhead) this.overhead.visible = true;
+    this.overhead = null;
     this.room = null;
     this.pieces = [];
     this.targets = [];
@@ -166,18 +173,20 @@ export class RoomCutaway {
 
     // Outer walls: cut the ones the camera is looking over. A wall that has been cut stays cut
     // until the camera is well clear of it, so turning the view slowly cannot make it flicker.
-    // High aerial / isometric dollhouse: cut every outer wall so the full multi-room plan is inspectable.
+    // High aerial / isometric dollhouse: cut the outer walls so the full multi-room plan is inspectable.
     const camY = camera.position.y - this.origin.y;
     this.dollhouse = camY > this.size.height + 5.5;
+    if (this.overhead) this.overhead.visible = camY < 2.6;
     const dx = camera.position.x - this.origin.x;
     const dz = camera.position.z - this.origin.z;
     for (const wall of this.walls) {
-      if (this.dollhouse) {
-        wall.want = 1;
-        continue;
-      }
       const half = (wall.axis === 'x' ? this.size.width : this.size.length) / 2;
       const beyond = (wall.axis === 'x' ? dx : dz) * wall.side;
+      if (this.dollhouse) {
+        // All but the wall on the far side: it hides nothing, and has the boards and the signs on it
+        wall.want = beyond > -half * 0.4 ? 1 : 0;
+        continue;
+      }
       if (beyond > half - 2) wall.want = 1;
       else if (beyond < half - 3.5) wall.want = 0;
     }

@@ -3,6 +3,7 @@ import type { CharacterConfig } from '../../player/CharacterCustomization';
 import { garmentOf, loadSkinnedCharacter, streetDress, wears, type Dress, type SkinnedAnimState, type SkinnedCharacterHandle, type StreetLook } from './SkinnedCharacter';
 import { buildOf } from './SkinnedCrowd';
 import { RigRegistry } from './RigRegistry';
+import { SIT_FORWARD } from './SitFit';
 import { setPersonBaker } from '../MeshBaker';
 import type { PatternStyle } from '../../player/ClothingStyle';
 
@@ -276,7 +277,8 @@ export class BakedPeople {
     if (seated) {
       obj.updateWorldMatrix(true, true);
       const hip = obj.worldToLocal(rig.leftLeg.getWorldPosition(new THREE.Vector3())).y;
-      geometry.translate(0, hip - statue.hip, 0);
+      // In a vehicle's seat the figure is fitted by the vehicle, from the clip as it is
+      geometry.translate(0, hip - statue.hip, rig.group.userData.vehicleSeat ? -SIT_FORWARD : 0);
     }
     // Each part in this person's colours
     const part = geometry.getAttribute('part');
@@ -343,6 +345,7 @@ export class BakedPeople {
         if (smooth[i * 3] || smooth[i * 3 + 1] || smooth[i * 3 + 2]) normal.setXYZ(i, smooth[i * 3], smooth[i * 3 + 1], smooth[i * 3 + 2]);
       }
     }
+    if (mode === 'sit') geometry.translate(0, 0, SIT_FORWARD);
     const pelvis = handle.root.getObjectByName('pelvis');
     const hip = pelvis ? pelvis.getWorldPosition(new THREE.Vector3()).y : 0.9;
     return { geometry, hip };
@@ -413,6 +416,7 @@ export class BakedPeople {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute('part', new THREE.Float32BufferAttribute(parts, 1));
     geometry.setIndex(index);
+    if (mode === 'sit') geometry.translate(0, 0, SIT_FORWARD);
     geometry.computeVertexNormals();
     return geometry;
   }

@@ -22,7 +22,8 @@ import { attachViewing } from './ViewingCentre';
 import { attachTravellers } from './Travellers';
 import { attachNollywood } from '../../film/Nollywood';
 import { attachSparkDate } from '../../social/Spark';
-import { constrainBeachSwim, tickOpenAirBeach, type SwimZone } from './OpenAirBeach';
+import { constrainBeachSwim, releaseOpenAirBeach, resumeOpenAirBeach, tickOpenAirBeach, type SwimZone } from './OpenAirBeach';
+import { releaseOpenAirPark, resumeOpenAirPark, tickOpenAirPark } from './OpenAirPark';
 import { attachOwambe } from '../../social/Owambe';
 import { attachStudio } from '../../music/Studio';
 import { attachPalaceCourt } from '../../social/Chieftaincy';
@@ -137,6 +138,7 @@ export interface PlaceSpec {
 }
 
 import { placeRooms } from './PlaceRooms';
+import { sitAlong } from '../../graphics/people/SitFit';
 export { placeRooms };
 
 const PEOPLE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65 });
@@ -152,6 +154,20 @@ function chairAt(x: number, z: number, yaw: number): THREE.Object3D {
   chair.position.set(x, 0, z);
   chair.rotation.y = yaw;
   return chair;
+}
+
+/** The way out of a place in the open air: posts either side of a mat, with a light on each */
+function openGate(z: number): THREE.Group {
+  const b = new Builder();
+  for (const x of [-1.1, 1.1]) b.box(0x5b3a1e, 0.2, 1.0, 0.2, x, 0, 0).box(0xfff1cf, 0.16, 0.14, 0.16, x, 1.0, 0, { glow: true });
+  b.box(0x15803d, 1.9, 0.02, 1.2, 0, 0.005, -0.3, { solid: false });
+  const gate = new THREE.Group();
+  gate.add(b.build('way out'));
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 1.4), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+  pad.position.y = 0.8;
+  gate.add(pad);
+  gate.position.set(0, 0, z);
+  return gate;
 }
 
 /** Opens something of the game's own (set by the game) */
@@ -202,9 +218,10 @@ export class PlaceInterior {
       interiorOrigin: origin,
       playerSpawnOffset: new THREE.Vector3(0, 0, length / 2 - 1.6),
       exitDoorOffset: new THREE.Vector3(0, 0, length / 2),
-      cameraOffset: openAir ? new THREE.Vector3(0, 22, 28) : new THREE.Vector3(0, 14, 16),
+      // Open-air: street-height chase, not a high diorama over a platform
+      cameraOffset: openAir ? new THREE.Vector3(0, 4.2, 9.5) : new THREE.Vector3(0, 14, 16),
       ambientLightColor: openAir ? 0xfff1d6 : 0xfffaf0,
-      ambientLightIntensity: openAir ? 0.85 : 1.4,
+      ambientLightIntensity: openAir ? 0.95 : 1.4,
       openAir,
       rooms: [{ id: `${spec.key}_room`, name: spec.name, size: { width, length, height: openAir ? 0.5 : height }, centerOffset: new THREE.Vector3(), floorColor: spec.room.floor, wallColor: spec.room.wall }],
       stations: [],
@@ -305,7 +322,7 @@ export class PlaceInterior {
     for (const work of PLACE_WORK[this.spec.key] ?? []) work.build?.(b);
     // Keep footprints before build() clears the part buffers (footprints stay on the Builder)
     const furnitureFootprints = b.footprints.slice();
-    this.group.add(b.build(`${this.spec.key} furniture`, { roughness: 0.7 }));
+    for (const part of b.buildRoom(`${this.spec.key} furniture`, width, length, { roughness: 0.7 })) this.group.add(part);
     // What was built (not the people, nor the cards put in before or after): where the seats are found
     this.built = this.group.children.filter((child) => !before.has(child));
     if (this.spec.sign) {
@@ -319,7 +336,8 @@ export class PlaceInterior {
       this.group.add(board);
     }
 
-    const door = InteriorPrefabs.createExitDoor(new THREE.Vector3(0, 0, length / 2), Math.PI);
+    // Out of doors there is no door to come in by: two low posts and a mat, nothing in front of the view
+    const door = openAir ? openGate(length / 2) : InteriorPrefabs.createExitDoor(new THREE.Vector3(0, 0, length / 2), Math.PI);
     this.group.add(door);
     const way = this.spec.door ?? { name: `Way out of ${this.spec.name}`, category: 'Exit to the road', description: 'Back out to the expressway.' };
     this.interactiveList.push({ mesh: door, id: 'interior_exit_door', name: way.name, category: way.category, description: way.description, interactionPoint: this.world(0, length / 2 - 1), exitLabel: this.spec.door ? `🚪 ${this.spec.door.name}` : undefined });
@@ -327,7 +345,7 @@ export class PlaceInterior {
     // Open-air places have no back wall for a toilet door — amenities are built into the layout.
     if (openAir) {
       this.restroomAt = { x: 0, clear: true };
-    } else if (!this.spec.key.endsWith('-town-suite') && !/-hotel-[12]-suite$/.test(this.spec.key)) {
+    } else if (!/^nicon-hotel-(floor|room|suite)$/.test(this.spec.key) && !this.spec.key.endsWith('-town-suite') && !/-hotel-[12]-suite$/.test(this.spec.key)) {
       this.addRestroom(furnitureFootprints);
     }
     // The tables: what was built at table height, small enough to sit round
@@ -362,8 +380,9 @@ export class PlaceInterior {
       const geo = bakeToGeometry(rig.group);
       if (!geo) return;
       const mesh = new THREE.Mesh(geo, PEOPLE);
-      mesh.position.set(r.at[0], r.sit ? -0.3 : 0, r.at[1]);
+      mesh.position.set(r.at[0], 0, r.at[1]);
       mesh.rotation.y = r.facing;
+      if (r.sit) this.seatRegular(mesh, r);
       mesh.castShadow = true;
       this.group.add(mesh);
     });
@@ -401,6 +420,10 @@ export class PlaceInterior {
     attachStudio(this, this.spec.key);
     attachPalaceCourt(this, this.spec.key);
     attachEkoMotors(this, this.spec.key);
+    // What the place added for itself can be sat on too (not its people, nor the cards)
+    this.built = this.group.children.filter((child) => !before.has(child) && !child.name.startsWith('interior_npc_') && !this.crowds.some((c) => c.group === child) && (child as THREE.Mesh).material !== PEOPLE);
+    this.tops = null;
+    for (const crowd of this.crowds) crowd.settle?.((x, z, yaw) => this.fitSeat(x, z, yaw, 0.2));
     // Floor map after every attach has registered FineFurniture / extra solids
     this.rebuildNav(furnitureFootprints);
   }
@@ -600,26 +623,184 @@ export class PlaceInterior {
 
   /** What was built in the room, to find the seats in */
   private built: THREE.Object3D[] = [];
-  private readonly ray = new THREE.Raycaster();
   /** Each seated station's seat: where to sit, which way, and where to step in from */
   public readonly seats = new Map<string, { seat: [number, number]; from: [number, number]; yaw: number; added: boolean }>();
 
   /** How high the first thing under a point of the room is, looking down from above head height (0 for bare floor) */
-  public topAt(x: number, z: number, from = 2.4): number {
+  public topAt(x: number, z: number): number {
+    if (!this.tops || this.topsOf !== this.built.length) this.readTops();
+    const list = this.tops!.get(`${Math.floor(x * 2)},${Math.floor(z * 2)}`);
+    let top = 0;
+    if (list) for (const t of list) {
+      if (x < t.x0 || x > t.x1 || z < t.z0 || z > t.z1) continue;
+      const d = (t.bz - t.cz) * (t.ax - t.cx) + (t.cx - t.bx) * (t.az - t.cz);
+      if (Math.abs(d) < 1e-9) continue;
+      const u = ((t.bz - t.cz) * (x - t.cx) + (t.cx - t.bx) * (z - t.cz)) / d;
+      const v = ((t.cz - t.az) * (x - t.cx) + (t.ax - t.cx) * (z - t.cz)) / d;
+      if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue;
+      const y = u * t.ay + v * t.by + (1 - u - v) * t.cy;
+      if (y > top && y <= 1.4) top = y;
+    }
+    return top;
+  }
+
+  /** Every face of what was built that looks up, below head height, by the half-metre square it is over (read once) */
+  private tops: Map<string, Array<{ ax: number; ay: number; az: number; bx: number; by: number; bz: number; cx: number; cy: number; cz: number; x0: number; x1: number; z0: number; z1: number }>> | null = null;
+  private topsOf = -1;
+  private readTops(): void {
+    const tops: NonNullable<PlaceInterior['tops']> = new Map();
     const o = this.group.position;
     this.group.updateMatrixWorld(true);
-    this.ray.camera ??= new THREE.PerspectiveCamera();
-    this.ray.layers.enableAll();
-    this.ray.set(new THREE.Vector3(o.x + x, o.y + from, o.z + z), new THREE.Vector3(0, -1, 0));
-    this.ray.far = from;
-    for (const hit of this.ray.intersectObjects(this.built, true)) {
-      const m = (hit.object as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-      const first = Array.isArray(m) ? m[0] : m;
-      if (!(hit.object as THREE.Mesh).isMesh || (first && first.transparent && first.opacity < 0.05)) continue;
-      return hit.point.y - o.y;
-    }
-    return 0;
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3();
+    const matrix = new THREE.Matrix4();
+    for (const root of this.built) if (root.visible) root.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (!mesh.isMesh || mesh.name.startsWith('baked_people') || !mesh.geometry?.getAttribute('position') || (mesh as unknown as THREE.SkinnedMesh).isSkinnedMesh) return;
+      const first = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      if (first && first.transparent && first.opacity < 0.05) return;
+      const position = mesh.geometry.getAttribute('position');
+      const index = mesh.geometry.getIndex();
+      const instanced = mesh as unknown as THREE.InstancedMesh;
+      const copies = instanced.isInstancedMesh ? Math.min(400, instanced.count) : 1;
+      for (let k = 0; k < copies; k++) {
+        matrix.copy(mesh.matrixWorld);
+        if (instanced.isInstancedMesh) {
+          const own = new THREE.Matrix4();
+          instanced.getMatrixAt(k, own);
+          matrix.multiply(own);
+        }
+        const count = index ? index.count : position.count;
+        for (let i = 0; i + 2 < count; i += 3) {
+          const [p, q, r] = index ? [index.getX(i), index.getX(i + 1), index.getX(i + 2)] : [i, i + 1, i + 2];
+          a.fromBufferAttribute(position, p).applyMatrix4(matrix).sub(o);
+          b.fromBufferAttribute(position, q).applyMatrix4(matrix).sub(o);
+          c.fromBufferAttribute(position, r).applyMatrix4(matrix).sub(o);
+          if (Math.max(a.y, b.y, c.y) < 0.05 || Math.min(a.y, b.y, c.y) > 1.4) continue;
+          n.subVectors(b, a).cross(e.subVectors(c, a)).normalize();
+          if (Math.abs(n.y) < 0.35) continue;
+          const face = { ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z, cx: c.x, cy: c.y, cz: c.z, x0: Math.min(a.x, b.x, c.x), x1: Math.max(a.x, b.x, c.x), z0: Math.min(a.z, b.z, c.z), z1: Math.max(a.z, b.z, c.z) };
+          for (let gx = Math.floor(face.x0 * 2); gx <= Math.floor(face.x1 * 2); gx++) {
+            for (let gz = Math.floor(face.z0 * 2); gz <= Math.floor(face.z1 * 2); gz++) {
+              const key = `${gx},${gz}`;
+              const list = tops.get(key);
+              if (list) list.push(face);
+              else tops.set(key, [face]);
+            }
+          }
+        }
+      }
+    });
+    this.tops = tops;
+    this.topsOf = this.built.length;
   }
+
+  /**
+   * How a person sits on whatever seat is at (or within a step of) a point: where the middle of the
+   * sitter goes, which way they face and how high the cushion is. A chair's back decides the way it
+   * is sat on; a bench or a stool is sat on facing `yaw`. The sitter's back is against the seat's
+   * back and their shins clear of its front (see SitFit). Null where there is nothing to sit on.
+   */
+  public fitSeat(x: number, z: number, yaw: number | null, reach = 0.5): { x: number; z: number; yaw: number; top: number; back: boolean } | null {
+    const isSeat = (h: number) => h >= 0.3 && h <= 0.66;
+    // A bar stool is higher than a chair, and small
+    const stool = () => {
+      const h = this.topAt(x, z);
+      return h > 0.7 && h <= 0.85 && [0, 1, 2, 3].every((k) => this.topAt(x + Math.sin((k * Math.PI) / 2) * 0.32, z + Math.cos((k * Math.PI) / 2) * 0.32) < h - 0.1);
+    };
+    if (!stool() && !isSeat(this.topAt(x, z))) {
+      let found: [number, number] | null = null;
+      for (let r = 0.1; r <= reach && !found; r += 0.08) {
+        for (let k = 0; k < 16 && !found; k++) {
+          const a = (k / 16) * Math.PI * 2;
+          if (isSeat(this.topAt(x + Math.sin(a) * r, z + Math.cos(a) * r))) found = [x + Math.sin(a) * (r + 0.08), z + Math.cos(a) * (r + 0.08)];
+          if (found && !isSeat(this.topAt(found[0], found[1]))) found = [x + Math.sin(a) * r, z + Math.cos(a) * r];
+        }
+      }
+      if (!found) return null;
+      [x, z] = found;
+    }
+    const top = this.topAt(x, z);
+    /** How far the cushion runs this way, and whether a back (or an arm) stands at the end of it */
+    const run = (a: number): { to: number; back: boolean } => {
+      let to = 0;
+      // (the gap between two slats, or two cushions, is not the edge)
+      const same = (d: number) => Math.abs(this.topAt(x + Math.sin(a) * d, z + Math.cos(a) * d) - top) < 0.09;
+      while (to < 1.2 && (same(to + 0.03) || same(to + 0.055))) to += 0.03;
+      let back = false;
+      const at = (d: number) => this.topAt(x + Math.sin(a) * d, z + Math.cos(a) * d);
+      for (let more = 0.02; more <= 0.16; more += 0.02) {
+        const h = at(to + more);
+        // Something that carries on behind at the same height is a table or a counter, not a back
+        if (h > top + 0.2 && Math.abs(at(to + more + 0.36) - h) > 0.03) back = true;
+      }
+      return { to, back };
+    };
+    const square = yaw === null ? 0 : yaw;
+    const sides = [0, 1, 2, 3].map((k) => ({ a: square + (k * Math.PI) / 2, ...run(square + (k * Math.PI) / 2) }));
+    // The way it is sat on: away from its back; from the open side of an armchair; else as asked, or across it
+    let face = 0;
+    const backs = sides.map((s, i) => (s.back ? i : -1)).filter((i) => i >= 0);
+    if (yaw !== null) face = 0;
+    else if (backs.length === 1) face = (backs[0] + 2) % 4;
+    else if (backs.length === 3) face = sides.findIndex((s) => !s.back);
+    else if (backs.length === 2 && (backs[0] + 2) % 4 === backs[1]) {
+      // Between two arms, or boxed in at both ends: across it, the way asked
+      face = backs.includes(0) ? 1 : 0;
+    } else if (backs.length === 2) {
+      // A corner: away from the back along the seat's shorter way
+      face = sides[backs[0]].to + sides[(backs[0] + 2) % 4].to <= sides[backs[1]].to + sides[(backs[1] + 2) % 4].to ? (backs[0] + 2) % 4 : (backs[1] + 2) % 4;
+    } else face = sides[0].to + sides[2].to <= sides[1].to + sides[3].to ? 0 : 1;
+    const ahead = sides[face], behind = sides[(face + 2) % 4], right = sides[(face + 1) % 4], left = sides[(face + 3) % 4];
+    // On a chair, in the middle of it; on a bench, where asked, but not off its end
+    const wide = right.to + left.to;
+    const across = wide < 0.95 ? (right.to - left.to) / 2 : Math.max(0.3 - left.to, 0) - Math.max(0.3 - right.to, 0);
+    const along = sitAlong(behind.back ? -behind.to : null, ahead.to);
+    return {
+      x: x + Math.sin(ahead.a) * along + Math.sin(right.a) * across,
+      z: z + Math.cos(ahead.a) * along + Math.cos(right.a) * across,
+      yaw: Math.atan2(Math.sin(ahead.a), Math.cos(ahead.a)),
+      // A deep cushion gives under whoever sits on it
+      top: top > 0.52 && top < 0.61 ? 0.52 : top,
+      back: behind.back,
+    };
+  }
+
+  /** How high the seat under a sitter is (its cushion, not a table edge over it) */
+  public seatHeight(x: number, z: number): number {
+    const top = this.topAt(x, z);
+    return top >= 0.3 && top <= 0.75 ? top : 0.46;
+  }
+
+  /** Someone sat in the room: on the seat there is at that spot, at its height and the way it is sat on; a chair is put under them where there is none */
+  private seatRegular(mesh: THREE.Mesh, r: { at: [number, number]; facing: number }): void {
+    let fit = this.fitSeat(r.at[0], r.at[1], null, 0.7);
+    if (fit && !fit.back) {
+      // Nothing to lean on: facing the table they sit at, else the way given
+      const table = this.tables.find((t) => r.at[0] > t.minX - 0.9 && r.at[0] < t.maxX + 0.9 && r.at[1] > t.minZ - 0.9 && r.at[1] < t.maxZ + 0.9);
+      let face = r.facing;
+      if (table) {
+        const cx = Math.max(table.minX + 0.2, Math.min(table.maxX - 0.2, fit.x));
+        const cz = Math.max(table.minZ + 0.2, Math.min(table.maxZ - 0.2, fit.z));
+        face = Math.atan2(cx - fit.x, cz - fit.z);
+      }
+      fit = this.fitSeat(fit.x, fit.z, Math.round(face / (Math.PI / 2)) * (Math.PI / 2), 0.2) ?? fit;
+    }
+    if (!fit) {
+      const chair = chairAt(r.at[0], r.at[1], r.facing);
+      this.group.add(chair);
+      this.built.push(chair);
+      fit = { x: r.at[0], z: r.at[1], yaw: r.facing, top: 0.53, back: true };
+    }
+    // (the model sits with its underside 0.066 below its hips, which the rig has at 0.77)
+    mesh.position.set(fit.x, fit.top - 0.704, fit.z);
+    mesh.rotation.y = fit.yaw;
+    this.busySeats.push([fit.x, fit.z]);
+    this.sitters.push({ x: fit.x, z: fit.z, yaw: fit.yaw, top: fit.top });
+  }
+
+  /** Who sits here as part of the room, and every seat the player is offered, as they are sat on (for the tests) */
+  public readonly sitters: Array<{ x: number; z: number; yaw: number; top: number }> = [];
+  public readonly offered: Array<{ x: number; z: number; yaw: number; top: number; forward?: number; group: string }> = [];
 
   private readonly seated = new Map<string, boolean>();
   /** Is there a chair or a bench at this place by a table (looked once) */
@@ -636,7 +817,10 @@ export class PlaceInterior {
   /** A surface to sit on at a point: above the knee, below a table, with floor in front for the feet (not a stage, not a bed's middle) */
   private seatTop(x: number, z: number): boolean {
     const top = this.topAt(x, z);
-    if (top < 0.3 || top > 0.7) return false;
+    if (top < 0.3 || top > 0.66) return false;
+    // A deck, a stage or a platform is not a seat: one way across, at least, it has to end
+    const ends = (dx: number, dz: number) => this.topAt(x + dx, z + dz) < top - 0.08 || this.topAt(x + dx, z + dz) > top + 0.15;
+    if (!(ends(0.75, 0) && ends(-0.75, 0)) && !(ends(0, 0.75) && ends(0, -0.75))) return false;
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2;
       if (this.topAt(x + Math.sin(a) * 0.6, z + Math.cos(a) * 0.6) < 0.25) return true;
@@ -677,15 +861,11 @@ export class PlaceInterior {
     let back = false;
     let added = false;
     if (seat) {
-      // Its back: something chest-high right behind the seat
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        const top = this.topAt(seat[0] + Math.sin(a) * 0.32, seat[1] + Math.cos(a) * 0.32);
-        if (top > 0.9 && top < 1.8) {
-          yaw = a + Math.PI;
-          back = true;
-          break;
-        }
+      // Its back, if it has one, is against the cushion
+      const own = this.fitSeat(seat[0], seat[1], null, 0.1);
+      if (own?.back) {
+        yaw = own.yaw;
+        back = true;
       }
       yaw ??= itself ? Math.atan2(sx - ax, sz - az) : Math.atan2(ax - seat[0], az - seat[1]);
     } else {
@@ -696,6 +876,12 @@ export class PlaceInterior {
       this.built.push(chair);
       back = true;
       added = true;
+    }
+    const fit = this.fitSeat(seat[0], seat[1], yaw!);
+    if (fit) {
+      seat = [fit.x, fit.z];
+      yaw = fit.yaw;
+      back = fit.back;
     }
     // Stepped into from the side nearer the way in when it has a back, else from in front
     const across: [number, number] = [Math.cos(yaw!), -Math.sin(yaw!)];
@@ -717,7 +903,7 @@ export class PlaceInterior {
     const actor = host.actor;
     if (host.director.interrupt(actor) === 'locked') return;
     const arms: ArmPose = meal ? 'eat' : c.arms && c.arms !== 'reach' ? c.arms : 'rest';
-    const top = this.topAt(seat[0], seat[1]) || 0.5;
+    const top = this.seatHeight(seat[0], seat[1]);
     const sitPose = { legs: 'sit' as const, arms, height: top };
     const sitting = new Sequence(`${st.id} ${c.label}`, [actor]).add(
       steps.walk(actor, this.world(from[0], from[1]), { ifStuck: 'snap' }),
@@ -791,7 +977,8 @@ export class PlaceInterior {
           const dd = Math.hypot(seat[0] - near[0], seat[1] - near[1]);
           if (dd < bestD) {
             bestD = dd;
-            best = { key, seat, behind, yaw, plate, height: t.height, server };
+            const fit = this.fitSeat(seat[0], seat[1], yaw, 0.25);
+            best = { key, seat: fit ? [fit.x, fit.z] : seat, behind, yaw, plate, height: t.height, server };
           }
         }
       }
@@ -842,7 +1029,7 @@ export class PlaceInterior {
     const behind = this.world(spot.behind[0], spot.behind[1]);
     const meal = new Sequence(`eat ${c.label}`, [actor]);
     meal.maxSeconds = 150;
-    const chairTop = this.topAt(spot.seat[0], spot.seat[1]) || 0.5;
+    const chairTop = this.seatHeight(spot.seat[0], spot.seat[1]);
     meal.add(
       steps.walk(actor, behind, { ifStuck: 'snap' }),
       steps.face(actor, seat),
@@ -955,7 +1142,7 @@ export class PlaceInterior {
   /** Seats someone of the room's crowd is sitting on: never offered to the player */
   public readonly busySeats: Array<[number, number]> = [];
   /** Crowds the room keeps (a mall's shoppers): their bodies are solid to the player */
-  public readonly crowds: Array<{ peopleNear(x: number, z: number, range: number, out: Array<{ x: number; z: number; r: number }>): void }> = [];
+  public readonly crowds: Array<{ group?: THREE.Object3D; peopleNear(x: number, z: number, range: number, out: Array<{ x: number; z: number; r: number }>): void; settle?(fit: (x: number, z: number, yaw: number) => { x: number; z: number; top: number } | null): void }> = [];
 
   /** Everyone in the room's crowds near a point of the world, as bodies on the floor (world coordinates) */
   public peopleNear(x: number, z: number, range: number, out: Array<{ x: number; z: number; r: number }>): void {
@@ -975,11 +1162,22 @@ export class PlaceInterior {
   /** Seats taken by the player's own meals now, so two orders do not share a chair */
   private seatsInUse = new Set<string>();
 
+  public onPlayerEntered(): void {
+    if (this.spec.room.openAir && this.group.userData.beachLife) resumeOpenAirBeach(this.group);
+    if (this.spec.room.openAir && this.group.userData.parkLife) resumeOpenAirPark(this.group);
+  }
+
+  public onPlayerLeft(): void {
+    if (this.spec.room.openAir && this.group.userData.beachSea) releaseOpenAirBeach();
+    if (this.spec.room.openAir && this.group.userData.parkLife) releaseOpenAirPark();
+  }
+
   public update(delta: number, time: number): void {
     for (const npc of this.npcs) npc.update(delta, time);
     this.greeters?.tick(delta);
     for (const tick of this.ticks) tick(delta);
     if (this.spec.room.openAir && this.group.userData.beachSea) tickOpenAirBeach(delta);
+    if (this.spec.room.openAir && this.group.userData.parkLife) tickOpenAirPark(delta);
   }
 
   /**

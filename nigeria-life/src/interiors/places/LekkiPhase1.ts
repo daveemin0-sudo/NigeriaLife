@@ -19,8 +19,8 @@ const H = 3.4;
 function allSeats(): Seat[] {
   const seats: Seat[] = [];
   // The third place on the sofa is taken (see regulars)
-  for (const t of [-0.8, 0]) seats.push({ x: 6 + t, z: 6.6, yaw: Math.PI, top: 0.44, group: 'sofa', forward: 0.22 });
-  for (const t of [-0.8, 0, 0.8]) seats.push({ x: -8.6, z: 5 + t, yaw: Math.PI / 2, top: 0.44, group: 'corner', forward: 0.22 }, { x: -4.6, z: 5 + t, yaw: -Math.PI / 2, top: 0.44, group: 'corner', forward: 0.22 });
+  for (const t of [-0.8, 0]) seats.push({ x: 6 + t, z: 6.6, yaw: Math.PI, top: 0.44, group: 'sofa', forward: 0.04 });
+  for (const t of [-0.8, 0, 0.8]) seats.push({ x: -8.6, z: 5 + t, yaw: Math.PI / 2, top: 0.44, group: 'corner', forward: 0.04 }, { x: -4.6, z: 5 + t, yaw: -Math.PI / 2, top: 0.44, group: 'corner', forward: 0.04 });
   seats.push({ x: -6.4, z: -4.3, yaw: Math.PI, top: 0.46, group: 'association', from: [-5.6, -4.3] });
   seats.push({ x: 6.2, z: -4.3, yaw: Math.PI, top: 0.46, group: 'agent', from: [7, -4.3] }, { x: 7.4, z: -4.3, yaw: Math.PI, top: 0.46, group: 'agent', from: [8.2, -4.3] });
   return seats;

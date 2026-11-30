@@ -65,6 +65,8 @@ export interface InteractionTarget {
   interactiveObject: InteractiveObject;
   interiorId?: string;
   type?: string;
+  /** Goes straight in (a place whose grounds the player is on) */
+  run?: () => void;
 }
 
 export class World {
@@ -217,6 +219,7 @@ export class World {
     }
     // Places that keep hours are shut outside them
     this.interiorManager.clock = () => this.skyEnvironment.currentHour;
+    this.landmarks.setClock(() => this.skyEnvironment.currentHour);
 
     // 9. Dedicated Isometric World Map Presentation Layer
     this.worldMap = new WorldMap(this.scene);

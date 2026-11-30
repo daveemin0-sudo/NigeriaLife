@@ -33,7 +33,7 @@ export interface AirportSeat {
  * cushion and the back against the backrest (a deep armchair further), never inside the backrest; and how
  * high, so the feet are flat on the floor and the hips on the cushion. Travellers and the player alike.
  */
-export const SEAT_FORWARD: Record<AirportSeat['kind'], number> = { gate: 0.17, cafe: 0.17, lounge: 0.25 };
+export const SEAT_FORWARD: Record<AirportSeat['kind'], number> = { gate: -0.03, cafe: -0.03, lounge: 0.05 };
 /** How far the seated body is lifted for a cushion this high (the sitting clip is made for a 0.45 m seat) */
 export const seatLift = (top: number): number => Math.max(0, top - 0.45);
 
@@ -132,8 +132,7 @@ export class AirportServices {
     const front = this.world(seat.x + fx * 0.6, seat.z + fz * 0.6);
     const f = SEAT_FORWARD[seat.kind];
     const on = this.world(seat.x + fx * f, seat.z + fz * f);
-    // (the pose lifts the body by height + 0.2 - 0.48: this height lifts it by seatLift)
-    const pose = { legs: 'sit' as const, arms: 'rest' as const, height: seatLift(seat.top) + 0.28 };
+    const pose = { legs: 'sit' as const, arms: 'rest' as const, height: seat.top };
     const sit = new Sequence(`sit (${seat.kind})`, [player]).add(
       steps.walk(player, front, { nav: this.nav, ifStuck: 'snap' }),
       steps.face(player, seat.yaw),

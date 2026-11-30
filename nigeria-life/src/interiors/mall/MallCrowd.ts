@@ -1,3 +1,4 @@
+import { sitLift } from '../../graphics/people/SitFit';
 import * as THREE from 'three';
 import { BakedPeople, type BakedMode } from '../../graphics/people/BakedPeople';
 import { SkinnedCrowd } from '../../graphics/people/SkinnedCrowd';
@@ -43,7 +44,9 @@ export interface CrowdLayout {
   doors: number[];
   spots: CrowdSpot[];
   /** People sitting still (benches, food court chairs) */
-  seats: Array<{ x: number; z: number; yaw: number; y?: number }>;
+  seats: Array<{ x: number; z: number; yaw: number; y?: number; look?: StreetLook }>;
+  /** How someone is dressed, if not as anyone in town is (a school's uniform); undefined for those who are */
+  look?: (id: number) => StreetLook | undefined;
   /** People on a level the player cannot walk on, walking back and forth for life (a gallery seen from below) */
   strollers?: Array<{ a: P; b: P; y: number; count: number }>;
   /** How many are about at once */
@@ -111,7 +114,7 @@ const BAG_COLOURS = [0xf8fafc, 0xdc2626, 0xc8a26b, 0x111827, 0xfacc15, 0x16a34a]
 
 const WALK = 1.15;
 const STRIDE = 1.45;
-const SIT_FORWARD = 0.17;
+const SIT_FORWARD = -0.03;
 const SIT_UP = 0.07;
 /** How close two walkers come before the one behind waits */
 const PERSONAL = 0.55;
@@ -263,7 +266,7 @@ export class MallCrowd {
 
     for (const s of layout.seats) {
       const id = this.nextId++;
-      this.seated.push({ x: s.x + Math.sin(s.yaw) * SIT_FORWARD, z: s.z + Math.cos(s.yaw) * SIT_FORWARD, y: (s.y ?? 0) + SIT_UP, yaw: s.yaw, id, look: this.lookFor(id), h: this.heightOf(id) });
+      this.seated.push({ x: s.x + Math.sin(s.yaw) * SIT_FORWARD, z: s.z + Math.cos(s.yaw) * SIT_FORWARD, y: (s.y ?? 0) + SIT_UP, yaw: s.yaw, id, look: s.look ?? this.lookFor(id), h: this.heightOf(id) });
     }
     for (const st of layout.strollers ?? []) {
       for (let i = 0; i < st.count; i++) {
@@ -291,6 +294,18 @@ export class MallCrowd {
     for (let t = 0; t < 40; t += 0.25) this.step(0.25);
   }
 
+  /** Those sitting, put on their seats as they are: against the back, on the cushion */
+  public settle(fit: (x: number, z: number, yaw: number) => { x: number; z: number; top: number } | null): void {
+    for (const s of this.seated) {
+      if (s.y - SIT_UP > 1) continue;
+      const at = fit(s.x - Math.sin(s.yaw) * SIT_FORWARD, s.z - Math.cos(s.yaw) * SIT_FORWARD, s.yaw);
+      if (!at) continue;
+      s.x = at.x;
+      s.z = at.z;
+      s.y = sitLift(at.top);
+    }
+  }
+
   public stats(): { people: number; walking: number; seated: number; atTills: number } {
     const live = this.people.filter((p) => !p.gone);
     return { people: live.length + this.seated.length, walking: live.filter((p) => p.mode === 'walk').length, seated: this.seated.length, atTills: [...this.tillBusy.values()].filter(Boolean).length };
@@ -308,6 +323,8 @@ export class MallCrowd {
   }
 
   private lookFor(id: number): StreetLook {
+    const own = this.layout.look?.(id);
+    if (own) return own;
     const r = (salt: number) => (((id + salt) * 2654435761) >>> 0) / 4294967296;
     const female = r(1) < 0.52;
     const list = female ? WOMEN : MEN;

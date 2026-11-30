@@ -85,6 +85,7 @@ function seatedForBaking(look: HumanConfig): { root: THREE.Object3D; legs: THREE
   const root = new THREE.Group();
   rig.group.scale.setScalar(0.92);
   rig.group.position.y = -0.77 * 0.92;
+  rig.group.userData.vehicleSeat = true;
   rig.leftLeg.rotation.set(-1.42, 0, -0.06);
   rig.rightLeg.rotation.set(-1.42, 0, 0.06);
   if (rig.leftLowerLeg) rig.leftLowerLeg.rotation.x = 1.15;

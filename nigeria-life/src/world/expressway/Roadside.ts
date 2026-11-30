@@ -624,12 +624,47 @@ export class Roadside {
           if (fl > 0) b.box(0xfaf7f0, 2.2, 0.25, mw, at(md - 7.1), y, place.z, { solid: false });
           if (fl > 0) b.box(colour, 0.15, 1.0, mw, at(md - 8.1), y + 0.25, place.z, { solid: false });
           for (let z = place.z - mw / 2 + 3; z < place.z + mw / 2 - 2; z += 4) {
-            b.box(0x334155, 0.06, 1.4, 2.2, at(md - 6.03), y + 1.0, z, { solid: false });
-            b.box(0x7c4a1e, 0.06, 2.2, 0.9, at(md - 6.03), y, z + 1.8, { solid: false });
+            // A classroom's window: louvres in a steel frame with a burglar bar, and the door beside it with the class over it
+            b.box(0x26323f, 0.06, 1.4, 2.2, at(md - 6.03), y + 1.0, z, { solid: false });
+            for (let k = 0; k <= 4; k++) b.box(0xe5e7eb, 0.07, 1.46, 0.05, at(md - 6.08), y + 0.97, z - 1.1 + k * 0.55, { solid: false });
+            for (let k = 0; k < 5; k++) b.box(0xb9d3df, 0.1, 0.04, 2.1, at(md - 6.1), y + 1.14 + k * 0.27, z, { solid: false });
+            b.box(0xe5e7eb, 0.14, 0.08, 2.4, at(md - 6.12), y + 0.92, z, { solid: false });
+            b.box(0x7c4a1e, 0.06, 2.2, 0.9, at(md - 6.03), y, z + 1.8, { solid: false }).box(0x5b3a1e, 0.1, 0.1, 1.06, at(md - 6.06), y + 2.2, z + 1.8, { solid: false }).box(colour, 0.06, 0.24, 0.7, at(md - 6.08), y + 2.42, z + 1.8, { solid: false });
           }
           for (let z = place.z - mw / 2 + 2; z <= place.z + mw / 2 - 2; z += 8) { b.box(0xfaf7f0, 0.35, 3.5, 0.35, at(md - 8.0), y, z, { solid: fl === 0 }); if (fl === 0) obstruct(md - 8.2, md - 7.8, z - 0.2, z + 0.2, 3.5); }
         }
-        b.box(colour, 12.4, 0.8, mw + 0.4, at(md), 10.5, place.z, { solid: false });
+        // The dado in the school colour along the ground floor, cream above it; the stair towers at the ends
+        b.box(colour, 0.08, 0.85, mw, at(md - 6.02), 0, place.z, { solid: false });
+        for (const e of [-1, 1]) {
+          b.box(0xf3ead2, 7, 12.4, 4.6, at(md - 2.5), 0, place.z + e * (mw / 2 + 2.3)).box(colour, 7.2, 0.5, 4.8, at(md - 2.5), 12.4, place.z + e * (mw / 2 + 2.3), { solid: false });
+          obstruct(md - 6, md + 1, place.z + e * (mw / 2 + 2.3) - 2.3, place.z + e * (mw / 2 + 2.3) + 2.3, 12.4);
+          for (let k = 0; k < 4; k++) b.box(0x26323f, 0.06, 1.5, 1.6, at(md - 6.03), 1.2 + k * 2.9, place.z + e * (mw / 2 + 2.3), { solid: false });
+        }
+        // A pitched roof of long-span sheets over the block and its corridor, ribs down it
+        {
+          const roof = new THREE.Shape();
+          roof.moveTo(-9, 0);
+          roof.lineTo(7, 0);
+          roof.lineTo(-0.6, 3.1);
+          roof.closePath();
+          const ridge = new THREE.ExtrudeGeometry(roof, { depth: mw + 1.6, bevelEnabled: false });
+          ridge.translate(0, 0, -(mw + 1.6) / 2);
+          if (s < 0) ridge.rotateY(Math.PI);
+          b.shape(colour, ridge, at(md), 10.5, place.z);
+          b.box(0xe5e7eb, 0.2, 0.35, mw + 1.8, at(md - 9), 10.3, place.z, { solid: false });
+        }
+        // Trees to sit under by the assembly ground, round benches at their feet
+        for (const [dd, dz] of [[14, -20], [14, 22], [26, -30], [26, 30]] as const) {
+          const tx = at(dd);
+          const tz = place.z + dz;
+          b.cylinder(0x6b4a2b, 0.32, 3.2, tx, 0, tz, { sides: 10, topRadius: 0.22 });
+          obstruct(dd - 0.35, dd + 0.35, tz - 0.35, tz + 0.35, 3.2, false);
+          for (const [lx, ly, lz, r] of [[0, 4.2, 0, 2.3], [1.2, 3.8, 0.7, 1.7], [-1.1, 3.9, -0.8, 1.8], [0.3, 5.2, -0.4, 1.6]] as const) b.shape([0x2f7d32, 0x3b8f3a, 0x27692a][Math.round(r * 10) % 3], new THREE.IcosahedronGeometry(r, 1), tx + lx, ly, tz + lz);
+          b.cylinder(0xe7e5e4, 1.0, 0.42, tx, 0, tz, { sides: 20, solid: false }).cylinder(colour, 1.06, 0.06, tx, 0.42, tz, { sides: 20, solid: false });
+        }
+        // The assembly ground: paving with the lines the classes stand on
+        b.ground(0xcfc8bb, 12, 30, at(20), 0.022, place.z - 21);
+        for (let k = 0; k < 8; k++) b.ground(0xf8fafc, 9, 0.12, at(20), 0.027, place.z - 33 + k * 3.4);
         lettering(group, at(md - 8.4), 9.5, place.z, s, [title], 14, 1.2, ink);
         // The second block at the back, the hall beside it
         b.box(0xf1ede4, 10, 7, 30, at(D - 12), 0, place.z - L / 2 + 22).box(colour, 10.4, 0.6, 30.4, at(D - 12), 7, place.z - L / 2 + 22, { solid: false });

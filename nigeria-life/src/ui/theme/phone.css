@@ -1524,8 +1524,10 @@ body:has(.buka-order-status[style*="flex"]) #nl-first-steps {
   .fs-point { animation: none; outline: 2px solid #0e7a4e; }
 }
 @media (max-width: 700px) and (orientation: portrait) {
+  /* Clear the tip HUD stack (pill + quest/place + today/chat), using --nl-inset-top
+     so Dynamic Island / phone-preview floor is honoured the same way as those rows. */
   #nl-first-steps {
-    top: calc(env(safe-area-inset-top, 0px) + 150px);
+    top: calc(var(--nl-inset-top, env(safe-area-inset-top, 0px)) + 176px);
     left: 8px;
     right: 56px;
     transform: none;
@@ -1551,9 +1553,9 @@ body:has(.buka-order-status[style*="flex"]) #nl-first-steps {
     min-height: 36px;
     padding: 8px 14px;
   }
-  /* The toasts go under it */
+  /* The toasts go under the (taller) guide line */
   html body:not(.ui-modal-open):not(.lx-title):has(#nl-first-steps) #game-toast-container {
-    top: calc(env(safe-area-inset-top, 0px) + 236px) !important;
+    top: calc(var(--nl-inset-top, env(safe-area-inset-top, 0px)) + 286px) !important;
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
@@ -1647,3 +1649,49 @@ body:has(.buka-order-status[style*="flex"]) #nl-first-steps {
 html body .drive-steer { pointer-events: auto !important; touch-action: none !important; -webkit-user-select: none; user-select: none; }
 html body .drive-steer .drive-arrow { touch-action: none !important; }
 html body .drive-steer-knob { position: relative; z-index: 1; pointer-events: none; transition: transform 0.07s linear; }
+
+/* --- Into the place the player is at: above the action button, never on top of it ----------------- */
+.hud-enter-here {
+  pointer-events: auto;
+  position: fixed;
+  bottom: 296px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 10px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #1e3a8a, #1d4ed8);
+  color: #fff;
+  font: 800 15px/1.2 var(--nl-font, 'Outfit Variable', sans-serif);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 10px 26px rgba(30, 58, 138, 0.38);
+  cursor: pointer;
+  z-index: var(--z-hud-active-interaction);
+}
+body.ui-modal-open .hud-enter-here,
+body.nl-hud-hidden .hud-enter-here,
+body[data-ui-mode="interior"] .hud-enter-here,
+body:has(.interaction-card:not([style*="display: none"])) .hud-enter-here { display: none !important; }
+@media (max-width: 700px), (max-height: 500px) {
+  .hud-enter-here {
+    left: auto;
+    right: 8px;
+    transform: none;
+    bottom: calc(146px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 156px);
+    padding: 9px 14px;
+    font-size: 13px;
+  }
+  /* At the wheel: at the top, clear of the pedals and the steering */
+  body[data-ui-mode="driving"] .hud-enter-here {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: auto;
+    top: calc(96px + env(safe-area-inset-top, 0px));
+  }
+}

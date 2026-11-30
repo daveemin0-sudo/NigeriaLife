@@ -17,6 +17,7 @@ import { Fridge } from '../housing/Fridge';
 import * as LudoRules from '../games/Ludo';
 import { Worship } from '../interiors/places/Worship';
 import { HotelStay, HotelState, TownStay } from '../interiors/places/Hotel';
+import { niconStay, NiconState } from '../interiors/places/NiconRooms';
 import { Garden } from '../housing/Garden';
 import { Pets } from '../housing/Pets';
 import { Cases } from '../life/Cases';
@@ -139,6 +140,7 @@ import { PLACE_SPECS } from '../interiors/places/PlaceSpecs';
 import { CompanyStaff } from '../business/CompanyStaff';
 import { Convoys, ESCORTS, type EscortLevel } from '../world/convoy/Convoys';
 import type { PlaceHost } from '../destinations/PlaceActions';
+import { EnterHere } from './EnterHere';
 import { Supermarket, SUPERMARKET } from '../business/Supermarket';
 import { vehicleModel, serviceCost, upgradeCost } from '../realestate/Garage';
 import { Politics, Policies } from '../politics/Politics';
@@ -349,7 +351,7 @@ export class Game {
   /** Scripted interactions, exposed for the browser tests and for debugging in the console */
   public interactions = InteractionDirector.get();
   /** Game data the browser tests read, reachable the same way from a dev server and from a built game */
-  public readonly modules = { groundAt, Billboards, SkinnedCharacterApi: { applyStreetLook, loadSkinnedCharacter, playerGarments, garmentMaterialsKept, fabricUniforms, printsHeld, LookPreview }, NpcWardrobeApi: { ...NpcWardrobe, ...FashionDistricts, CrowdWardrobe, NpcWardrobeStore }, ClothingStyleApi, WorldDataManager, HouseDecorationSystem, CATALOGUE_ITEMS, SoundEngine, DestinationRegistry, zonesFor, ServerLink, OnlineAccount, CloudSyncService, Fleet, Qualifications, THREE, Activity, Hustles, Album, Ladder, GistTimes, Cases, Nollywood, HomeStaff, Spark, Owambe, Studio, Marriage, Chieftaincy, Motors, CAR_SPECS, buildCarBody, Garden, Pets, ShiftSkill, InteractionDirector, Worship, HotelStay, HotelState, TownStay, Fridge, Bodies, HumanMeshBuilder, Bets, League: LeagueRules, Adverts, RichList, Dues, QuitNotice, Tax, Employment, HomePower, Grid, LagosStreetLifeSystem, Hours: HoursRules, Police, BuildBar, TradeDesk, Shifts, Racing, RaceRules, Games: { Ayo: AyoRules, Whot: WhotRules, Ludo: LudoRules, session: gameSession }, showGameToast, abujaIdentity, phIdentity };
+  public readonly modules = { groundAt, Billboards, SkinnedCharacterApi: { applyStreetLook, loadSkinnedCharacter, playerGarments, garmentMaterialsKept, fabricUniforms, printsHeld, LookPreview }, NpcWardrobeApi: { ...NpcWardrobe, ...FashionDistricts, CrowdWardrobe, NpcWardrobeStore }, ClothingStyleApi, WorldDataManager, HouseDecorationSystem, CATALOGUE_ITEMS, SoundEngine, DestinationRegistry, zonesFor, ServerLink, OnlineAccount, CloudSyncService, Fleet, Qualifications, THREE, Activity, Hustles, Album, Ladder, GistTimes, Cases, Nollywood, HomeStaff, Spark, Owambe, Studio, Marriage, Chieftaincy, Motors, CAR_SPECS, buildCarBody, Garden, Pets, ShiftSkill, InteractionDirector, Worship, HotelStay, HotelState, niconStay, NiconState, TownStay, Fridge, Bodies, HumanMeshBuilder, Bets, League: LeagueRules, Adverts, RichList, Dues, QuitNotice, Tax, Employment, HomePower, Grid, LagosStreetLifeSystem, Hours: HoursRules, Police, BuildBar, TradeDesk, Shifts, Racing, RaceRules, Games: { Ayo: AyoRules, Whot: WhotRules, Ludo: LudoRules, session: gameSession }, showGameToast, abujaIdentity, phIdentity };
   private lastStepDelta: number = 0;
   /** How much is drawn on this device (Phone › Life › Settings) */
   public graphics!: GraphicsQuality;
@@ -905,6 +907,26 @@ export class Game {
       this.player.setDestination(new THREE.Vector3(point.x, 0, point.z), then);
     };
     this.hud.wayTo = (x, z) => this.wayTo(x, z);
+
+    // 9d-2. Into a place from anywhere on its grounds, or by touching its building
+    const enterHere = new EnterHere({
+      city: () => this.world.cityManager.currentCityId,
+      objects: () => this.world.interactiveObjects,
+      standing: (city) => this.standingIn(city),
+      homes: () => {
+        const city = this.world.cityManager.currentCityId;
+        const plots = (this.land?.homes() ?? []).filter((plot) => plot.city === city).map((plot) => ({ id: plot.id, name: plot.name, rect: plot.rect, at: frontOf(plot), go: () => this.goHomeTo(plot.id) }));
+        const flats = this.myHomes().filter((p) => (p.cityId || 'lagos') === city && p.streetPosition).map((p) => ({ id: p.id, name: p.name, rect: null, at: { x: p.streetPosition!.x, z: p.streetPosition!.z }, go: () => this.goHomeTo(p.id) }));
+        return [...plots, ...flats];
+      },
+      enterLabel: (object) => this.hud.enterLabelOf(object),
+      enter: (object) => this.hud.enterPlaceHere(object),
+    });
+    this.input.enterHere = enterHere;
+    this.input.onEnterFromCar = (ground) => {
+      this.exitVehicle();
+      ground.go();
+    };
 
     // 9e. 3-Tier Interior Destination System (Hospital, Bank, Buka, Police, Residence)
     // The player walks in and out through the door wherever the place has one
@@ -3289,7 +3311,11 @@ export class Game {
   /** A hotel room the player has checked into in this city. Home goes there. */
   private hotelStayHere(): string | null {
     const here = this.world.cityManager.currentCityId;
-    if (here === 'lagos') return HotelStay.get().current() ? 'interior_place_eko-grand-suite' : null;
+    if (here === 'lagos') {
+      const nicon = niconStay.current();
+      if (nicon) return nicon.room > 900 ? 'interior_place_nicon-hotel-suite' : 'interior_place_nicon-hotel-room';
+      return HotelStay.get().current() ? 'interior_place_eko-grand-suite' : null;
+    }
     return TownStay.get(`${here}-town-hotel`).current() ? `interior_place_${here}-town-suite` : null;
   }
 
@@ -3360,6 +3386,17 @@ export class Game {
       ],
     });
     return false;
+  }
+
+  /** Into one of the player's own homes, from wherever they stand on its ground; out again at the same spot */
+  private goHomeTo(homeId: string): void {
+    const chosen = this.land.livesIn(homeId) ? homeId : this.myHomes().some((p) => p.id === homeId) ? this.homeKey(homeId) : null;
+    if (!chosen) {
+      showGameToast('That house is not ready to live in yet.', 'info', 3600);
+      return;
+    }
+    this.setHomeNow(chosen);
+    void this.world.interiorManager.enterInterior('residence', this.player, this.cameraManager, this.hud, this.world, { returnTo: this.player.position.clone().setY(0), returnYaw: this.player.mesh.rotation.y });
   }
 
   private ambienceClock: number | undefined;

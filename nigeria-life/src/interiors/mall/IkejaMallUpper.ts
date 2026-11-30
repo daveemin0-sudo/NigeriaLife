@@ -53,7 +53,7 @@ function allSeats(): Seat[] {
   const seats: Seat[] = [];
   TABLES.forEach(([x, z], i) => seats.push(...chairsRound(x, z, 1.8, 0.9, 0, `table_${i}`)));
   ROWS.forEach((x, r) => {
-    for (let i = 0; i < 8; i++) seats.push({ x, z: 7.6 + i * 1.05, yaw: Math.PI / 2, top: 0.47, group: `cinema_row_${r}`, forward: 0.2, from: [x - 0.75, 7.6 + i * 1.05] });
+    for (let i = 0; i < 8; i++) seats.push({ x, z: 7.6 + i * 1.05, yaw: Math.PI / 2, top: 0.47, group: `cinema_row_${r}`, forward: 0, from: [x - 0.75, 7.6 + i * 1.05] });
   });
   return seats;
 }
@@ -179,8 +179,8 @@ function build(b: Builder, group: THREE.Group): void {
   extra.add(screen);
   k.box(M.black, 0.1, 4.4, 9.8, HALL.maxX - 0.02, 0.4, (HALL.minZ + HALL.maxZ) / 2);
   for (const s of SEATS.filter((s) => s.group.startsWith('cinema'))) {
-    k.soft(velvet, 0.55, 0.45, 0.6, s.x, 0, s.z, 0.08, s.yaw);
-    k.soft(velvet, 0.12, 0.65, 0.62, s.x - 0.33, 0, s.z, 0.05, s.yaw);
+    k.soft(velvet, 0.55, 0.45, 0.5, s.x, 0, s.z, 0.08, s.yaw);
+    k.soft(velvet, 0.58, 0.85, 0.1, s.x - 0.29, 0.1, s.z, 0.05, s.yaw);
     k.box(M.black, 0.06, 0.62, 0.08, s.x, 0, s.z - 0.33, s.yaw).box(M.black, 0.06, 0.62, 0.08, s.x, 0, s.z + 0.33, s.yaw);
     b.occupy(s.x - 0.4, s.x + 0.3, s.z - 0.33, s.z + 0.33, 0.47);
   }

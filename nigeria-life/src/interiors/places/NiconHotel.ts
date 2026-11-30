@@ -5,6 +5,7 @@ import { Kit, M, signMesh } from '../airport/TerminalKit';
 import { MallCrowd, MallPlayer, type CrowdSpot } from '../mall/MallCrowd';
 import { realFloor, relight, diningChair, diningTable } from '../mall/MallKit';
 import { addSeats, chairsRound, type Seat } from './PlaceSeats';
+import { attachNiconLobby } from './NiconRooms';
 
 /**
  * Nicon Hotel by the Lekki toll gate, inside: a lobby two floors high in marble and gold, three
@@ -25,15 +26,11 @@ const need = (changes: Record<string, number>) => (backend: { modifyNeed(n: neve
   for (const [k, v] of Object.entries(changes)) backend.modifyNeed(k as never, v);
 };
 const meal = (label: string, price: number, hunger: number, said: string): StationChoice => ({ label, price, note: `Hunger +${hunger} · served at a table`, sit: true, seconds: 6, effect: need({ hunger, fun: 6, social: 3 }), said });
-const stay = (label: string, price: number, note: string, said: string, extra: Record<string, number>): StationChoice => ({
-  label, price, note, arms: 'rest', seconds: 6, said,
-  effect: (be) => { need(extra)(be as never); (be as unknown as { rest(e: number, h: number): void }).rest(100, 20); },
-});
 
 function allSeats(): Seat[] {
   const seats: Seat[] = [];
   LOUNGE.forEach(([x, z], i) => {
-    for (const side of [-1, 1]) for (const t of [-0.6, 0, 0.6]) seats.push({ x: x + t, z: z + side * 1.25, yaw: side < 0 ? 0 : Math.PI, top: 0.44, group: `lounge_${i}`, forward: 0.22 });
+    for (const side of [-1, 1]) for (const t of [-0.6, 0, 0.6]) seats.push({ x: x + t, z: z + side * 1.25, yaw: side < 0 ? 0 : Math.PI, top: 0.44, group: `lounge_${i}`, forward: 0.04 });
   });
   TABLES.forEach(([x, z], i) => seats.push(...chairsRound(x, z, 1.8, 0.9, 0, `table_${i}`)));
   for (let i = 0; i < 4; i++) seats.push({ x: 7 + i * 1.3, z: -7.4, yaw: Math.PI, top: 0.72, group: 'bar' });
@@ -137,6 +134,7 @@ function attach(room: PlaceInterior): void {
     playerAt: () => MallPlayer.at(),
     origin: room.group.position,
   });
+  attachNiconLobby(room);
   room.group.add(crowd.group);
   room.crowds.push(crowd);
   room.ticks.push((delta) => crowd.update(delta));
@@ -157,11 +155,6 @@ export const NICON_HOTEL: PlaceSpec = {
     { name: 'Mr Ebube', title: 'Concierge', at: [10.5, 6.8], facing: 0, outfit: 0x1c1917, gender: 'male', tie: true, says: 'Anything you need, sir.' },
   ],
   stations: [
-    { id: 'reception', name: '🛎️ Reception', at: [-6.5, -7.6], stand: [-6.5, -6.3], who: 'Adaora', role: 'Front desk · Nicon Hotel', text: 'Good evening and welcome to Nicon Hotel! Checking in? We have deluxe rooms on the lagoon side, and the presidential suite on the top floor.', choices: [
-      stay('A night in a deluxe room', 285000, 'Energy full · Health +10', 'The lagoon from your window, a bed like a cloud. You woke up new.', { health: 10, fun: 6 }),
-      stay('A night in the presidential suite', 2800000, 'Energy full · Fun +30', 'The top floor, the city lit below, a butler at the door. You slept like a president.', { health: 15, fun: 30, social: 10 }),
-      { label: 'Day pass to the pool and spa', price: 75000, note: 'Fun +25 · Hygiene +20', arms: 'rest', seconds: 6, effect: need({ fun: 25, hygiene: 20, energy: 10 }), said: 'Sun loungers, cold juice, a massage. Lagos who?' },
-    ] },
     { id: 'restaurant', name: '🍽️ The Terrace restaurant', at: [W - 0.7, -2.4], stand: [W - 2.0, -2.4], who: 'Chef Kayode', role: 'The Terrace · Nicon Hotel', text: 'Good evening! Tonight: jollof with grilled prawns, pepper soup, suya steak and the buffet. Please, sit, we will bring it.', choices: [
       { label: 'Grilled prawns and party jollof', price: 38000, note: 'Hunger +60 · served at a table', sit: true, seconds: 6, effect: need({ hunger: 60, fun: 6, social: 3 }), said: 'Giant prawns, smoky jollof, plantain. Five stars.' },
       meal('Catfish pepper soup', 22000, 45, 'Hot, peppery, the fish soft. You sweated and smiled.'),

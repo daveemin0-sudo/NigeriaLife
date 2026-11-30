@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ClothRig } from './ClothRig';
+import { SIT_FORWARD, sitLift } from './SitFit';
 import { makePosture, POSTURE } from './Posture';
 import { AssetManager } from '../../assets/AssetManager';
 import { assetUrl } from '../../assets/assetUrl';
@@ -629,6 +630,9 @@ export async function loadSkinnedCharacter(
 
   let current: THREE.AnimationAction | null = null;
   let currentState: string = 'idle';
+  let lying = false;
+  /** How far forward the sitting model is wanted (eased there as the clip fades in) */
+  let sitForward = 0;
   const play = (state: SkinnedAnimState, fade = 0.25) => {
     const next = findClip(actions, state);
     if (!next || next === current) return;
@@ -638,18 +642,20 @@ export async function loadSkinnedCharacter(
     if (current) current.fadeOut(fade);
     current = next;
     // Lying: feet where the bed asks; any other pose stands where the body is
-    scene.position.set(state === 'lie' ? -lieFeet.x / root.scale.x : 0, scene.position.y, state === 'lie' ? -lieFeet.z / root.scale.z : 0);
+    const wasLying = lying;
+    lying = state === 'lie';
+    scene.position.set(lying ? -lieFeet.x / root.scale.x : 0, scene.position.y, lying ? -lieFeet.z / root.scale.z : wasLying ? 0 : scene.position.z);
   };
   const applyPose = (pose: PoseState) => {
     const state = clipForPose(pose);
     play(state, 0.3);
-    // A bed's mattress lifts the sleeper onto it. A seat's cushion lifts the sitter so hips
-    // rest on the cushion top (sit clips assume a ~0.48 m seat under the pelvis).
-    const SIT_CLIP_HIP = 0.48;
-    const SIT_HIP_ABOVE = 0.20;
+    // A bed's mattress lifts the sleeper onto it. A seat's cushion lifts the sitter so they sit on its top.
+    const sitting = state === 'sit' || state === 'sit_talk';
     if (state === 'lie' && pose.height) root.position.y = groundY + pose.height;
-    else if (state === 'sit' && pose.height != null) root.position.y = groundY + Math.max(0, pose.height + SIT_HIP_ABOVE - SIT_CLIP_HIP);
+    else if (sitting) root.position.y = groundY + sitLift(pose.height);
     else root.position.y = groundY;
+    // The hips over the middle of the seat, not behind it (see SitFit)
+    sitForward = sitting ? SIT_FORWARD / root.scale.x : 0;
   };
 
   const applyAppearance = (cfg: CharacterConfig) => {
@@ -717,6 +723,16 @@ export async function loadSkinnedCharacter(
     });
   };
 
+  // Moved over the seat as the clip fades in, whoever is driving the mixer (the player drives it directly)
+  const tick = mixer.update.bind(mixer);
+  mixer.update = (delta: number) => {
+    if (!lying && scene.position.z !== sitForward) {
+      const step = sitForward - scene.position.z;
+      scene.position.z = Math.abs(step) < 0.002 ? sitForward : scene.position.z + step * Math.min(1, delta * 9);
+    }
+    return tick(delta);
+  };
+
   applyAppearance(config);
   play('idle', 0);
 
@@ -726,6 +742,7 @@ export async function loadSkinnedCharacter(
     play: (state: SkinnedAnimState, fade?: number) => {
       // The game's own movement takes the body back from a pose: standing on the ground again
       root.position.y = groundY;
+      sitForward = 0;
       play(state, fade);
     },
     applyPose,

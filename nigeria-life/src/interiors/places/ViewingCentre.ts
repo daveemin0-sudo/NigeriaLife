@@ -29,10 +29,16 @@ export function attachViewing(room: PlaceInterior): void {
   room.group.add(screen);
   const ctx = canvas.getContext('2d')!;
 
-  // Two fans in front who stand up for a goal
+  // Two fans in front who stand up for a goal, each on a chair
+  const on = (x: number, z: number): [number, number] => {
+    const seat = room.fitSeat(x, z, Math.PI, 0.4);
+    const at: [number, number] = seat ? [seat.x, seat.z] : [x, z];
+    room.busySeats.push(at);
+    return at;
+  };
   const fans = [
-    new Figure(room.group, 'vc-fan-a', 'Fan', { gender: 'male', username: '', outfitColor: 0x15803d, outfit: 'jersey', hairstyle: 'low_cut' }, [-2.25, 1.2], Math.PI),
-    new Figure(room.group, 'vc-fan-b', 'Fan', { gender: 'male', username: '', outfitColor: 0xf8fafc, outfit: 'tshirt', hairstyle: 'fade' }, [3.75, 1.2], Math.PI),
+    new Figure(room.group, 'vc-fan-a', 'Fan', { gender: 'male', username: '', outfitColor: 0x15803d, outfit: 'jersey', hairstyle: 'low_cut' }, on(-2.8, 0.7), Math.PI),
+    new Figure(room.group, 'vc-fan-b', 'Fan', { gender: 'male', username: '', outfitColor: 0xf8fafc, outfit: 'tshirt', hairstyle: 'fade' }, on(2.8, 0.7), Math.PI),
   ];
   for (const fan of fans) fan.pose('sit');
 

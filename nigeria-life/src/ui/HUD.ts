@@ -517,6 +517,9 @@ export class HUD {
         </div>
       </div>
 
+      <!-- The place whose grounds the player is on: the way in, beside whatever else is close -->
+      <button class="hud-enter-here" id="hud-enter-here" type="button" style="display: none;"></button>
+
       <!-- Contextual Interaction Proximity Prompt Pill -->
       <div class="hud-proximity-prompt" id="hud-proximity-prompt" style="display: none;">
         <span class="prompt-key-badge">E</span>
@@ -539,6 +542,11 @@ export class HUD {
     });
     document.getElementById('btn-drive-gate')?.addEventListener('click', () => {
       this.onGateAction?.();
+    });
+
+    document.getElementById('hud-enter-here')?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.enterHereRun?.();
     });
 
     this.proximityPromptEl?.addEventListener('click', () => {
@@ -1542,10 +1550,68 @@ export class HUD {
     this.proximityPromptEl.style.display = 'flex';
   }
 
+  private enterHereRun: (() => void) | null = null;
+  private enterHereLabel = '';
+
+  /** The second button: into the place the player is at, while the first is for something else close by (or they are at the wheel) */
+  public setEnterHere(to: { label: string; home: boolean; run: () => void } | null): void {
+    this.enterHereRun = to?.run ?? null;
+    const label = to ? `${to.home ? '🏠' : '🚪'} ${to.label}` : '';
+    if (label === this.enterHereLabel) return;
+    this.enterHereLabel = label;
+    const el = document.getElementById('hud-enter-here');
+    if (!el) return;
+    el.textContent = label;
+    el.style.display = label ? 'block' : 'none';
+  }
+
+  /** Goes into a place (or does what is done at it), coming out again where the player stands now */
+  public enterPlaceHere(obj: InteractiveObject): void {
+    this.hideInteractionCard();
+    this.questManager.triggerEvent('interact_object', { objectId: obj.id });
+    const here = this.player.position.clone().setY(0);
+    const action = PlaceActions.get(obj.id);
+    if (action) {
+      Talk.actedAt = performance.now();
+      const host = this.placeHost();
+      // The airport's terminal lets people out at its own kerb; any other place, where they came in from
+      action.run({ ...host, enter: (id, out) => host.enter(id, id === 'airport' ? out : here) });
+      return;
+    }
+    const dest = DestinationRegistry.getInstance().getById(obj.id);
+    if (dest?.isEnterable) {
+      this.onEnterInterior?.(dest.interiorId);
+      return;
+    }
+    if (obj.id === 'villa-compound' || obj.id === 'palm-view-flats') {
+      this.onEnterInterior?.(obj.id);
+      return;
+    }
+    this.currentActiveObject = obj;
+    this.handleCardAction();
+  }
+
+  /** What the button of a place says, if it is one that is gone into: null for a thing that is only used */
+  public enterLabelOf(obj: InteractiveObject): string | null {
+    const short = obj.name.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '').split(/ · |, /)[0];
+    const dest = DestinationRegistry.getInstance().getById(obj.id);
+    if (dest?.isEnterable) return `Enter ${dest.name}`;
+    if (/^(mama-put|lagos-bank|lagos-hospital|unilag-campus|mma-airport|police-station|supermarket|barber-shop|villa-compound|palm-view-flats)$/.test(obj.id)) return `Enter ${short}`;
+    const action = PlaceActions.get(obj.id);
+    if (!action || !/^(roadside-|door-|abuja-|port_harcourt-)/.test(obj.id)) return null;
+    return /go inside|^\S+ (go in|into|onto|up to)/i.test(action.label()) ? `Enter ${short}` : `${short}: ${action.label().replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '')}`;
+  }
+
   public executeCurrentInteraction(): void {
     if (!this.currentInteractionTarget) return;
     const target = this.currentInteractionTarget;
     console.log(`[Interaction] executing: ${target.id}`);
+    if (target.run) {
+      this.setProximityTarget(null);
+      this.hideInteractionCard();
+      target.run();
+      return;
+    }
 
     if (target.action === 'enter-interior') {
       const interiorId = target.interiorId || target.id;
@@ -1960,7 +2026,7 @@ export class HUD {
       btnEl.textContent = '👷 Work Construction Day Shift (+₦6,500 Cash)';
       bizBtn.style.display = 'none';
     } else if (obj.id === 'palm-view-flats') {
-      btnEl.textContent = '🏢 Inspect 2-Bedroom Apartment Flat';
+      btnEl.textContent = '🏠 Enter Palm View Residence';
       bizBtn.textContent = '🏡 Palm View Property Office [E]';
       bizBtn.style.display = 'inline-block';
     } else if (obj.id === 'npc-suya') {
@@ -2021,7 +2087,7 @@ export class HUD {
       btnEl.textContent = '🙏 Greet Chief Alabi';
       bizBtn.style.display = 'none';
     } else {
-      btnEl.textContent = 'Enter / Inspect';
+      btnEl.textContent = 'Have a look';
       bizBtn.style.display = 'none';
     }
 
@@ -2030,7 +2096,7 @@ export class HUD {
       bizBtn.style.display = 'none';
     }
     if (obj.id.startsWith('plot_')) {
-      btnEl.textContent = '📋 Inspect this plot';
+      btnEl.textContent = '📋 About this plot';
       bizBtn.style.display = 'none';
     }
     if (obj.id.startsWith('gate_')) {
@@ -2763,7 +2829,7 @@ export class HUD {
       return;
     } else if (id === 'villa-compound' || id === 'palm-view-flats') {
       this.hideInteractionCard();
-      this.onEnterInterior?.('residence');
+      this.onEnterInterior?.(id);
       return;
     } else if (id === 'interior_exit_door') {
       this.hideInteractionCard();

@@ -283,7 +283,7 @@ export function fineDining(seats: 6 | 10, top: number, seat: number): THREE.Grou
       for (const [lx, lz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) b.shape(0x3f2a17, new THREE.CylinderGeometry(0.018, 0.016, 0.44, 8), cx + lx, 0.22, cz + lz);
       b.shape(seat, soft(0.44, 0.07, 0.44, 0.03), cx, 0.47, cz);
       // The back, curved toward the sitter, on the side away from the table
-      b.shape(0x3f2a17, curvedPanel(0.44, 0.46, 0.04, 0.05, 0.02), cx + side * 0.19, 0.76, cz, { yaw: side * Math.PI / 2 });
+      b.shape(0x3f2a17, curvedPanel(0.44, 0.46, 0.04, 0.05, 0.02), cx + side * 0.2, 0.76, cz, { yaw: -side * Math.PI / 2 });
     }
   }
   return b.build(`dining_table_${seats}`, { roughness: 0.5 });

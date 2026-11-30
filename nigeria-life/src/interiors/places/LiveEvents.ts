@@ -202,7 +202,13 @@ class VenueShows {
       const geo = bakeToGeometry(rig.group);
       if (!geo) return;
       const mesh = new THREE.Mesh(geo, PEOPLE);
-      mesh.position.set(x, sit ? -0.3 : 0, z);
+      const fit = sit ? room.fitSeat(x, z, facing, 0.4) : null;
+      // Not on a chair someone has already, nor the one the player is given
+      const at: [number, number] = [fit?.x ?? x, fit?.z ?? z];
+      const taken = [...room.busySeats, ...[...room.seats.values()].map((s) => s.seat)];
+      if (sit && taken.some(([tx, tz]) => Math.hypot(tx - at[0], tz - at[1]) < 0.5)) return;
+      if (sit) room.busySeats.push(at);
+      mesh.position.set(fit?.x ?? x, sit ? (fit?.top ?? 0.46) - 0.704 : 0, fit?.z ?? z);
       mesh.rotation.y = facing;
       this.group.add(mesh);
     });

@@ -204,6 +204,54 @@ export class Builder {
     return group;
   }
 
+  /**
+   * Finishes a room's furniture, in pieces the room's cutaway can deal with one at a time: what
+   * stands low is one mesh, each tall thing (a partition, a fridge, a shelf) is its own, what hangs
+   * on an outer wall goes with that wall, and what is overhead is kept apart ('room_overhead':
+   * only shown to an eye below it). Merged into one, anything tall in front of the player made
+   * every chair and table in the room see-through.
+   */
+  public buildRoom(name: string, width: number, length: number, finish: { roughness?: number; metalness?: number } = {}): THREE.Group[] {
+    const boxOf = (part: THREE.BufferGeometry) => {
+      part.computeBoundingBox();
+      return part.boundingBox!;
+    };
+    const sets = new Map<string, { solid: THREE.BufferGeometry[]; glow: THREE.BufferGeometry[] }>();
+    const into = (key: string, part: THREE.BufferGeometry, glow: boolean) => {
+      let set = sets.get(key);
+      if (!set) sets.set(key, (set = { solid: [], glow: [] }));
+      (glow ? set.glow : set.solid).push(part);
+    };
+    const tall: Array<{ part: THREE.BufferGeometry; glow: boolean; box: THREE.Box3; at: number }> = [];
+    const all = [...this.solidParts.map((part) => ({ part, glow: false })), ...this.glowParts.map((part) => ({ part, glow: true }))];
+    for (const { part, glow } of all) {
+      const box = boxOf(part);
+      const cx = (box.min.x + box.max.x) / 2;
+      const cz = (box.min.z + box.max.z) / 2;
+      const wall = Math.abs(cx - width / 2) < 0.7 ? 'right' : Math.abs(cx + width / 2) < 0.7 ? 'left' : Math.abs(cz + length / 2) < 0.95 ? 'back' : Math.abs(cz - length / 2) < 0.7 ? 'front' : '';
+      if (box.max.y < 1.4) into('low', part, glow);
+      else if (wall && box.min.y > 0.9 && box.max.x - box.min.x < width - 2) into(`wall ${wall}`, part, glow);
+      else if (box.min.y >= 2.7) into('overhead', part, glow);
+      else tall.push({ part, glow, box, at: tall.length });
+    }
+    // Tall parts that touch are one thing (a fridge and its glass door); low parts resting on it stay put
+    const root = (i: number): number => (tall[i].at === i ? i : (tall[i].at = root(tall[i].at)));
+    for (let i = 0; i < tall.length; i++) {
+      const grown = tall[i].box.clone().expandByScalar(0.06);
+      for (let j = 0; j < i; j++) if (grown.intersectsBox(tall[j].box)) tall[root(j)].at = root(i);
+    }
+    tall.forEach((t, i) => into(`tall ${root(i)}`, t.part, t.glow));
+
+    const out: THREE.Group[] = [];
+    for (const [key, set] of sets) {
+      this.solidParts = set.solid;
+      this.glowParts = set.glow;
+      const group = this.build(key === 'overhead' ? 'room_overhead' : `${name} ${key}`, finish);
+      out.push(group);
+    }
+    return out;
+  }
+
   /** The footprints as the city plan wants them, moved to where the building stands. */
   public obstructions(owner: string, atX: number, atZ: number): Obstruction[] {
     return this.footprints.map((part) => ({

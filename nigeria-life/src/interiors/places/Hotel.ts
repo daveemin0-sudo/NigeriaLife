@@ -46,8 +46,15 @@ const dayName = (day: number) => `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', '
 /** The player's stay, kept per player */
 export class HotelStay {
   private static instance: HotelStay | null = null;
+  private readonly store: string;
+  private readonly numbers: number[];
+  /** A hotel's own book of its guest: where it is kept, and the rooms it gives */
+  constructor(store: string, numbers: number[]) {
+    this.store = store;
+    this.numbers = numbers;
+  }
   public static get(): HotelStay {
-    HotelStay.instance ??= new HotelStay();
+    HotelStay.instance ??= new HotelStay('nl_hotel_v1', ROOMS);
     return HotelStay.instance;
   }
   /** The game's clock (the tests set it) */
@@ -55,7 +62,7 @@ export class HotelStay {
   private stay: Stay | null = null;
 
   private key(): string {
-    return `nl_hotel_v1:${Activity.player()}`;
+    return `${this.store}:${Activity.player()}`;
   }
 
   private load(): void {
@@ -86,12 +93,12 @@ export class HotelStay {
     return this.stay && !this.current() ? this.stay : null;
   }
 
-  public checkIn(nights: number, paid: number): Stay {
+  public checkIn(nights: number, paid: number, number?: number): Stay {
     const { day, hour } = this.now();
     // Checked in before 6 in the morning, last night counts as the first
     const from = hour < 6 ? day - 1 : day;
     const until = from + nights;
-    const room = ROOMS[(day * 5 + nights + Math.floor(hour)) % ROOMS.length];
+    const room = number ?? this.numbers[(day * 5 + nights + Math.floor(hour)) % this.numbers.length];
     const co = new Date();
     co.setDate(co.getDate() + nights);
     co.setHours(12, 0, 0, 0);
@@ -126,7 +133,7 @@ export class HotelStay {
 
 // --- Things that move: doors that swing, lift doors that slide --------------------------------
 
-class SwingDoor {
+export class SwingDoor {
   public readonly pivot = new THREE.Group();
   public readonly led: THREE.MeshBasicMaterial;
   private target = 0;
@@ -166,12 +173,12 @@ class SwingDoor {
   }
 }
 
-class LiftDoors {
+export class LiftDoors {
   private readonly left: THREE.Mesh;
   private readonly right: THREE.Mesh;
   private open = 0;
   private target = 0;
-  constructor(parent: THREE.Group, x: number, z: number, facing: number) {
+  constructor(parent: THREE.Group, x: number, z: number, facing: number, floors = 'Rooms 201–206') {
     const holder = new THREE.Group();
     holder.position.set(x, 0, z);
     holder.rotation.y = facing;
@@ -189,7 +196,7 @@ class LiftDoors {
     panel.position.set(1.15, 1.2, 0.02);
     const glow = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.02), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
     glow.position.set(1.15, 1.28, 0.05);
-    const sign = signBoard(['▲ ▼', 'Rooms 201–206'], 1.4, 0.36, '#0f172a', '#facc15');
+    const sign = signBoard(['▲ ▼', floors], 1.4, 0.36, '#0f172a', '#facc15');
     sign.position.set(0, 2.85, 0.02);
     holder.add(frame, inside, this.left, this.right, panel, glow, sign);
     parent.add(holder);

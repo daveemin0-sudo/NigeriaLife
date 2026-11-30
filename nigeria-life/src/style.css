@@ -5198,7 +5198,7 @@ body[data-ui-mode="transit"] #street-chat-box {
 .hud-proximity-prompt {
   pointer-events: auto;
   position: fixed;
-  bottom: 196px;
+  bottom: 236px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
