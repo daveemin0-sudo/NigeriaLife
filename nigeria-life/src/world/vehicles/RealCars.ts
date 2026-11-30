@@ -214,6 +214,35 @@ function whiteOf(base: THREE.MeshStandardMaterial, at: string, paint: number): T
   return m;
 }
 
+/**
+ * Its shadow, cast by a plain shape inside it: drawn again for the shadow, the model itself would cost a
+ * weak phone as much as the car does.
+ */
+const shadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const shadowBox = new THREE.BoxGeometry(1, 1, 1);
+function shadowOf(holder: THREE.Group, mask: number): void {
+  const box = new THREE.Box3().setFromObject(holder);
+  const s = box.getSize(new THREE.Vector3());
+  const c = box.getCenter(new THREE.Vector3());
+  const narrow = s.x < 1.1;
+  const add = (w: number, h: number, l: number, y: number, z: number) => {
+    const m = new THREE.Mesh(shadowBox, shadowMat);
+    m.name = 'car shadow';
+    m.scale.set(w, h, l);
+    m.position.set(c.x, box.min.y + y, c.z + z);
+    m.castShadow = true;
+    m.layers.mask = mask;
+    m.userData.notBody = true;
+    holder.add(m);
+  };
+  if (narrow) {
+    add(0.22, s.y * 0.6, s.z * 0.8, s.y * 0.4, 0);
+    return;
+  }
+  add(s.x * 0.84, s.y * 0.5, s.z * 0.94, s.y * 0.36, 0);
+  add(s.x * 0.68, s.y * 0.42, s.z * 0.46, s.y * 0.76, -s.z * 0.06);
+}
+
 export interface DressedCar {
   body: THREE.Object3D;
   /** Each turns about x to roll and about y to steer */
@@ -259,13 +288,14 @@ export async function dressRealCar(group: THREE.Object3D, parts: THREE.Object3D[
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const m = mesh.material as THREE.MeshStandardMaterial;
-    mesh.castShadow = m.name !== 'glass' && m.name !== 'lens';
+    mesh.castShadow = false;
     mesh.receiveShadow = false;
     if (m.name === 'paint') mesh.material = paintOf(m, real.file, paint);
     else if (real.key && m.map) mesh.material = keyedOf(m, `${real.file}|${m.name}|${paint}`, real.key, paint);
     else if (real.white && m.name === 'tex_1') mesh.material = whiteOf(m, `${real.file}|${m.name}|${paint}`, paint);
     if (m.name === 'glass') m.depthWrite = false;
   });
+  shadowOf(holder, mask);
   for (const part of parts) part.removeFromParent();
   group.add(holder);
   forgetOutline(group);

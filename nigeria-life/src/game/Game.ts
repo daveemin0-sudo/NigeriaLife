@@ -198,6 +198,7 @@ import { CloudSyncService } from '../backend/CloudSyncService';
 import { Qualifications } from '../life/Qualifications';
 import { Wayfinder, type Way } from '../world/plan/Wayfinder';
 import { AutoDrive } from '../world/AutoDrive';
+import { TrafficSpawner } from '../world/traffic/TrafficSpawner';
 import { DrivableVehicle } from '../world/DrivableVehicle';
 import { showHornTag } from '../ui/HornTag';
 import { buildingType } from '../realestate/BuildingCatalogue';
@@ -4594,6 +4595,7 @@ export class Game {
       document.getElementById('nav-btn-map')?.click();
       return;
     }
+    TrafficSpawner.playerYields = () => DrivableVehicle.auto?.yielding ?? false;
     const auto = new AutoDrive({
       roads: () => DrivableVehicle.roads?.() ?? null,
       bodies: (x, z, range, out) => {

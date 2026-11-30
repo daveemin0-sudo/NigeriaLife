@@ -216,6 +216,8 @@ export class TrafficSpawner {
   /** How many vehicles are held up by someone crossing in front of them, this frame */
   public heldForWalkers = 0;
   public playerHalfWidth = 0.35;
+  /** The player's car is waiting and lets the others go: only the lane it stands in stops for it (set by the game) */
+  public static playerYields: (() => boolean) | null = null;
   public playerHalfLength = 1.4;
   private places = 0;
 
@@ -843,11 +845,12 @@ export class TrafficSpawner {
         if (off < 1.75) ahead.push((lane.axis === 'z' ? person.z : person.x) * lane.dir, off);
       }
 
+      const yields = TrafficSpawner.playerYields?.() ?? false;
       // Drivers brake for the player (on foot or in a vehicle) standing in their lane
       let playerU = Infinity;
       if (playerPos) {
         const across = lane.axis === 'z' ? playerPos.x : playerPos.z;
-        if (Math.abs(across - lane.fixed) < this.playerHalfWidth + 1.05) playerU = (lane.axis === 'z' ? playerPos.z : playerPos.x) * lane.dir;
+        if (Math.abs(across - lane.fixed) < (yields ? 1.2 : this.playerHalfWidth + 1.05)) playerU = (lane.axis === 'z' ? playerPos.z : playerPos.x) * lane.dir;
       }
 
       for (const car of lane.cars) {

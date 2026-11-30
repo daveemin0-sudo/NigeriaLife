@@ -48,6 +48,11 @@ export class AutoDrive {
   private readonly near: CarBody[] = [];
   private readonly out: AutoPedals = { gas: false, brake: false, wheel: 0 };
   private readonly hooks: AutoHooks;
+  /** Standing and letting the others go by: the traffic beside it need not wait for it too */
+  public get yielding(): boolean {
+    return this.why !== '' && this.waited > 1.2;
+  }
+
   /** Why it is not moving, for the bar: empty while it drives */
   public why = '';
 
