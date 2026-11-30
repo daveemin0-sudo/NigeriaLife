@@ -71,6 +71,8 @@ export interface InteractionTarget {
 
 export class World {
   public scene: THREE.Scene;
+  /** Kept so interiors can build a shared PMREM env map without touching AssetManager. */
+  public renderer: THREE.WebGLRenderer;
   public groundMesh!: THREE.Mesh;
   public interactiveObjects: InteractiveObject[] = [];
 
@@ -112,6 +114,7 @@ export class World {
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     this.scene = scene;
+    this.renderer = renderer;
     this.dataManager = WorldDataManager.getInstance();
 
     // 0. Procedural Sky Shader, PMREM Reflections, Sun & Fog

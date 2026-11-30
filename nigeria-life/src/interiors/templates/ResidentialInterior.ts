@@ -2123,6 +2123,14 @@ export class ResidentialInterior {
       { uid: 'home_drum', id: 'water_drum', ...s.drum },
       { id: standard === 'basic' ? 'kerosene_stove' : 'gas_cooker', ...s.cooker },
     ];
+    // Modest home: wardrobe + plastic chairs + fan so it looks lived-in, not empty
+    if (standard === 'basic') {
+      pieces.push(
+        { id: 'wardrobe_double', x: s.bed.x + 1.6, z: s.bed.z, turns: s.bed.turns, storey: s.bed.storey },
+        { id: 'plastic_set', x: s.sofa.x + 1.8, z: s.sofa.z - 0.4, turns: 0 },
+        { id: 'lontor_fan', x: s.sofa.x - 1.6, z: s.sofa.z + 0.8, turns: 1 },
+      );
+    }
     // The other bedrooms: a bed in each in a family home; in a first home, the first one only
     const others = standard === 'basic' ? s.beds.slice(0, 1) : s.beds;
     const covers = ['double_bed_purple', 'double_bed_blue', 'double_bed_green', 'double_bed_ankara', 'double_bed_red'];
@@ -2139,6 +2147,17 @@ export class ResidentialInterior {
         pieces.push({ id: 'ankara_rug', x: extra.x, z: extra.z, turns: extra.turns, storey });
         pieces.push({ id: 'coffee_table', x: extra.x, z: extra.z, turns: 1, storey });
       }
+    }
+    // Comfortable flat: lamp, bookshelf, art — Nigerian family parlour without mansion excess
+    if (standard === 'comfortable') {
+      const cx = s.sofa.x;
+      const cz = s.sofa.z;
+      pieces.push(
+        { id: 'floor_lamp', x: cx - 2.0, z: cz + 1.2, turns: 0 },
+        { id: 'bookshelf_oak', x: cx + 2.2, z: cz - 0.5, turns: 3 },
+        { id: 'wall_art', x: cx - 2.4, z: cz - 0.2, turns: 1 },
+        { id: 'wall_clock', x: s.tv.x, z: s.tv.z + 1.0, turns: s.tv.turns },
+      );
     }
     // Luxury parlour fill: the step-1 real catalogue twelve around the sofa (CURSOR_PROMPT_HOMES)
     if (standard === 'luxury') {
@@ -2157,6 +2176,12 @@ export class ResidentialInterior {
       // coffee_table + plant already come from extras when the plan has a rug/plant
       if (!s.extras.some((e) => e.what === 'rug')) pieces.push({ id: 'coffee_table', x: cx, z: cz - 1.4, turns: 1 });
       if (!s.extras.some((e) => e.what === 'plant')) pieces.push({ id: 'majesty_palm', x: cx + 2.2, z: cz + 1.4, turns: 0 });
+    }
+    // Generator / inverter pads: Lagos homes that have a compound or apron spot
+    if (standard !== 'basic') {
+      const pads = generatorPads(plan);
+      if (pads[0]) pieces.push({ id: 'tiger_gen', x: pads[0].x, z: pads[0].z, turns: pads[0].turns });
+      if (pads[1] && standard === 'luxury') pieces.push({ id: 'solar_inverter', x: pads[1].x, z: pads[1].z, turns: pads[1].turns });
     }
     return pieces;
   }

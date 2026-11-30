@@ -40,6 +40,12 @@ Fetch script: `tools/decor/fetch-parlour12.mjs`.
 
 Loader: `src/housing/real/RoomMaterials.ts` (shared TextureLoader, applied from `ResidentialInterior.dressFloor` / `dressWalls`).
 
+| Env | File | Source | Licence |
+| --- | --- | --- | --- |
+| Interior HDRI | `anniversary_lounge_1k.hdr` | [anniversary_lounge](https://polyhaven.com/a/anniversary_lounge) | CC0 |
+
+Loader: `src/housing/real/InteriorEnv.ts` (RGBE → PMREM once on first home entry).
+
 ## Still to do
 
-Interior HDRI + lamp glow (F), five finished show homes (E), full catalogue audit (B), 40+ new pieces (C), outdoor compound, proof suites — see `docs/CURSOR_PROMPT_HOMES.md`.
+Lamp wall-glow polish (F), fuller catalogue audit (B), 40+ new pieces (C), outdoor compound, proof suites — see `docs/CURSOR_PROMPT_HOMES.md`.

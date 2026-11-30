@@ -6,7 +6,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/sofa_02",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 1k; scaled to 2.2×0.9×0.95 m"
+    "changed": "meshopt + webp 1k; scaled to 2.2\u00d70.9\u00d70.95 m"
   },
   {
     "kind": "sectional_sofa",
@@ -33,7 +33,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/modern_coffee_table_01",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 1k; scaled to 1.2×0.42×0.7 m"
+    "changed": "meshopt + webp 1k; scaled to 1.2\u00d70.42\u00d70.7 m"
   },
   {
     "kind": "tv_75",
@@ -60,7 +60,7 @@
     "author": "Poly Haven",
     "source": "https://polyhaven.com/a/wooden_bookshelf_worn",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 512; scaled to ~1.05×1.9×0.4 m"
+    "changed": "meshopt + webp 512; scaled to ~1.05\u00d71.9\u00d70.4 m"
   },
   {
     "kind": "wall_mirror",
@@ -151,5 +151,14 @@
     "source": "https://polyhaven.com/a/painted_plaster_wall",
     "licence": "CC0 1.0",
     "changed": "diff/nor/rough to 512 webp; tinted by wall paint colour"
+  },
+  {
+    "kind": "interior_hdri",
+    "file": "textures/decor/anniversary_lounge_1k.hdr",
+    "name": "Anniversary Lounge",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/anniversary_lounge",
+    "licence": "CC0 1.0",
+    "changed": "1k HDR; PMREM once on first home entry"
   }
 ]

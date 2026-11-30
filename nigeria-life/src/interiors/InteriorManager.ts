@@ -396,6 +396,11 @@ export class InteriorManager {
 
     // 7c. Apply the room's ambient fill (defs already declare colour + intensity)
     this.applyRoomAmbient(target);
+    // Homes get a shared interior HDRI so marble, glass and leather reflect correctly
+    if (target.type === 'residence') {
+      const { applyInteriorEnv } = await import('../housing/real/InteriorEnv');
+      applyInteriorEnv(world.scene, world.renderer);
+    }
 
     // 8. Update HUD location badge and banner
     const placeKind = target.openAir ? 'Outdoors' : 'Interior';
@@ -445,6 +450,11 @@ export class InteriorManager {
     // 2. Hide all interior groups, with every wall and fitting back as it was
     this.cutaway.detach();
     this.clearRoomAmbient();
+    if (exitedId === 'interior_residence') {
+      const { restoreStreetEnv } = await import('../housing/real/InteriorEnv');
+      restoreStreetEnv(world.scene, null);
+      world.skyEnvironment.applyMode(world.skyEnvironment.currentPeriod);
+    }
     for (const template of this.templates) {
       template.group.visible = false;
     }
@@ -498,7 +508,13 @@ export class InteriorManager {
       this.group.add(this.roomAmbient);
     }
     this.roomAmbient.color.setHex(def.ambientLightColor ?? 0xfff7ed);
-    this.roomAmbient.intensity = def.ambientLightIntensity ?? 0.9;
+    let intensity = def.ambientLightIntensity ?? 0.9;
+    // Homes at night must stay readable (CURSOR_PROMPT_HOMES F)
+    if (def.type === 'residence') {
+      const hour = this.clock();
+      if (hour < 6 || hour >= 19) intensity = Math.max(intensity, 1.35);
+    }
+    this.roomAmbient.intensity = intensity;
     this.roomAmbient.visible = true;
   }
 
