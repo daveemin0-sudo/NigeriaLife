@@ -10,7 +10,7 @@ Date: 30 November 2026 (Africa/Lagos). Branch: `cursor/real-homes`. Base: `featu
 | 2 Rooms/light + five show homes | Done |
 | 3 Catalogue B (unique GLBs) + C (40+ new pieces) | Done |
 | 4 Estate outdoor pool / fountain / sets | Done |
-| 5 Proof suite + photos | In progress — see open items |
+| 5 Proof suite + photos | Mostly done — see open items |
 
 ## Numbers
 
@@ -29,6 +29,7 @@ Date: 30 November 2026 (Africa/Lagos). Branch: `cursor/real-homes`. Base: `featu
 | --- | --- | --- |
 | `standing_fan` / Lontor | `standing_fan.glb` (Pedestal Fan, Ahmed Emara) | CC BY |
 | `drum_bucket` / water drum | `water_drum.glb` (Plastic barrel, BlackMike) | CC BY |
+| `double_door_fridge` | `fridge.glb` (Retro Fridge, dylanheyes) | CC BY |
 | `kitchen_island` | replaced with Kitchen isle with pan | CC BY |
 | `rain_shower` | replaced with Shower Cabin | CC BY |
 
