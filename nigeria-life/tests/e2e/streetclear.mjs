@@ -94,7 +94,7 @@ export async function run(browser, check) {
   await wait(250);
   await page.screenshot({ path: `${SHOTS}/streetclear-night-phone.png` });
 
-  check('streetclear: night lamp ground glow is on (opacity ≥ 0.85)', night.glowOpacity >= 0.85, night);
+  check('streetclear: night lamp ground glow is on (and does not burn the road white)', night.glowOpacity >= 0.2 && night.glowOpacity <= 0.4, night);
   check('streetclear: night bulb emissive is strong (≥ 3)', night.bulbMax >= 3, night);
   const realErrors = log.errors.filter((e) => !/403 \(Forbidden\).*fontsource|Failed to load resource.*\.woff/i.test(e));
   check('streetclear: no page errors', realErrors.length === 0, realErrors.slice(0, 4));

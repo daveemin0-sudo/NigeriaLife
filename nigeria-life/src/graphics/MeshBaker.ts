@@ -67,10 +67,12 @@ export function bakeToGeometry(root: THREE.Object3D, opts: BakeOptions = {}): TH
         const color: THREE.Color = verdict instanceof THREE.Color ? verdict : (material.color ?? new THREE.Color(0xffffff));
         const count = src.getAttribute('position').count;
         const colors = new Float32Array(count * 3);
+        // What already wears its colours keeps them (a car's light model), tinted by its material
+        const worn = material.vertexColors && !(verdict instanceof THREE.Color) ? src.getAttribute('color') : null;
         for (let i = 0; i < count; i++) {
-          colors[i * 3] = color.r;
-          colors[i * 3 + 1] = color.g;
-          colors[i * 3 + 2] = color.b;
+          colors[i * 3] = color.r * (worn ? worn.getX(i) : 1);
+          colors[i * 3 + 1] = color.g * (worn ? worn.getY(i) : 1);
+          colors[i * 3 + 2] = color.b * (worn ? worn.getZ(i) : 1);
         }
 
         const part = new THREE.BufferGeometry();

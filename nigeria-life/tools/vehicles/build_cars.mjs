@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { CARS } from './cars.mjs';
+import { buildFar } from './far.mjs';
 
 const [SRC, GT, ...only] = process.argv.slice(2);
 const req = createRequire(pathToFileURL(path.join(path.resolve(GT), 'x.js')));
@@ -275,60 +276,8 @@ async function build(id, car) {
   const near = path.join(OUT, id + '.glb');
   pack(raw, near, ['--texture-compress', 'webp', '--texture-size', String(car.tex ?? 512)]);
 
-  // 6. The far model, for traffic and car parks: vertex colours only, the paint apart from the rest
-  const far = new Document();
-  const farBuf = far.createBuffer();
-  const farScene = far.createScene();
-  const F = { paint: { pos: [], col: [], idx: [] }, rest: { pos: [], col: [], idx: [] } };
-  const keyDir = car.key && norm(car.key.map((x) => x - Math.min(...car.key)));
-  const keyed = (q) => {
-    const hi = Math.max(...q);
-    const lo = Math.min(...q);
-    if (hi < 0.05 || (hi - lo) / hi < 0.45) return false;
-    const d = norm(q.map((x) => x - lo));
-    return d[0] * keyDir[0] + d[1] * keyDir[1] + d[2] * keyDir[2] > 0.92;
-  };
-  const farRatio = Math.min(1, (car.far ?? 1800) / total);
-  for (const [part, g] of buckets) {
-    const h = part === 'body' ? { x: 0, y: 0, z: 0 } : hubs[part.slice(6)];
-    for (const [kind, o] of g) {
-      const target = Math.floor((o.idx.length * farRatio) / 3) * 3;
-      // joined by place alone, so loose corners do not keep it heavy
-      const same = new Map();
-      const joined = o.idx.map((i) => {
-        const q = [0, 1, 2].map((d) => Math.round(o.pos[i * 3 + d] * 250)).join();
-        if (!same.has(q)) same.set(q, i);
-        return same.get(q);
-      });
-      let ri = joined;
-      if (joined.length > 150) ri = MeshoptSimplifier.simplify(new Uint32Array(joined), new Float32Array(o.pos), 3, target, 0.05, ['Prune'])[0];
-      if (ri.length > target * 1.6 + 300) ri = MeshoptSimplifier.simplify(new Uint32Array(joined), new Float32Array(o.pos), 3, target, 0.3, ['Prune', 'Permissive'])[0];
-      for (let t = 0; t < ri.length; t += 3) {
-        const cols = [0, 1, 2].map((n) => {
-          const i = ri[t + n];
-          if (kind === 'glass') return [0.012, 0.015, 0.02];
-          if (kind === 'lens') return [0.35, 0.01, 0.01];
-          return o.C.img ? readAt(o.C.img, o.uv[i * 2], o.uv[i * 2 + 1]) : o.col.slice(i * 3, i * 3 + 3);
-        });
-        const T = (kind === 'paint' && !o.C.img) || (keyDir && cols.filter(keyed).length >= 2) ? F.paint : F.rest;
-        for (let n = 0; n < 3; n++) {
-          const i = ri[t + n];
-          T.idx.push(T.pos.length / 3);
-          T.pos.push(o.pos[i * 3] + h.x, o.pos[i * 3 + 1] + h.y, o.pos[i * 3 + 2] + h.z);
-          T.col.push(...(T === F.paint ? [1, 1, 1] : cols[n]));
-        }
-      }
-    }
-  }
-  let farTris = 0;
-  for (const [name, o] of Object.entries(F)) {
-    if (!o.idx.length) continue;
-    farTris += o.idx.length / 3;
-    const A = (type, x) => far.createAccessor().setType(type).setArray(x).setBuffer(farBuf);
-    const prim = far.createPrimitive().setMaterial(far.createMaterial(name).setRoughnessFactor(name === 'paint' ? 0.3 : 0.5).setMetallicFactor(0.1));
-    prim.setIndices(A('SCALAR', new Uint32Array(o.idx))).setAttribute('POSITION', A('VEC3', new Float32Array(o.pos))).setAttribute('COLOR_0', A('VEC3', new Float32Array(o.col)));
-    farScene.addChild(far.createNode(name).setMesh(far.createMesh(name).addPrimitive(prim)));
-  }
+  // 6. The far model, for traffic and car parks
+  const { doc: far, triangles: farTris } = buildFar({ buckets, hubs, car, readAt, MeshoptSimplifier, Document });
   const farRaw = path.join(SRC, id + '.far.raw.glb');
   await io.write(farRaw, far);
   const farOut = path.join(OUT, id + '.far.glb');

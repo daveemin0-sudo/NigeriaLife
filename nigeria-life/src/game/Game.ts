@@ -4598,8 +4598,10 @@ export class Game {
       roads: () => DrivableVehicle.roads?.() ?? null,
       bodies: (x, z, range, out) => {
         out.push(...Bodies.carsNear(x, z, range));
-        for (const p of Bodies.peopleNear(x, z, range)) out.push({ x: p.x, z: p.z, yaw: 0, halfWidth: p.r, halfLength: p.r });
+        // People on the pavement are not in its way
+        for (const p of Bodies.peopleNear(x, z, range)) if (DrivableVehicle.onRoad?.(p.x, p.z) ?? true) out.push({ x: p.x, z: p.z, yaw: 0, halfWidth: p.r, halfLength: p.r });
       },
+      onRoad: (x, z) => DrivableVehicle.onRoad?.(x, z) ?? true,
       limitAt: (x, z) => {
         const point = this.world.cityManager.currentCityId === 'lagos' ? this.world.interactiveObjects.find((o) => o.id === 'street-checkpoint')?.interactionPoint : null;
         return point && Math.hypot(x - point.x, z - point.z) < 45 ? 8.5 : Infinity;

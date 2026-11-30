@@ -15,6 +15,8 @@ export interface AutoHooks {
   bodies(x: number, z: number, range: number, out: CarBody[]): void;
   /** How far ahead a closed traffic light is for a car here, or Infinity */
   lightAhead(x: number, z: number, yaw: number): number;
+  /** Is this point on the carriageway? */
+  onRoad(x: number, z: number): boolean;
   /** The fastest it may go here (a police checkpoint near), or Infinity */
   limitAt(x: number, z: number): number;
 }
@@ -40,6 +42,7 @@ export class AutoDrive {
   private waited = 0;
   private round = 0;
   private way = -1;
+  private readonly aside = new THREE.Vector3();
   private side = 1;
   private at = 0;
   private readonly near: CarBody[] = [];
@@ -155,28 +158,71 @@ export class AutoDrive {
       const dx = aim.x - here.x;
       const dz = aim.z - here.z;
       const len = Math.hypot(dx, dz) || 1;
-      aim = new THREE.Vector3(aim.x + (dz / len) * 2.8 * this.way, 0, aim.z - (dx / len) * 2.8 * this.way);
+      // Only as far over as there is road
+      let by = 2.8;
+      while (by > 0.3 && !this.hooks.onRoad(aim.x + (dz / len) * (by + 1.1) * this.way, aim.z - (dx / len) * (by + 1.1) * this.way)) by -= 0.5;
+      this.aside.set((dz / len) * by * this.way, 0, -(dx / len) * by * this.way);
+      aim = aim.clone().add(this.aside);
     }
     const want = Math.atan2(aim.x - pos.x, aim.z - pos.z);
     const off = wrap(want - yaw);
     // Pulled clear round to face the other way: slowly, at full lock
     if (Math.abs(off) > 0.5) limit = Math.min(limit, 4);
 
-    // What is in front: in a strip as wide as the car, bending with the way
+    // What is in front: on the line it is going to drive, as wide as the car, for the stretch ahead.
+    // (Straight ahead of the bonnet would be the people on the corner's pavement at every turn.)
+    const trail: Array<{ x: number; z: number; dx: number; dz: number; len: number; from: number }> = [];
+    {
+      const ox = this.round > 0 ? this.aside.x : 0;
+      const oz = this.round > 0 ? this.aside.z : 0;
+      let px = pos.x;
+      let pz = pos.z;
+      let far = 0;
+      const add = (x: number, z: number) => {
+        const len = Math.hypot(x - px, z - pz);
+        if (len < 0.05) return;
+        trail.push({ x: px, z: pz, dx: (x - px) / len, dz: (z - pz) / len, len, from: far });
+        far += len;
+        px = x;
+        pz = z;
+      };
+      // Turning right round, it goes out in an arc, not straight to a point behind it
+      if (Math.abs(off) > 1.1) {
+        const a = yaw + Math.sign(off) * 0.5;
+        add(pos.x + Math.sin(a) * 4.5, pos.z + Math.cos(a) * 4.5);
+      }
+      add(aim.x, aim.z);
+      let past = false;
+      let go = look;
+      let at = here;
+      for (let i = best + 1; i < this.line.length && far < 34; i++) {
+        const to = this.line[i];
+        go -= at.distanceTo(to);
+        at = to;
+        if (go < 0) past = true;
+        if (past) add(to.x + ox, to.z + oz);
+      }
+    }
     this.near.length = 0;
     this.hooks.bodies(pos.x, pos.z, 34, this.near);
-    const fx = Math.sin(yaw + off * 0.5);
-    const fz = Math.cos(yaw + off * 0.5);
     for (const b of this.near) {
       // Not the car itself, which is among them
       if (Math.hypot(b.x - pos.x, b.z - pos.z) < 1.2) continue;
-      const ahead = (b.x - pos.x) * fx + (b.z - pos.z) * fz;
-      const across = Math.abs((b.x - pos.x) * fz - (b.z - pos.z) * fx);
-      const turned = Math.abs(Math.sin(b.yaw - yaw));
-      const reach = b.halfLength * (1 - turned) + b.halfWidth * turned;
-      const wide = b.halfWidth * (1 - turned) + b.halfLength * turned;
-      const gap = ahead - reach - halfLength;
-      if (ahead <= 0 || across > wide + 1.05 || gap > 24) continue;
+      let gap = Infinity;
+      for (const s of trail) {
+        const along = (b.x - s.x) * s.dx + (b.z - s.z) * s.dz;
+        const across = Math.abs((b.x - s.x) * s.dz - (b.z - s.z) * s.dx);
+        const heading = Math.atan2(s.dx, s.dz);
+        const turned = Math.abs(Math.sin(b.yaw - heading));
+        const reach = b.halfLength * (1 - turned) + b.halfWidth * turned;
+        const wide = b.halfWidth * (1 - turned) + b.halfLength * turned;
+        // Past the end of this stretch, or not yet on it: the next or the last one has it
+        if (along + reach < (s.from === 0 ? 0.4 : 0) || along - reach > s.len || across > wide + 1.0) continue;
+        // Cars coming the other way, in their own lane, are not in front of it
+        gap = s.from + along - reach - halfLength;
+        break;
+      }
+      if (gap > 24) continue;
       // On its way round something: only what it would touch counts
       const round = this.round > 0 && gap > 0.4;
       const room = round ? Math.max(1.8, Math.sqrt(2 * SLOWING * Math.max(0, gap - 2.2))) : Math.sqrt(2 * SLOWING * Math.max(0, gap - 2.2));

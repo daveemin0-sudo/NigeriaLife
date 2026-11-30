@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildCarBody, carMaterials, CAR_SPECS, type CarMaterials, type CarSpec } from './CarBodyKit';
-import { dressRealCar, hasRealCar } from './RealCars';
+import { dressRealCar, farCar, farHeight, hasRealCar } from './RealCars';
 import { isSupercarSpec, showcaseWheel, tuneSupercarPaint } from './SupercarDetail';
 
 /**
@@ -71,6 +71,16 @@ export function buildKitCar(
   const base = CAR_SPECS[specId] ?? CAR_SPECS.sedan;
   const colour = options.taxi ? 0xfacc15 : paint ?? base.paint ?? 0x9ca3af;
   const spec: CarSpec = { ...base, paint: colour };
+  // Traffic and parked cars: the real car's light model
+  const real = options.light && !options.materials ? farCar(specId, colour) : null;
+  if (real) {
+    if (options.taxi) {
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.22), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xfacc15, emissiveIntensity: 0.25, roughness: 0.5 }));
+      sign.position.set(0, farHeight(specId) + 0.07, -0.1);
+      real.add(sign);
+    }
+    return { group: real, wheels: [], spec, materials: carMaterials(colour) };
+  }
   const materials = options.materials ?? carMaterials(colour);
   const showcase = isSupercarSpec(spec, specId);
   if (showcase) tuneSupercarPaint(materials, colour);

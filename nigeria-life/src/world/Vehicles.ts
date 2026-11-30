@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { groundAt } from './density/StreetLayout';
 import { DrivableVehicle } from './DrivableVehicle';
+import { buildKitCar } from './vehicles/KitCar';
 import type { InteractiveObject } from './World';
 import { SignageLibrary } from '../materials/SignageLibrary';
 import { bodyOf, type CarBody } from './Bodies';
@@ -266,11 +267,6 @@ export class Vehicles {
   // 2. PARKED VEHICLES (City Life Realism)
   // =========================================================================
   private spawnParkedVehicles(): void {
-    // A. Silver Toyota Corolla parked at Oando Fuel Pump 1
-    const { group: oandoCar } = this.createSedan(0xd1d5db); // Silver
-    oandoCar.position.set(-16.0, 0, 48.0);
-    this.group.add(oandoCar);
-
     // B. Black Executive Sedan parked in Eko Commercial Bank bay
     // (The car that stood half inside the bank, across its pavement, is gone)
 
@@ -313,7 +309,7 @@ export class Vehicles {
     aptSedan.rotation.y = -Math.PI / 2;
     this.group.add(aptSedan);
 
-    this.parkedVehicles = [oandoCar, marketSUV, mechCar, okada1, okada2, aptSedan];
+    this.parkedVehicles = [marketSUV, mechCar, okada1, okada2, aptSedan];
     // Parked up on the pavement or a forecourt: standing on it, not sunk into it
     for (const v of this.parkedVehicles) v.position.y = groundAt(v.position.x, v.position.z);
     jackStand.position.y += groundAt(jackStand.position.x, jackStand.position.z);
@@ -571,264 +567,33 @@ export class Vehicles {
 
   // D. Lagos 4-Door Sedan (Toyota Corolla / Camry)
   private createSedan(paintColor: number): { group: THREE.Group; wheels: THREE.Mesh[] } {
-    const car = new THREE.Group();
-    const wheels: THREE.Mesh[] = [];
-
-    const paintMat = new THREE.MeshPhysicalMaterial({
-      color: paintColor,
-      metalness: 0.65,
-      roughness: 0.22,
-      clearcoat: 0.85,
-    });
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      metalness: 0.92,
-      roughness: 0.08,
-    });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.8 });
-
-    // Lower Chassis
-    const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.68, 4.6), paintMat);
-    lowerBody.position.y = 0.60;
-    lowerBody.castShadow = true;
-    car.add(lowerBody);
-
-    // Sculpted Sloped Hood
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.22, 1.4), paintMat);
-    hood.position.set(0, 0.85, 1.5);
-    car.add(hood);
-
-    // Aerodynamic Cabin / Roof
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.68, 2.5), paintMat);
-    cabin.position.set(0, 1.20, -0.2);
-    car.add(cabin);
-
-    // Windshield & Rear glass (Raked angles)
-    const frontWindshield = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.65), glassMat);
-    frontWindshield.rotation.x = -0.38;
-    frontWindshield.position.set(0, 1.18, 1.08);
-    car.add(frontWindshield);
-
-    const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.60), glassMat);
-    rearGlass.rotation.x = Math.PI + 0.38;
-    rearGlass.position.set(0, 1.18, -1.48);
-    car.add(rearGlass);
-
-    // Front Grille & Headlights
-    const grille = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.22, 0.08), trimMat);
-    grille.position.set(0, 0.62, 2.32);
-    car.add(grille);
-
-    for (const hx of [-0.78, 0.78]) {
-      const hl = new THREE.Mesh(
-        new THREE.BoxGeometry(0.36, 0.16, 0.08),
-        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffedd5, emissiveIntensity: 1.3 })
-      );
-      hl.position.set(hx, 0.66, 2.31);
-      car.add(hl);
-    }
-
-    // Taillights
-    for (const hx of [-0.78, 0.78]) {
-      const tl = new THREE.Mesh(
-        new THREE.BoxGeometry(0.36, 0.16, 0.08),
-        new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0xdc2626, emissiveIntensity: 1.0 })
-      );
-      tl.position.set(hx, 0.66, -2.31);
-      car.add(tl);
-    }
-
-    // Bumpers
-    const fBump = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.24, 0.15), trimMat);
-    fBump.position.set(0, 0.40, 2.34);
-    car.add(fBump);
-
-    const rBump = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.24, 0.15), trimMat);
-    rBump.position.set(0, 0.40, -2.34);
-    car.add(rBump);
-
-    // Realistic Alloy Wheels (4 wheels)
-    for (const off of [
-      { x: -1.05, z: 1.4 },
-      { x: 1.05, z: 1.4 },
-      { x: -1.05, z: -1.4 },
-      { x: 1.05, z: -1.4 },
-    ]) {
-      const { holder, tire } = this.createRealisticWheel(0.36, 0.22, 0.20);
-      holder.position.set(off.x, 0.36, off.z);
-      wheels.push(tire);
-      car.add(holder);
-    }
-
-    return { group: car, wheels };
+    return { group: buildKitCar('sedan', paintColor, { light: true }).group, wheels: [] };
   }
 
   // E. Luxury Nigerian SUV (Prado / G-Wagon)
   private createSUV(paintColor: number): { group: THREE.Group; wheels: THREE.Mesh[] } {
-    const suv = new THREE.Group();
-    const wheels: THREE.Mesh[] = [];
-
-    const paintMat = new THREE.MeshPhysicalMaterial({
-      color: paintColor,
-      metalness: 0.8,
-      roughness: 0.2,
-      clearcoat: 0.9,
-    });
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
-      metalness: 0.95,
-      roughness: 0.05,
-    });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.95, roughness: 0.15 });
-
-    // Bulky Lower Body & Hood
-    const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.95, 4.8), paintMat);
-    lowerBody.position.y = 0.88;
-    lowerBody.castShadow = true;
-    suv.add(lowerBody);
-
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.35, 1.7), paintMat);
-    hood.position.set(0, 1.35, 1.5);
-    suv.add(hood);
-
-    // Boxy High-Roof Cabin
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.92, 3.1), paintMat);
-    cabin.position.set(0, 1.82, -0.4);
-    suv.add(cabin);
-
-    // Tinted Glass
-    const windshield = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.82), glassMat);
-    windshield.rotation.x = -0.32;
-    windshield.position.set(0, 1.82, 1.15);
-    suv.add(windshield);
-
-    // Chrome Radiator Grille
-    const grille = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.52, 0.12), chromeMat);
-    grille.position.set(0, 1.05, 2.42);
-    suv.add(grille);
-
-    // LED Headlights
-    for (const hx of [-0.90, 0.90]) {
-      const hl = new THREE.Mesh(
-        new THREE.BoxGeometry(0.38, 0.20, 0.08),
-        new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x22d3ee, emissiveIntensity: 1.4 })
-      );
-      hl.position.set(hx, 1.15, 2.41);
-      suv.add(hl);
-    }
-
-    // Spare Tire on rear tailgate
-    const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.30, 18), paintMat);
-    spare.rotation.x = Math.PI / 2;
-    spare.position.set(0, 1.15, -2.52);
-    suv.add(spare);
-
-    // Large All-Terrain Alloy Wheels
-    for (const off of [
-      { x: -1.18, z: 1.5 },
-      { x: 1.18, z: 1.5 },
-      { x: -1.18, z: -1.5 },
-      { x: 1.18, z: -1.5 },
-    ]) {
-      const { holder, tire } = this.createRealisticWheel(0.48, 0.30, 0.26);
-      holder.position.set(off.x, 0.48, off.z);
-      wheels.push(tire);
-      suv.add(holder);
-    }
-
-    return { group: suv, wheels };
+    return { group: buildKitCar('gwagon', paintColor, { light: true }).group, wheels: [] };
   }
 
   // F. Yellow Lagos Commercial Taxi (Twin Red Stripes)
   private createLagosTaxi(): { group: THREE.Group; wheels: THREE.Mesh[] } {
-    const { group: car, wheels } = this.createSedan(0xfacc15);
-
-    // Twin Red Stripes on flanks
-    const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626 });
-    for (const sx of [-1.06, 1.06]) {
-      const stripe1 = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.12), redMat);
-      stripe1.position.set(sx, 0.68, 0);
-      stripe1.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
-      car.add(stripe1);
-
-      const stripe2 = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.12), redMat);
-      stripe2.position.set(sx, 0.48, 0);
-      stripe2.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
-      car.add(stripe2);
-    }
-
-    // TAXI Roof Light
-    const taxiSign = new THREE.Mesh(
-      new THREE.BoxGeometry(0.65, 0.18, 0.22),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffedd5, emissiveIntensity: 0.6 })
-    );
-    taxiSign.position.set(0, 1.58, -0.2);
-    car.add(taxiSign);
-
-    return { group: car, wheels };
+    return { group: buildKitCar('corolla_2008', undefined, { taxi: true, light: true }).group, wheels: [] };
   }
 
   // G. Nigerian Police Patrol Pickup (Black/Blue with Emergency Lightbar)
   private createPoliceTruck(): { group: THREE.Group; wheels: THREE.Mesh[] } {
-    const truck = new THREE.Group();
-    const wheels: THREE.Mesh[] = [];
-
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.4 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.9 });
-
-    // Cab & Open Truck Bed
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.3, 2.6), bodyMat);
-    cab.position.set(0, 1.1, 0.6);
-    truck.add(cab);
-
-    const bed = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.8, 2.4), bodyMat);
-    bed.position.set(0, 0.85, -1.8);
-    truck.add(bed);
-
-    // Steel Rollbar in truck bed
-    const rollbar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 8), chromeMat);
-    rollbar.rotation.z = Math.PI / 2;
-    rollbar.position.set(0, 1.6, -0.8);
-    truck.add(rollbar);
-
-    // Front Windshield
-    const windshield = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.9, 0.75),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.9 })
-    );
-    windshield.rotation.x = -0.35;
-    windshield.position.set(0, 1.35, 1.95);
-    truck.add(windshield);
-
-    // Rooftop Red & Blue Police Lightbar
-    const redLight = new THREE.Mesh(
-      new THREE.BoxGeometry(0.5, 0.16, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 2.2 })
-    );
-    redLight.position.set(-0.35, 1.82, 0.6);
-    truck.add(redLight);
-
-    const blueLight = new THREE.Mesh(
-      new THREE.BoxGeometry(0.5, 0.16, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x2563eb, emissiveIntensity: 2.2 })
-    );
-    blueLight.position.set(0.35, 1.82, 0.6);
-    truck.add(blueLight);
-
-    // Realistic Wheels (4 All-Terrain Truck Wheels)
-    for (const off of [
-      { x: -1.18, z: 1.4 },
-      { x: 1.18, z: 1.4 },
-      { x: -1.18, z: -1.7 },
-      { x: 1.18, z: -1.7 },
-    ]) {
-      const { holder, tire } = this.createRealisticWheel(0.44, 0.28, 0.24);
-      holder.position.set(off.x, 0.44, off.z);
-      wheels.push(tire);
-      truck.add(holder);
-    }
-
-    return { group: truck, wheels };
+    // A patrol Hilux: the bar of lights on its roof, the men's bench in the back
+    const truck = buildKitCar('hilux', 0x0b1220, { light: true }).group;
+    const add = (w: number, h: number, d: number, x: number, y: number, z: number, color: number, glow = false) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.4, ...(glow ? { emissive: color, emissiveIntensity: 0.9 } : {}) }));
+      m.position.set(x, y, z);
+      truck.add(m);
+    };
+    add(1.1, 0.05, 0.24, 0, 1.66, 0.25, 0x18181b);
+    add(0.5, 0.11, 0.2, -0.28, 1.73, 0.25, 0xdc2626, true);
+    add(0.5, 0.11, 0.2, 0.28, 1.73, 0.25, 0x1d4ed8, true);
+    for (const x of [-0.5, 0.5]) add(0.28, 0.1, 1.3, x, 1.0, -1.7, 0x334155);
+    return { group: truck, wheels: [] };
   }
 
   // =========================================================================

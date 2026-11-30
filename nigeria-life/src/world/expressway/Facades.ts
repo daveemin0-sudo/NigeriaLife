@@ -56,7 +56,7 @@ export function palms(b: Builder, x: number, z0: number, z1: number, every = 9):
   for (let z = z0; z <= z1; z += every) palm(b, x, z, 6.2 + ((Math.abs(z) * 7) % 3) * 0.4, z);
 }
 
-const MODELS = ['camry', 'corolla_2020', 'lexus_rx', 'highlander', 'accord', 'range_rover', 'corolla_2008', 'gwagon', 'suv', 'sedan', 'camry', 'corolla_2008'];
+const MODELS = ['luxury_sedan', 'sedan', 'lexus_rx', 'hilux', 'corolla_2008', 'range_rover', 'corolla_2008', 'gwagon', 'camry', 'sedan', 'cullinan', 'corolla_2008'];
 const PAINTS = [0xf8fafc, 0x111827, 0x9ca3af, 0x1e3a8a, 0x7f1d1d, 0xe5e7eb, 0x374151, 0x14532d, 0xf8fafc, 0x111827];
 const baked = new Map<string, THREE.BufferGeometry | null>();
 

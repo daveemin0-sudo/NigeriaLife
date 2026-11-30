@@ -10,3 +10,5 @@ Range Rover Evoque           minghau          https://sketchfab.com/3d-models/e0
 Lamborghini Aventador        Hackpur          https://sketchfab.com/3d-models/a2c10ae26f2248dc8e87c3249d1a6885
 Bugatti Veyron Super Sport   andikapratamaw   https://sketchfab.com/3d-models/0ee4c65face949efa4500deb17c79150
 Honda Accord (3D scan)       roflowhale       https://sketchfab.com/3d-models/54c227442c4b42dfbaa25e474ad9d736
+Toyota Corolla (saloon, taxi) danieljorge435   https://sketchfab.com/3d-models/aab1b90a73f7416890c31a8927cc5038
+Toyota Hilux                 sebodeweb        https://sketchfab.com/3d-models/87dc5e8d45724fe6b4b68b1f432976fc

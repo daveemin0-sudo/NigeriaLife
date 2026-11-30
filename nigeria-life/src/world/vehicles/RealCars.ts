@@ -11,7 +11,70 @@ interface RealCar {
   file: string;
   /** Where paint and trim share one picture: the paint's own colour in it, changed to the car's paint */
   key?: [number, number, number];
+  /** A white body in its picture, coloured by its paint */
+  white?: boolean;
 }
+
+/** Those with a light model too, for traffic and car parks */
+const FAR = ['gwagon', 'luxury_sedan', 'range_rover', 'aventador', 'chiron', 'porsche_911', 'cullinan', 'sedan', 'hilux'];
+const far = new Map<string, { paint: THREE.BufferGeometry | null; rest: THREE.BufferGeometry; box: THREE.Box3 }>();
+
+/** The light models, fetched while the game starts (about 350 KB for them all) */
+export async function prepareFarCars(): Promise<void> {
+  await Promise.all(FAR.map(async (file) => {
+    const scene = await AssetManager.getInstance().instantiate(assetUrl(`models/vehicles/${file}.far.glb`));
+    if (!scene) return;
+    scene.updateMatrixWorld(true);
+    const got: Record<string, THREE.BufferGeometry> = {};
+    const box = new THREE.Box3();
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      // Out of its packed form into plain numbers, so it can be moved and merged
+      const g = new THREE.BufferGeometry();
+      for (const name of ['position', 'normal', 'color']) {
+        const a = mesh.geometry.getAttribute(name);
+        const plain = new Float32Array(a.count * 3);
+        for (let i = 0; i < a.count; i++) plain.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3);
+        g.setAttribute(name, new THREE.BufferAttribute(plain, 3));
+      }
+      g.setIndex(mesh.geometry.index!.clone());
+      g.applyMatrix4(mesh.matrixWorld);
+      g.computeBoundingBox();
+      box.union(g.boundingBox!);
+      got[(mesh.material as THREE.Material).name] = g;
+    });
+    if (got.rest) far.set(file, { paint: got.paint ?? null, rest: got.rest, box });
+  }));
+}
+
+const farRest = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.2, side: THREE.DoubleSide });
+const headLamp = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xffedd5, emissiveIntensity: 1.2 });
+const tailLamp = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0xb91c1c, emissiveIntensity: 1.1 });
+const lampShape = new THREE.BoxGeometry(0.24, 0.07, 0.08);
+
+/** A car's light model in its paint, facing +z on the ground; null where it has none (yet) */
+export function farCar(specId: string, paint: number): THREE.Group | null {
+  const f = far.get(REAL[specId]?.file ?? '');
+  if (!f) return null;
+  const group = new THREE.Group();
+  group.name = `far ${REAL[specId].file}`;
+  group.add(new THREE.Mesh(f.rest, farRest));
+  if (f.paint) group.add(new THREE.Mesh(f.paint, new THREE.MeshStandardMaterial({ color: paint, roughness: 0.28, metalness: 0.4, side: THREE.DoubleSide })));
+  // Lamps for the night, set into the corners
+  const y = f.box.max.y * 0.46;
+  for (const side of [-1, 1]) {
+    const x = side * (f.box.max.x - f.box.min.x) * 0.29;
+    const head = new THREE.Mesh(lampShape, headLamp);
+    head.position.set(x, y, f.box.max.z - 0.2);
+    const tail = new THREE.Mesh(lampShape, tailLamp);
+    tail.position.set(x, y + 0.08, f.box.min.z + 0.13);
+    group.add(head, tail);
+  }
+  return group;
+}
+
+export const farHeight = (specId: string): number => far.get(REAL[specId]?.file ?? '')?.box.max.y ?? 1.5;
 
 const REAL: Record<string, RealCar> = {
   gwagon: { file: 'gwagon' },
@@ -24,6 +87,9 @@ const REAL: Record<string, RealCar> = {
   cullinan: { file: 'cullinan', key: [0.6, 0.01, 0.01] },
   ghost: { file: 'ghost' },
   accord: { file: 'accord' },
+  sedan: { file: 'sedan', white: true },
+  corolla_2008: { file: 'sedan', white: true },
+  hilux: { file: 'hilux' },
 };
 
 export const hasRealCar = (specId: string): boolean => specId in REAL;
@@ -77,6 +143,19 @@ function keyedOf(base: THREE.MeshStandardMaterial, at: string, key: [number, num
   return m;
 }
 
+/** A white body coloured by its paint: what is dark in the picture stays dark */
+function whiteOf(base: THREE.MeshStandardMaterial, at: string, paint: number): THREE.Material {
+  let m = painted.get(at);
+  if (!m) {
+    const made = base.clone();
+    made.color.set(paint);
+    made.roughness = Math.min(made.roughness, 0.4);
+    made.metalness = Math.max(made.metalness, 0.15);
+    painted.set(at, (m = made));
+  }
+  return m;
+}
+
 export interface DressedCar {
   body: THREE.Object3D;
   /** Each turns about x to roll and about y to steer */
@@ -126,6 +205,7 @@ export async function dressRealCar(group: THREE.Object3D, parts: THREE.Object3D[
     mesh.receiveShadow = false;
     if (m.name === 'paint') mesh.material = paintOf(m, real.file, paint);
     else if (real.key && m.map) mesh.material = keyedOf(m, `${real.file}|${m.name}|${paint}`, real.key, paint);
+    else if (real.white && m.name === 'tex_1') mesh.material = whiteOf(m, `${real.file}|${m.name}|${paint}`, paint);
     if (m.name === 'glass') m.depthWrite = false;
   });
   for (const part of parts) part.removeFromParent();

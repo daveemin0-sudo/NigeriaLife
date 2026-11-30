@@ -44,7 +44,7 @@ const setScene = (page, { hour, weather }) => page.evaluate(({ hour: h, weather:
     sun: +sky.sunLight.intensity.toFixed(2),
     hemi: +sky.hemiLight.intensity.toFixed(2),
     exposure: +g.renderer.toneMappingExposure.toFixed(2),
-    lamp: +g.world.roads.streetGlowMaterial.opacity.toFixed(2),
+    lamp: +(g.world.roads.streetGlowMaterial.opacity / 0.3).toFixed(2),
     weather: g.world.weather.currentWeather,
   };
 }, { hour, weather });

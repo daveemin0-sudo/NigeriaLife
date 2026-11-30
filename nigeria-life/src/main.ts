@@ -1,5 +1,6 @@
 import { markLoad, noteLoad, watchPlayable } from './app/LoadTimes';
 import { BakedPeople } from './graphics/people/BakedPeople';
+import { prepareFarCars } from './world/vehicles/RealCars';
 import { startUpdates } from './app/Updates';
 import '@fontsource-variable/outfit/wght.css';
 import { StreetAmbience } from './audio/StreetAmbience';
@@ -38,8 +39,11 @@ const fontsReady = Promise.race([
 // is made as them, never the old figures (at most a few seconds' wait on a slow line)
 const peopleReady = Promise.race([BakedPeople.prepare(), new Promise((resolve) => setTimeout(resolve, 8000))]).catch(() => undefined);
 
+// The real cars' light models, for the traffic and the parked cars (the old shapes if the line is too slow)
+const carsReady = Promise.race([prepareFarCars(), new Promise((resolve) => setTimeout(resolve, 6000))]).catch(() => undefined);
+
 // Initialize the Nigeria Life Engine
-void Promise.all([fontsReady, peopleReady]).then(() => {
+void Promise.all([fontsReady, peopleReady, carsReady]).then(() => {
   markLoad('fonts');
   try {
     // Things that do not move are not placed again every frame (a third of the processor's work on the street)

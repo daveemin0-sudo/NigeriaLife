@@ -13,7 +13,7 @@ export class Roads {
    *  light: every light in the street is worked out in the shader of every material, so seven lamp
    *  lights made every street shader bigger and slower to build (the hang on first reaching a street) */
   public streetGlowMaterial = new THREE.MeshBasicMaterial({
-    color: 0xffe6b8,
+    color: 0xffd9a0,
     map: Roads.glowTexture(),
     transparent: true,
     opacity: 0,
@@ -43,7 +43,8 @@ export class Roads {
 
   /** How bright the pools of lamp light are (0 by day, and in a NEPA cut) */
   public setLampGlow(level: number): void {
-    this.streetGlowMaterial.opacity = level;
+    // The pools overlap and add up: at full strength the whole road burned white
+    this.streetGlowMaterial.opacity = level * 0.3;
     for (const glow of this.streetGlows) glow.visible = level > 0;
   }
   public roadsideStalls: Array<{ canopy: THREE.Mesh; rim: THREE.Mesh; cooler: THREE.Mesh; lid: THREE.Mesh; stool: THREE.Mesh }> = [];
