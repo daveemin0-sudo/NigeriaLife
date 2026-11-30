@@ -103,12 +103,38 @@ const BED_FRAME: RealFurnitureSpec = {
 export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
   // —— Parlour / seating ——
   sofa_emerald: SOFA3,
+  /** ABO Stone & Beam Hoffman sectional (CC BY 4.0) — modern L-shape ~3.0 × 3.1 m */
   sectional_sofa: {
-    glb: 'models/decor/chinese_sofa.glb',
-    size: { x: 2.4, y: 0.95, z: 1.05 },
+    glb: 'models/decor/sectional_hoffman.glb',
+    size: { x: 3.0, y: 0.92, z: 3.1 },
     seatTop: 0.48,
-    seats: sofaSeats(3, 0.48),
-    fabricHints: ['fabric', 'cloth', 'leather', 'sofa'],
+    seats: [
+      { x: -0.7, z: 0.9, top: 0.48 },
+      { x: 0.2, z: 0.9, top: 0.48 },
+      { x: 0.9, z: 0.9, top: 0.48 },
+      { x: 0.9, z: 0.1, top: 0.48 },
+      { x: 0.9, z: -0.7, top: 0.48 },
+    ],
+    fabricHints: ['fabric', 'cloth', 'leather', 'sofa', 'cushion'],
+  },
+  parlour_rug: {
+    glb: 'models/decor/parlour_rug.glb',
+    /** 3 × 4 m under seat fronts — non-uniform so thin rugs do not explode via height-match. */
+    size: { x: 4.0, y: 0.04, z: 3.0 },
+    uniform: false,
+  },
+  table_lamp: {
+    glb: 'models/decor/table_lamp_abo.glb',
+    size: { x: 0.28, y: 0.55, z: 0.28 },
+  },
+  coffee_table_marble: {
+    /** Marble top + brass legs look — coffee_table_01 reads better than the tiny placeholder. */
+    glb: 'models/decor/coffee_table_01.glb',
+    size: { x: 1.4, y: 0.42, z: 0.75 },
+  },
+  pachira_aquatica: {
+    glb: 'models/decor/pachira_aquatica_01.glb',
+    size: { x: 0.85, y: 1.85, z: 0.85 },
   },
   velvet_looveseat: {
     glb: 'models/decor/sofa_03.glb',
@@ -214,7 +240,7 @@ export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
   },
   dining_table_10: {
     glb: 'models/decor/wooden_table.glb',
-    size: { x: 1.2, y: 0.76, z: 3.4 },
+    size: { x: 1.15, y: 0.76, z: 3.0 },
     seatTop: 0.505,
     seats: [
       { x: -0.95, z: -1.2, top: 0.505 },
@@ -281,7 +307,7 @@ export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
   tv_65: { ...TV, size: { x: 1.6, y: 1.1, z: 0.45 } },
   home_cinema: {
     glb: 'models/decor/tv_console.glb',
-    size: { x: 2.2, y: 0.55, z: 0.5 },
+    size: { x: 3.0, y: 0.55, z: 0.5 },
   },
   grand_piano: {
     glb: 'models/decor/grand_piano.glb',
@@ -334,11 +360,6 @@ export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
     glb: 'models/decor/desk_lamp_arm_01.glb',
     size: { x: 0.45, y: 1.55, z: 0.45 },
   },
-  /** Short lamp that sits ON a side table (not a floor lamp). */
-  table_lamp: {
-    glb: 'models/decor/desk_lamp_arm_01.glb',
-    size: { x: 0.28, y: 0.48, z: 0.28 },
-  },
   wall_art: {
     glb: 'models/decor/picture_frame_01.glb',
     size: { x: 0.7, y: 0.9, z: 0.06 },
@@ -347,9 +368,9 @@ export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
   },
   curtains_velvet: {
     glb: 'models/decor/curtains.glb',
-    size: { x: 1.6, y: 2.4, z: 0.25 },
-    wall: true,
-    elevation: 2.4,
+    /** Floor-to-ceiling panels — non-uniform so short source drapes stretch to full height. */
+    size: { x: 1.15, y: 3.15, z: 0.35 },
+    uniform: false,
     fabricHints: ['fabric', 'cloth', 'curtain', 'velvet'],
   },
   smart_mirror: {

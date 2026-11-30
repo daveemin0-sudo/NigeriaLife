@@ -1,10 +1,10 @@
 {
   "inside": "residence",
   "visible": true,
-  "models": 66,
-  "pieces": 52,
+  "models": 56,
+  "pieces": 47,
   "shell": true,
-  "pieceCount": 52,
+  "pieceCount": 47,
   "ox": -9.45,
   "oz": 2.5499999999999994,
   "standard": "luxury",

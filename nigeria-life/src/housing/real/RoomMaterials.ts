@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { assetUrl } from '../../assets/assetUrl';
 
-export type DecorSurfaceId = 'wood_floor' | 'herringbone' | 'marble' | 'plaster';
+export type DecorSurfaceId = 'wood_floor' | 'herringbone' | 'marble' | 'marble_vein' | 'plaster';
 
 interface SurfaceMaps {
   map: THREE.Texture;
@@ -17,6 +17,8 @@ export const SURFACE_METRES: Record<DecorSurfaceId, number> = {
   wood_floor: 1.0,
   herringbone: 1.0,
   marble: 1.0,
+  /** ambientCG Marble021 — large grey veins for luxury floors / TV walls */
+  marble_vein: 1.2,
   plaster: 2.0,
 };
 
@@ -35,6 +37,11 @@ const FILES: Record<DecorSurfaceId, { diff: string; nor: string; rough: string }
     diff: 'textures/decor/marble_diff.webp',
     nor: 'textures/decor/marble_nor.webp',
     rough: 'textures/decor/marble_rough.webp',
+  },
+  marble_vein: {
+    diff: 'textures/decor/marble_vein_diff.webp',
+    nor: 'textures/decor/marble_vein_nor.webp',
+    rough: 'textures/decor/marble_vein_rough.webp',
   },
   plaster: {
     diff: 'textures/decor/plaster_diff.webp',
@@ -79,6 +86,7 @@ export function loadDecorSurface(id: DecorSurfaceId): Promise<SurfaceMaps | null
 
 /** Pick a floor surface from the catalogue floor-style id. */
 export function floorSurfaceId(style: string): DecorSurfaceId {
+  if (/marble_vein|veined|carrara/i.test(style)) return 'marble_vein';
   if (/marble|granite|terrazzo/i.test(style)) return 'marble';
   if (/herring|chevron/i.test(style)) return 'herringbone';
   return 'wood_floor';

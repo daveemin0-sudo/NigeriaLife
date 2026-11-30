@@ -19,7 +19,7 @@ import type { InteractiveObject } from '../../world/World';
 import { HouseDecorationSystem, type PlacedItem } from '../../housing/HouseDecorationSystem';
 import { Television, CHANNELS } from '../../housing/Television';
 import { TV_SCREEN, buildFurniture, sitSpots } from '../../housing/FurnitureModels';
-import { buildMansionParlour, mansionParlourBlocks } from '../../housing/real/MansionParlour';
+import { buildMansionParlour, mansionParlourBlocks, setMansionParlourNight } from '../../housing/real/MansionParlour';
 import { applyInteriorEnv } from '../../housing/real/InteriorEnv';
 import { Builder } from '../../world/kit/ArchKit';
 import { PlaceActions, type PlaceAction, type PlaceHost } from '../../destinations/PlaceActions';
@@ -207,6 +207,8 @@ export class ResidentialInterior {
     const standard = ResidentialInterior.standardNow?.() ?? this.standard;
     this.furnish(standard);
     this.settleFurniture();
+    // Settle can move starters into the parlour — strip again after it.
+    if (standard === 'luxury' && this.mansionParlour) this.stripClutterInsideMansionParlour(this.mansionParlour);
     const home = ResidentialInterior.homeName?.();
     this.def.name = home?.name ?? (standard === 'basic' ? 'Your room & parlour' : standard === 'comfortable' ? 'Your flat' : 'Your house');
     if (home?.area) this.def.districtName = home.area;
@@ -283,12 +285,12 @@ export class ResidentialInterior {
       this.mansionParlourBlocksList.push(this.life.block(x, z, hw, hl));
     }
 
-    // Luxury look: marble floor, warm white walls — not the shared orange shell.
-    this.floorStyle = 'marble_01';
-    this.wallPaint.color.setHex(0xf5f0e8);
+    // Luxury look: large-vein marble floor, warm white walls — not beige yard tiles / orange shell.
+    this.floorStyle = 'marble_vein';
+    this.wallPaint.color.setHex(0xfaf8f5);
     this.dressFloor();
     this.dressWalls();
-    // Shell / partition meshes often hold cloned materials (cutaway) — paint by name.
+    // Clear stained plaster maps on shell walls — clean warm white for the show home.
     this.group.traverse((n) => {
       const m = n as THREE.Mesh;
       if (!m.isMesh) return;
@@ -300,7 +302,7 @@ export class ResidentialInterior {
         }
       }
       if (underParlour) return;
-      const named = /shell_wall|home_partition|upper_wall|parapet/i.test(m.name || '');
+      const named = /shell_wall|home_partition|upper_wall|parapet|home_front_wall/i.test(m.name || '');
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       for (const mat of mats) {
         const std = mat as THREE.MeshStandardMaterial;
@@ -315,16 +317,21 @@ export class ResidentialInterior {
           || hex === 0xb45309
           || (r > 0.55 && g > 0.25 && g < 0.72 && b < 0.38)
         ) {
-          std.color.setHex(0xf5f0e8);
+          std.color.setHex(0xfaf8f5);
+          // Drop stained plaster maps so walls read clean
+          if (named && std.map) {
+            std.map = null;
+            std.normalMap = null;
+            std.roughnessMap = null;
+            std.roughness = 0.78;
+            std.needsUpdate = true;
+          }
         }
       }
     });
 
-    // Hide handed-over fridge / drum / fan / sofa that land inside the show parlour volume.
-    this.hideClutterInsideMansionParlour(root);
-    // HomeDress crates / teal props clash with the finished parlour.
-    const clutter = this.group.getObjectByName('home_clutter');
-    if (clutter) clutter.visible = false;
+    // Remove (not hide) handed-over clutter and code window dressings that spoil the show parlour.
+    this.stripClutterInsideMansionParlour(root);
 
     // Bind watch TV to the mansion parlour flat panel (code CRT panel stays hidden).
     let parlourScreen: THREE.Mesh | null = null;
@@ -338,29 +345,194 @@ export class ResidentialInterior {
     }
   }
 
-  /** Player furniture that overlaps the mansion parlour footprint is hidden. */
-  private hideClutterInsideMansionParlour(root: THREE.Group): void {
+  /**
+   * Completely remove teal shutters / burglar bars / HomeDress crates / drum / fan / fridge
+   * from the luxury parlour volume — visibility=false is not enough (review).
+   */
+  /** Public so evidence capture can re-strip after settle / re-furnish. */
+  public stripClutterInsideMansionParlour(root: THREE.Group): void {
     const decor = HouseDecorationSystem.getInstance();
     const ox = root.position.x;
     const oz = root.position.z;
-    const halfW = 6.5;
-    const halfD = 5.5;
-    const banned = /water_drum|drum_bucket|standing_fan|lontor_fan|double_door_fridge|sofa|tv_|home_cinema|coffee_table|floor_lamp|tiger|generator|inverter/i;
-    for (const item of decor.placed) {
+    const halfW = 8;
+    const halfD = 7;
+    const banned = /water_drum|drum_bucket|standing_fan|lontor_fan|ceiling_fan|double_door_fridge|sofa|tv_|home_cinema|coffee_table|floor_lamp|desk_lamp|tiger|generator|inverter|wardrobe|wine_wall|chinese_sofa|day_bed/i;
+    const remove: typeof decor.placed = [];
+    for (const item of [...decor.placed]) {
       if ((item.storey ?? 0) !== 0) continue;
       const dx = Math.abs(item.x - ox);
       const dz = Math.abs(item.z - oz);
       const inFootprint = dx <= halfW && dz <= halfD;
-      // Always hide drum / fridge / living starters — they must not appear in the show parlour
       const always = banned.test(item.modelType)
         || item.uid === 'home_drum'
         || item.uid === 'home_fridge'
         || item.uid === 'home_sofa'
         || item.uid === CORE_TV;
-      if (inFootprint || always) {
-        item.mesh.visible = false;
+      if (inFootprint || always) remove.push(item);
+    }
+    for (const item of remove) {
+      if (!decor.putAway(item.uid)) {
+        item.mesh.removeFromParent();
+        const idx = decor.placed.indexOf(item);
+        if (idx >= 0) decor.placed.splice(idx, 1);
       }
     }
+
+    // HomeDress crates / teal props — remove from the scene graph (not hide)
+    for (const name of ['home_clutter', 'home_clutter_upper']) {
+      const clutter = this.group.getObjectByName(name);
+      if (clutter?.parent) clutter.parent.remove(clutter);
+    }
+
+    // Scene-graph purge: fans, drums, burglar windows, teal shutters, black skirting boxes,
+    // cream window cards, grey cylinders — by world position inside the parlour volume.
+    const doomed: THREE.Object3D[] = [];
+    const world = new THREE.Vector3();
+    this.group.traverse((o) => {
+      if (o === root) return;
+      let underParlour = false;
+      for (let p: THREE.Object3D | null = o; p; p = p.parent) {
+        if (p === root || p.name === 'mansion-parlour') {
+          underParlour = true;
+          break;
+        }
+      }
+      if (underParlour) return;
+
+      o.getWorldPosition(world);
+      // Convert to residence-local (group origin)
+      this.group.worldToLocal(world);
+      const dx = Math.abs(world.x - ox);
+      const dz = Math.abs(world.z - oz);
+      const near = dx <= halfW + 3 && dz <= halfD + 3;
+
+      const nm = String(o.name || '');
+      const kind = String(o.userData?.modelType || '');
+      if (/^window$/i.test(nm) && near) {
+        doomed.push(o);
+        return;
+      }
+      if (/standing_fan|lontor_fan|water_drum|drum_bucket|double_door_fridge|ceiling_fan/i.test(kind)
+        || /^real:(standing_fan|water_drum|drum_bucket|double_door_fridge|lontor_fan|ceiling_fan)/i.test(nm)
+        || /standing_fan|lontor_fan|water_drum/i.test(nm)) {
+        if (near || /fan|drum/i.test(kind + nm)) doomed.push(o);
+        return;
+      }
+      if (!near || !(o as THREE.Mesh).isMesh) return;
+      const mesh = o as THREE.Mesh;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const mat of mats) {
+        const std = mat as THREE.MeshStandardMaterial;
+        if (!std?.color?.getHex) continue;
+        const hex = std.color.getHex();
+        // Teal shutters / accent crates
+        if (hex === 0x0f766e || hex === 0x115e59 || hex === 0x0d9488 || hex === 0x14b8a6) {
+          doomed.push(o);
+          return;
+        }
+        // Black skirting / wall boxes that are small props (not large architecture)
+        if ((hex === 0x18181b || hex === 0x1c1917 || hex === 0x0f172a) && near) {
+          const box = new THREE.Box3().setFromObject(o);
+          const size = new THREE.Vector3();
+          box.getSize(size);
+          if (size.y < 1.2 && size.x < 1.6 && size.z < 1.6) {
+            doomed.push(o);
+            return;
+          }
+        }
+        // Cream window cards / grey cylinders (HomeDress leftovers)
+        if (hex === 0xf8fafc || hex === 0xe2e8f0) {
+          const box = new THREE.Box3().setFromObject(o);
+          const size = new THREE.Vector3();
+          box.getSize(size);
+          if (size.y < 1.0 && Math.max(size.x, size.z) < 1.2) {
+            doomed.push(o);
+            return;
+          }
+        }
+        if (hex === 0x44403c || hex === 0x57534e) {
+          const box = new THREE.Box3().setFromObject(o);
+          const size = new THREE.Vector3();
+          box.getSize(size);
+          // Grey cylinder / tall thin prop
+          if (size.y > 0.6 && size.y < 1.4 && Math.max(size.x, size.z) < 0.6) {
+            doomed.push(o);
+            return;
+          }
+        }
+      }
+    });
+    for (const o of doomed) o.parent?.remove(o);
+  }
+
+  /** Night mood for evidence / evening hours. */
+  public setMansionNight(night: boolean): void {
+    if (this.mansionParlour) setMansionParlourNight(this.mansionParlour, night);
+    // Dim interior HDRI so night is not daylight with dark windows
+    let scene: THREE.Scene | null = null;
+    const g = (typeof window !== 'undefined'
+      ? (window as unknown as { game?: { scene?: THREE.Scene } }).game
+      : null);
+    scene = g?.scene ?? null;
+    if (!scene) {
+      let p: THREE.Object3D | null = this.group;
+      while (p && !(p as THREE.Scene).isScene) p = p.parent;
+      scene = (p as THREE.Scene | null) ?? null;
+    }
+    if (scene) {
+      if (scene.userData.__dayEnvIntensity == null) {
+        scene.userData.__dayEnvIntensity = scene.environmentIntensity ?? 0.55;
+      }
+      scene.environmentIntensity = night
+        ? 0.12
+        : (scene.userData.__dayEnvIntensity as number);
+    }
+    // Dim house POP / storey lights so night is actually night
+    for (const light of this.storeyLights ?? []) {
+      light.traverse((n) => {
+        if ((n as THREE.Light).isLight) {
+          const L = n as THREE.Light;
+          if (L.userData.__dayIntensity == null) L.userData.__dayIntensity = (L as THREE.PointLight).intensity ?? 1;
+          (L as THREE.PointLight).intensity = night
+            ? (L.userData.__dayIntensity as number) * 0.2
+            : (L.userData.__dayIntensity as number);
+        }
+        if ((n as THREE.Mesh).isMesh) {
+          const mats = Array.isArray((n as THREE.Mesh).material)
+            ? ((n as THREE.Mesh).material as THREE.Material[])
+            : [(n as THREE.Mesh).material as THREE.Material];
+          for (const mat of mats) {
+            const std = mat as THREE.MeshStandardMaterial;
+            if (std?.emissive) {
+              if (std.userData.__dayEmissive == null) std.userData.__dayEmissive = std.emissiveIntensity;
+              std.emissiveIntensity = night
+                ? (std.userData.__dayEmissive as number) * 0.25
+                : (std.userData.__dayEmissive as number);
+            }
+          }
+        }
+      });
+    }
+    const pop = this.group.getObjectByName('pop ceiling');
+    pop?.traverse((n) => {
+      if (!(n as THREE.Mesh).isMesh) return;
+      const mats = Array.isArray((n as THREE.Mesh).material)
+        ? ((n as THREE.Mesh).material as THREE.Material[])
+        : [(n as THREE.Mesh).material as THREE.Material];
+      for (const mat of mats) {
+        const basic = mat as THREE.MeshBasicMaterial;
+        if (basic?.color && n.userData.powerGlow) {
+          basic.color.setHex(night ? 0x3f3f46 : 0xfff1c8);
+        }
+        const std = mat as THREE.MeshStandardMaterial;
+        if (std?.emissive) {
+          if (std.userData.__dayEmissive == null) std.userData.__dayEmissive = std.emissiveIntensity;
+          std.emissiveIntensity = night
+            ? (std.userData.__dayEmissive as number) * 0.2
+            : (std.userData.__dayEmissive as number);
+        }
+      }
+    });
   }
 
   /** Shows what a home of this standard came with, and makes it, and only it, solid. */
@@ -1903,15 +2075,19 @@ export class ResidentialInterior {
     }
     this.cardsForFittings(plan.fixtures, 0, this.planParts);
 
-    // Burglar-proof windows in the outer walls
-    for (const w of plan.windows) {
-      const win = this.burglarProofWindow();
-      if (w.wall === 'back') win.position.set(w.at, 2.4, -hl + 0.2);
-      else {
-        win.position.set(w.wall === 'left' ? -hw + 0.2 : hw - 0.2, 2.4, w.at);
-        win.rotation.y = Math.PI / 2;
+    // Burglar-proof windows in the outer walls.
+    // Luxury: mansion parlour owns F2C windows + curtains — skip code teal shutters / bars / cards.
+    const stdNow = ResidentialInterior.standardNow?.() ?? this.standard;
+    if (stdNow !== 'luxury') {
+      for (const w of plan.windows) {
+        const win = this.burglarProofWindow();
+        if (w.wall === 'back') win.position.set(w.at, 2.4, -hl + 0.2);
+        else {
+          win.position.set(w.wall === 'left' ? -hw + 0.2 : hw - 0.2, 2.4, w.at);
+          win.rotation.y = Math.PI / 2;
+        }
+        g.add(win);
       }
-      g.add(win);
     }
 
     // The POP ceiling's cornice round the outer walls, and a light in each room
@@ -1976,6 +2152,8 @@ export class ResidentialInterior {
     solid: (x: number, z: number, halfWidth: number, halfLength: number) => void,
   ): void {
     const std = ResidentialInterior.standardNow?.() ?? this.standard;
+    // Luxury mansion parlour owns the living room — skip HomeDress crates / teal props / cylinders.
+    if (std === 'luxury') return;
     const { group, footprints } = buildHomeDressing(plan, std);
     group.traverse((child) => child.layers.set(RENDER_LAYERS.INTERIOR));
     add(group);
@@ -2193,25 +2371,15 @@ export class ResidentialInterior {
       { uid: 'home_fridge', id: 'double_door_fridge', ...s.fridge },
       { id: standard === 'basic' ? 'kerosene_stove' : 'gas_cooker', ...s.cooker },
     ];
-    // Luxury parlour is the mansion-parlour module — no sofa/TV/drum/fan starters into that room.
+    // Luxury parlour owns the living room — no sofa/TV/drum/fan starters into that room.
     if (standard !== 'luxury') {
       pieces.push(
         { uid: 'home_sofa', id: standard === 'basic' ? 'sofa2_brown' : 'sofa3_leather', ...s.sofa },
         { uid: CORE_TV, id: standard === 'basic' ? 'tv_24' : 'tv_43', ...s.tv },
         { uid: 'home_drum', id: 'water_drum', ...s.drum },
       );
-    } else {
-      // Drum beside the bath / service wall — never on the parlour marble
-      const bath = s.bath;
-      pieces.push({
-        uid: 'home_drum',
-        id: 'water_drum',
-        x: bath.x + 1.4,
-        z: bath.z + 0.8,
-        turns: bath.turns ?? 0,
-        storey: bath.storey,
-      });
     }
+
     // Modest home: wardrobe + plastic chairs + fan so it looks lived-in, not empty
     if (standard === 'basic') {
       pieces.push(

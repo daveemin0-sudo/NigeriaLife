@@ -10,12 +10,57 @@
   },
   {
     "kind": "sectional_sofa",
-    "file": "models/decor/chinese_sofa.glb",
-    "name": "Chinese Sofa",
+    "file": "models/decor/sectional_hoffman.glb",
+    "name": "Stone & Beam Hoffman Down-Filled Performance Fabric Living Room Sectional Sofa Couch, 127\"W, Ecru",
+    "author": "Amazon.com (ABO)",
+    "source": "https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/index.html",
+    "licence": "CC BY 4.0",
+    "changed": "via codepawl/abo-glb (webp + meshopt pack); B071FMSYNH"
+  },
+  {
+    "kind": "parlour_rug",
+    "file": "models/decor/parlour_rug.glb",
+    "name": "Rivet Contemporary Chevron Rug, 13' x 9' 6\", Grey",
+    "author": "Amazon.com (ABO)",
+    "source": "https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/index.html",
+    "licence": "CC BY 4.0",
+    "changed": "via codepawl/abo-glb; B07B4SDZ7T"
+  },
+  {
+    "kind": "table_lamp",
+    "file": "models/decor/table_lamp_abo.glb",
+    "name": "Rivet Modern Integrated-LED Metal Table Lamp, 22\"H, Matte Black",
+    "author": "Amazon.com (ABO)",
+    "source": "https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/index.html",
+    "licence": "CC BY 4.0",
+    "changed": "via codepawl/abo-glb; B0825F3GC7"
+  },
+  {
+    "kind": "coffee_table_marble",
+    "file": "models/decor/coffee_table_marble.glb",
+    "name": "Movian Atran Rectangular Coffee Table",
+    "author": "Amazon.com (ABO)",
+    "source": "https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/index.html",
+    "licence": "CC BY 4.0",
+    "changed": "via codepawl/abo-glb; B07H8SSJTX"
+  },
+  {
+    "kind": "pachira_aquatica",
+    "file": "models/decor/pachira_aquatica_01.glb",
+    "name": "Pachira Aquatica 01",
     "author": "Poly Haven",
-    "source": "https://polyhaven.com/a/chinese_sofa",
+    "source": "https://polyhaven.com/a/pachira_aquatica_01",
     "licence": "CC0 1.0",
     "changed": "meshopt + webp"
+  },
+  {
+    "kind": "floor_marble_vein",
+    "file": "textures/decor/marble_vein_*.webp",
+    "name": "Marble 021",
+    "author": "ambientCG",
+    "source": "https://ambientcg.com/view?id=Marble021",
+    "licence": "CC0 1.0",
+    "changed": "2K JPG → webp"
   },
   {
     "kind": "velvet_looveseat",
