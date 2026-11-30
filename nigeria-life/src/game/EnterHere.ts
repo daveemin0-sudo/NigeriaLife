@@ -11,8 +11,8 @@ import { EXPRESS, ROADSIDE, SIDE_PLACES, SIDE_ROADS, SIDE_WALK } from '../world/
 export interface Ground {
   id: string;
   name: string;
-  /** What its button says */
-  label: string;
+  /** What its button says (now: a place may be shut) */
+  readonly label: string;
   rect: Rect;
   /** The buildings on it, to be touched */
   bodies: Obstruction[];
@@ -98,10 +98,10 @@ export class EnterHere {
     const front = EXPRESS.half + EXPRESS.walk;
     for (const object of objects) {
       if (object.moving || object.interactionPoint.y > 1.5) continue;
-      const label = this.host.enterLabel(object);
-      if (!label) continue;
+      if (!this.host.enterLabel(object)) continue;
+      const { host } = this;
       const door = object.interactionPoint;
-      const make = (rect: Rect, bodies: Obstruction[]) => out.push({ id: object.id, name: object.name, label, rect, bodies, door, object, home: false, go: () => this.host.enter(object) });
+      const make = (rect: Rect, bodies: Obstruction[]) => out.push({ id: object.id, name: object.name, get label() { return host.enterLabel(object) ?? ''; }, rect, bodies, door, object, home: false, go: () => this.host.enter(object) });
       const key = object.id.startsWith('roadside-') ? object.id.slice('roadside-'.length) : '';
       const place = this.city === 'lagos' ? ROADSIDE.find((p) => p.id === key) : undefined;
       if (place) {

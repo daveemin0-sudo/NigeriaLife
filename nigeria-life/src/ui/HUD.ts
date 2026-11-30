@@ -1556,7 +1556,7 @@ export class HUD {
   /** The second button: into the place the player is at, while the first is for something else close by (or they are at the wheel) */
   public setEnterHere(to: { label: string; home: boolean; run: () => void } | null): void {
     this.enterHereRun = to?.run ?? null;
-    const label = to ? `${to.home ? '🏠' : '🚪'} ${to.label}` : '';
+    const label = to ? `${to.label.startsWith('🔒') ? '' : to.home ? '🏠 ' : '🚪 '}${to.label}` : '';
     if (label === this.enterHereLabel) return;
     this.enterHereLabel = label;
     const el = document.getElementById('hud-enter-here');
@@ -1570,12 +1570,14 @@ export class HUD {
     this.hideInteractionCard();
     this.questManager.triggerEvent('interact_object', { objectId: obj.id });
     const here = this.player.position.clone().setY(0);
+    // At its own door they go in by the door; from anywhere else on its grounds, straight in and out again there
+    const atDoor = Math.hypot(here.x - obj.interactionPoint.x, here.z - obj.interactionPoint.z) < 4;
     const action = PlaceActions.get(obj.id);
     if (action) {
       Talk.actedAt = performance.now();
       const host = this.placeHost();
       // The airport's terminal lets people out at its own kerb; any other place, where they came in from
-      action.run({ ...host, enter: (id, out) => host.enter(id, id === 'airport' ? out : here) });
+      action.run(atDoor ? host : { ...host, enter: (id, out) => host.enter(id, id === 'airport' ? out : here) });
       return;
     }
     const dest = DestinationRegistry.getInstance().getById(obj.id);
@@ -1593,6 +1595,14 @@ export class HUD {
 
   /** What the button of a place says, if it is one that is gone into: null for a thing that is only used */
   public enterLabelOf(obj: InteractiveObject): string | null {
+    const label = this.openEnterLabel(obj);
+    if (!label || !this.world) return label;
+    // A place that keeps hours says so when it is shut
+    const id = DestinationRegistry.getInstance().getById(obj.id)?.interiorId ?? obj.id;
+    return this.world.interiorManager.isOpenNow(id) ? label : `🔒 ${label.replace(/^Enter /, '')} is closed`;
+  }
+
+  private openEnterLabel(obj: InteractiveObject): string | null {
     const short = obj.name.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '').split(/ · |, /)[0];
     const dest = DestinationRegistry.getInstance().getById(obj.id);
     if (dest?.isEnterable) return `Enter ${dest.name}`;

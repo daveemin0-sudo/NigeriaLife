@@ -176,6 +176,7 @@ export class RoomCutaway {
     // High aerial / isometric dollhouse: cut the outer walls so the full multi-room plan is inspectable.
     const camY = camera.position.y - this.origin.y;
     this.dollhouse = camY > this.size.height + 5.5;
+    const overhead = (camera.position.y - player.y) / Math.max(0.01, camera.position.distanceTo(player)) > 0.93;
     if (this.overhead) this.overhead.visible = camY < 2.6;
     const dx = camera.position.x - this.origin.x;
     const dz = camera.position.z - this.origin.z;
@@ -183,8 +184,11 @@ export class RoomCutaway {
       const half = (wall.axis === 'x' ? this.size.width : this.size.length) / 2;
       const beyond = (wall.axis === 'x' ? dx : dz) * wall.side;
       if (this.dollhouse) {
-        // All but the wall on the far side: it hides nothing, and has the boards and the signs on it
-        wall.want = beyond > -half * 0.4 ? 1 : 0;
+        // Looking straight down on the plan, all of them. Otherwise not the wall on the far side: it hides
+        // nothing, and has the boards and the signs on it
+        if (overhead) wall.want = 1;
+        else if (beyond > half * 0.3) wall.want = 1;
+        else if (beyond < half * 0.12) wall.want = 0;
         continue;
       }
       if (beyond > half - 2) wall.want = 1;

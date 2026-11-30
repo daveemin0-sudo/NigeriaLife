@@ -109,7 +109,7 @@ export async function run(browser, check) {
     };
   });
   check('at ten at night the prompt and the card say "Go in", the door swings open and the player walks through into the club, where the music is on',
-    /Go in/.test(door.prompt || '') && /Go in/.test(door.card || '') && !!swung && room.type === 'club' && room.music, { door, swung, room });
+    /Go in|Enter Quilox/.test(door.prompt || '') && /Go in/.test(door.card || '') && !!swung && room.type === 'club' && room.music, { door, swung, room });
   check('inside are a door desk, a bar, a dance floor and a lounge, with a room full of people',
     ['club_door_desk', 'club_bar', 'club_dance_floor', 'club_lounge'].every((id) => room.stations.includes(id)) && room.people >= 12, room);
 

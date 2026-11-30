@@ -14,6 +14,7 @@ import type { PlaceHost } from '../../destinations/PlaceActions';
 import type { PlaceInterior, PlaceSpec } from './PlaceInterior';
 import { EventClock, weekday } from './LiveEvents';
 import { Figure } from './Worship';
+import { loungeSofa, officeChair } from './RoomFurniture';
 
 /**
  * A night at the Eko Grand. At the front desk the guest pays for the nights and is handed a
@@ -222,8 +223,8 @@ const doorOf = (room: number) => DOORS.find((d) => d.room === room)!;
 const frontOf = (d: { x: number; z: number }): [number, number] => [d.x < 0 ? -2.3 : 2.3, d.z];
 const SUITE = {
   door: [0, 3.9] as [number, number],
-  bed: { root: [-0.5, -2.75] as [number, number], side: [1.05, -3.6] as [number, number], top: 0.66 },
-  armchair: { seat: [2.35, 0.6] as [number, number], front: [2.35, 1.6] as [number, number], facing: Math.PI / 2 },
+  bed: { root: [-0.5, -2.75] as [number, number], side: [1.05, -3.6] as [number, number], top: 0.7 },
+  armchair: { seat: [2.4, 0.6] as [number, number], front: [2.35, 1.6] as [number, number], facing: Math.PI / 2 },
   desk: { seat: [-3.25, 0.6] as [number, number], front: [-2.4, 0.6] as [number, number], facing: -Math.PI / 2 },
   minibar: { at: [-4.0, 2.7] as [number, number], stand: [-2.9, 2.7] as [number, number] },
   window: { at: [-3.4, -4.8] as [number, number], stand: [-3.4, -3.9] as [number, number] },
@@ -254,18 +255,19 @@ export const HOTEL_SPECS: PlaceSpec[] = [
     district: 'Mainland · hotel',
     room: { width: 9, length: 10, height: 3.2, floor: 0xc8b49a, wall: 0xf3ede4 },
     door: { name: 'Room door', category: 'Eko Grand Hotel', description: 'Out to the corridor.' },
-    build: (b) => {
+    build: (b, group) => {
       const [bx] = SUITE.bed.root;
       // The king bed against the back wall, its headboard, pillows and the duvet
-      b.box(0x3f2a1d, 2.3, 0.42, 2.4, bx, 0, -3.75).box(0xf8fafc, 2.2, 0.22, 2.3, bx, 0.42, -3.75).box(0x7c2d12, 2.2, 0.05, 1.4, bx, 0.64, -3.3);
-      b.box(0x3f2a1d, 2.6, 1.5, 0.12, bx, 0, -4.74).box(0xf8fafc, 0.8, 0.16, 0.4, bx - 0.5, 0.64, -4.6).box(0xf8fafc, 0.8, 0.16, 0.4, bx + 0.5, 0.64, -4.6);
+      lay(group, fineBed(2.1, 0x7c2d12, 0xd4af37, 0x3f2a1d), bx, 0, -3.72, 0);
+      b.occupy(bx - 1.1, bx + 1.1, -4.88, -2.6, 0.8);
       // Bedside tables with lamps
       for (const x of [bx - 1.6, bx + 1.6]) b.box(0x5b3a1e, 0.55, 0.55, 0.45, x, 0, -4.6).cylinder(0x1c1917, 0.03, 0.35, x, 0.55, -4.6, { sides: 6 }).cone(0xfde68a, 0.16, 0.22, x, 0.86, -4.6, 12, { glow: true });
       // The television on the right wall and the armchair in front of it
       b.box(0x0a0a0a, 0.06, 0.9, 1.6, 4.26, 1.2, 0.6).box(0x5b3a1e, 0.45, 0.5, 1.8, 4.0, 0, 0.6);
-      b.box(0x7f1d1d, 0.8, 0.42, 0.8, 2.35, 0, 0.6).box(0x7f1d1d, 0.18, 0.6, 0.8, 1.95, 0.42, 0.6).box(0x7f1d1d, 0.8, 0.25, 0.12, 2.35, 0.42, 0.25).box(0x7f1d1d, 0.8, 0.25, 0.12, 2.35, 0.42, 0.95);
+      loungeSofa(b, 2.35, 0.6, 1, Math.PI / 2, 0x7f1d1d, 0x9a3412);
       // The desk with its chair and telephone on the left wall
-      b.box(0x5b3a1e, 0.65, 0.75, 1.5, -4.1, 0, 0.6).box(0x111827, 0.45, 0.45, 0.45, -3.25, 0, 0.6).box(0x111827, 0.08, 0.5, 0.45, -3.0, 0.45, 0.6);
+      b.box(0x5b3a1e, 0.65, 0.75, 1.5, -4.1, 0, 0.6);
+      officeChair(b, -3.25, 0.6, -Math.PI / 2, 0x111827);
       b.box(0x1c1917, 0.22, 0.07, 0.16, -4.1, 0.75, 1.1).box(0xf8fafc, 0.2, 0.01, 0.14, -4.15, 0.75, 0.2);
       // The minibar, with a kettle and glasses on it; the wardrobe; a rug; the luggage rack
       b.box(0x27272a, 0.6, 0.85, 0.6, -4.1, 0, 2.7).box(0xd6d3d1, 0.66, 0.04, 0.66, -4.1, 0.85, 2.7).cylinder(0xe5e7eb, 0.08, 0.22, -4.15, 0.89, 2.55, { sides: 10 });
@@ -791,7 +793,7 @@ class Suite {
       steps.walk(player, this.room.at(SUITE.desk.front[0], SUITE.desk.front[1]), { speed: 2.4 }),
       steps.face(player, SUITE.desk.facing),
       steps.slide(player, this.room.at(SUITE.desk.seat[0], SUITE.desk.seat[1]), 0.45),
-      steps.animate(player, { legs: 'sit', arms: 'eat' }, 6, [{
+      steps.animate(player, { legs: 'sit', arms: 'eat', height: 0.46 }, 6, [{
         at: 0.9, run: () => {
           host.backend.modifyNeed('hunger', order.dish.hunger);
           host.backend.modifyNeed('fun', order.dish.fun);
@@ -843,7 +845,7 @@ class Suite {
       steps.face(player, SUITE.armchair.facing),
       steps.call('television on', () => { this.screen.visible = true; }),
       steps.slide(player, this.room.at(SUITE.armchair.seat[0], SUITE.armchair.seat[1]), 0.45),
-      steps.animate(player, { legs: 'sit', arms: 'rest', height: 0.55 }, 8, [{
+      steps.animate(player, { legs: 'sit', arms: 'rest', height: 0.46 }, 8, [{
         at: 0.95, run: () => {
           host.backend.modifyNeed('fun', 18);
           host.backend.rest(8, 0, false);

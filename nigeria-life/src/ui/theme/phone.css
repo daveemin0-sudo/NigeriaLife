@@ -1695,3 +1695,12 @@ body:has(.interaction-card:not([style*="display: none"])) .hud-enter-here { disp
     top: calc(96px + env(safe-area-inset-top, 0px));
   }
 }
+
+/* --- A card open on a narrow phone: the round buttons it would lie on step aside ------------------- */
+@media (max-width: 700px) and (orientation: portrait) {
+  html body:has(.interaction-card:not([style*="display: none"])) #music-fab,
+  html body:has(.interaction-card:not([style*="display: none"])) #view-fab { display: none !important; }
+}
+@media (max-width: 340px) {
+  html body[data-ui-mode="interior"]:has(.place-card:not(.is-folded):not([style*="display: none"])) #view-fab { display: none !important; }
+}
