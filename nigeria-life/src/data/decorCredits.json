@@ -46,12 +46,12 @@
   },
   {
     "kind": "tv_75",
-    "file": "models/decor/television_01.glb",
-    "name": "Television 01",
+    "file": "models/decor/television_02.glb",
+    "name": "Television 02",
     "author": "Poly Haven",
-    "source": "https://polyhaven.com/a/Television_01",
+    "source": "https://polyhaven.com/a/television_02",
     "licence": "CC0 1.0",
-    "changed": "meshopt + webp 512"
+    "changed": "meshopt + webp 512; modern flat panel for luxury parlours"
   },
   {
     "kind": "potted_plant",

@@ -1,0 +1,14 @@
+{
+  "inside": "residence",
+  "visible": true,
+  "models": 66,
+  "pieces": 52,
+  "shell": true,
+  "pieceCount": 52,
+  "ox": -9.45,
+  "oz": 2.5499999999999994,
+  "standard": "luxury",
+  "tvGlb": "models/decor/television_02.glb",
+  "eye": true,
+  "camY": 1.943913615550667
+}

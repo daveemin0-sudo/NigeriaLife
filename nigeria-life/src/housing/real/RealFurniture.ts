@@ -44,6 +44,8 @@ export interface RealFurnitureSpec {
   elevation?: number;
   /** Material name substrings treated as fabric for catalogue colour tint. */
   fabricHints?: string[];
+  /** When false, scale X/Y/Z independently (flat TVs). Default uniform. */
+  uniform?: boolean;
 }
 
 const SOFA3: RealFurnitureSpec = {
@@ -66,9 +68,13 @@ const ARMCHAIR: RealFurnitureSpec = {
   seats: [{ x: 0, z: 0.08, top: 0.46 }],
   fabricHints: ['fabric', 'cloth', 'leather', 'chair'],
 };
+/** Modern flat panel (Poly Haven television_02) — not the CRT-era set. */
 const TV: RealFurnitureSpec = {
-  glb: 'models/decor/television_01.glb',
-  size: { x: 1.7, y: 1.15, z: 0.45 },
+  glb: 'models/decor/television_02.glb',
+  size: { x: 1.9, y: 1.1, z: 0.12 },
+  uniform: false,
+  /** Bottom of panel ~0.85 m — sits on / above a home-cinema console. */
+  floorOffset: 0.85,
 };
 const PLANT: RealFurnitureSpec = {
   glb: 'models/decor/potted_plant_01.glb',
@@ -328,6 +334,11 @@ export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
     glb: 'models/decor/desk_lamp_arm_01.glb',
     size: { x: 0.45, y: 1.55, z: 0.45 },
   },
+  /** Short lamp that sits ON a side table (not a floor lamp). */
+  table_lamp: {
+    glb: 'models/decor/desk_lamp_arm_01.glb',
+    size: { x: 0.28, y: 0.48, z: 0.28 },
+  },
   wall_art: {
     glb: 'models/decor/picture_frame_01.glb',
     size: { x: 0.7, y: 0.9, z: 0.06 },
@@ -467,15 +478,19 @@ function fitModel(root: THREE.Object3D, spec: RealFurnitureSpec): THREE.Group {
   const sx = spec.size.x / size.x;
   const sy = spec.size.y / size.y;
   const sz = spec.size.z / size.z;
-  // Prefer height match when the source AABB is absurdly long/wide vs the catalogue size
-  // (Sketchfab scenes often include stray props that inflate one axis).
-  let s = Math.min(sx, sy, sz);
-  const foot = Math.max(size.x / Math.max(spec.size.x, 1e-4), size.z / Math.max(spec.size.z, 1e-4));
-  const tall = size.y / Math.max(spec.size.y, 1e-4);
-  if (tall > 1e-6 && (foot / tall > 2.5 || tall / foot > 2.5)) {
-    s = sy;
+  if (spec.uniform === false) {
+    clone.scale.set(sx, sy, sz);
+  } else {
+    // Prefer height match when the source AABB is absurdly long/wide vs the catalogue size
+    // (Sketchfab scenes often include stray props that inflate one axis).
+    let s = Math.min(sx, sy, sz);
+    const foot = Math.max(size.x / Math.max(spec.size.x, 1e-4), size.z / Math.max(spec.size.z, 1e-4));
+    const tall = size.y / Math.max(spec.size.y, 1e-4);
+    if (tall > 1e-6 && (foot / tall > 2.5 || tall / foot > 2.5)) {
+      s = sy;
+    }
+    clone.scale.setScalar(s);
   }
-  clone.scale.setScalar(s);
   clone.updateMatrixWorld(true);
 
   const fittedBox = meshBounds(clone);
@@ -534,16 +549,19 @@ export function buildRealFurniture(modelType: string): THREE.Group | null {
   const shadow = softShadow(spec.size.x, spec.size.z);
   group.add(shadow);
 
-  // Sync TV screen so Television can attach before the GLB arrives
-  const needsTv = /^tv_\d+$/.test(modelType) || modelType === 'home_cinema' || modelType === 'tv_75';
+  // Sync TV screen so Television can attach before the GLB arrives (panels only — not media consoles)
+  const needsTv = /^tv_\d+$/.test(modelType) || modelType === 'tv_75';
+  let syncScreen: THREE.Mesh | null = null;
   if (needsTv) {
-    const screen = new THREE.Mesh(
-      new THREE.PlaneGeometry(Math.max(0.4, spec.size.x * 0.72), Math.max(0.28, spec.size.y * 0.5)),
+    syncScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(Math.max(0.4, spec.size.x * 0.92), Math.max(0.28, spec.size.y * 0.78)),
       new THREE.MeshBasicMaterial({ color: 0x0a0a0a }),
     );
-    screen.name = 'tv_screen';
-    screen.position.set(0, Math.max(0.55, spec.size.y * 0.55), spec.size.z * 0.42);
-    group.add(screen);
+    syncScreen.name = 'tv_screen';
+    const lift = spec.floorOffset ?? 0;
+    // Thin modern panel: plane sits on the front face of the (flat) chassis
+    syncScreen.position.set(0, lift + spec.size.y * 0.5, Math.max(0.01, spec.size.z * 0.5 + 0.005));
+    group.add(syncScreen);
   }
 
   markInterior(group);
@@ -555,10 +573,23 @@ export function buildRealFurniture(modelType: string): THREE.Group | null {
     shadow.geometry.dispose();
     (shadow.material as THREE.Material).dispose();
     const fitted = fitModel(scene, spec);
-    // Keep the sync tv_screen on the group (Television already holds it); hide GLB duplicates
+    // Prefer the real GLB frame; keep one named tv_screen for Television (sync plane if GLB has none)
+    const glbScreens: THREE.Mesh[] = [];
     fitted.traverse((node) => {
-      if ((node as THREE.Mesh).isMesh && node.name === 'tv_screen') node.visible = false;
+      if ((node as THREE.Mesh).isMesh && node.name === 'tv_screen') glbScreens.push(node as THREE.Mesh);
     });
+    const glbScreen = glbScreens[0];
+    if (glbScreen && syncScreen) {
+      // Move the sync plane onto the GLB face size so Television keeps its mesh ref
+      syncScreen.geometry.dispose();
+      syncScreen.geometry = new THREE.PlaneGeometry(
+        Math.max(0.4, spec.size.x * 0.92),
+        Math.max(0.28, spec.size.y * 0.78),
+      );
+      syncScreen.position.copy(glbScreen.position);
+      syncScreen.position.z = Math.max(syncScreen.position.z, spec.size.z * 0.5 + 0.01);
+      glbScreen.visible = false;
+    }
     markInterior(fitted);
     group.add(fitted);
   });

@@ -19,7 +19,8 @@ import type { InteractiveObject } from '../../world/World';
 import { HouseDecorationSystem, type PlacedItem } from '../../housing/HouseDecorationSystem';
 import { Television, CHANNELS } from '../../housing/Television';
 import { TV_SCREEN, buildFurniture, sitSpots } from '../../housing/FurnitureModels';
-import { buildShowParlour } from '../../housing/real/ShowParlour';
+import { buildMansionParlour, mansionParlourBlocks } from '../../housing/real/MansionParlour';
+import { applyInteriorEnv } from '../../housing/real/InteriorEnv';
 import { Builder } from '../../world/kit/ArchKit';
 import { PlaceActions, type PlaceAction, type PlaceHost } from '../../destinations/PlaceActions';
 import type { NavGrid } from '../../interactions/NavGrid';
@@ -130,9 +131,9 @@ export class ResidentialInterior {
   private carportCars = new THREE.Group();
   /** The furniture the home was built with, hidden once it has been handed over as the player's own pieces */
   private builtIns: THREE.Object3D[] = [];
-  /** Luxury show parlour: twelve real GLBs — kept after hand-over (not a box stand-in). */
-  private showParlour: THREE.Group | null = null;
-  private showParlourBlocks: Array<{ x: number; z: number; halfWidth: number; halfLength: number }> = [];
+  /** Luxury mansion parlour: architecture + 25+ real GLBs — kept after hand-over. */
+  private mansionParlour: THREE.Group | null = null;
+  private mansionParlourBlocksList: Array<{ x: number; z: number; halfWidth: number; halfLength: number }> = [];
   private fixedSolids: Array<{ x: number; z: number; halfWidth: number; halfLength: number }> = [];
   /** Set once the home's own furniture has become the player's, to move, put away or sell */
   private handedOver = false;
@@ -179,6 +180,25 @@ export class ResidentialInterior {
   /** The player is coming in: the home is furnished as what they rent or own, and called by its name */
   private gardenTimer = 0;
 
+  /**
+   * Interior HDRI via Game.renderer (World.ts is forbidden — Game exposes renderer publicly).
+   * Street PMREM may already light materials if this is skipped.
+   */
+  private tryApplyInteriorHdri(): void {
+    const g = (typeof window !== 'undefined'
+      ? (window as unknown as { game?: { scene?: THREE.Scene; renderer?: THREE.WebGLRenderer } }).game
+      : null);
+    // Prefer walking parent to the scene if Game is not on window yet
+    let scene = g?.scene ?? null;
+    if (!scene) {
+      let p: THREE.Object3D | null = this.group.parent;
+      while (p && !(p as THREE.Scene).isScene) p = p.parent;
+      scene = (p as THREE.Scene | null) ?? null;
+    }
+    const renderer = g?.renderer;
+    if (scene && renderer) applyInteriorEnv(scene, renderer);
+  }
+
   public onPlayerArriving(): void {
     // Each home its own furniture: a house just built comes in bare, for the player to furnish
     HouseDecorationSystem.getInstance().setHome(ResidentialInterior.homeId?.() ?? 'main');
@@ -197,12 +217,14 @@ export class ResidentialInterior {
     this.applyPower();
     // In through the front door: on the ground floor
     this.setStorey(0);
+    this.tryApplyInteriorHdri();
   }
 
   /** In: their own vehicles stand in the carport */
   public onPlayerEntered(): void {
     this.inside = true;
     this.parkCars();
+    this.tryApplyInteriorHdri();
   }
 
   /**
@@ -240,34 +262,87 @@ export class ResidentialInterior {
   }
 
   /**
-   * Keep the twelve-piece real parlour in luxury homes after hand-over, parked on the plan sofa.
-   * Box kits stay hidden; this cluster is the step-1 showcase from CURSOR_PROMPT_HOMES.
+   * Luxury homes keep the finished mansion parlour (marble, tray ceiling, 25+ real pieces)
+   * after hand-over. Box kits stay hidden.
    */
-  private syncShowParlour(standard: HomeStandard): void {
-    const root = this.showParlour;
+  private syncMansionParlour(standard: HomeStandard): void {
+    const root = this.mansionParlour;
     if (!root) return;
     const on = standard === 'luxury';
     root.visible = on;
-    for (const b of this.showParlourBlocks) this.life.unblock(b);
-    this.showParlourBlocks = [];
+    for (const b of this.mansionParlourBlocksList) this.life.unblock(b);
+    this.mansionParlourBlocksList = [];
     if (!on) return;
 
+    // Park the parlour on the plan sofa so it sits in the living room.
     const sofa = this.plan?.spots?.sofa;
-    // Layout sofa sits at local (0, 2.2); put that on the plan sofa spot when we have one.
-    if (sofa) root.position.set(sofa.x, 0, sofa.z - 2.2);
+    if (sofa) root.position.set(sofa.x, 0, sofa.z - 1.0);
     else root.position.set(-6, 0, 4);
 
+    for (const [x, z, hw, hl] of mansionParlourBlocks(root.position.x, root.position.z)) {
+      this.mansionParlourBlocksList.push(this.life.block(x, z, hw, hl));
+    }
+
+    // Luxury look: marble floor, warm white walls — not the shared orange shell.
+    this.floorStyle = 'marble_01';
+    this.wallPaint.color.setHex(0xf5f0e8);
+    this.dressFloor();
+    this.dressWalls();
+    // Force every painted wall mesh off the shared orange (cutaway can leave stale colours)
+    this.group.traverse((n) => {
+      const m = n as THREE.Mesh;
+      if (!m.isMesh) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mat of mats) {
+        const std = mat as THREE.MeshStandardMaterial;
+        if (!std?.color || typeof std.color.getHex !== 'function') continue;
+        const hex = std.color.getHex();
+        // Shared home amber/orange wall paints (default wallPaint is 0xd97706)
+        if (
+          hex === 0xd97706 || hex === 0xf97316 || hex === 0xea580c
+          || hex === 0xc2410c || hex === 0xfb923c || hex === 0xb45309
+        ) {
+          std.color.setHex(0xf5f0e8);
+        }
+      }
+    });
+
+    // Hide handed-over fridge / drum / fan / sofa that land inside the show parlour volume.
+    this.hideClutterInsideMansionParlour(root);
+    // HomeDress crates / teal props clash with the finished parlour.
+    const clutter = this.group.getObjectByName('home_clutter');
+    if (clutter) clutter.visible = false;
+
+    // Bind watch TV to the mansion parlour flat panel (code CRT panel stays hidden).
+    let parlourScreen: THREE.Mesh | null = null;
+    root.traverse((n) => {
+      if ((n as THREE.Mesh).isMesh && n.name === 'tv_screen' && !parlourScreen) {
+        parlourScreen = n as THREE.Mesh;
+      }
+    });
+    if (parlourScreen) {
+      this.television = new Television(parlourScreen);
+    }
+  }
+
+  /** Player furniture that overlaps the mansion parlour footprint is hidden (and unblocked). */
+  private hideClutterInsideMansionParlour(root: THREE.Group): void {
+    const decor = HouseDecorationSystem.getInstance();
     const ox = root.position.x;
     const oz = root.position.z;
-    const blocks: Array<[number, number, number, number]> = [
-      [ox, oz + 2.2, 1.3, 0.7], // sofa
-      [ox, oz + 0.55, 0.7, 0.45], // coffee table
-      [ox - 2.1, oz + 0.6, 0.55, 0.55], // armchair
-      [ox + 2.6, oz - 1.6, 0.55, 0.35], // bookshelf
-      [ox, oz - 2.4, 0.9, 0.35], // tv
-    ];
-    for (const [x, z, hw, hl] of blocks) {
-      this.showParlourBlocks.push(this.life.block(x, z, hw, hl));
+    const halfW = 5.2;
+    const halfD = 4.3;
+    const banned = /^(water_drum|drum_bucket|standing_fan|lontor_fan|double_door_fridge|sofa|tv_|home_cinema|coffee_table|floor_lamp)/i;
+    for (const item of decor.placed) {
+      const dx = Math.abs(item.x - ox);
+      const dz = Math.abs(item.z - oz);
+      const inFootprint = dx <= halfW && dz <= halfD && (item.storey ?? 0) === 0;
+      if (!inFootprint) continue;
+      // Keep beds/bath/kitchen gear that happens to sit near the edge; strip living clutter
+      if (!banned.test(item.modelType) && item.uid !== 'home_drum' && item.uid !== 'home_fridge' && item.uid !== 'home_sofa' && item.uid !== CORE_TV) {
+        continue;
+      }
+      item.mesh.visible = false;
     }
   }
 
@@ -284,14 +359,15 @@ export class ResidentialInterior {
       }
     }
     this.handOver(standard);
-    // Real show parlour survives hand-over: it is licensed GLBs, not the old box kit.
-    this.syncShowParlour(standard);
+    // Mansion parlour survives hand-over: architecture + licensed GLBs, not the old box kit.
+    this.syncMansionParlour(standard);
     this.life.reblock();
     // The player's own furniture keeps its floor
     HouseDecorationSystem.getInstance().attach(this.room);
     this.furnitureChanged();
     // A first home: the sofa is old cloth, the table plastic, the television small on a table
     const basic = standard === 'basic';
+    const luxury = standard === 'luxury';
     this.leather.color.setHex(basic ? 0x6b4f35 : 0x18181b);
     this.leather.roughness = basic ? 0.95 : 0.6;
     (this.coffeeTable.material as THREE.MeshStandardMaterial).color.setHex(basic ? 0xf1f5f9 : 0xfef08a);
@@ -303,6 +379,10 @@ export class ResidentialInterior {
     this.tvScreen?.position.setY(y);
     this.tvUnit.scale.set(1, (2.8 * k + 0.4) / 3.2, (6.2 * k + 0.3) / 6.5);
     this.tvUnit.position.setY(y);
+    // Luxury mansion parlour owns the living room — hide floating CRT / code TV kit.
+    this.tvUnit.visible = !luxury;
+    if (this.tvScreen) this.tvScreen.visible = !luxury;
+    this.coffeeTable.visible = this.coffeeTable.visible && !luxury;
     // Real fridge GLB keeps its catalogue size; do not squash into a box silhouette
     this.fridgeGroup.scale.setScalar(basic ? 0.92 : 1);
     (this.masterMattress.material as THREE.MeshStandardMaterial).color.setHex(basic ? 0x93c5fd : 0x7c3aed);
@@ -1196,7 +1276,7 @@ export class ResidentialInterior {
     rugOuter.rotation.x = -Math.PI / 2;
     rugOuter.position.set(-6, 0.02, 5);
     this.group.add(rugOuter);
-    this.only(rugOuter, 'comfortable', 'luxury');
+    this.only(rugOuter, 'comfortable'); // luxury uses mansion-parlour rug
 
     const rugInner = new THREE.Mesh(
       new THREE.CircleGeometry(1.6, 32),
@@ -1205,11 +1285,9 @@ export class ResidentialInterior {
     rugInner.rotation.x = -Math.PI / 2;
     rugInner.position.set(-6, 0.022, 5);
     this.group.add(rugInner);
-    this.only(rugInner, 'comfortable', 'luxury');
+    this.only(rugInner, 'comfortable');
 
-    // B. Luxury seating is the show parlour (twelve real pieces) further below.
-    // C. Black leather sofa facing the TV — kept for basic/comfortable sit targets;
-    // luxury parlours use the real show parlour below instead of these boxes.
+    // B/C. Black leather sofa — basic/comfortable only; luxury uses mansion parlour.
     const sofaBlack = new THREE.Group();
     sofaBlack.position.set(-7.5, 0, 2.5);
     const leather = (this.leather = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 }));
@@ -1238,13 +1316,13 @@ export class ResidentialInterior {
     this.coffeeTable = coffeeTable;
     this.only(coffeeTable, 'basic', 'comfortable');
 
-    // D2. Luxury show parlour — twelve real CC0 pieces (CURSOR_PROMPT_HOMES step 1).
+    // D2. Luxury mansion parlour — marble, tray ceiling, TV wall, 25+ real pieces.
     // Not registered with only()/builtIns: handOver hides those; this stays for luxury.
-    const showParlour = buildShowParlour();
-    showParlour.position.set(-6, 0, 4);
-    showParlour.visible = this.standard === 'luxury';
-    this.group.add(showParlour);
-    this.showParlour = showParlour;
+    const mansionParlour = buildMansionParlour();
+    mansionParlour.position.set(-6, 0, 4);
+    mansionParlour.visible = this.standard === 'luxury';
+    this.group.add(mansionParlour);
+    this.mansionParlour = mansionParlour;
 
     // E. 75-inch Flat Screen TV & Entertainment Wall Console
     const tvUnit = new THREE.Mesh(
@@ -1297,14 +1375,14 @@ export class ResidentialInterior {
       ];
     };
 
-    // F. Round Wooden Dining Table with 4 Chairs (Screenshot 5)
+    // F. Round Wooden Dining Table with 4 Chairs — comfortable only (luxury dining is in mansion parlour)
     const diningTable = new THREE.Mesh(
       new THREE.CylinderGeometry(1.5, 1.5, 0.12, 24),
       new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 })
     );
     diningTable.position.set(-8, 1.1, 10);
     this.group.add(diningTable);
-    this.only(diningTable, 'comfortable', 'luxury');
+    this.only(diningTable, 'comfortable');
 
     const tableLeg = new THREE.Mesh(
       new THREE.CylinderGeometry(0.12, 0.12, 1.1, 8),
@@ -1312,7 +1390,7 @@ export class ResidentialInterior {
     );
     tableLeg.position.set(-8, 0.55, 10);
     this.group.add(tableLeg);
-    this.only(tableLeg, 'comfortable', 'luxury');
+    this.only(tableLeg, 'comfortable');
 
     for (let a = 0; a < Math.PI * 2; a += Math.PI / 2) {
       const chair = new THREE.Mesh(
@@ -1321,17 +1399,17 @@ export class ResidentialInterior {
       );
       chair.position.set(-8 + Math.cos(a) * 1.8, 0.35, 10 + Math.sin(a) * 1.8);
       this.group.add(chair);
-      this.only(chair, 'comfortable', 'luxury');
+      this.only(chair, 'comfortable');
     }
 
-    // G. Potted Indoor Majesty Palm Plant (Screenshot 5)
+    // G. Potted palm — comfortable only (luxury plants are real GLBs in mansion parlour)
     const pot = new THREE.Mesh(
       new THREE.CylinderGeometry(0.35, 0.25, 0.7, 14),
       new THREE.MeshStandardMaterial({ color: 0xfef08a })
     );
     pot.position.set(-0.5, 0.35, 0.5);
     this.group.add(pot);
-    this.only(pot, 'comfortable', 'luxury');
+    this.only(pot, 'comfortable');
 
     // 5. Bedrooms:
     // A. Master Bedroom (Right) - Purple Duvet King Bed (Screenshot 5)
@@ -1476,10 +1554,9 @@ export class ResidentialInterior {
     }
 
     // 10. Everything solid, so walking goes around it
-    this.onlyBlock(-2, 6, 2.4, 0.9, 'luxury'); // green sofa
-    this.fixedSolids.push(this.life.block(-6, 5, 1.2, 0.7)); // coffee table
-    this.onlyBlock(-8, 10, 2.05, 2.05, 'comfortable', 'luxury'); // dining table and chairs
-    this.onlyBlock(-0.5, 0.5, 0.35, 0.35, 'comfortable', 'luxury'); // palm pot
+    this.fixedSolids.push(this.life.block(-6, 5, 1.2, 0.7)); // coffee table (basic/comfortable kits)
+    this.onlyBlock(-8, 10, 2.05, 2.05, 'comfortable'); // dining table and chairs
+    this.onlyBlock(-0.5, 0.5, 0.35, 0.35, 'comfortable'); // palm pot
     this.fixedSolids.push(this.life.block(10.5, -6.5, 2.4, 2.6)); // master bed
     this.onlyBlock(-3, -7, 2.1, 2.3, 'comfortable', 'luxury'); // centre bed
     this.onlyBlock(-12, -7, 1.8, 2.2, 'luxury'); // guest bed
@@ -1516,8 +1593,8 @@ export class ResidentialInterior {
         child !== decorationSystem.placedItemsGroup
         && child.name !== 'carport'
         && child !== this.carportCars
-        && child !== this.showParlour
-        && child.name !== 'show-parlour',
+        && child !== this.mansionParlour
+        && child.name !== 'mansion-parlour',
     );
 
     // 11. Things to do, each registered where the player stands to use it
@@ -2096,12 +2173,28 @@ export class ResidentialInterior {
     const s = plan.spots;
     const pieces: Starter[] = [
       { uid: 'home_bed', id: standard === 'basic' ? 'double_bed_grey' : standard === 'comfortable' ? 'king_bed_purple' : 'super_king_bed', ...s.bed },
-      { uid: 'home_sofa', id: standard === 'basic' ? 'sofa2_brown' : 'sofa3_leather', ...s.sofa },
-      { uid: CORE_TV, id: standard === 'basic' ? 'tv_24' : standard === 'comfortable' ? 'tv_43' : 'smart_tv_75', ...s.tv },
       { uid: 'home_fridge', id: 'double_door_fridge', ...s.fridge },
-      { uid: 'home_drum', id: 'water_drum', ...s.drum },
       { id: standard === 'basic' ? 'kerosene_stove' : 'gas_cooker', ...s.cooker },
     ];
+    // Luxury parlour is the mansion-parlour module — no sofa/TV/drum/fan starters into that room.
+    if (standard !== 'luxury') {
+      pieces.push(
+        { uid: 'home_sofa', id: standard === 'basic' ? 'sofa2_brown' : 'sofa3_leather', ...s.sofa },
+        { uid: CORE_TV, id: standard === 'basic' ? 'tv_24' : 'tv_43', ...s.tv },
+        { uid: 'home_drum', id: 'water_drum', ...s.drum },
+      );
+    } else {
+      // Drum beside the bath / service wall — never on the parlour marble
+      const bath = s.bath;
+      pieces.push({
+        uid: 'home_drum',
+        id: 'water_drum',
+        x: bath.x + 1.4,
+        z: bath.z + 0.8,
+        turns: bath.turns ?? 0,
+        storey: bath.storey,
+      });
+    }
     // Modest home: wardrobe + plastic chairs + fan so it looks lived-in, not empty
     if (standard === 'basic') {
       pieces.push(
@@ -2117,13 +2210,15 @@ export class ResidentialInterior {
     const others = standard === 'basic' ? s.beds.slice(0, 1) : s.beds;
     const covers = ['double_bed_purple', 'double_bed_blue', 'double_bed_green', 'double_bed_ankara', 'double_bed_red'];
     others.forEach((spot, i) => pieces.push({ id: covers[i % covers.length], ...spot }));
-    // Luxury / duplex: 10-seater (8 chairs). Comfortable flat: 6-seater (4 chairs).
-    if (s.dining && standard !== 'basic') pieces.push({ id: standard === 'luxury' ? 'dining_table_10' : 'dining_table_6', ...s.dining });
+    // Comfortable flat: 6-seater. Luxury dining lives inside mansion-parlour — skip duplicate.
+    if (s.dining && standard === 'comfortable') pieces.push({ id: 'dining_table_6', ...s.dining });
     // A bathtub in the bathroom of a well-off home
     if (standard !== 'basic') pieces.push({ id: 'bathtub', ...s.bath });
     for (const extra of s.extras) {
       const storey = extra.storey ?? 0;
       if (extra.what === 'chairs' || (extra.what === 'fan' && standard === 'basic')) pieces.push({ id: extra.what === 'chairs' ? 'plastic_set' : 'lontor_fan', x: extra.x, z: extra.z, turns: extra.turns, storey });
+      // Luxury parlour already has plants/rug/coffee — skip duplicates in the living zone
+      if (standard === 'luxury') continue;
       if (extra.what === 'plant' && standard !== 'basic') pieces.push({ id: 'majesty_palm', x: extra.x, z: extra.z, turns: extra.turns, storey });
       if (extra.what === 'rug' && standard !== 'basic') {
         pieces.push({ id: 'ankara_rug', x: extra.x, z: extra.z, turns: extra.turns, storey });
@@ -2141,29 +2236,20 @@ export class ResidentialInterior {
         { id: 'wall_clock', x: s.tv.x, z: s.tv.z + 1.0, turns: s.tv.turns },
       );
     }
-    // Luxury parlour fill: the step-1 real catalogue twelve around the sofa (CURSOR_PROMPT_HOMES)
+    // Luxury parlour is the mansion-parlour showcase (25+ real pieces). Do not also drop
+    // duplicate sofa/TV/lamp starters into that room — keep only non-parlour essentials below.
     if (standard === 'luxury') {
-      const cx = s.sofa.x;
-      const cz = s.sofa.z;
-      pieces.push(
-        { id: 'armchair_tan', x: cx - 1.8, z: cz + 0.4, turns: 1 },
-        { id: 'ottoman', x: cx + 0.2, z: cz - 1.0, turns: 0 },
-        { id: 'floor_lamp', x: cx - 2.2, z: cz + 1.4, turns: 0 },
-        { id: 'bookshelf_oak', x: cx + 2.4, z: cz - 0.6, turns: 3 },
-        { id: 'wall_art', x: cx - 2.6, z: cz - 0.2, turns: 1 },
-        { id: 'wall_mirror', x: cx + 2.6, z: cz + 0.2, turns: 3 },
-        { id: 'wall_clock', x: s.tv.x, z: s.tv.z + 1.2, turns: s.tv.turns },
-        { id: 'crystal_chandelier', x: cx, z: cz - 0.4, turns: 0 },
-      );
-      // coffee_table + plant already come from extras when the plan has a rug/plant
-      if (!s.extras.some((e) => e.what === 'rug')) pieces.push({ id: 'coffee_table', x: cx, z: cz - 1.4, turns: 1 });
-      if (!s.extras.some((e) => e.what === 'plant')) pieces.push({ id: 'majesty_palm', x: cx + 2.2, z: cz + 1.4, turns: 0 });
+      // dining already added above; generator/inverter below
     }
-    // Generator / inverter pads: Lagos homes that have a compound or apron spot
-    if (standard !== 'basic') {
+    // Generator / inverter pads (yard). Luxury parlour showcase skips gen in the living zone.
+    if (standard === 'comfortable') {
       const pads = generatorPads(plan);
       if (pads[0]) pieces.push({ id: 'tiger_gen', x: pads[0].x, z: pads[0].z, turns: pads[0].turns });
-      if (pads[1] && standard === 'luxury') pieces.push({ id: 'solar_inverter', x: pads[1].x, z: pads[1].z, turns: pads[1].turns });
+    }
+    if (standard === 'luxury') {
+      const pads = generatorPads(plan);
+      // Keep solar inverter on the pad furthest from the sofa (outside the parlour cluster)
+      if (pads[1]) pieces.push({ id: 'solar_inverter', x: pads[1].x, z: pads[1].z, turns: pads[1].turns });
     }
     return pieces;
   }
