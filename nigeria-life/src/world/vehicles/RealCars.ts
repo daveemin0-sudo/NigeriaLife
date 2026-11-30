@@ -292,7 +292,7 @@ export async function dressRealCar(group: THREE.Object3D, parts: THREE.Object3D[
     mesh.receiveShadow = false;
     if (m.name === 'paint') mesh.material = paintOf(m, real.file, paint);
     else if (real.key && m.map) mesh.material = keyedOf(m, `${real.file}|${m.name}|${paint}`, real.key, paint);
-    else if (real.white && m.name === 'tex_1') mesh.material = whiteOf(m, `${real.file}|${m.name}|${paint}`, paint);
+    else if (real.white && m.name === 'tex_2') mesh.material = whiteOf(m, `${real.file}|${m.name}|${paint}`, paint);
     if (m.name === 'glass') m.depthWrite = false;
   });
   shadowOf(holder, mask);

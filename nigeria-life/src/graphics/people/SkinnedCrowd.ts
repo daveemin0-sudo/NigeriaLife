@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CharacterConfig } from '../../player/CharacterCustomization';
 import { applyStreetLook, loadSkinnedCharacter, type SkinnedCharacterHandle, type StreetLook } from './SkinnedCharacter';
 
@@ -41,6 +42,11 @@ interface Slot {
   /** The walker shown, or -1 */
   id: number;
   lookKey: number;
+  /** Too small to see from across the road: drawn only up close */
+  fine: THREE.Object3D[];
+  /** The head and hands, in full and as their light copy, changed over ten metres away */
+  head: THREE.Object3D[];
+  headLight: THREE.Object3D[];
 }
 
 /**
@@ -53,6 +59,25 @@ export function buildOf(id: number): [width: number, height: number] {
   const a = (h & 0xffff) / 0xffff;
   const b = (h >>> 16) / 0xffff;
   return [0.9 + a * 0.26, 0.92 + b * 0.16];
+}
+
+/** A standing person's shape, for their shadow only: legs, body and head in a hundred triangles */
+let shadowShape: THREE.BufferGeometry | null = null;
+const shadowLook = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+function plainShadow(): THREE.Mesh {
+  if (!shadowShape) {
+    const part = (w: number, h: number, d: number, x: number, y: number) => {
+      const g = new THREE.CylinderGeometry(w * 0.5, w * 0.42, h, 6);
+      g.scale(1, 1, d / w);
+      g.translate(x, y, 0);
+      return g;
+    };
+    shadowShape = mergeGeometries([part(0.17, 0.82, 0.17, -0.11, 0.42), part(0.17, 0.82, 0.17, 0.11, 0.42), part(0.42, 0.62, 0.24, 0, 1.12), part(0.12, 0.58, 0.12, -0.27, 1.1), part(0.12, 0.58, 0.12, 0.27, 1.1), part(0.2, 0.26, 0.22, 0, 1.6)]);
+  }
+  const mesh = new THREE.Mesh(shadowShape!, shadowLook);
+  mesh.name = 'person shadow';
+  mesh.castShadow = true;
+  return mesh;
 }
 
 export class SkinnedCrowd {
@@ -122,6 +147,10 @@ export class SkinnedCrowd {
         slot.lookKey = o.lookKey;
       }
       slot.holder.visible = true;
+      for (const f of slot.fine) f.visible = o.d2 < 36;
+      const light = o.d2 > 100 && slot.headLight.length > 0;
+      for (const h of slot.head) h.visible = !light;
+      for (const h of slot.headLight) h.visible = light;
       if (o.parent) {
         // Inside the character's own group: it carries the model wherever it goes
         if (slot.holder.parent !== o.parent) o.parent.add(slot.holder);
@@ -163,7 +192,7 @@ export class SkinnedCrowd {
     const holder = new THREE.Group();
     holder.name = `crowd_model_${gender}`;
     holder.visible = false;
-    const slot: Slot = { handle: null, holder, gender, id: -1, lookKey: -1 };
+    const slot: Slot = { handle: null, holder, gender, id: -1, lookKey: -1, fine: [], head: [], headLight: [] };
     this.slots.push(slot);
     this.group.add(holder);
     void loadSkinnedCharacter(gender, { gender } as CharacterConfig)
@@ -171,6 +200,17 @@ export class SkinnedCrowd {
         if (!handle) return;
         // Drawn on the crowd's own layers, so it shows wherever the crowd shows
         handle.root.traverse((o) => { o.layers.mask = this.group.layers.mask; });
+        handle.root.userData.plainShadow = true;
+        handle.root.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (mesh.isMesh) mesh.castShadow = false;
+          if (o.name === 'Body_c00000') slot.head.push(o);
+          if (o.name === 'LOD_Body_c00000') slot.headLight.push(o);
+          if (mesh.isMesh && /^Eyebrows/.test(o.name)) slot.fine.push(o);
+        });
+        const shadow = plainShadow();
+        shadow.layers.mask = this.group.layers.mask;
+        holder.add(shadow);
         holder.add(handle.root);
         slot.handle = handle;
       })

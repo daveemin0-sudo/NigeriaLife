@@ -11,6 +11,12 @@ import { fabricMaterial, setGarmentLines, type FabricKind } from './GarmentFabri
 import { CONDITION_LOOK, FABRIC_CHOICES, SLOT_FABRIC, styleKey, type ClothingStyles, type GarmentSlot } from '../../player/ClothingStyle';
 import type { PoseState } from '../../interactions/Poses';
 
+/** Is this part of someone whose shadow a plain shape casts (see SkinnedCrowd)? */
+function plainShadowed(part: THREE.Object3D): boolean {
+  for (let o: THREE.Object3D | null = part; o; o = o.parent) if (o.userData.plainShadow) return true;
+  return false;
+}
+
 /**
  * Production skinned-human runtime:
  * - Loads Mixamo / Quaternius GLBs via AssetManager (SkeletonUtils clones)
@@ -468,7 +474,8 @@ function applyGarments(scene: THREE.Object3D, g: Garments, gender: 'male' | 'fem
     if (/^Hair/.test(obj.name)) obj.visible = !dress.variants.hat;
     if (!mesh.isMesh || !mesh.material) return;
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(restyle) : restyle(mesh.material);
-    mesh.castShadow = true;
+    // (A crowd casts its shadow by a plain shape: drawn again in full, people were half of what a street cost)
+    mesh.castShadow = !plainShadowed(mesh);
     mesh.receiveShadow = true;
   });
   // Where each worn garment's hems and sleeve ends are, so its stitching runs along them
@@ -718,7 +725,7 @@ export async function loadSkinnedCharacter(
         return m;
       });
       mesh.material = replaced.length === 1 ? replaced[0] : replaced;
-      mesh.castShadow = true;
+      mesh.castShadow = !plainShadowed(mesh);
       mesh.receiveShadow = true;
     });
   };
