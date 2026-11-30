@@ -58,19 +58,69 @@ async function hideUi(page) {
 }
 
 async function hideClutter(page) {
-  await page.evaluate(() => {
+  const result = await page.evaluate(() => {
     const g = window.game;
     const res = g.world.interiorManager.residence;
     const root = res?.group?.getObjectByName('mansion-parlour');
     const ox = root?.position.x ?? 0;
     const oz = root?.position.z ?? 0;
     const decor = g.modules.HouseDecorationSystem.getInstance();
+    let hidden = 0;
     for (const item of decor.placed) {
       if ((item.storey ?? 0) !== 0) continue;
-      if (Math.abs(item.x - ox) > 5.6 || Math.abs(item.z - oz) > 4.6) continue;
-      item.mesh.visible = false;
+      const near = Math.abs(item.x - ox) <= 8 && Math.abs(item.z - oz) <= 7;
+      const clutter = /water_drum|drum|fan|fridge|sofa|tv_|coffee|lamp|tiger|generator|inverter/i.test(item.modelType)
+        || /home_drum|home_fridge|home_sofa|home_tv/.test(item.uid);
+      if (near || clutter) {
+        item.mesh.visible = false;
+        hidden++;
+      }
     }
+    // Paint every non-parlour shell / partition wall warm white (cutaway clones break shared wallPaint)
+    let painted = 0;
+    res?.group?.traverse((o) => {
+      if (o.userData?.mansionParlour) return;
+      let under = false;
+      for (let p = o; p; p = p.parent) {
+        if (p.name === 'mansion-parlour') { under = true; break; }
+      }
+      if (under) return;
+      const kind = String(o.userData?.modelType || o.name || '');
+      if (/standing_fan|lontor_fan|water_drum|drum_bucket|double_door_fridge/i.test(kind)
+        || /^real:(standing_fan|water_drum|drum_bucket|double_door_fridge)/i.test(String(o.name || ''))) {
+        o.visible = false;
+        hidden++;
+      }
+      if (!o.isMesh) return;
+      if (!/shell_wall|home_partition|upper_wall|parapet|shutter/i.test(o.name || '')) {
+        // Also catch unnamed amber wall meshes by colour
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          if (!m?.color?.getHex) continue;
+          const hex = m.color.getHex();
+          if (hex === 0xd97706 || hex === 0xf97316 || hex === 0xea580c || hex === 0xb45309) {
+            m.color.setHex(0xf5f0e8);
+            painted++;
+          }
+        }
+        return;
+      }
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (m?.color) { m.color.setHex(0xf5f0e8); painted++; }
+      }
+    });
+    // Confirm drum gone
+    const drumLeft = decor.placed.filter((i) => /drum/i.test(i.modelType) && i.mesh.visible).length;
+    const shell = res.group.getObjectByName('shell_wall_left');
+    return {
+      hidden,
+      painted,
+      drumLeft,
+      shellHex: shell?.material?.color ? `0x${shell.material.color.getHex().toString(16)}` : null,
+    };
   });
+  console.log('clutter', JSON.stringify(result));
 }
 
 async function rentAndEnter(page) {

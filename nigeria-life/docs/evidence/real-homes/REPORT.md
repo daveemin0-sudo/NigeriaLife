@@ -1,47 +1,53 @@
 # Real homes — progress report
 
-Date: 30 November 2026 (Africa/Lagos). Branch: `cursor/mansion-parlour-0f99` (off `cursor/real-homes`).
+Date: 30 November 2026 (Africa/Lagos). Branch: `cursor/real-homes`.
 
-## This push — mansion parlour only
+## This push — mansion parlour only (stop for review)
 
 | Item | Status |
 | --- | --- |
-| Luxury mansion parlour module (`MansionParlour.ts`) | Done — architecture shell + **52** real GLB placements |
-| Wire luxury homes to show mansion parlour (hide code living kits) | Done |
-| Modern flat TV (`television_02.glb`, non-uniform scale) | Done |
-| Revert forbidden `World.ts` / `InteriorManager.ts` | Done (restored to `feature/airport-real`) |
-| HDRI via `Game.renderer` from ResidentialInterior | Done (World.ts untouched) |
-| Evidence photos (banana island villa) | Written — see paths |
+| Luxury mansion parlour module (`MansionParlour.ts`) | Built — architecture shell + **52** real GLB placements |
+| Wire luxury homes to mansion parlour; hide code living kits | Wired |
+| Modern flat TV (`television_02.glb`, `uniform: false`) | Wired |
+| Revert forbidden `World.ts` / `InteriorManager.ts` | Reverted (HDRI via `Game.renderer` in ResidentialInterior instead) |
+| Evidence photos (banana island villa, eye height, HUD off) | Written — see below |
+| Other homes / rooms | **Not done** — stop after parlour as requested |
 
-## What the photos show
+## Forbidden files
 
-Shot from **inside** `prop_banana_island_villa` with cutaway detached and eye-height lock (~1.6 m):
+- `src/world/World.ts` — removed the temporary `renderer` field that was added only for interior HDRI.
+- `src/interiors/InteriorManager.ts` — removed InteriorEnv hooks and night ambient bump that were not owned by this task.
+- HDRI still applies from `ResidentialInterior.tryApplyInteriorHdri()` using `window.game.renderer`.
 
-| File | Content |
+## What the photographs show (honest)
+
+Shot inside `prop_banana_island_villa`, cutaway frozen, camera frozen at **1.6 m**, HUD/`#place-card` hidden, canvas pixels only:
+
+| File | What is visible |
 | --- | --- |
-| `mansion-parlour-cornerA-day.png` | Corner A, 14:00 — seating facing TV feature wall |
-| `mansion-parlour-cornerA-night.png` | Corner A, 21:30 |
-| `mansion-parlour-cornerB-day.png` | Corner B (opposite), day — dining / glass / windows |
-| `mansion-parlour-cornerB-night.png` | Corner B, night |
-| `mansion-parlour-sheet.png` | 2×2 composite of the four |
+| `mansion-parlour-cornerA-day.png` | Seating → TV feature wall, glass dining partition, shelves, chandelier |
+| `mansion-parlour-cornerA-night.png` | Same corner, night sky hour |
+| `mansion-parlour-cornerB-day.png` | Opposite corner through glass → sofa / windows / curtains |
+| `mansion-parlour-cornerB-night.png` | Same, night |
+| `mansion-parlour-sheet.png` | 2×2 of the four |
 
-Visible in shots: glass dining partition, marble-ish feature wall behind TV, modern flat panel on media unit, bookshelves / wine wall with bottles & bust, sectional + chairs + pillows, dining chairs, curtains at openings, chandelier, red seating rug. Residential plan walls / exterior still frame the module (warm-white paint applied; some exterior colour may still read through window openings).
+**Seen and improved vs rejected review:** eye-height (not dollhouse), HUD off, modern flat TV (not CRT), cream walls (not the shared amber orange), glass partition + dining chairs, curtains at south windows, many real GLBs.
 
-## Not done (honest)
+**Still short of the review bar (do not call Done):**
+- Tray / coffered ceiling reads weakly (flat white still dominates).
+- Feature wall reads as stone tiles more than veined marble.
+- Media console under TV is too small for a 1.9 m panel.
+- Shelves not densely filled; layout still sparse in places.
+- Some non-parlour dressing (teal window panels / balcony) can still appear at the edges of the frame.
+- Fireplace lit / curtains interactive / piano / bath fill — **not** wired.
+- Other rooms of the mansion, and all other homes — **not** started.
 
-- Other home classes (self-contain, room & parlour, flat, duplex, penthouse) — **not** rebuilt
-- New furniture uses (fireplace light, curtains open/close, piano, bath fill) — **not** wired
-- Full §7.2 proof suite for every home class — **not** claimed
-- Rooms/light “D” for every show home — **not** Done; only luxury parlour showcase
-- Perfect isolation from all residential plan dressing / exterior colour through openings — incomplete
-- HUD fully gone in every evidence frame — capture removes `#hud-overlay`; re-check if a frame still shows chrome
+## Numbers
 
-## Numbers (this module)
-
-- Mansion parlour GLB placements: **52** (`mansionParlourPieceCount()`)
+- Parlour GLB placements: **52**
 - `npx tsc --noEmit`: clean
-- Forbidden files restored: `World.ts`, `InteriorManager.ts`
+- TV asset: `public/models/decor/television_02.glb` (Poly Haven CC0)
 
 ## Licence
 
-CC0 (Poly Haven) and CC BY (Objaverse/Sketchfab) only. TV: Poly Haven `television_02` (CC0). See `src/data/decorCredits.json`.
+CC0 (Poly Haven) and CC BY (Objaverse/Sketchfab) only. See `src/data/decorCredits.json`.

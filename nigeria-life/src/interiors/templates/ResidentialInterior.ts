@@ -288,19 +288,32 @@ export class ResidentialInterior {
     this.wallPaint.color.setHex(0xf5f0e8);
     this.dressFloor();
     this.dressWalls();
-    // Force every painted wall mesh off the shared orange (cutaway can leave stale colours)
+    // Shell / partition meshes often hold cloned materials (cutaway) — paint by name.
     this.group.traverse((n) => {
       const m = n as THREE.Mesh;
       if (!m.isMesh) return;
+      let underParlour = false;
+      for (let p: THREE.Object3D | null = m; p; p = p.parent) {
+        if (p.name === 'mansion-parlour') {
+          underParlour = true;
+          break;
+        }
+      }
+      if (underParlour) return;
+      const named = /shell_wall|home_partition|upper_wall|parapet/i.test(m.name || '');
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       for (const mat of mats) {
         const std = mat as THREE.MeshStandardMaterial;
         if (!std?.color || typeof std.color.getHex !== 'function') continue;
         const hex = std.color.getHex();
-        // Shared home amber/orange wall paints (default wallPaint is 0xd97706)
+        const { r, g, b } = std.color;
         if (
-          hex === 0xd97706 || hex === 0xf97316 || hex === 0xea580c
-          || hex === 0xc2410c || hex === 0xfb923c || hex === 0xb45309
+          named
+          || hex === 0xd97706
+          || hex === 0xf97316
+          || hex === 0xea580c
+          || hex === 0xb45309
+          || (r > 0.55 && g > 0.25 && g < 0.72 && b < 0.38)
         ) {
           std.color.setHex(0xf5f0e8);
         }
@@ -325,24 +338,28 @@ export class ResidentialInterior {
     }
   }
 
-  /** Player furniture that overlaps the mansion parlour footprint is hidden (and unblocked). */
+  /** Player furniture that overlaps the mansion parlour footprint is hidden. */
   private hideClutterInsideMansionParlour(root: THREE.Group): void {
     const decor = HouseDecorationSystem.getInstance();
     const ox = root.position.x;
     const oz = root.position.z;
-    const halfW = 5.2;
-    const halfD = 4.3;
-    const banned = /^(water_drum|drum_bucket|standing_fan|lontor_fan|double_door_fridge|sofa|tv_|home_cinema|coffee_table|floor_lamp)/i;
+    const halfW = 6.5;
+    const halfD = 5.5;
+    const banned = /water_drum|drum_bucket|standing_fan|lontor_fan|double_door_fridge|sofa|tv_|home_cinema|coffee_table|floor_lamp|tiger|generator|inverter/i;
     for (const item of decor.placed) {
+      if ((item.storey ?? 0) !== 0) continue;
       const dx = Math.abs(item.x - ox);
       const dz = Math.abs(item.z - oz);
-      const inFootprint = dx <= halfW && dz <= halfD && (item.storey ?? 0) === 0;
-      if (!inFootprint) continue;
-      // Keep beds/bath/kitchen gear that happens to sit near the edge; strip living clutter
-      if (!banned.test(item.modelType) && item.uid !== 'home_drum' && item.uid !== 'home_fridge' && item.uid !== 'home_sofa' && item.uid !== CORE_TV) {
-        continue;
+      const inFootprint = dx <= halfW && dz <= halfD;
+      // Always hide drum / fridge / living starters — they must not appear in the show parlour
+      const always = banned.test(item.modelType)
+        || item.uid === 'home_drum'
+        || item.uid === 'home_fridge'
+        || item.uid === 'home_sofa'
+        || item.uid === CORE_TV;
+      if (inFootprint || always) {
+        item.mesh.visible = false;
       }
-      item.mesh.visible = false;
     }
   }
 

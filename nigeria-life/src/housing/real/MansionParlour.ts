@@ -343,33 +343,51 @@ function buildShell(root: THREE.Group): void {
     box(shell, 0xe7e5e4, 0.42, 0.1, 0.42, -PARLOUR_W / 2 + 0.55, wallH - 0.12, z);
   }
 
-  // —— Tray / coffered ceiling + emissive cove ——
+  // —— Tray / coffered ceiling + lit cove (stepped so it reads from eye height) ——
   const ceiling = new THREE.Group();
   ceiling.name = 'mansion-parlour-ceiling';
-  box(ceiling, 0xfafaf9, PARLOUR_W - 0.2, 0.08, PARLOUR_D - 0.2, 0, wallH - 0.04, 0, { roughness: 0.85 });
-  box(ceiling, 0xf5f5f4, PARLOUR_W - 1.6, 0.06, PARLOUR_D - 1.6, 0, wallH - 0.18, 0, { roughness: 0.8 });
-  box(ceiling, 0xfff7ed, PARLOUR_W - 1.8, 0.04, 0.08, 0, wallH - 0.22, PARLOUR_D / 2 - 1.0, {
+  // Outer ceiling plane
+  box(ceiling, 0xfafaf9, PARLOUR_W - 0.15, 0.06, PARLOUR_D - 0.15, 0, wallH - 0.03, 0, { roughness: 0.88 });
+  // Step down (tray edge) — darker so the coffer reads
+  box(ceiling, 0xd6d3d1, PARLOUR_W - 0.15, 0.12, 0.14, 0, wallH - 0.12, PARLOUR_D / 2 - 0.85, { roughness: 0.7 });
+  box(ceiling, 0xd6d3d1, PARLOUR_W - 0.15, 0.12, 0.14, 0, wallH - 0.12, -PARLOUR_D / 2 + 0.85, { roughness: 0.7 });
+  box(ceiling, 0xd6d3d1, 0.14, 0.12, PARLOUR_D - 1.7, -PARLOUR_W / 2 + 0.85, wallH - 0.12, 0, { roughness: 0.7 });
+  box(ceiling, 0xd6d3d1, 0.14, 0.12, PARLOUR_D - 1.7, PARLOUR_W / 2 - 0.85, wallH - 0.12, 0, { roughness: 0.7 });
+  // Inner tray face
+  box(ceiling, 0xf5f5f4, PARLOUR_W - 1.7, 0.05, PARLOUR_D - 1.7, 0, wallH - 0.2, 0, { roughness: 0.82 });
+  // Emissive cove light strip on the tray step
+  box(ceiling, 0xfff7ed, PARLOUR_W - 1.9, 0.03, 0.06, 0, wallH - 0.16, PARLOUR_D / 2 - 0.95, {
     emissive: 0xffe4c4,
-    emissiveIntensity: 1.4,
+    emissiveIntensity: 2.2,
     roughness: 0.9,
   });
-  box(ceiling, 0xfff7ed, PARLOUR_W - 1.8, 0.04, 0.08, 0, wallH - 0.22, -PARLOUR_D / 2 + 1.0, {
+  box(ceiling, 0xfff7ed, PARLOUR_W - 1.9, 0.03, 0.06, 0, wallH - 0.16, -PARLOUR_D / 2 + 0.95, {
     emissive: 0xffe4c4,
-    emissiveIntensity: 1.4,
+    emissiveIntensity: 2.2,
+    roughness: 0.9,
+  });
+  box(ceiling, 0xfff7ed, 0.06, 0.03, PARLOUR_D - 2.0, -PARLOUR_W / 2 + 0.95, wallH - 0.16, 0, {
+    emissive: 0xffe4c4,
+    emissiveIntensity: 2.0,
+    roughness: 0.9,
+  });
+  box(ceiling, 0xfff7ed, 0.06, 0.03, PARLOUR_D - 2.0, PARLOUR_W / 2 - 0.95, wallH - 0.16, 0, {
+    emissive: 0xffe4c4,
+    emissiveIntensity: 2.0,
     roughness: 0.9,
   });
   for (const [x, z] of [[-2.5, 2], [2.5, 2], [-2.5, -2], [2.5, -2], [0, 0.3]] as const) {
     const d = new THREE.Mesh(
-      new THREE.CircleGeometry(0.12, 16),
+      new THREE.CircleGeometry(0.1, 16),
       new THREE.MeshStandardMaterial({
         color: 0xfffbeb,
         emissive: 0xffe4a0,
-        emissiveIntensity: 1.2,
-        roughness: 0.6,
+        emissiveIntensity: 1.6,
+        roughness: 0.55,
       }),
     );
     d.rotation.x = Math.PI / 2;
-    d.position.set(x, wallH - 0.2, z);
+    d.position.set(x, wallH - 0.22, z);
     ceiling.add(d);
   }
   shell.add(ceiling);

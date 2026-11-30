@@ -8,7 +8,5 @@
   "ox": -9.45,
   "oz": 2.5499999999999994,
   "standard": "luxury",
-  "tvGlb": "models/decor/television_02.glb",
-  "eye": true,
-  "camY": 1.943913615550667
+  "tvGlb": "models/decor/television_02.glb"
 }
