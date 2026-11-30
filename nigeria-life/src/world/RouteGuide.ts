@@ -121,6 +121,21 @@ export class RouteGuide {
   /** Told when the player closes the directions with ✕ */
   public onCancelled: (() => void) | null = null;
 
+  /** Told when the player presses Auto drive in the bar */
+  public onAuto: (() => void) | null = null;
+
+  /** The Auto drive button: shown at the wheel, lit while the car drives itself; `why` says what it waits for */
+  public showAuto(shown: boolean, on: boolean, why = ''): void {
+    const b = this.bar.querySelector('.rg-auto') as HTMLButtonElement;
+    b.hidden = !shown;
+    const text = on ? 'Auto on' : 'Auto drive';
+    if (b.textContent !== text) b.textContent = text;
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-pressed', String(on));
+    this.waiting = on ? why : '';
+  }
+  private waiting = '';
+
   constructor() {
     // A chevron laid flat on the road, pointing along +z
     const shape = new THREE.Shape();
@@ -147,7 +162,8 @@ export class RouteGuide {
     this.bar.id = 'route-guide';
     this.bar.className = 'route-guide';
     this.bar.hidden = true;
-    this.bar.innerHTML = '<span class="rg-icon">🧭</span><span class="rg-text"><strong id="route-guide-name"></strong><em id="route-guide-left"></em></span><button type="button" class="rg-x" aria-label="Stop the directions">✕</button>';
+    this.bar.innerHTML = '<span class="rg-icon">🧭</span><span class="rg-text"><strong id="route-guide-name"></strong><em id="route-guide-left"></em></span><button type="button" class="rg-auto" id="route-guide-auto" hidden>Auto drive</button><button type="button" class="rg-x" aria-label="Stop the directions">✕</button>';
+    this.bar.querySelector('.rg-auto')!.addEventListener('click', () => this.onAuto?.());
     this.bar.querySelector('.rg-x')!.addEventListener('click', () => {
       this.stop();
       this.onCancelled?.();
@@ -236,7 +252,7 @@ export class RouteGuide {
     // How far is left along it
     let left = 0;
     for (let i = 0; i < ahead.length - 1; i++) left += ahead[i].distanceTo(ahead[i + 1]);
-    (this.bar.querySelector('#route-guide-left') as HTMLElement).textContent = left >= 1000 ? `${(left / 1000).toFixed(1)} km to go` : `${Math.round(left / 10) * 10} m to go`;
+    (this.bar.querySelector('#route-guide-left') as HTMLElement).textContent = this.waiting ? this.waiting : left >= 1000 ? `${(left / 1000).toFixed(1)} km to go` : `${Math.round(left / 10) * 10} m to go`;
     // Arrows every few metres for the next stretch, on the right-hand side of the road, drifting forward
     const phase = (this.clock * 5) % SPACING;
     let n = 0;

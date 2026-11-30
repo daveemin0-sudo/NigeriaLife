@@ -197,6 +197,7 @@ import { OnlineAccount } from '../online/OnlineAccount';
 import { CloudSyncService } from '../backend/CloudSyncService';
 import { Qualifications } from '../life/Qualifications';
 import { Wayfinder, type Way } from '../world/plan/Wayfinder';
+import { AutoDrive } from '../world/AutoDrive';
 import { DrivableVehicle } from '../world/DrivableVehicle';
 import { showHornTag } from '../ui/HornTag';
 import { buildingType } from '../realestate/BuildingCatalogue';
@@ -1092,6 +1093,8 @@ export class Game {
       getOut: () => this.hud.onExitVehicle?.(),
       refuel: () => this.hud.onRefuelVehicle?.(),
       music: () => SoundEngine.getInstance().toggleRadio(),
+      auto: () => this.toggleAuto(),
+      autoOn: () => !!DrivableVehicle.auto,
       musicOn: () => SoundEngine.getInstance().isRadioActive(),
       view: () => {
         const view = this.cameraManager.toggleDriveView();
@@ -1512,7 +1515,7 @@ export class Game {
         if (!BackendService.getInstance().pay(cost, `Ladipo Auto: ${what}, ${model.name}`, 'SHOP_PURCHASE')) return `That is ₦${cost.toLocaleString()}. You do not have it.`;
         await this.garage.upgrade(vehicleId, kind === 'engine' ? { engine: value } : kind === 'tyres' ? { tyres: true } : { paint: value });
         this.ownedVehicles.sync();
-        showGameToast(kind === 'engine' ? `⚙️ Stage ${value} tune on your ${model.name}: faster, quicker off the line.` : kind === 'tyres' ? `🛞 Performance tyres on your ${model.name}: it grips and turns in sharper.` : `🎨 Your ${model.name} is resprayed. Fresh!`, 'success', 4400);
+        showGameToast(kind === 'engine' ? `⚙️ Stage ${value} tune on your ${model.name}: faster, quicker off the line.` : kind === 'tyres' ? `🚗 Performance tyres on your ${model.name}: it grips and turns in sharper.` : `🎨 Your ${model.name} is resprayed. Fresh!`, 'success', 4400);
         return null;
       },
       driveToMechanic: () => {
@@ -2643,7 +2646,14 @@ export class Game {
       ? { mode: 'drive', label: 'Drive yourself', icon: '🧭', fare: 0, travelTimeSec: 60, description: 'You at the wheel; arrows on the road show the way' }
       : null);
     this.hud.onDriveTo = (name, at) => this.driveTo(name, at);
-    this.routeGuide.onCancelled = () => this.rideHail.guideCancelled();
+    this.routeGuide.onCancelled = () => {
+      DrivableVehicle.auto = null;
+      this.rideHail.guideCancelled();
+    };
+    this.routeGuide.onAuto = () => this.toggleAuto();
+    this.hud.onAutoDrive = () => this.toggleAuto();
+    this.input.onAutoDrive = () => this.toggleAuto();
+    DrivableVehicle.autoOver = (arrived) => showGameToast(arrived ? '🏁 Here we are. Auto drive is off.' : '🚗 You have the wheel.', arrived ? 'success' : 'info', 2600);
     this.scene.add(this.rideHailGroup);
     // The look editor's studio pictures are taken with the game's renderer
     LookPreview.renderer = this.renderer;
@@ -2843,6 +2853,8 @@ export class Game {
       showGameToast(`No way to ${name} by road from here.`, 'warning', 3200);
       return false;
     }
+    if (this.autoWanted && this.player.isDriving) this.toggleAuto();
+    this.autoWanted = false;
     return true;
   }
 
@@ -4568,6 +4580,38 @@ export class Game {
     if (!started.ok && started.reason && started.reason !== 'busy') showGameToast(started.reason, 'warning');
   }
 
+  /** The car drives itself where the directions lead; without any, the map opens to choose a place */
+  private toggleAuto(): void {
+    if (!this.player.isDriving || !this.player.currentVehicle) return;
+    if (DrivableVehicle.auto) {
+      DrivableVehicle.auto = null;
+      showGameToast('🚗 You have the wheel.', 'info', 2000);
+      return;
+    }
+    if (!this.routeGuide.active) {
+      this.autoWanted = true;
+      showGameToast('🚗 Choose where the car should take you, then Drive there.', 'info', 4200);
+      document.getElementById('nav-btn-map')?.click();
+      return;
+    }
+    const auto = new AutoDrive({
+      roads: () => DrivableVehicle.roads?.() ?? null,
+      bodies: (x, z, range, out) => {
+        out.push(...Bodies.carsNear(x, z, range));
+        for (const p of Bodies.peopleNear(x, z, range)) out.push({ x: p.x, z: p.z, yaw: 0, halfWidth: p.r, halfLength: p.r });
+      },
+      limitAt: (x, z) => {
+        const point = this.world.cityManager.currentCityId === 'lagos' ? this.world.interactiveObjects.find((o) => o.id === 'street-checkpoint')?.interactionPoint : null;
+        return point && Math.hypot(x - point.x, z - point.z) < 45 ? 8.5 : Infinity;
+      },
+      lightAhead: (x, z, yaw) => (this.world.cityManager.currentCityId === 'lagos' ? this.world.trafficSpawner : this.world.cityManager.lifeHere()?.traffic)?.lightAhead(x, z, yaw) ?? Infinity,
+    });
+    auto.take(this.routeGuide.way);
+    DrivableVehicle.auto = auto;
+    showGameToast(`🚗 Auto drive to ${this.routeGuide.destination}. Touch the wheel or a pedal to take over.`, 'success', 4200);
+  }
+  private autoWanted = false;
+
   private enterVehicle(vehicle: any): void {
     vehicle.enter(this.player);
     this.player.isDriving = true;
@@ -4584,6 +4628,8 @@ export class Game {
       // Got out of it: its button stays the one shown while the player is beside it, even with
       // someone or something else a step nearer, so getting straight back in is one tap
       this.input.prefer(this.world.vehicles.cardBy(left) ?? this.world.interactiveObjects.find((o) => o.id === left.id) ?? null);
+      DrivableVehicle.auto = null;
+      this.autoWanted = false;
       const exitPos = this.player.currentVehicle.exit();
       this.player.mesh.position.copy(exitPos);
       this.player.mesh.visible = true;
@@ -4861,6 +4907,8 @@ export class Game {
     Racing.get().update(delta);
     // The arrows on the road for the stretch ahead (hidden indoors and on a ride)
     if (this.routeGuide.active) {
+      if (DrivableVehicle.auto && this.routeGuide.way.length > 1) DrivableVehicle.auto.take(this.routeGuide.way);
+      this.routeGuide.showAuto(this.player.isDriving, !!DrivableVehicle.auto, DrivableVehicle.auto?.why ?? '');
       const outside = !this.world.interiorManager.isPlayerInside() && this.whereabouts() !== 'transit';
       this.routeGuide.group.visible = outside;
       if (outside) this.routeGuide.update(delta, this.player.isDriving && this.player.currentVehicle ? this.player.currentVehicle.mesh.position : this.player.position);

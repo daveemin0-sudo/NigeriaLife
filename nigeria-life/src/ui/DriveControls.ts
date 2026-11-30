@@ -18,6 +18,9 @@ export interface DriveHooks {
   name(): string;
   /** The car stereo: starts or stops the music; says whether it is on */
   music(): boolean;
+  /** The car drives itself to a place */
+  auto(): void;
+  autoOn(): boolean;
   /** Behind the car, or over its bonnet */
   view(): void;
   musicOn(): boolean;
@@ -38,7 +41,7 @@ export class DriveControls {
     this.el.id = 'drive-controls';
     this.el.className = 'drive-controls';
     this.el.innerHTML = `
-      <div class="drive-top"><span class="drive-name" data-name></span><span class="drive-fuel" data-fuel></span><button class="drive-chip" data-music aria-label="Car stereo">🎵</button><button class="drive-chip" data-view aria-label="Camera view">👁 View</button><button class="drive-chip" data-refuel>⛽ Refuel</button></div>
+      <div class="drive-top"><span class="drive-name" data-name></span><span class="drive-fuel" data-fuel></span><button class="drive-chip" data-auto aria-label="The car drives itself">🚗 Auto</button><button class="drive-chip" data-music aria-label="Car stereo">🎵</button><button class="drive-chip" data-view aria-label="Camera view">👁 View</button><button class="drive-chip" data-refuel>⛽ Refuel</button></div>
       <div class="drive-hawker" data-hawker hidden>
         <span class="drive-hawker-label">🥤 Chidi at your window</span>
         <button type="button" class="drive-hawker-btn" data-water>💧 Water ₦100</button>
@@ -130,6 +133,7 @@ export class DriveControls {
       if (!target) return;
       if ('horn' in target.dataset) this.hooks.honk();
       else if ('out' in target.dataset) this.hooks.getOut();
+      else if ('auto' in target.dataset) this.hooks.auto();
       else if ('refuel' in target.dataset) this.hooks.refuel();
       else if ('view' in target.dataset) this.hooks.view();
       else if ('water' in target.dataset) LagosStreetLifeSystem.getInstance().buyFromWindowHawker('water');
@@ -159,6 +163,7 @@ export class DriveControls {
     const speed = this.el.querySelector('[data-speed]')!;
     const fuel = this.el.querySelector('[data-fuel]')!;
     const hawker = this.el.querySelector<HTMLElement>('[data-hawker]');
+    this.el.querySelector('[data-auto]')?.classList.toggle('is-on', this.hooks.autoOn());
     this.el.querySelector('[data-music]')?.classList.toggle('is-on', this.hooks.musicOn());
     const tick = () => {
       speed.textContent = String(Math.round(Math.abs(this.hooks.speed()) * 3.6));

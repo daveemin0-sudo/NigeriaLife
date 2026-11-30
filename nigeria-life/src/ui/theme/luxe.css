@@ -1626,10 +1626,16 @@ body.lx-title #game-toast-container { opacity: 0 !important; pointer-events: non
 .route-guide .rg-icon { font-size: 18px; }
 .route-guide .rg-text { display: flex; flex-direction: column; min-width: 0; }
 .route-guide .rg-text strong { font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.route-guide .rg-text em { font-style: normal; font-size: 12px; font-weight: 600; opacity: 0.88; }
+.route-guide .rg-text em { font-style: normal; font-size: 12px; font-weight: 600; opacity: 0.88;  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route-guide .rg-auto { flex: none; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 0; background: #fff; color: #064e3b; font-size: 12.5px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.route-guide .rg-auto[hidden] { display: none; }
+.route-guide .rg-auto.is-on { background: #facc15; color: #422006; }
+html body .drive-chip[data-auto].is-on { background: #facc15 !important; color: #422006 !important; }
 .route-guide .rg-x { margin-left: 4px; width: 30px; height: 30px; flex: none; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.18); color: #fff; font-size: 13px; cursor: pointer; }
 body.ui-modal-open .route-guide, body[data-ui-mode="world-map"] .route-guide, body[data-ui-mode="interior"] .route-guide { display: none !important; }
 @media (min-width: 701px) { .route-guide { top: 70px; } }
+/* At the wheel on a narrow phone the bar stands clear of the mini map, the car's name and the buttons under it */
+@media (max-width: 480px) { body[data-ui-mode="driving"] .route-guide { top: calc(env(safe-area-inset-top, 0px) + 238px); } }
 
 /* Dark mode: nothing turns white under the finger or the pointer; a row lifts a shade and its words stay readable */
 :root[data-theme="dark"] :is(button.nl-row, .nl-menu-item, .tm-row, .master-nav-item, .city-nav-tab, .map-filter-btn, .map-names-toggle, .top-badge, .radar-pill, .phone-close-floating-pill, .nepa-choice-pill, .house-buy-mode-btn, .nlphone-dock-btn, .nlphone-nav-btn):hover:not(:disabled) { background: var(--lx-surface-3) !important; color: var(--lx-ink) !important; }

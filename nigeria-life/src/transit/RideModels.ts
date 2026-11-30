@@ -223,7 +223,7 @@ const DRIVERS: Array<Partial<HumanConfig> & { gender: 'male' }> = [
 
 /** A car from the body kit with its cabin: dashboard, wheel, seats, door cards, the driver */
 export function buildRideCar(specId: string, paint: number | undefined, taxi: boolean, look = 0): RideVehicle {
-  const car = buildKitCar(specId, paint, { taxi });
+  const car = buildKitCar(specId, paint, { taxi, plain: true });
   const s: CarSpec = car.spec;
   // See-through glass from outside, so the people in it can be seen
   car.materials.glass.transparent = true;

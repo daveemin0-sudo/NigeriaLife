@@ -1,0 +1,227 @@
+import * as THREE from 'three';
+import type { Zone } from './plan/CityPlan';
+import type { CarBody } from './Bodies';
+import { roadUnder } from './VehicleHandling';
+
+/**
+ * The car drives itself to the place the directions are for: along its own lane, slowing for
+ * corners, stopping for red lights and for whatever is in front, and pulling up at the end. The
+ * driver takes over by touching any control. It drives with the same pedals and wheel as a person
+ * does, so it cannot go where a driven car cannot.
+ */
+export interface AutoHooks {
+  roads(): readonly Zone[] | null;
+  /** Vehicles and people near a point, as boxes on the ground */
+  bodies(x: number, z: number, range: number, out: CarBody[]): void;
+  /** How far ahead a closed traffic light is for a car here, or Infinity */
+  lightAhead(x: number, z: number, yaw: number): number;
+  /** The fastest it may go here (a police checkpoint near), or Infinity */
+  limitAt(x: number, z: number): number;
+}
+
+export interface AutoPedals {
+  gas: boolean;
+  brake: boolean;
+  /** -1 (full right) to +1 (full left) */
+  wheel: number;
+}
+
+const CRUISE = 13.5;
+const CORNER = 4.6;
+const SLOWING = 4.2;
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export class AutoDrive {
+  /** The line driven: the way, moved over into its own lane */
+  private line: THREE.Vector3[] = [];
+  private from: readonly THREE.Vector3[] = [];
+  private stuck = 0;
+  private backing = 0;
+  private waited = 0;
+  private round = 0;
+  private way = -1;
+  private side = 1;
+  private at = 0;
+  private readonly near: CarBody[] = [];
+  private readonly out: AutoPedals = { gas: false, brake: false, wheel: 0 };
+  private readonly hooks: AutoHooks;
+  /** Why it is not moving, for the bar: empty while it drives */
+  public why = '';
+
+  constructor(hooks: AutoHooks) {
+    this.hooks = hooks;
+  }
+
+  /** Drives this way: the corners along the middle of the roads, the last of them the place's door */
+  public take(way: readonly THREE.Vector3[]): void {
+    if (this.from === way) return;
+    this.from = way;
+    this.at = 0;
+    const pts: THREE.Vector3[] = [];
+    // Up to the kerb outside, not over it; corners on top of each other count once
+    for (const p of way.slice(0, -1)) if (!pts.length || pts[pts.length - 1].distanceTo(p) > 1.5) pts.push(p);
+    this.line = [];
+    if (pts.length < 2) {
+      this.line = pts.map((p) => p.clone());
+      return;
+    }
+    const dir = pts.slice(1).map((p, i) => new THREE.Vector3().subVectors(p, pts[i]).setY(0).normalize());
+    const lane = dir.map((d, i) => this.laneAt((pts[i].x + pts[i + 1].x) / 2, (pts[i].z + pts[i + 1].z) / 2, d));
+    const over = (p: THREE.Vector3, d: THREE.Vector3, by: number) => new THREE.Vector3(p.x - d.z * by, 0, p.z + d.x * by);
+    this.line.push(over(pts[0], dir[0], lane[0]));
+    for (let i = 1; i < pts.length - 1; i++) {
+      const a = dir[i - 1];
+      const b = dir[i];
+      if (Math.abs(a.dot(b)) > 0.9) {
+        // Straight on (the lane may change from road to road)
+        this.line.push(over(pts[i], b, (lane[i - 1] + lane[i]) / 2));
+      } else {
+        // Where the two lanes cross, with the corner taken off it
+        const x = new THREE.Vector3(pts[i].x - a.z * lane[i - 1] - b.z * lane[i], 0, pts[i].z + a.x * lane[i - 1] + b.x * lane[i]);
+        const cut = 3.2;
+        this.line.push(x.clone().addScaledVector(a, -cut), x.clone().addScaledVector(a, -cut * 0.3).addScaledVector(b, cut * 0.3), x.clone().addScaledVector(b, cut));
+      }
+    }
+    const last = pts.length - 1;
+    this.line.push(over(pts[last], dir[last - 1], lane[last - 1]));
+  }
+
+  private laneAt(x: number, z: number, d: THREE.Vector3): number {
+    const roads = this.hooks.roads() ?? [];
+    let road = roadUnder(roads, x, z);
+    if (!road) road = roads.find((r) => r.kind === 'carriageway' && (r.axis === 'z') === Math.abs(d.z) > 0.5 && x >= r.minX - 1 && x <= r.maxX + 1 && z >= r.minZ - 1 && z <= r.maxZ + 1) ?? null;
+    if (road?.lanes?.length) return road.lanes[0];
+    const half = road ? (road.axis === 'z' ? road.maxX - road.minX : road.maxZ - road.minZ) / 2 : 4;
+    return Math.max(1.5, Math.min(2.4, half / 2));
+  }
+
+  /** The pedals and the wheel for this moment; null when it has arrived */
+  public step(delta: number, pos: THREE.Vector3, yaw: number, speed: number, halfLength: number, maxSpeed: number): AutoPedals | null {
+    const o = this.out;
+    o.gas = o.brake = false;
+    this.why = '';
+    if (this.line.length < 2) return null;
+    // Where on the line (never back past a corner already taken)
+    let best = this.at;
+    let bestD = Infinity;
+    let bestT = 0;
+    for (let i = this.at; i < Math.min(this.line.length - 1, this.at + 6); i++) {
+      const a = this.line[i];
+      const b = this.line[i + 1];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((pos.x - a.x) * dx + (pos.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      const d = Math.hypot(pos.x - a.x - dx * t, pos.z - a.z - dz * t);
+      if (d < bestD - 0.01) {
+        bestD = d;
+        best = i;
+        bestT = t;
+      }
+    }
+    this.at = best;
+    const here = this.line[best].clone().lerp(this.line[best + 1], bestT);
+    // The point it steers for, further ahead the faster it goes, and how fast the way allows
+    const look = Math.max(5, Math.min(15, 3.5 + speed * 0.75));
+    let left = look;
+    let aim = this.line[this.line.length - 1];
+    let walked = 0;
+    let limit = Math.min(CRUISE, maxSpeed * 0.6, this.hooks.limitAt(pos.x, pos.z));
+    let from = here;
+    for (let i = best + 1; i < this.line.length; i++) {
+      const to = this.line[i];
+      const len = from.distanceTo(to);
+      if (left >= 0) {
+        if (len >= left) {
+          aim = len > 0.01 ? from.clone().lerp(to, left / len) : to;
+          left = -1;
+        } else left -= len;
+      }
+      walked += len;
+      if (i < this.line.length - 1) {
+        const n = this.line[i + 1];
+        const bend = Math.abs(wrap(Math.atan2(n.x - to.x, n.z - to.z) - Math.atan2(to.x - from.x, to.z - from.z)));
+        if (len > 0.01 && bend > 0.35) limit = Math.min(limit, Math.sqrt(CORNER * CORNER + 2 * SLOWING * Math.max(0, walked - 1)));
+      }
+      from = to;
+      if (walked > 90) break;
+    }
+    let toEnd = here.distanceTo(this.line[best + 1]);
+    for (let i = best + 1; i < this.line.length - 1; i++) toEnd += this.line[i].distanceTo(this.line[i + 1]);
+    if (toEnd < 2.2 && Math.abs(speed) < 1) return null;
+    limit = Math.min(limit, Math.sqrt(2 * SLOWING * Math.max(0, toEnd - 1)));
+
+    // Going round something: to one side of the line, the middle of the road first
+    if (this.round > 0) {
+      const dx = aim.x - here.x;
+      const dz = aim.z - here.z;
+      const len = Math.hypot(dx, dz) || 1;
+      aim = new THREE.Vector3(aim.x + (dz / len) * 2.8 * this.way, 0, aim.z - (dx / len) * 2.8 * this.way);
+    }
+    const want = Math.atan2(aim.x - pos.x, aim.z - pos.z);
+    const off = wrap(want - yaw);
+    // Pulled clear round to face the other way: slowly, at full lock
+    if (Math.abs(off) > 0.5) limit = Math.min(limit, 4);
+
+    // What is in front: in a strip as wide as the car, bending with the way
+    this.near.length = 0;
+    this.hooks.bodies(pos.x, pos.z, 34, this.near);
+    const fx = Math.sin(yaw + off * 0.5);
+    const fz = Math.cos(yaw + off * 0.5);
+    for (const b of this.near) {
+      // Not the car itself, which is among them
+      if (Math.hypot(b.x - pos.x, b.z - pos.z) < 1.2) continue;
+      const ahead = (b.x - pos.x) * fx + (b.z - pos.z) * fz;
+      const across = Math.abs((b.x - pos.x) * fz - (b.z - pos.z) * fx);
+      const turned = Math.abs(Math.sin(b.yaw - yaw));
+      const reach = b.halfLength * (1 - turned) + b.halfWidth * turned;
+      const wide = b.halfWidth * (1 - turned) + b.halfLength * turned;
+      const gap = ahead - reach - halfLength;
+      if (ahead <= 0 || across > wide + 1.05 || gap > 24) continue;
+      // On its way round something: only what it would touch counts
+      const round = this.round > 0 && gap > 0.4;
+      const room = round ? Math.max(1.8, Math.sqrt(2 * SLOWING * Math.max(0, gap - 2.2))) : Math.sqrt(2 * SLOWING * Math.max(0, gap - 2.2));
+      if (room < limit) {
+        limit = room;
+        if (room < 1.5) this.why = 'Waiting for the road ahead';
+      }
+    }
+    // Behind something that is not going to move (a stopped car, someone standing in the road): back a
+    // little, and out round it on the side with the room, then into the lane again
+    this.round = Math.max(0, this.round - delta);
+    this.waited = this.why ? this.waited + delta : Math.abs(speed) > 3 ? 0 : this.waited;
+    if (this.waited > 4.5 && this.backing <= 0) {
+      this.waited = 0;
+      this.backing = 1.3;
+      this.side = 0;
+      this.round = 7;
+      this.way = -this.way;
+    }
+    const light = this.hooks.lightAhead(pos.x, pos.z, yaw) - halfLength;
+    if (light > -1 && light < 40) {
+      const room = Math.sqrt(2 * SLOWING * Math.max(0, light - 0.5));
+      if (room < limit) {
+        limit = room;
+        if (room < 1.5) this.why = 'Waiting at the light';
+      }
+    }
+
+    // Held against something it cannot see: back off with the wheel over, and try again
+    if (this.backing > 0) {
+      this.backing -= delta;
+      o.brake = true;
+      o.wheel = this.side;
+      return o;
+    }
+    this.stuck = limit > 2 && Math.abs(speed) < 0.4 ? this.stuck + delta : 0;
+    if (this.stuck > 1.8) {
+      this.stuck = 0;
+      if (this.round > 0) this.way = -this.way;
+      this.backing = 1.5;
+      this.side = -Math.sign(off || 1);
+    }
+    o.wheel = Math.max(-1, Math.min(1, off * 2.1));
+    if (speed > limit + 0.4) o.brake = speed > 0.3;
+    else if (speed < limit - 0.2) o.gas = true;
+    return o;
+  }
+}

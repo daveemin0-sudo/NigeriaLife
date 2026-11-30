@@ -1,0 +1,39 @@
+// Where each vehicle's model comes from and how it is made ready (see build_cars.mjs).
+// `uid` is the model's id on Sketchfab (its page: https://sketchfab.com/3d-models/<uid>), all CC BY 4.0.
+// `key` is the paint's own colour where paint and trim share one picture.
+const TYRE = [0.015, 0.015, 0.016];
+export const CARS = {
+  ghost: {
+    uid: '1f614e803fc24946b83bdc2dd9926d62', by: 'kurojishi', length: 5.4, tris: 30000, far: 4500,
+    mats: [
+      { m: /primary_paint|secondary_paint/, paint: true, colour: [1, 1, 1] }, { m: /windshield|glass/, glass: true },
+      { m: /^rim|chrome/, colour: [0.75, 0.76, 0.78], metal: 1, rough: 0.15 }, { m: /wheel_rubber/, colour: TYRE, metal: 0, rough: 0.9 },
+      { m: /int_blocking|ext_matte/, colour: [0.02, 0.02, 0.02], metal: 0, rough: 0.8 }, { m: /ext_gloss/, colour: TYRE, metal: 0, rough: 0.3 },
+    ],
+  },
+  luxury_sedan: {
+    uid: '8095e37cc664438d9e0995481280da97', by: 'sipanbareyan', length: 5.25, tris: 30000, far: 6000,
+    mats: [{ m: /^Carpaint/, paint: true }, { m: /Material\.011|Headlight_glass/, glass: true }, { m: /Tires/, colour: TYRE, rough: 0.9 }],
+  },
+  gwagon: {
+    uid: '1a2a52b16cad4e618af347461817895c', by: 'Lexyc16', length: 4.7,
+    mats: [{ m: /Material\.001$/, paint: true }, { m: /Material\.004|Material\.005/, glass: true }, { m: /Material\.007/, colour: TYRE, rough: 0.9 }],
+  },
+  range_rover: { uid: 'e0bb09118ab84fe0a0530bd0df2fd74a', by: 'minghau', length: 4.37, tris: 26000, tex: 1024, drop: /13_-_Default/, mats: [{ m: /^Glass/, glass: true }] },
+  aventador: { uid: 'a2c10ae26f2248dc8e87c3249d1a6885', by: 'Hackpur', length: 4.84, tex: 1024, key: [0.9, 0.5, 0.05], mats: [{ m: /glass/, glass: true }, { m: /base/, metal: 0.1, rough: 0.35 }] },
+  chiron: {
+    uid: '0ee4c65face949efa4500deb17c79150', by: 'andikapratamaw', length: 4.47, tris: 28000, far: 3500,
+    mats: [{ m: /M_Metalic_Orange/, paint: true }, { m: /Glass_Hitam|Cermin/, glass: true }, { m: /M_Grey_Chrome/, colour: [0.6, 0.6, 0.62], metal: 1, rough: 0.2 }],
+  },
+  porsche_911: {
+    uid: 'de1ffd344c41481892511f7fd332c136', by: 'Lexyc16', length: 4.29, far: 3000,
+    mats: [{ m: /Material.001$/, paint: true }, { m: /Material\.013|Material\.016|Material\.010|Material\.014/, glass: true }, { m: /Material\.008/, colour: TYRE, rough: 0.9 }],
+  },
+  cullinan: { uid: '61f16a1d5be2403abcdd8fa552f730f7', by: 'newvistudios', length: 5.34, tex: 1024, key: [0.6, 0.01, 0.01], mats: [{ m: /^material_3/, glass: true }, { m: /colored/, metal: 0.3, rough: 0.35 }] },
+  accord: { uid: '54c227442c4b42dfbaa25e474ad9d736', by: 'roflowhale', length: 4.88, turn: 180, hubs: {}, tris: 24000, tex: 1024, error: 0.01 },
+  superbike: {
+    uid: '57b48aa4e3e441868123f47a7145fe87', by: '3DHorse', length: 2.05, bike: true, drop: /^Standard_1/, tris: 24000,
+    mats: [{ m: /^Main/, paint: true }, { m: /3___Default/, glass: true }, { m: /Crome/, colour: [0.5, 0.5, 0.52], metal: 1, rough: 0.2 }],
+  },
+  okada: { uid: 'c02dec85ac0541b8ab6dd56098706b50', by: 'milinam2002', length: 2.1, turn: 180, bike: true, tris: 16000, tex: 1024 },
+};

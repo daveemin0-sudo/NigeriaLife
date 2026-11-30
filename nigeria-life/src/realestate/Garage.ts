@@ -132,7 +132,7 @@ export const VEHICLE_MODELS: VehicleModel[] = [
     drive: { maxSpeed: 32, reverseSpeed: 10, acceleration: 22, braking: 20, turnSpeed: 2.6, friction: 2.0, hornText: '📢 POM-POM!', body: 'highlander', paint: 0x78350f },
   },
   {
-    id: 'range_rover', name: 'Range Rover Autobiography', icon: '🚙', type: 'suv', price: 420_000_000, blurb: 'Floating roof, upright stance, the arrival car.',
+    id: 'range_rover', name: 'Range Rover Evoque', icon: '🚙', type: 'suv', price: 420_000_000, blurb: 'Floating roof, short tail, made for the valet line.',
     drive: { maxSpeed: 38, reverseSpeed: 12, acceleration: 28, braking: 26, turnSpeed: 2.8, friction: 1.8, hornText: '📢 HONK-HONK!', body: 'range_rover', paint: 0x14532d },
   },
   {
@@ -156,6 +156,10 @@ export const VEHICLE_MODELS: VehicleModel[] = [
     drive: { maxSpeed: 36, reverseSpeed: 11, acceleration: 30, braking: 25, turnSpeed: 2.4, friction: 1.9, hornText: '📢 BOOM-BOOM!', body: 'urus', paint: 0xeab308 },
   },
   {
+    id: 'ghost', name: 'Rolls-Royce Ghost', icon: '🚘', type: 'luxury_sedan', price: 1_200_000_000, blurb: 'Long, silent and unmistakable. The gates open before you hoot.',
+    drive: { maxSpeed: 40, reverseSpeed: 12, acceleration: 29, braking: 27, turnSpeed: 2.8, friction: 1.8, hornText: '📢 HONK-HONK!', body: 'ghost', paint: 0x0f172a },
+  },
+  {
     id: 'cullinan', name: 'Rolls-Royce Cullinan', icon: '🚙', type: 'gwagon', price: 1_450_000_000, blurb: 'The tallest, quietest, most expensive arrival there is.',
     drive: { maxSpeed: 38, reverseSpeed: 12, acceleration: 28, braking: 26, turnSpeed: 2.8, friction: 1.8, hornText: '📢 HONK-HONK!', body: 'cullinan', paint: 0x1f2937 },
   },
@@ -172,7 +176,7 @@ export const VEHICLE_MODELS: VehicleModel[] = [
     drive: { maxSpeed: 58, reverseSpeed: 14, acceleration: 48, braking: 38, turnSpeed: 3.6, friction: 1.5, hornText: '📢 VROOM!', body: 'aventador', paint: 0xf97316 },
   },
   {
-    id: 'chiron', name: 'Bugatti Chiron', icon: '🏎️', type: 'sports_car', price: 4_800_000_000, blurb: 'The fastest thing on any Nigerian road. Billionaires only.',
+    id: 'chiron', name: 'Bugatti Veyron Super Sport', icon: '🏎️', type: 'sports_car', price: 4_800_000_000, blurb: 'The fastest thing on any Nigerian road. Billionaires only.',
     drive: { maxSpeed: 58, reverseSpeed: 14, acceleration: 48, braking: 38, turnSpeed: 3.6, friction: 1.5, hornText: '📢 VROOM!', body: 'chiron', paint: 0x1d4ed8 },
   },
 ];

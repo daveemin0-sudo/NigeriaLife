@@ -678,6 +678,7 @@ export class TrafficSpawner {
       { x: MAIN_CORRIDOR_HALF + 0.6, z: CROSS_STREET_Z - cross.halfRoad - 0.6, yaw: Math.PI / 2, group: 'cross' },
     ];
 
+    this.signalPosts = posts;
     for (const post of posts) {
       const g = new THREE.Group();
       g.position.set(post.x, 0, post.z);
@@ -729,6 +730,22 @@ export class TrafficSpawner {
       if (u >= Math.min(lane.uMin, lane.uMax) - range && u <= Math.max(lane.uMin, lane.uMax) + range) return true;
     }
     return false;
+  }
+
+  private signalPosts: ReadonlyArray<{ x: number; z: number; yaw: number; group: SignalGroup }> = [];
+
+  /** How far ahead the next light that is against a car here is (a light faces the cars it is for), or Infinity */
+  public lightAhead(x: number, z: number, yaw: number): number {
+    let near = Infinity;
+    const fx = Math.sin(yaw);
+    const fz = Math.cos(yaw);
+    for (const post of this.signalPosts) {
+      if (fx * Math.sin(post.yaw) + fz * Math.cos(post.yaw) > -0.7) continue;
+      const ahead = (post.x - x) * fx + (post.z - z) * fz;
+      if (ahead < 0 || ahead >= near || Math.abs((post.x - x) * fz - (post.z - z) * fx) > 11) continue;
+      if (this.signalState(post.group) !== 'go') near = ahead;
+    }
+    return near;
   }
 
   /** State of a signal group at the current point in the cycle */

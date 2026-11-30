@@ -1,0 +1,12 @@
+Vehicle models used in Nigeria Life. All are licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Changed for the game: turned, scaled, wheels separated, made lighter, recoloured.
+
+Rolls-Royce Ghost            kurojishi        https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62
+Rolls-Royce Cullinan         newvistudios     https://sketchfab.com/3d-models/61f16a1d5be2403abcdd8fa552f730f7
+Mercedes S-Class             sipanbareyan     https://sketchfab.com/3d-models/8095e37cc664438d9e0995481280da97
+Mercedes-Benz G-Class        Lexyc16          https://sketchfab.com/3d-models/1a2a52b16cad4e618af347461817895c
+Porsche 911 (930) Turbo      Lexyc16          https://sketchfab.com/3d-models/de1ffd344c41481892511f7fd332c136
+Range Rover Evoque           minghau          https://sketchfab.com/3d-models/e0bb09118ab84fe0a0530bd0df2fd74a
+Lamborghini Aventador        Hackpur          https://sketchfab.com/3d-models/a2c10ae26f2248dc8e87c3249d1a6885
+Bugatti Veyron Super Sport   andikapratamaw   https://sketchfab.com/3d-models/0ee4c65face949efa4500deb17c79150
+Honda Accord (3D scan)       roflowhale       https://sketchfab.com/3d-models/54c227442c4b42dfbaa25e474ad9d736

@@ -56,6 +56,7 @@ export class InputManager {
   public onEnterFromCar?: (ground: Ground) => void;
   public onToggleVehicle?: () => void;
   public onHonkVehicle?: () => void;
+  public onAutoDrive?: () => void;
   /** J or G pressed while driving: buy from the hawker at the window, if one is there */
   public onBuyFromWindow?: (item: 'water' | 'gala') => void;
   public onRefuelVehicle?: () => void;
@@ -189,6 +190,8 @@ export class InputManager {
         this.onToggleVehicle?.();
       } else if (k === 'h') {
         this.onHonkVehicle?.();
+      } else if (k === 'k') {
+        this.onAutoDrive?.();
       } else if (k === 'g' || k === 'o') {
         if (!this.onToggleGate?.()) {
           this.onBuyFromWindow?.('gala');

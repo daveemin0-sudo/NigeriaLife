@@ -141,6 +141,7 @@ export class HUD {
   /** The player greeted, shook hands with or chatted to this person */
   public onSpokenTo?: (id: string) => void;
   public onHonkVehicle?: () => void;
+  public onAutoDrive?: () => void;
   public onRefuelVehicle?: () => void;
   /** Opens the pump at a filling station (or the nearest one's directions) */
   public onOpenPump?: (stationId?: string) => void;
@@ -504,6 +505,7 @@ export class HUD {
         </div>
         <div class="driving-actions-bar">
           <button class="btn-hud-refuel" id="btn-drive-refuel" title="Refuel Fuel Tank [Key R]" style="background: #059669; color: #fff; border: 0; padding: 6px 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px;">⛽ Refuel [R]</button>
+          <button class="btn-hud-horn" id="btn-drive-auto" title="The car drives itself [Key K]">🚗 Auto [K]</button>
           <button class="btn-hud-horn" id="btn-drive-horn" title="Honk Horn [Key H]">📢 Honk [H]</button>
           <button class="btn-hud-gate" id="btn-drive-gate" title="Open / Close Compound Gate [Key G / O]" style="display: none; background: #0284c7; color: #fff; border: 0; padding: 6px 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px;">🚪 Open Gate [G]</button>
           <button class="btn-hud-exit-veh" id="btn-drive-exit" title="Exit Vehicle [Key F]">🚪 Exit [F]</button>
@@ -824,6 +826,7 @@ export class HUD {
       this.onExitVehicle?.();
     });
 
+    document.getElementById('btn-drive-auto')?.addEventListener('click', () => this.onAutoDrive?.());
     document.getElementById('btn-drive-horn')?.addEventListener('click', () => {
       this.onHonkVehicle?.();
     });

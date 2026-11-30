@@ -21,6 +21,8 @@ import {
   KEKE_LAYOUT,
   OKADA_LAYOUT,
 } from './vehicles/KekeOkadaModels';
+import type { AutoDrive } from './AutoDrive';
+import { dressRealCar } from './vehicles/RealCars';
 import { ASSIST_HANDS_ON, REVERSE_PAUSE, assistYawRate, handlingOf, nextSpeed, roadUnder, sliderAngle, turnWheel, turnWheelTo, wheelAngle, yawRate } from './VehicleHandling';
 
 /** Below this speed (m/s, about 11 km/h) a car may be driven over the kerb, off the road */
@@ -98,6 +100,10 @@ export class DrivableVehicle {
   public static eyeOnTheBonnet: (() => boolean) | null = null;
   /** The player's own horn, heard from the bonnet: shown on the screen instead of over the car */
   public static ownHorn: ((text: string, seconds: number) => void) | null = null;
+  /** The car driving itself, while it does: set by the game */
+  public static auto: AutoDrive | null = null;
+  /** Told when the car stops driving itself: the driver took over, or it has arrived */
+  public static autoOver: ((arrived: boolean) => void) | null = null;
   /** The driver has a convoy clearing the road (set by the game): cars pulling over for it never stop them */
   public static clearsTraffic: () => boolean = () => false;
   /** The stop where the people now aboard got on (-1: none yet) */
@@ -289,16 +295,23 @@ export class DrivableVehicle {
   private buildFromKit(): void {
     const base = CAR_SPECS[this.config.body ?? this.type];
     const spec: CarSpec = { ...base, paint: this.config.paint ?? base.paint ?? 0x9ca3af };
-    this.mesh.add(buildCarBody(spec));
+    const parts: THREE.Object3D[] = [buildCarBody(spec)];
+    this.mesh.add(parts[0]);
     for (const [z, front] of [[spec.frontAxle, true], [spec.rearAxle, false]] as Array<[number, boolean]>) {
       for (const side of [-1, 1]) {
         const { holder, tire } = this.createRealisticWheel(spec.wheelRadius, spec.style === 'sports' ? 0.28 : 0.24, spec.wheelRadius * 0.64);
         holder.position.set(side * (spec.width / 2 - 0.16), spec.wheelRadius, z);
         this.mesh.add(holder);
+        parts.push(holder);
         this.wheels.push(tire);
         if (front) this.steerWheels.push(holder as unknown as THREE.Mesh);
       }
     }
+    void dressRealCar(this.mesh, parts, this.config.body ?? this.type, spec.paint!).then((real) => {
+      if (!real) return;
+      this.wheels = real.wheels.map((w) => w.object as THREE.Mesh);
+      this.steerWheels = real.wheels.filter((w) => w.front).map((w) => w.object as THREE.Mesh);
+    });
   }
 
   private createRealisticWheel(radius: number, width: number, rimRadius: number): { holder: THREE.Group; tire: THREE.Mesh } {
@@ -1881,9 +1894,26 @@ export class DrivableVehicle {
 
     // Driver controls
     let gas = !!(keys['w'] || keys['KeyW'] || keys['arrowup'] || keys['ArrowUp']);
-    const brake = !!(keys['s'] || keys['KeyS'] || keys['arrowdown'] || keys['ArrowDown']);
+    let brake = !!(keys['s'] || keys['KeyS'] || keys['arrowdown'] || keys['ArrowDown']);
     const left = !!(keys['a'] || keys['KeyA'] || keys['arrowleft'] || keys['ArrowLeft']);
     const right = !!(keys['d'] || keys['KeyD'] || keys['arrowright'] || keys['ArrowRight']);
+
+    // Driving itself: any control the driver touches takes over
+    let autoWheel: number | null = null;
+    if (DrivableVehicle.auto) {
+      if (gas || brake || left || right || keys[' '] || DrivableVehicle.touchSteer !== null) this.endAuto(false);
+      else {
+        const p = DrivableVehicle.auto.step(delta, this.mesh.position, this.mesh.rotation.y, this.currentSpeed, bodyOf(this.mesh, this.myBody).halfLength, this.config.maxSpeed);
+        if (!p) {
+          this.currentSpeed = 0;
+          this.endAuto(true);
+        } else {
+          gas = p.gas;
+          brake = p.brake;
+          autoWheel = p.wheel;
+        }
+      }
+    }
 
     // Fuel Consumption & Empty Check
     if (Math.abs(this.currentSpeed) > 0.5) {
@@ -1919,18 +1949,18 @@ export class DrivableVehicle {
     this.currentSpeed = nextSpeed(this.currentSpeed, delta, { gas, brake: reversing }, this.config);
 
     const held: -1 | 0 | 1 = left && !right ? 1 : right && !left ? -1 : 0;
-    const finger = DrivableVehicle.touchSteer;
+    const finger = autoWheel !== null ? -autoWheel : DrivableVehicle.touchSteer;
     // A finger on the slider puts the wheel where the finger is; keys turn it while they are held
     this.steerInput = finger !== null && held === 0 ? turnWheelTo(this.steerInput, -finger, this.currentSpeed, delta) : turnWheel(this.steerInput, held, this.currentSpeed, delta);
     const handling = handlingOf(this.config.turnSpeed, DrivableVehicle.steeringSensitivity);
-    this.byFinger = held === 0 && (finger !== null || (this.byFinger && this.steerInput !== 0));
+    this.byFinger = autoWheel === null && held === 0 && (finger !== null || (this.byFinger && this.steerInput !== 0));
     this.turnAngle = this.byFinger ? sliderAngle(this.type, this.steerInput, this.currentSpeed, handling) : wheelAngle(this.steerInput, this.currentSpeed, handling);
     let turn = yawRate(this.type, this.turnAngle, this.currentSpeed);
 
     // Road assist: keeps a car going straight in its lane, and stays out of the way while the driver steers
     this.isCenteringActive = false;
     const roads = DrivableVehicle.roads?.();
-    if (roads && DrivableVehicle.laneAssistStrength > 0 && Math.abs(this.steerInput) < ASSIST_HANDS_ON) {
+    if (roads && autoWheel === null && DrivableVehicle.laneAssistStrength > 0 && Math.abs(this.steerInput) < ASSIST_HANDS_ON) {
       const pos = this.mesh.position;
       const assist = assistYawRate(roadUnder(roads, pos.x, pos.z), pos.x, pos.z, this.mesh.rotation.y, this.currentSpeed);
       if (assist !== 0) {
@@ -2026,6 +2056,11 @@ export class DrivableVehicle {
       showGameToast(`⚠️ Insufficient cash to refuel! Need ₦${cost.toLocaleString()}.`, 'error');
       return false;
     }
+  }
+
+  private endAuto(arrived: boolean): void {
+    DrivableVehicle.auto = null;
+    DrivableVehicle.autoOver?.(arrived);
   }
 
   private moveForward(delta: number): void {

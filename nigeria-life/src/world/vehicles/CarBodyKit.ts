@@ -517,6 +517,7 @@ Object.assign(CAR_SPECS, {
   range_rover: { ...S.suv, brand: 'range_rover', length: 5.0, width: 2.0, roof: 1.87, belt: 1.2, tumblehome: 0.06, roundness: 0.35, spare: false, flares: false, lamps: 'slim', grille: 'black', blackRoof: true, paint: 0x14532d },
   cayenne: { ...S.suv, length: 4.93, width: 1.98, roof: 1.7, belt: 1.1, backTop: -1.7, backFoot: -2.25, tumblehome: 0.16, roundness: 0.85, spare: false, flares: false, lamps: 'slim', grille: 'mesh', paint: 0x9ca3af },
   urus: { ...S.suv, brand: 'lamborghini', length: 5.11, width: 2.02, clearance: 0.24, roof: 1.64, belt: 1.05, noseTop: 0.9, screenFoot: 1.15, screenTop: 0.15, backTop: -1.4, backFoot: -2.3, tumblehome: 0.2, roundness: 0.9, spare: false, flares: false, lamps: 'slim', grille: 'mesh', paint: 0xeab308 },
+  ghost: { ...S.luxury_sedan, brand: 'rolls_royce', length: 5.4, width: 1.95, roof: 1.55, paint: 0x0f172a },
   cullinan: { ...S.gwagon, brand: 'rolls_royce', length: 5.34, width: 2.0, roof: 1.84, belt: 1.25, screenFoot: 1.15, screenTop: 0.7, backTop: -2.45, backFoot: -2.55, frontAxle: 1.7, rearAxle: -1.6, roundness: 0.25, spare: false, flares: false, grille: 'chrome', lamps: 'square', paint: 0x1f2937 },
   // Sports and super cars
   porsche_911: { ...S.sports_car, brand: 'porsche', wing: false, length: 4.52, roof: 1.3, roundness: 1, paint: 0xf8fafc },

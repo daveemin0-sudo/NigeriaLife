@@ -1145,8 +1145,8 @@ const SPECS: PlaceSpec[] = [
   showroom.attach = (room) => {
     const turning: Array<{ group: { rotation: { y: number } }; speed: number }> = [];
     for (const [id, paint, x, z, yaw, turn] of [
-      ['gwagon', 0x0a0a0a, -7, -3, 0.6, 0.25], ['urus', 0xeab308, 0, -3, -0.5, -0.2], ['range_rover', 0xf8fafc, 7, -3, 0.4, 0.22],
-      ['camry', 0x1e3a8a, -9.5, 4.5, Math.PI / 2, 0], ['cayenne', 0x9ca3af, 9.5, 4.5, -Math.PI / 2, 0],
+      ['aventador', 0xf97316, -7, -3, 0.6, 0.25], ['range_rover', 0xf8fafc, 7, -3, 0.4, 0.22],
+      ['ghost', 0x0f172a, -9.5, 4.5, Math.PI / 2, 0], ['porsche_911', 0xb91c1c, 1.6, 4.8, Math.PI, 0], ['cullinan', 0x7f1d1d, 9.5, 4.5, -Math.PI / 2, 0],
     ] as Array<[string, number, number, number, number, number]>) {
       const car = buildKitCar(id, paint);
       car.group.position.set(x, z === -3 ? 0.12 : 0, z);

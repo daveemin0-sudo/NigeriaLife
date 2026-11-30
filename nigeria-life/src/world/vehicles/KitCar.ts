@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildCarBody, carMaterials, CAR_SPECS, type CarMaterials, type CarSpec } from './CarBodyKit';
+import { dressRealCar, hasRealCar } from './RealCars';
 import { isSupercarSpec, showcaseWheel, tuneSupercarPaint } from './SupercarDetail';
 
 /**
@@ -65,7 +66,7 @@ let checker: THREE.CanvasTexture | null = null;
 export function buildKitCar(
   specId: string,
   paint?: number,
-  options: { taxi?: boolean; materials?: CarMaterials; light?: boolean } = {},
+  options: { taxi?: boolean; materials?: CarMaterials; light?: boolean; /** Stay the kit's own car: its cabin is opened up, or it is baked */ plain?: boolean } = {},
 ): KitCar {
   const base = CAR_SPECS[specId] ?? CAR_SPECS.sedan;
   const colour = options.taxi ? 0xfacc15 : paint ?? base.paint ?? 0x9ca3af;
@@ -108,6 +109,11 @@ export function buildKitCar(
     );
     sign.position.set(0, spec.roof + 0.09, (spec.screenTop + spec.backTop) / 2);
     group.add(sign);
+  }
+  if (!options.light && !options.taxi && !options.plain && hasRealCar(specId)) {
+    void dressRealCar(group, [...group.children], specId, colour).then((real) => {
+      if (real) wheels.splice(0, wheels.length, ...real.wheels.map((w) => w.object));
+    });
   }
   return { group, wheels, spec, materials };
 }

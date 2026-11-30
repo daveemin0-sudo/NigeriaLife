@@ -3,7 +3,7 @@ import { Builder } from '../kit/ArchKit';
 import type { Obstruction } from '../plan/CityPlan';
 import type { InteractiveObject } from '../World';
 import { PlaceActions, type PlaceHost } from '../../destinations/PlaceActions';
-import { buildCarBody, CAR_SPECS, type CarSpec } from '../vehicles/CarBodyKit';
+import { buildKitCar } from '../vehicles/KitCar';
 import { EXPRESS, ROADSIDE } from './layout';
 import { palm } from '../landmarks/GrandTerminal';
 import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, tower, type Bay } from './Facades';
@@ -170,10 +170,9 @@ export class Roadside {
         b.box(0x93c5fd, place.depth - 0.4, 7, place.length - 0.4, depthMid, 0, place.z, { glow: false });
         b.box(0xe5e7eb, place.depth, 0.15, place.length, depthMid, 0, place.z);
         for (const dz of [-place.length / 2, place.length / 2]) b.box(0x111827, place.depth, 7.6, 0.4, depthMid, 0, place.z + dz);
-        const show = ['huracan', 'urus', 'range_rover', 'camry', 'cullinan'];
-        show.forEach((body, i) => {
-          const spec = { ...CAR_SPECS[body], paint: CAR_SPECS[body].paint ?? 0xffffff } as CarSpec;
-          const car = buildCarBody(spec);
+        const show: Array<[string, number]> = [['aventador', 0xf97316], ['ghost', 0x0f172a], ['gwagon', 0x0a0a0a], ['cullinan', 0x7f1d1d], ['porsche_911', 0xf8fafc]];
+        show.forEach(([body, paint], i) => {
+          const car = buildKitCar(body, paint).group;
           car.position.set(faceX + s * (4 + (i % 2) * 7), 0.15, z0 + 6 + i * ((place.length - 12) / (show.length - 1)));
           car.rotation.y = s < 0 ? -Math.PI / 2 + 0.4 : Math.PI / 2 - 0.4;
           group.add(car);
