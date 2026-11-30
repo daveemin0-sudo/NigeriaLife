@@ -22,7 +22,7 @@ import {
   OKADA_LAYOUT,
 } from './vehicles/KekeOkadaModels';
 import type { AutoDrive } from './AutoDrive';
-import { dressRealCar } from './vehicles/RealCars';
+import { danfoBands, dressRealCar } from './vehicles/RealCars';
 import { ASSIST_HANDS_ON, REVERSE_PAUSE, assistYawRate, handlingOf, nextSpeed, roadUnder, sliderAngle, turnWheel, turnWheelTo, wheelAngle, yawRate } from './VehicleHandling';
 
 /** Below this speed (m/s, about 11 km/h) a car may be driven over the kerb, off the road */
@@ -195,10 +195,17 @@ export class DrivableVehicle {
     this.mesh.rotation.y = initialRotY;
 
     // Build the 3D vehicle model: cars from the car-body kit, the rest by hand
-    if (CAR_SPECS[config.body ?? this.type]) {
+    if (CAR_SPECS[config.body ?? this.type] && this.type !== 'danfo') {
       this.buildFromKit();
     } else if (this.type === 'danfo') {
       this.buildDanfo();
+      const parts = [...this.mesh.children];
+      void dressRealCar(this.mesh, parts, 'danfo', config.paint ?? 0xf5b301).then((real) => {
+        if (!real) return;
+        this.mesh.add(danfoBands());
+        this.wheels = real.wheels.map((w) => w.object as THREE.Mesh);
+        this.steerWheels = real.wheels.filter((w) => w.front).map((w) => w.object as THREE.Mesh);
+      });
     } else if (this.type === 'keke') {
       this.buildKeke();
     } else if (this.type === 'okada') {

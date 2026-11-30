@@ -16,7 +16,7 @@ interface RealCar {
 }
 
 /** Those with a light model too, for traffic and car parks */
-const FAR = ['gwagon', 'luxury_sedan', 'range_rover', 'aventador', 'chiron', 'porsche_911', 'cullinan', 'sedan', 'hilux'];
+const FAR = ['gwagon', 'luxury_sedan', 'range_rover', 'aventador', 'chiron', 'porsche_911', 'cullinan', 'sedan', 'hilux', 'danfo'];
 const far = new Map<string, { paint: THREE.BufferGeometry | null; rest: THREE.BufferGeometry; box: THREE.Box3 }>();
 
 /** The light models, fetched while the game starts (about 350 KB for them all) */
@@ -74,6 +74,22 @@ export function farCar(specId: string, paint: number): THREE.Group | null {
   return group;
 }
 
+/** A danfo's two black bands along each side, set on its flanks */
+export function danfoBands(): THREE.Group {
+  const group = new THREE.Group();
+  const black = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.5 });
+  for (const side of [-1, 1]) {
+    for (const y of [0.86, 1.0]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.075, 3.3), black);
+      band.position.set(side * DANFO_FLANK, y, -0.1);
+      group.add(band);
+    }
+  }
+  group.name = 'danfo bands';
+  return group;
+}
+const DANFO_FLANK = 0.976;
+
 export const farHeight = (specId: string): number => far.get(REAL[specId]?.file ?? '')?.box.max.y ?? 1.5;
 
 const REAL: Record<string, RealCar> = {
@@ -90,6 +106,7 @@ const REAL: Record<string, RealCar> = {
   sedan: { file: 'sedan', white: true },
   corolla_2008: { file: 'sedan', white: true },
   hilux: { file: 'hilux' },
+  danfo: { file: 'danfo' },
 };
 
 export const hasRealCar = (specId: string): boolean => specId in REAL;

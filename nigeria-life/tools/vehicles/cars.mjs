@@ -19,7 +19,7 @@ export const CARS = {
     uid: '1a2a52b16cad4e618af347461817895c', by: 'Lexyc16', length: 4.7,
     mats: [{ m: /Material\.001$/, paint: true }, { m: /Material\.004|Material\.005/, glass: true }, { m: /Material\.007/, colour: TYRE, rough: 0.9 }],
   },
-  range_rover: { uid: 'e0bb09118ab84fe0a0530bd0df2fd74a', by: 'minghau', length: 4.37, tris: 26000, tex: 1024, drop: /13_-_Default/, mats: [{ m: /^Glass/, glass: true }] },
+  range_rover: { uid: 'e0bb09118ab84fe0a0530bd0df2fd74a', by: 'minghau', length: 4.37, far: 3600, tris: 26000, tex: 1024, drop: /13_-_Default/, mats: [{ m: /^Glass/, glass: true }] },
   aventador: { uid: 'a2c10ae26f2248dc8e87c3249d1a6885', by: 'Hackpur', length: 4.84, tex: 1024, key: [0.9, 0.5, 0.05], mats: [{ m: /glass/, glass: true }, { m: /base/, metal: 0.1, rough: 0.35 }] },
   chiron: {
     uid: '0ee4c65face949efa4500deb17c79150', by: 'andikapratamaw', plainWheels: true, far: 3000, length: 4.47, tris: 28000,
@@ -31,8 +31,12 @@ export const CARS = {
   },
   cullinan: { uid: '61f16a1d5be2403abcdd8fa552f730f7', by: 'newvistudios', length: 5.34, tex: 1024, key: [0.6, 0.01, 0.01], mats: [{ m: /^material_3/, glass: true }, { m: /colored/, metal: 0.3, rough: 0.35 }] },
   accord: { uid: '54c227442c4b42dfbaa25e474ad9d736', by: 'roflowhale', length: 4.88, turn: 180, hubs: {}, whitePaint: true, edge: 0.03, far: 3000, tris: 24000, tex: 1024, error: 0.01 },
-  sedan: { uid: 'aab1b90a73f7416890c31a8927cc5038', by: 'danieljorge435', length: 4.4, plainWheels: true, far: 2400, tex: 1024, whitePaint: true, mats: [{ m: /^material$/, glass: true }] },
+  sedan: { uid: 'aab1b90a73f7416890c31a8927cc5038', by: 'danieljorge435', length: 4.4, plainWheels: true, far: 2300, tex: 1024, whitePaint: true, mats: [{ m: /^material$/, glass: true }] },
   hilux: { uid: '87dc5e8d45724fe6b4b68b1f432976fc', by: 'sebodeweb', length: 5.2, turn: 180, plainWheels: true, tex: 1024, mats: [{ m: /^01_-_Default/, glass: true }] },
+  danfo: {
+    uid: '77c72e749da24942b34cc2d2959d66bf', by: 'dzhusione', length: 4.75, plainWheels: true, far: 1100,
+    mats: [{ m: /body/, paint: true, rough: 0.35 }, { m: /_glass/, glass: true }, { m: /redglass/, colour: [0.5, 0.02, 0.02] }, { m: /rubber/, colour: TYRE, rough: 0.9 }, { m: /metal/, colour: [0.35, 0.35, 0.36], metal: 0.6, rough: 0.4 }],
+  },
   superbike: {
     uid: '57b48aa4e3e441868123f47a7145fe87', by: '3DHorse', length: 2.05, bike: true, drop: /^Standard_1/, tris: 24000,
     mats: [{ m: /^Main/, paint: true }, { m: /3___Default/, glass: true }, { m: /Crome/, colour: [0.5, 0.5, 0.52], metal: 1, rough: 0.2 }],

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { groundAt } from './density/StreetLayout';
 import { DrivableVehicle } from './DrivableVehicle';
 import { buildKitCar } from './vehicles/KitCar';
+import { danfoBands, farCar } from './vehicles/RealCars';
 import type { InteractiveObject } from './World';
 import { SignageLibrary } from '../materials/SignageLibrary';
 import { bodyOf, type CarBody } from './Bodies';
@@ -395,6 +396,11 @@ export class Vehicles {
 
   // A. Classic Yellow Lagos Danfo Minibus
   private createDanfo(): { group: THREE.Group; wheels: THREE.Mesh[] } {
+    const real = farCar('danfo', 0xf5b301);
+    if (real) {
+      real.add(danfoBands());
+      return { group: real, wheels: [] };
+    }
     const signLib = SignageLibrary.getInstance();
     const bus = new THREE.Group();
     const wheels: THREE.Mesh[] = [];
