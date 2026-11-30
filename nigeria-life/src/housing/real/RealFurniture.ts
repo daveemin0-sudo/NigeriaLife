@@ -1,0 +1,289 @@
+/**
+ * Real furniture from licensed GLBs (CC0 / CC BY).
+ * `buildFurniture` returns a group at once: a soft floor shadow while the model loads,
+ * then the real mesh. Never a code-box stand-in.
+ */
+import * as THREE from 'three';
+import { AssetManager } from '../../assets/AssetManager';
+import { assetUrl } from '../../assets/assetUrl';
+import { RENDER_LAYERS } from '../../interiors/InteriorTypes';
+
+/** Async GLB children must match the interior layer or the camera will skip them. */
+function markInterior(root: THREE.Object3D): void {
+  root.traverse((child) => child.layers.set(RENDER_LAYERS.INTERIOR));
+}
+
+/** Local sit spot — kept here to avoid a cycle with FurnitureModels. */
+export type RealSitSpot = { x: number; z: number; top?: number };
+
+function sofaSeats(seats: number, top: number): RealSitSpot[] {
+  const each = 0.74;
+  const inside = Math.max(1, seats) * each;
+  return Array.from({ length: Math.max(1, seats) }, (_, i) => ({
+    x: -inside / 2 + (i + 0.5) * each,
+    z: 0.18,
+    top,
+  }));
+}
+
+export interface RealFurnitureSpec {
+  /** Path under public/, e.g. models/decor/sofa_02.glb */
+  glb: string;
+  /** Desired size in metres (width, height, depth). Model is scaled to fit. */
+  size: { x: number; y: number; z: number };
+  /** Extra yaw applied after fit (radians). */
+  yaw?: number;
+  /** Lift so the lowest point sits on the floor (metres). Measured after scale. */
+  floorOffset?: number;
+  /** Cushion / seat top height for SitFit (metres). */
+  seatTop?: number;
+  seats?: RealSitSpot[];
+  /** Wall-mounted pieces hang at this height. */
+  wall?: boolean;
+  elevation?: number;
+  /** Material name substrings treated as fabric for catalogue colour tint. */
+  fabricHints?: string[];
+}
+
+const SOFA3: RealFurnitureSpec = {
+  glb: 'models/decor/sofa_02.glb',
+  size: { x: 2.2, y: 0.9, z: 0.95 },
+  yaw: Math.PI,
+  seatTop: 0.48,
+  seats: sofaSeats(3, 0.48),
+  fabricHints: ['fabric', 'cloth', 'velvet', 'sofa', 'leather'],
+};
+const SOFA2: RealFurnitureSpec = {
+  ...SOFA3,
+  size: { x: 1.6, y: 0.9, z: 0.9 },
+  seats: sofaSeats(2, 0.48),
+};
+const ARMCHAIR: RealFurnitureSpec = {
+  glb: 'models/decor/armchair_01.glb',
+  size: { x: 0.95, y: 0.95, z: 0.95 },
+  seatTop: 0.46,
+  seats: [{ x: 0, z: 0.08, top: 0.46 }],
+  fabricHints: ['fabric', 'cloth', 'leather', 'chair'],
+};
+const TV: RealFurnitureSpec = {
+  glb: 'models/decor/television_01.glb',
+  size: { x: 1.7, y: 1.15, z: 0.45 },
+};
+const PLANT: RealFurnitureSpec = {
+  glb: 'models/decor/potted_plant_01.glb',
+  size: { x: 0.55, y: 1.15, z: 0.55 },
+};
+
+/** First twelve parlour pieces — step 1 of CURSOR_PROMPT_HOMES.md (plus starter aliases). */
+export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
+  sofa_emerald: SOFA3,
+  sectional_sofa: { ...SOFA3, size: { x: 2.4, y: 0.9, z: 1.0 } },
+  velvet_looveseat: SOFA2,
+  armchair: ARMCHAIR,
+  coffee_table: {
+    glb: 'models/decor/coffee_table_01.glb',
+    size: { x: 1.2, y: 0.42, z: 0.7 },
+  },
+  tv_75: TV,
+  tv_24: { ...TV, size: { x: 0.85, y: 0.85, z: 0.4 } },
+  tv_32: { ...TV, size: { x: 1.0, y: 0.9, z: 0.4 } },
+  tv_43: { ...TV, size: { x: 1.25, y: 1.0, z: 0.42 } },
+  tv_55: { ...TV, size: { x: 1.45, y: 1.05, z: 0.42 } },
+  tv_65: { ...TV, size: { x: 1.6, y: 1.1, z: 0.45 } },
+  potted_plant: PLANT,
+  bookshelf: {
+    glb: 'models/decor/bookshelf_worn.glb',
+    size: { x: 1.05, y: 1.9, z: 0.4 },
+  },
+  wall_mirror: {
+    glb: 'models/decor/ornate_mirror_01.glb',
+    size: { x: 0.7, y: 1.1, z: 0.08 },
+    wall: true,
+    elevation: 1.8,
+  },
+  wall_clock: {
+    glb: 'models/decor/wall_clock.glb',
+    size: { x: 0.35, y: 0.35, z: 0.08 },
+    wall: true,
+    elevation: 2.1,
+  },
+  crystal_chandelier: {
+    glb: 'models/decor/chandelier_01.glb',
+    size: { x: 0.9, y: 1.1, z: 0.9 },
+    wall: true,
+    elevation: 2.85,
+  },
+  ottoman: {
+    glb: 'models/decor/ottoman_01.glb',
+    size: { x: 0.7, y: 0.42, z: 0.7 },
+    seatTop: 0.4,
+    seats: [{ x: 0, z: 0, top: 0.4 }],
+    fabricHints: ['fabric', 'cloth', 'velvet'],
+  },
+  floor_lamp: {
+    glb: 'models/decor/desk_lamp_arm_01.glb',
+    size: { x: 0.45, y: 1.55, z: 0.45 },
+  },
+  wall_art: {
+    glb: 'models/decor/picture_frame_01.glb',
+    size: { x: 0.7, y: 0.9, z: 0.06 },
+    wall: true,
+    elevation: 2.0,
+  },
+};
+
+/** Resolve catalogue modelTypes (sofa3_leather, armchair_navy, …) onto a real spec. */
+export function resolveRealSpec(modelType: string): RealFurnitureSpec | null {
+  if (REAL_SPECS[modelType]) return REAL_SPECS[modelType];
+  if (/^sofa3_/.test(modelType)) return SOFA3;
+  if (/^sofa2_/.test(modelType)) return SOFA2;
+  if (/^armchair_/.test(modelType)) return ARMCHAIR;
+  if (/^tv_\d+$/.test(modelType)) return REAL_SPECS[modelType] ?? TV;
+  return null;
+}
+
+const sharedScenes = new Map<string, THREE.Object3D>();
+const pending = new Map<string, Promise<THREE.Object3D | null>>();
+
+function softShadow(width: number, depth: number): THREE.Mesh {
+  const mesh = new THREE.Mesh(
+    new THREE.CircleGeometry(Math.max(width, depth) * 0.42, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0x1c1917,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+    }),
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = 0.01;
+  mesh.name = 'real-furniture-shadow';
+  return mesh;
+}
+
+function fitModel(root: THREE.Object3D, spec: RealFurnitureSpec): THREE.Group {
+  const fitted = new THREE.Group();
+  fitted.name = 'real-furniture-model';
+  const clone = root.clone(true);
+  fitted.add(clone);
+
+  // Reset world transform before measuring
+  clone.position.set(0, 0, 0);
+  clone.rotation.set(0, 0, 0);
+  clone.scale.set(1, 1, 1);
+  clone.updateMatrixWorld(true);
+
+  const box = new THREE.Box3().setFromObject(clone);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  if (size.x < 1e-4 || size.y < 1e-4 || size.z < 1e-4) {
+    return fitted;
+  }
+
+  const sx = spec.size.x / size.x;
+  const sy = spec.size.y / size.y;
+  const sz = spec.size.z / size.z;
+  const s = Math.min(sx, sy, sz);
+  clone.scale.setScalar(s);
+  clone.updateMatrixWorld(true);
+
+  const fittedBox = new THREE.Box3().setFromObject(clone);
+  const center = new THREE.Vector3();
+  fittedBox.getCenter(center);
+  clone.position.x -= center.x;
+  clone.position.z -= center.z;
+  clone.position.y -= fittedBox.min.y;
+  clone.position.y += spec.floorOffset ?? 0;
+  if (spec.yaw) clone.rotation.y += spec.yaw;
+
+  // Ensure TV screens can still receive the Television picture
+  clone.traverse((node) => {
+    if (!(node as THREE.Mesh).isMesh) return;
+    const mesh = node as THREE.Mesh;
+    const name = (mesh.name || '').toLowerCase();
+    if (name.includes('screen') || name.includes('display') || name.includes('monitor')) {
+      mesh.name = 'tv_screen';
+    }
+  });
+
+  return fitted;
+}
+
+async function loadShared(glbPath: string): Promise<THREE.Object3D | null> {
+  if (sharedScenes.has(glbPath)) return sharedScenes.get(glbPath)!;
+  if (pending.has(glbPath)) return pending.get(glbPath)!;
+  const url = assetUrl(glbPath);
+  const p = AssetManager.getInstance()
+    .loadGLTF(url)
+    .then((gltf) => {
+      pending.delete(glbPath);
+      if (!gltf?.scene) return null;
+      sharedScenes.set(glbPath, gltf.scene);
+      return gltf.scene;
+    });
+  pending.set(glbPath, p);
+  return p;
+}
+
+/**
+ * Sync group for a catalogue kind that has a real model.
+ * Soft shadow first; real mesh swaps in when the GLB is ready.
+ */
+export function buildRealFurniture(modelType: string): THREE.Group | null {
+  const spec = resolveRealSpec(modelType);
+  if (!spec) return null;
+
+  const group = new THREE.Group();
+  group.name = `real:${modelType}`;
+  group.userData.realFurniture = true;
+  group.userData.modelType = modelType;
+  group.userData.seatTop = spec.seatTop;
+  group.userData.realSpec = spec;
+
+  const shadow = softShadow(spec.size.x, spec.size.z);
+  group.add(shadow);
+  markInterior(group);
+
+  void loadShared(spec.glb).then((scene) => {
+    if (!scene) return;
+    // Drop shadow once the model is in
+    shadow.removeFromParent();
+    shadow.geometry.dispose();
+    (shadow.material as THREE.Material).dispose();
+    const fitted = fitModel(scene, spec);
+    markInterior(fitted);
+    group.add(fitted);
+  });
+
+  return group;
+}
+
+export function hasRealFurniture(modelType: string): boolean {
+  return resolveRealSpec(modelType) !== null;
+}
+
+/** Drop shared decor scenes (call when leaving every home). */
+export function releaseRealFurnitureCache(): void {
+  sharedScenes.clear();
+  pending.clear();
+}
+
+/** Apply a catalogue colour to fabric materials only. */
+export function tintRealFurniture(root: THREE.Object3D, colour: number, hints: string[] = []): void {
+  const needles = hints.map((h) => h.toLowerCase());
+  root.traverse((node) => {
+    if (!(node as THREE.Mesh).isMesh) return;
+    const mesh = node as THREE.Mesh;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const mat of mats) {
+      if (!mat || !(mat as THREE.MeshStandardMaterial).color) continue;
+      const m = mat as THREE.MeshStandardMaterial;
+      const name = `${m.name || ''} ${mesh.name || ''}`.toLowerCase();
+      const isFabric =
+        needles.length === 0
+          ? /fabric|cloth|velvet|leather|cushion|sofa|seat/.test(name)
+          : needles.some((n) => name.includes(n));
+      if (isFabric) m.color.setHex(colour);
+    }
+  });
+}

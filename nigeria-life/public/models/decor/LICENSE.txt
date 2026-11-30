@@ -1,0 +1,3 @@
+All .glb files in this folder are derived from Poly Haven models (https://polyhaven.com),
+licence CC0 1.0 Universal. See nigeria-life/docs/ASSETS_DECOR.md and
+nigeria-life/src/data/decorCredits.json for per-asset credits and processing notes.

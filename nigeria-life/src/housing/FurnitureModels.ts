@@ -4,6 +4,7 @@ import { planterBox, flowerPots } from './Garden';
 import { Builder } from '../world/kit/ArchKit';
 import { MORE_KINDS, MORE_MAKERS } from './MoreFurniture';
 import { fineBathtub, fineBed, fineDining, fineFan, fineFridge, fineLamp, fineSofa, fineToilet, fineWardrobe } from './FineFurniture';
+import { buildRealFurniture } from './real/RealFurniture';
 
 /**
  * Furniture that reads as furniture, made with the building kit: a sofa has a seat, a back,
@@ -90,11 +91,11 @@ export function sitSpots(kind: FurnitureKind): Array<Required<SitSpot>> {
 
 export const FURNITURE: Record<string, FurnitureKind> = {
   // Comfort & Seating — hips on cushion top (≈0.55), back against the backrest
-  sofa_emerald: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.55 }, seats: sofaSitLocals(3) },
-  sectional_sofa: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.55 }, seats: sofaSitLocals(3) },
-  armchair: { solid: true, use: 'seat', seat: { x: 0, z: 0.12, top: 0.55 }, seats: sofaSitLocals(1) },
+  sofa_emerald: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.48 }, seats: sofaSitLocals(3).map((s) => ({ ...s, top: 0.48 })) },
+  sectional_sofa: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.48 }, seats: sofaSitLocals(3).map((s) => ({ ...s, top: 0.48 })) },
+  armchair: { solid: true, use: 'seat', seat: { x: 0, z: 0.08, top: 0.46 }, seats: [{ x: 0, z: 0.08, top: 0.46 }] },
   chaise_longue: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.55 } },
-  ottoman: { solid: true, use: 'seat', seat: { x: 0, z: 0, top: 0.42 } },
+  ottoman: { solid: true, use: 'seat', seat: { x: 0, z: 0, top: 0.4 } },
   velvet_looveseat: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.55 }, seats: sofaSitLocals(2) },
 
   // Bedroom & Sleep
@@ -676,6 +677,9 @@ const MAKERS: Record<string, () => THREE.Group> = {
 
 /** A piece of furniture of this kind, or null if the kit has no design for it. */
 export function buildFurniture(modelType: string): THREE.Group | null {
+  // Real licensed GLBs first (CURSOR_PROMPT_HOMES.md). Soft shadow until loaded — never a box stand-in.
+  const real = buildRealFurniture(modelType);
+  if (real) return real;
   return (MORE_MAKERS[modelType] ?? MAKERS[modelType])?.() ?? null;
 }
 

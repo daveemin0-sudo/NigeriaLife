@@ -1,0 +1,119 @@
+[
+  {
+    "kind": "sofa_emerald",
+    "file": "models/decor/sofa_02.glb",
+    "name": "Sofa 02",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/sofa_02",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp 1k; scaled to 2.2×0.9×0.95 m"
+  },
+  {
+    "kind": "sectional_sofa",
+    "file": "models/decor/sofa_02.glb",
+    "name": "Sofa 02",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/sofa_02",
+    "licence": "CC0 1.0",
+    "changed": "same GLB as sofa_emerald; colour via fabric tint only"
+  },
+  {
+    "kind": "armchair",
+    "file": "models/decor/armchair_01.glb",
+    "name": "ArmChair 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/ArmChair_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp 512; scaled to ~0.95 m"
+  },
+  {
+    "kind": "coffee_table",
+    "file": "models/decor/coffee_table_01.glb",
+    "name": "Modern Coffee Table 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/modern_coffee_table_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp 1k; scaled to 1.2×0.42×0.7 m"
+  },
+  {
+    "kind": "tv_75",
+    "file": "models/decor/television_01.glb",
+    "name": "Television 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/Television_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp 512; screen mesh renamed tv_screen when present"
+  },
+  {
+    "kind": "potted_plant",
+    "file": "models/decor/potted_plant_01.glb",
+    "name": "Potted Plant 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/potted_plant_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp 256; aggressive simplify for phone triangle budget"
+  },
+  {
+    "kind": "bookshelf",
+    "file": "models/decor/bookshelf_worn.glb",
+    "name": "Wooden Bookshelf Worn",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/wooden_bookshelf_worn",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp 512; scaled to ~1.05×1.9×0.4 m"
+  },
+  {
+    "kind": "wall_mirror",
+    "file": "models/decor/ornate_mirror_01.glb",
+    "name": "Ornate Mirror 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/ornate_mirror_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp 512; wall-mounted"
+  },
+  {
+    "kind": "wall_clock",
+    "file": "models/decor/wall_clock.glb",
+    "name": "Wall Clock",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/wall_clock",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp 512; wall-mounted"
+  },
+  {
+    "kind": "crystal_chandelier",
+    "file": "models/decor/chandelier_01.glb",
+    "name": "Chandelier 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/Chandelier_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp 512; hung at ceiling height"
+  },
+  {
+    "kind": "ottoman",
+    "file": "models/decor/ottoman_01.glb",
+    "name": "Ottoman 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/Ottoman_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp 512; seat top 0.4 m"
+  },
+  {
+    "kind": "floor_lamp",
+    "file": "models/decor/desk_lamp_arm_01.glb",
+    "name": "Desk Lamp Arm 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/desk_lamp_arm_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp 512; scaled as a tall floor lamp (~1.55 m)"
+  },
+  {
+    "kind": "wall_art",
+    "file": "models/decor/picture_frame_01.glb",
+    "name": "Fancy Picture Frame 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/fancy_picture_frame_01",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp 512; wall-mounted"
+  }
+]

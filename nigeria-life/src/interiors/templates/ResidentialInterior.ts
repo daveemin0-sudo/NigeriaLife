@@ -18,6 +18,7 @@ import type { InteractiveObject } from '../../world/World';
 import { HouseDecorationSystem, type PlacedItem } from '../../housing/HouseDecorationSystem';
 import { Television, CHANNELS } from '../../housing/Television';
 import { TV_SCREEN, buildFurniture, sitSpots } from '../../housing/FurnitureModels';
+import { buildShowParlour } from '../../housing/real/ShowParlour';
 import { Builder } from '../../world/kit/ArchKit';
 import { PlaceActions, type PlaceAction, type PlaceHost } from '../../destinations/PlaceActions';
 import type { NavGrid } from '../../interactions/NavGrid';
@@ -121,6 +122,9 @@ export class ResidentialInterior {
   private carportCars = new THREE.Group();
   /** The furniture the home was built with, hidden once it has been handed over as the player's own pieces */
   private builtIns: THREE.Object3D[] = [];
+  /** Luxury show parlour: twelve real GLBs — kept after hand-over (not a box stand-in). */
+  private showParlour: THREE.Group | null = null;
+  private showParlourBlocks: Array<{ x: number; z: number; halfWidth: number; halfLength: number }> = [];
   private fixedSolids: Array<{ x: number; z: number; halfWidth: number; halfLength: number }> = [];
   /** Set once the home's own furniture has become the player's, to move, put away or sell */
   private handedOver = false;
@@ -227,6 +231,38 @@ export class ResidentialInterior {
     this.fixedSolids = [];
   }
 
+  /**
+   * Keep the twelve-piece real parlour in luxury homes after hand-over, parked on the plan sofa.
+   * Box kits stay hidden; this cluster is the step-1 showcase from CURSOR_PROMPT_HOMES.
+   */
+  private syncShowParlour(standard: HomeStandard): void {
+    const root = this.showParlour;
+    if (!root) return;
+    const on = standard === 'luxury';
+    root.visible = on;
+    for (const b of this.showParlourBlocks) this.life.unblock(b);
+    this.showParlourBlocks = [];
+    if (!on) return;
+
+    const sofa = this.plan?.spots?.sofa;
+    // Layout sofa sits at local (0, 2.2); put that on the plan sofa spot when we have one.
+    if (sofa) root.position.set(sofa.x, 0, sofa.z - 2.2);
+    else root.position.set(-6, 0, 4);
+
+    const ox = root.position.x;
+    const oz = root.position.z;
+    const blocks: Array<[number, number, number, number]> = [
+      [ox, oz + 2.2, 1.3, 0.7], // sofa
+      [ox, oz + 0.55, 0.7, 0.45], // coffee table
+      [ox - 2.1, oz + 0.6, 0.55, 0.55], // armchair
+      [ox + 2.6, oz - 1.6, 0.55, 0.35], // bookshelf
+      [ox, oz - 2.4, 0.9, 0.35], // tv
+    ];
+    for (const [x, z, hw, hl] of blocks) {
+      this.showParlourBlocks.push(this.life.block(x, z, hw, hl));
+    }
+  }
+
   /** Shows what a home of this standard came with, and makes it, and only it, solid. */
   public furnish(standard: HomeStandard): void {
     this.standard = standard;
@@ -240,6 +276,8 @@ export class ResidentialInterior {
       }
     }
     this.handOver(standard);
+    // Real show parlour survives hand-over: it is licensed GLBs, not the old box kit.
+    this.syncShowParlour(standard);
     this.life.reblock();
     // The player's own furniture keeps its floor
     HouseDecorationSystem.getInstance().attach(this.room);
@@ -1159,16 +1197,9 @@ export class ResidentialInterior {
     this.group.add(rugInner);
     this.only(rugInner, 'comfortable', 'luxury');
 
-    // B. Emerald Green 3-Seater Sofa
-    // The same sofa the catalogue sells, built large: a seat, a back, arms and cushions
-    const sofa = buildFurniture('sofa_emerald')!;
-    sofa.scale.set(1.75, 1.25, 1.75);
-    sofa.rotation.y = Math.PI;
-    sofa.position.set(-2, 0, 6);
-    this.group.add(sofa);
-    this.only(sofa, 'luxury');
-
-    // C. Black leather sofa facing the TV: a seat to sit on, with a back and arms
+    // B. Luxury seating is the show parlour (twelve real pieces) further below.
+    // C. Black leather sofa facing the TV — kept for basic/comfortable sit targets;
+    // luxury parlours use the real show parlour below instead of these boxes.
     const sofaBlack = new THREE.Group();
     sofaBlack.position.set(-7.5, 0, 2.5);
     const leather = (this.leather = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 }));
@@ -1184,9 +1215,10 @@ export class ResidentialInterior {
       sofaBlack.add(arm);
     }
     this.group.add(sofaBlack);
+    this.only(sofaBlack, 'basic', 'comfortable');
     this.fixedSolids.push(this.life.block(-7.5, 2.5, 0.9, 1.7));
 
-    // D. Wooden Coffee Table in Living Room
+    // D. Wooden Coffee Table in Living Room (box stand-in for basic/comfortable only)
     const coffeeTable = new THREE.Mesh(
       new THREE.BoxGeometry(2.4, 0.6, 1.4),
       new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.5 })
@@ -1194,6 +1226,15 @@ export class ResidentialInterior {
     coffeeTable.position.set(-6, 0.3, 5);
     this.group.add(coffeeTable);
     this.coffeeTable = coffeeTable;
+    this.only(coffeeTable, 'basic', 'comfortable');
+
+    // D2. Luxury show parlour — twelve real CC0 pieces (CURSOR_PROMPT_HOMES step 1).
+    // Not registered with only()/builtIns: handOver hides those; this stays for luxury.
+    const showParlour = buildShowParlour();
+    showParlour.position.set(-6, 0, 4);
+    showParlour.visible = this.standard === 'luxury';
+    this.group.add(showParlour);
+    this.showParlour = showParlour;
 
     // E. 75-inch Flat Screen TV & Entertainment Wall Console
     const tvUnit = new THREE.Mesh(
@@ -1482,7 +1523,14 @@ export class ResidentialInterior {
     this.onlyBlock(-12.4, 11.4, 0.45, 0.45, 'basic');
 
     // Everything built from the living room on is furniture, but for the carport and the player's own pieces
-    this.builtIns = this.group.children.slice(firstBuiltIn).filter((child) => child !== decorationSystem.placedItemsGroup && child.name !== 'carport' && child !== this.carportCars);
+    this.builtIns = this.group.children.slice(firstBuiltIn).filter(
+      (child) =>
+        child !== decorationSystem.placedItemsGroup
+        && child.name !== 'carport'
+        && child !== this.carportCars
+        && child !== this.showParlour
+        && child.name !== 'show-parlour',
+    );
 
     // 11. Things to do, each registered where the player stands to use it
     const origin = this.group.position;
@@ -2082,6 +2130,24 @@ export class ResidentialInterior {
         pieces.push({ id: 'ankara_rug', x: extra.x, z: extra.z, turns: extra.turns, storey });
         pieces.push({ id: 'coffee_table', x: extra.x, z: extra.z, turns: 1, storey });
       }
+    }
+    // Luxury parlour fill: the step-1 real catalogue twelve around the sofa (CURSOR_PROMPT_HOMES)
+    if (standard === 'luxury') {
+      const cx = s.sofa.x;
+      const cz = s.sofa.z;
+      pieces.push(
+        { id: 'armchair_tan', x: cx - 1.8, z: cz + 0.4, turns: 1 },
+        { id: 'ottoman', x: cx + 0.2, z: cz - 1.0, turns: 0 },
+        { id: 'floor_lamp', x: cx - 2.2, z: cz + 1.4, turns: 0 },
+        { id: 'bookshelf_oak', x: cx + 2.4, z: cz - 0.6, turns: 3 },
+        { id: 'wall_art', x: cx - 2.6, z: cz - 0.2, turns: 1 },
+        { id: 'wall_mirror', x: cx + 2.6, z: cz + 0.2, turns: 3 },
+        { id: 'wall_clock', x: s.tv.x, z: s.tv.z + 1.2, turns: s.tv.turns },
+        { id: 'crystal_chandelier', x: cx, z: cz - 0.4, turns: 0 },
+      );
+      // coffee_table + plant already come from extras when the plan has a rug/plant
+      if (!s.extras.some((e) => e.what === 'rug')) pieces.push({ id: 'coffee_table', x: cx, z: cz - 1.4, turns: 1 });
+      if (!s.extras.some((e) => e.what === 'plant')) pieces.push({ id: 'majesty_palm', x: cx + 2.2, z: cz + 1.4, turns: 0 });
     }
     return pieces;
   }
