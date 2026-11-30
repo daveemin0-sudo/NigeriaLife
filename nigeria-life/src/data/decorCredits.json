@@ -115,5 +115,41 @@
     "source": "https://polyhaven.com/a/fancy_picture_frame_01",
     "licence": "CC0 1.0",
     "changed": "meshopt + webp 512; wall-mounted"
+  },
+  {
+    "kind": "floor_wood",
+    "file": "textures/decor/wood_floor_*.webp",
+    "name": "Wood Floor",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/wood_floor",
+    "licence": "CC0 1.0",
+    "changed": "diff/nor/rough to 512 webp; ~1 m tile for plank scale"
+  },
+  {
+    "kind": "floor_herringbone",
+    "file": "textures/decor/herringbone_*.webp",
+    "name": "Herringbone Parquet",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/herringbone_parquet",
+    "licence": "CC0 1.0",
+    "changed": "diff/nor/rough to 512 webp"
+  },
+  {
+    "kind": "floor_marble",
+    "file": "textures/decor/marble_*.webp",
+    "name": "Marble 01",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/marble_01",
+    "licence": "CC0 1.0",
+    "changed": "diff/nor/rough to 512 webp; ~1 m tile"
+  },
+  {
+    "kind": "wall_plaster",
+    "file": "textures/decor/plaster_*.webp",
+    "name": "Painted Plaster Wall",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/painted_plaster_wall",
+    "licence": "CC0 1.0",
+    "changed": "diff/nor/rough to 512 webp; tinted by wall paint colour"
   }
 ]

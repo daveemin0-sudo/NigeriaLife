@@ -29,6 +29,17 @@ Use `--texture-size 512` (or 256) for small pieces. Do not commit Draco or KTX2.
 
 Fetch script: `tools/decor/fetch-parlour12.mjs`.
 
+## Step 2 — room materials (in progress)
+
+| Surface | Files | Source | Licence |
+| --- | --- | --- | --- |
+| Wood floor | `wood_floor_{diff,nor,rough}.webp` | [wood_floor](https://polyhaven.com/a/wood_floor) | CC0 |
+| Herringbone | `herringbone_{diff,nor,rough}.webp` | [herringbone_parquet](https://polyhaven.com/a/herringbone_parquet) | CC0 |
+| Marble | `marble_{diff,nor,rough}.webp` | [marble_01](https://polyhaven.com/a/marble_01) | CC0 |
+| Wall plaster | `plaster_{diff,nor,rough}.webp` | [painted_plaster_wall](https://polyhaven.com/a/painted_plaster_wall) | CC0 |
+
+Loader: `src/housing/real/RoomMaterials.ts` (shared TextureLoader, applied from `ResidentialInterior.dressFloor` / `dressWalls`).
+
 ## Still to do
 
-Full catalogue audit (`FURNITURE` + `MORE_KINDS` + `EXTRA_ITEMS`), borrowed-shape kinds, 40+ new pieces, room materials, five show homes, outdoor compound — see `docs/CURSOR_PROMPT_HOMES.md`.
+Interior HDRI + lamp glow (F), five finished show homes (E), full catalogue audit (B), 40+ new pieces (C), outdoor compound, proof suites — see `docs/CURSOR_PROMPT_HOMES.md`.

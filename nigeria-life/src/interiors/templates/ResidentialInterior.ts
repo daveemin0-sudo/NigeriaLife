@@ -1,5 +1,6 @@
 import { fineBasin, fineCounter, fineSink, fineToilet } from '../../housing/FineFurniture';
 import { floorSurface, lightPool, repeated, smallTiles } from '../../graphics/Surfaces';
+import { dressFloorPbr, dressWallPbr } from '../../housing/real/RoomMaterials';
 import * as THREE from 'three';
 import { Fridge } from '../../housing/Fridge';
 import { HomeStaff } from '../../housing/HomeStaff';
@@ -94,7 +95,7 @@ export class ResidentialInterior {
   /** How big the floor is now, metres (the plan sets it), so the tiles are the right size */
   private floorSize = { w: 32, l: 26 };
 
-  /** The floor in its finish: the texture carries the colour, repeated so a tile is a tile's size */
+  /** The floor in its finish: canvas stand-in first, then CC0 PBR maps when loaded */
   private dressFloor(): void {
     const surface = floorSurface(this.floorStyle);
     const old = this.floorMat.map;
@@ -102,6 +103,13 @@ export class ResidentialInterior {
     this.floorMat.color.setHex(0xffffff);
     this.floorMat.needsUpdate = !old !== !this.floorMat.map;
     if (old && old !== this.floorMat.map) old.dispose();
+    dressFloorPbr(this.floorMat, this.floorStyle, this.floorSize.w, this.floorSize.l);
+  }
+
+  /** Walls: plaster normal + roughness maps, paint colour as tint (CURSOR_PROMPT_HOMES D). */
+  private dressWalls(): void {
+    if (!this.wallPaint) return;
+    dressWallPbr(this.wallPaint, Math.max(this.floorSize.w, this.floorSize.l), 3.2);
   }
   private furnitureIds: string[] = [];
   private animTime: number = 0;
@@ -1161,6 +1169,7 @@ export class ResidentialInterior {
     // walls, doors, bathroom and kitchen fittings) is built when the player comes in: applyPlan.
     this.floorMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.25 });
     this.wallPaint = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.7 });
+    this.dressWalls();
 
     // 3. Exit Door
     const exitDoor = InteriorPrefabs.createExitDoor(new THREE.Vector3(0, 0, 12), Math.PI);
