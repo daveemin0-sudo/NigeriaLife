@@ -37,9 +37,21 @@ export const CARS = {
     uid: '77c72e749da24942b34cc2d2959d66bf', by: 'dzhusione', length: 4.75, plainWheels: true, far: 1100,
     mats: [{ m: /body/, paint: true, rough: 0.35 }, { m: /_glass/, glass: true }, { m: /redglass/, colour: [0.5, 0.02, 0.02] }, { m: /rubber/, colour: TYRE, rough: 0.9 }, { m: /metal/, colour: [0.35, 0.35, 0.36], metal: 0.6, rough: 0.4 }],
   },
+  van: {
+    uid: '09d718c9cf72401b8534d265a06a803f', by: 'DanielZhabotinsky', length: 5.3, plainWheels: true, far: 1800, tex: 512, drop: /SHVAN95_HEADLIGHTS/,
+    mats: [{ m: /^Body/, paint: true }, { m: /GLASS/, glass: true }],
+  },
+  bus: {
+    uid: '14fe03d792914d51b6c6250b393c44fd', by: 'own.guest', length: 11, turn: 180, plainWheels: true, far: 2200, tex: 1024,
+    mats: [{ m: /^glass/, glass: true }, { m: /rezina/, colour: TYRE, rough: 0.9 }],
+  },
+  keke: {
+    uid: 'bb66fedb7b4a4abfa81033342febf6a8', by: 'sagarkalbande', length: 2.75, trike: true, far: 1500, drop: /^Material.001$/,
+    mats: [{ m: /^Yellow/, paint: true }, { m: /^Glass/, glass: true }, { m: /^(material|Material|material_10|Material\.004)$/, colour: [0.03, 0.03, 0.032], rough: 0.75 }, { m: /^Black|aisj|BlackVelvet/, colour: [0.02, 0.02, 0.02], rough: 0.8 }, { m: /^Steel/, colour: [0.5, 0.5, 0.52], metal: 0.9, rough: 0.3 }, { m: /^Seat|dabang/, colour: [0.05, 0.05, 0.055], rough: 0.7 }, { m: /^Point/, colour: [0.045, 0.045, 0.05], rough: 0.8 }],
+  },
   superbike: {
-    uid: '57b48aa4e3e441868123f47a7145fe87', by: '3DHorse', length: 2.05, bike: true, drop: /^Standard_1/, tris: 24000,
+    uid: '57b48aa4e3e441868123f47a7145fe87', by: '3DHorse', length: 2.05, bike: true, noFar: true, drop: /^Standard_1/, tris: 24000,
     mats: [{ m: /^Main/, paint: true }, { m: /3___Default/, glass: true }, { m: /Crome/, colour: [0.5, 0.5, 0.52], metal: 1, rough: 0.2 }],
   },
-  okada: { uid: 'c02dec85ac0541b8ab6dd56098706b50', by: 'milinam2002', length: 2.1, turn: 180, bike: true, tris: 16000, tex: 1024 },
+  okada: { uid: 'c02dec85ac0541b8ab6dd56098706b50', by: 'milinam2002', length: 2.1, turn: 180, bike: true, noFar: true, tris: 14000, tex: 512 },
 };

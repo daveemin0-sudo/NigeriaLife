@@ -22,7 +22,8 @@ import {
   OKADA_LAYOUT,
 } from './vehicles/KekeOkadaModels';
 import type { AutoDrive } from './AutoDrive';
-import { danfoBands, dressRealCar } from './vehicles/RealCars';
+import { BikeRider } from './vehicles/BikeRider';
+import { ambulanceMarks, danfoBands, dressRealCar } from './vehicles/RealCars';
 import { ASSIST_HANDS_ON, REVERSE_PAUSE, assistYawRate, handlingOf, nextSpeed, roadUnder, sliderAngle, turnWheel, turnWheelTo, wheelAngle, yawRate } from './VehicleHandling';
 
 /** Below this speed (m/s, about 11 km/h) a car may be driven over the kerb, off the road */
@@ -199,17 +200,18 @@ export class DrivableVehicle {
       this.buildFromKit();
     } else if (this.type === 'danfo') {
       this.buildDanfo();
-      const parts = [...this.mesh.children];
-      void dressRealCar(this.mesh, parts, 'danfo', config.paint ?? 0xf5b301).then((real) => {
-        if (!real) return;
-        this.mesh.add(danfoBands());
-        this.wheels = real.wheels.map((w) => w.object as THREE.Mesh);
-        this.steerWheels = real.wheels.filter((w) => w.front).map((w) => w.object as THREE.Mesh);
-      });
+      this.dress('danfo', config.paint ?? 0xf5b301, () => this.mesh.add(danfoBands()));
     } else if (this.type === 'keke') {
       this.buildKeke();
+      this.dress('keke', config.paint ?? 0xf5b301, () => {
+        // Its bars, where the driver holds them
+        const bars = buildKekeSteer();
+        bars.position.set(0, 0.93, 0.47);
+        this.mesh.add(bars);
+      });
     } else if (this.type === 'okada') {
       this.buildOkada();
+      this.dress(config.body === 'superbike' ? 'superbike' : 'okada', config.paint ?? 0xb91c1c);
     } else if (this.type === 'sedan') {
       this.buildSedan();
     } else if (this.type === 'luxury_sedan') {
@@ -222,6 +224,7 @@ export class DrivableVehicle {
       this.buildElectricCar();
     } else if (this.type === 'ambulance') {
       this.buildAmbulance();
+      this.dress('van', 0xf8fafc, () => this.mesh.add(ambulanceMarks()));
     } else {
       this.buildLuxurySUV();
     }
@@ -263,6 +266,19 @@ export class DrivableVehicle {
       });
     }
   }
+
+  /** Its real model in place of what it was built from, when that has come */
+  private dress(id: string, paint: number, then?: () => void): void {
+    void dressRealCar(this.mesh, [...this.mesh.children], id, paint).then((real) => {
+      if (!real) return;
+      this.wheels = real.wheels.map((w) => w.object as THREE.Mesh);
+      this.steerWheels = real.wheels.filter((w) => w.front).map((w) => w.object as THREE.Mesh);
+      then?.();
+    });
+  }
+
+  /** The player's own body at the bars of a bike or a keke (one, moved to what they ride) */
+  private static rider: BikeRider | null = null;
 
   private createHornSprite(): void {
     const canvas = document.createElement('canvas');
@@ -1610,10 +1626,15 @@ export class DrivableVehicle {
     player.mesh.visible = false;
     player.mesh.position.copy(this.mesh.position);
     this.currentSpeed = 0;
+    if (this.type === 'okada' || this.type === 'keke') {
+      DrivableVehicle.rider ??= new BikeRider();
+      DrivableVehicle.rider.seat(this.mesh, this.config.body === 'superbike' ? 'superbike' : this.type, player.config);
+    }
   }
 
   public exit(): THREE.Vector3 {
     this.driver = null;
+    DrivableVehicle.rider?.clear();
     this.currentSpeed = 0;
 
     // Calculate exit location to left of driver door
@@ -1989,6 +2010,10 @@ export class DrivableVehicle {
     }
 
     this.moveForward(delta);
+    if ((this.type === 'okada' || this.type === 'keke') && DrivableVehicle.rider) {
+      DrivableVehicle.rider.shown = !this.seenFromTheBonnet();
+      DrivableVehicle.rider.pose(this.turnAngle);
+    }
 
     // Keep driver attached to vehicle
     if (this.driver) {

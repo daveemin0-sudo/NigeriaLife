@@ -150,11 +150,11 @@ async function build(id, car) {
     for (const q of pieces) {
       const h = q.B[1] - q.A[1];
       const d = q.B[2] - q.A[2];
-      if (h < 0.45 || h > 1 || Math.abs(h - d) > 0.12 * h || q.A[1] > 0.07) continue;
+      if (h < (car.trike ? 0.3 : 0.45) || h > 1.15 || Math.abs(h - d) > 0.12 * h || q.A[1] > 0.07) continue;
       const z = (q.A[2] + q.B[2]) / 2;
       const x = (q.A[0] + q.B[0]) / 2;
-      if (!car.bike && (Math.abs(x) < 0.4 || q.B[0] - q.A[0] > 0.6)) continue;
-      const w = car.bike ? (z > 0 ? 'f' : 'r') : (z > 0 ? 'f' : 'r') + (x > 0 ? 'l' : 'r');
+      if (!car.bike && !car.trike && (Math.abs(x) < 0.4 || q.B[0] - q.A[0] > 0.6)) continue;
+      const w = car.trike && z > 0 ? 'f' : car.bike ? (z > 0 ? 'f' : 'r') : (z > 0 ? 'f' : 'r') + (x > 0 ? 'l' : 'r');
       if (!found[w] || found[w].r < h / 2) found[w] = { r: h / 2, x, y: (q.A[1] + q.B[1]) / 2, z, x0: q.A[0], x1: q.B[0] };
     }
     hubs = found;
@@ -281,7 +281,8 @@ async function build(id, car) {
   const farRaw = path.join(SRC, id + '.far.raw.glb');
   await io.write(farRaw, far);
   const farOut = path.join(OUT, id + '.far.glb');
-  pack(farRaw, farOut, []);
+  if (car.noFar) fs.rmSync(farOut, { force: true });
+  else pack(farRaw, farOut, []);
 
   const size = wide();
   for (const q of pieces) {
@@ -289,7 +290,7 @@ async function build(id, car) {
     grow(size, q.B);
   }
   const kb = (f) => (fs.statSync(f).size / 1024).toFixed(0);
-  console.log(id.padEnd(13), `${kb(near)} KB, far ${kb(farOut)} KB, triangles ${tris | 0} of ${total | 0}, far ${farTris | 0}, materials ${[...mats.keys()].join(' ')}, size`,
+  console.log(id.padEnd(13), `${kb(near)} KB, far ${car.noFar ? 0 : kb(farOut)} KB, triangles ${tris | 0} of ${total | 0}, far ${farTris | 0}, materials ${[...mats.keys()].join(' ')}, size`,
     size[1].map((v, i) => (v - size[0][i]).toFixed(2)).join(' x '), '| hubs', Object.entries(hubs).map(([n, h]) => `${n} ${h.x.toFixed(2)} ${h.z.toFixed(2)} r${h.r.toFixed(2)}`).join(', '));
 }
 

@@ -503,6 +503,21 @@ export class Vehicles {
 
   // B. Keke NAPEP Tricycle
   private createKeke(): { group: THREE.Group; wheels: THREE.Mesh[] } {
+    const real = farCar('keke', 0xf5b301);
+    if (real) {
+      // Its driver, seen through the open side
+      const add = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, tilt = 0) => {
+        const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
+        m.position.set(x, y, z);
+        m.rotation.x = tilt;
+        real.add(m);
+      };
+      add(new THREE.CapsuleGeometry(0.17, 0.3, 3, 8), 0x1d4ed8, 0, 0.87, 0, 0.1);
+      add(new THREE.SphereGeometry(0.12, 10, 8), 0x3b2416, 0, 1.25, 0.04);
+      for (const x of [-0.2, 0.2]) add(new THREE.CapsuleGeometry(0.05, 0.36, 2, 6), 0x1d4ed8, x, 0.95, 0.22, 1.2);
+      for (const x of [-0.11, 0.11]) add(new THREE.CapsuleGeometry(0.075, 0.3, 2, 6), 0x1f2937, x, 0.61, 0.18, 1.45);
+      return { group: real, wheels: [] };
+    }
     const keke = new THREE.Group();
     const wheels: THREE.Mesh[] = [];
     addKekeBody(keke);

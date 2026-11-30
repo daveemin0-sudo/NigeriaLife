@@ -7,6 +7,7 @@ import { isAbroad } from '../StreetLife';
 import { EXPRESS } from '../expressway/layout';
 import type { CarBody } from '../Bodies';
 import { buildKitCar } from '../vehicles/KitCar';
+import { farCar } from '../vehicles/RealCars';
 
 export type VehicleKind =
   | 'danfo' | 'keke' | 'okada' | 'sedan' | 'suv' | 'taxi' | 'police'
@@ -336,6 +337,8 @@ export class TrafficSpawner {
 
   /** Large commercial vehicles that the drivable garage does not model */
   private buildHeavyVehicle(kind: VehicleKind): THREE.Group {
+    const real = kind === 'delivery_van' ? farCar('van', 0xf8fafc) : kind === 'brt' ? farCar('bus', 0xffffff) : null;
+    if (real) return real;
     const group = new THREE.Group();
     const add = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, mat?: THREE.MeshStandardMaterial) => {
       const mesh = new THREE.Mesh(geo, mat ?? new THREE.MeshStandardMaterial({ color }));

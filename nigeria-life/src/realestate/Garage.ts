@@ -105,7 +105,7 @@ export const VEHICLE_MODELS: VehicleModel[] = [
   },
   {
     id: 'superbike', name: 'Power Bike 650', icon: '🏍️', type: 'okada', price: 6_500_000, blurb: 'A big 650cc bike for the express: fast, loud, not for the go-slow.',
-    drive: { maxSpeed: 40, reverseSpeed: 6, acceleration: 34, braking: 26, turnSpeed: 4.4, friction: 2.3, hornText: '📢 PEEP-PEEP!' },
+    drive: { maxSpeed: 40, reverseSpeed: 6, acceleration: 34, braking: 26, turnSpeed: 4.4, friction: 2.3, hornText: '📢 PEEP-PEEP!', body: 'superbike', paint: 0xb91c1c },
   },
   {
     id: 'corolla_2008', name: 'Toyota Corolla 2008 "Big Daddy"', icon: '🚗', type: 'sedan', price: 9_800_000, blurb: 'The car every Lagos uncle has driven. Cheap to fix, cheap to fuel.',

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { AssetManager } from '../../assets/AssetManager';
 import { assetUrl } from '../../assets/assetUrl';
+import { forgetOutline } from '../Bodies';
 
 /**
  * Real car models (public/models/vehicles, made by tools/vehicles/build_cars.mjs; whose they are is in
@@ -16,7 +17,7 @@ interface RealCar {
 }
 
 /** Those with a light model too, for traffic and car parks */
-const FAR = ['gwagon', 'luxury_sedan', 'range_rover', 'aventador', 'chiron', 'porsche_911', 'cullinan', 'sedan', 'hilux', 'danfo'];
+const FAR = ['gwagon', 'luxury_sedan', 'range_rover', 'aventador', 'chiron', 'porsche_911', 'cullinan', 'sedan', 'hilux', 'danfo', 'van', 'bus', 'keke'];
 const far = new Map<string, { paint: THREE.BufferGeometry | null; rest: THREE.BufferGeometry; box: THREE.Box3 }>();
 
 /** The light models, fetched while the game starts (about 350 KB for them all) */
@@ -90,6 +91,41 @@ export function danfoBands(): THREE.Group {
 }
 const DANFO_FLANK = 0.976;
 
+/** An ambulance's bands and the lights on its roof, on the white van */
+export function ambulanceMarks(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'ambulance marks';
+  const add = (w: number, h: number, d: number, x: number, y: number, z: number, color: number, glow = false) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.4, ...(glow ? { emissive: color, emissiveIntensity: 1 } : {}) }));
+    m.position.set(x, y, z);
+    group.add(m);
+  };
+  for (const side of [-1, 1]) {
+    add(0.012, 0.16, 3.2, side * VAN_FLANK, 1.02, -0.5, 0x15803d);
+    add(0.012, 0.07, 3.2, side * VAN_FLANK, 0.88, -0.5, 0xfacc15);
+    const sign = document.createElement('canvas');
+    sign.width = 512;
+    sign.height = 96;
+    const c = sign.getContext('2d')!;
+    c.fillStyle = '#b91c1c';
+    c.font = '800 62px sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('LASAMBUS 112', 256, 50);
+    const map = new THREE.CanvasTexture(sign);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.36), new THREE.MeshBasicMaterial({ map, transparent: true }));
+    plate.position.set(side * (VAN_FLANK + 0.01), 1.42, -0.9);
+    plate.rotation.y = side * (Math.PI / 2);
+    group.add(plate);
+  }
+  add(1.3, 0.05, 0.3, 0, 2.13, 0.55, 0x18181b);
+  add(0.58, 0.13, 0.24, -0.32, 2.21, 0.55, 0xdc2626, true);
+  add(0.58, 0.13, 0.24, 0.32, 2.21, 0.55, 0x1d4ed8, true);
+  return group;
+}
+const VAN_FLANK = 1.052;
+
 export const farHeight = (specId: string): number => far.get(REAL[specId]?.file ?? '')?.box.max.y ?? 1.5;
 
 const REAL: Record<string, RealCar> = {
@@ -107,6 +143,11 @@ const REAL: Record<string, RealCar> = {
   corolla_2008: { file: 'sedan', white: true },
   hilux: { file: 'hilux' },
   danfo: { file: 'danfo' },
+  van: { file: 'van' },
+  keke: { file: 'keke' },
+  bus: { file: 'bus' },
+  okada: { file: 'okada' },
+  superbike: { file: 'superbike' },
 };
 
 export const hasRealCar = (specId: string): boolean => specId in REAL;
@@ -227,5 +268,6 @@ export async function dressRealCar(group: THREE.Object3D, parts: THREE.Object3D[
   });
   for (const part of parts) part.removeFromParent();
   group.add(holder);
+  forgetOutline(group);
   return { body, wheels };
 }

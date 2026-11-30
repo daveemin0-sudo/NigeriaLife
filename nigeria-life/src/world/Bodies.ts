@@ -134,6 +134,11 @@ export interface Outline {
 
 const outlines = new WeakMap<THREE.Object3D, Outline>();
 
+/** Its shape has changed: measured again when next asked for */
+export function forgetOutline(object: THREE.Object3D): void {
+  outlines.delete(object);
+}
+
 /** The size of a vehicle on the ground, measured once with it facing +z (light cones and glows left out) */
 export function outlineOf(object: THREE.Object3D): Outline {
   let outline = outlines.get(object);
@@ -146,7 +151,10 @@ export function outlineOf(object: THREE.Object3D): Outline {
   const box = new THREE.Box3();
   const part = new THREE.Box3();
   // Hidden parts (a horn sign over the roof) are not the vehicle
-  object.traverseVisible((child) => {
+  // (nor is whoever rides it)
+  const measure = (child: THREE.Object3D): void => {
+    if (!child.visible || child.userData.notBody) return;
+    child.children.forEach(measure);
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh || !mesh.geometry) return;
     const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshBasicMaterial;
@@ -154,7 +162,8 @@ export function outlineOf(object: THREE.Object3D): Outline {
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     part.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
     box.union(part);
-  });
+  };
+  measure(object);
   object.rotation.y = yaw;
   object.visible = shown;
   object.updateMatrixWorld(true);
