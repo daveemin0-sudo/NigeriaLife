@@ -153,14 +153,26 @@ export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
     fabricHints: ['fabric', 'cushion', 'cloth'],
   },
 
-  // —— Beds & storage ——
+  // —— Beds & storage (each kind its own GLB) ——
   king_bed: BED_KING,
   queen_canopy_bed: { ...BED_DAY, size: { x: 1.9, y: 1.2, z: 2.1 } },
-  bunk_bed: { ...BED_FRAME, size: { x: 1.05, y: 1.6, z: 2.0 } },
+  bunk_bed: {
+    glb: 'models/decor/bunk_bed.glb',
+    size: { x: 1.05, y: 1.7, z: 2.0 },
+  },
   single_bed: BED_FRAME,
-  hotel_king_bed: { ...BED_KING, size: { x: 2.3, y: 1.4, z: 2.3 } },
-  super_king_bed: { ...BED_KING, size: { x: 2.5, y: 1.45, z: 2.4 } },
-  presidential_bed: { ...BED_KING, size: { x: 2.8, y: 1.55, z: 2.5 } },
+  hotel_king_bed: {
+    glb: 'models/decor/bed_king_size.glb',
+    size: { x: 2.3, y: 1.2, z: 2.3 },
+  },
+  super_king_bed: {
+    glb: 'models/decor/bed_chelsea.glb',
+    size: { x: 2.5, y: 1.25, z: 2.4 },
+  },
+  presidential_bed: {
+    glb: 'models/decor/bed_soho.glb',
+    size: { x: 2.8, y: 1.35, z: 2.5 },
+  },
   wardrobe: {
     glb: 'models/decor/gothic_cabinet.glb',
     size: { x: 1.3, y: 2.1, z: 0.55 },
@@ -340,6 +352,20 @@ export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
     size: { x: 0.7, y: 0.65, z: 0.5 },
   },
 
+  // —— Modest Lagos essentials (must be real GLBs, never code shapes) ——
+  standing_fan: {
+    glb: 'models/decor/standing_fan.glb',
+    size: { x: 0.45, y: 1.25, z: 0.45 },
+  },
+  drum_bucket: {
+    glb: 'models/decor/water_drum.glb',
+    size: { x: 0.7, y: 0.95, z: 0.7 },
+  },
+  double_door_fridge: {
+    glb: 'models/decor/fridge.glb',
+    size: { x: 0.85, y: 1.85, z: 0.75 },
+  },
+
   // —— Outdoor ——
   outdoor_fountain: {
     glb: 'models/decor/fountain.glb',
@@ -369,6 +395,10 @@ export function resolveRealSpec(modelType: string): RealFurnitureSpec | null {
       fabricHints: ['plastic', 'chair'],
     };
   }
+  // Catalogue ids that map onto the same real mesh as their modelType
+  if (modelType === 'water_drum' || modelType === 'lontor_fan') {
+    return resolveRealSpec(modelType === 'water_drum' ? 'drum_bucket' : 'standing_fan');
+  }
   return null;
 }
 
@@ -391,6 +421,30 @@ function softShadow(width: number, depth: number): THREE.Mesh {
   return mesh;
 }
 
+/** AABB from mesh geometry only — Sketchfab scenes often include huge empty helpers. */
+function meshBounds(root: THREE.Object3D): THREE.Box3 {
+  const box = new THREE.Box3();
+  let found = false;
+  root.updateMatrixWorld(true);
+  root.traverse((node) => {
+    const mesh = node as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    const geo = mesh.geometry;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    if (!geo.boundingBox) return;
+    const local = geo.boundingBox.clone();
+    local.applyMatrix4(mesh.matrixWorld);
+    if (local.isEmpty()) return;
+    if (!found) {
+      box.copy(local);
+      found = true;
+    } else {
+      box.union(local);
+    }
+  });
+  return found ? box : new THREE.Box3().setFromObject(root);
+}
+
 function fitModel(root: THREE.Object3D, spec: RealFurnitureSpec): THREE.Group {
   const fitted = new THREE.Group();
   fitted.name = 'real-furniture-model';
@@ -403,7 +457,7 @@ function fitModel(root: THREE.Object3D, spec: RealFurnitureSpec): THREE.Group {
   clone.scale.set(1, 1, 1);
   clone.updateMatrixWorld(true);
 
-  const box = new THREE.Box3().setFromObject(clone);
+  const box = meshBounds(clone);
   const size = new THREE.Vector3();
   box.getSize(size);
   if (size.x < 1e-4 || size.y < 1e-4 || size.z < 1e-4) {
@@ -413,11 +467,18 @@ function fitModel(root: THREE.Object3D, spec: RealFurnitureSpec): THREE.Group {
   const sx = spec.size.x / size.x;
   const sy = spec.size.y / size.y;
   const sz = spec.size.z / size.z;
-  const s = Math.min(sx, sy, sz);
+  // Prefer height match when the source AABB is absurdly long/wide vs the catalogue size
+  // (Sketchfab scenes often include stray props that inflate one axis).
+  let s = Math.min(sx, sy, sz);
+  const foot = Math.max(size.x / Math.max(spec.size.x, 1e-4), size.z / Math.max(spec.size.z, 1e-4));
+  const tall = size.y / Math.max(spec.size.y, 1e-4);
+  if (tall > 1e-6 && (foot / tall > 2.5 || tall / foot > 2.5)) {
+    s = sy;
+  }
   clone.scale.setScalar(s);
   clone.updateMatrixWorld(true);
 
-  const fittedBox = new THREE.Box3().setFromObject(clone);
+  const fittedBox = meshBounds(clone);
   const center = new THREE.Vector3();
   fittedBox.getCenter(center);
   clone.position.x -= center.x;
@@ -472,6 +533,19 @@ export function buildRealFurniture(modelType: string): THREE.Group | null {
 
   const shadow = softShadow(spec.size.x, spec.size.z);
   group.add(shadow);
+
+  // Sync TV screen so Television can attach before the GLB arrives
+  const needsTv = /^tv_\d+$/.test(modelType) || modelType === 'home_cinema' || modelType === 'tv_75';
+  if (needsTv) {
+    const screen = new THREE.Mesh(
+      new THREE.PlaneGeometry(Math.max(0.4, spec.size.x * 0.72), Math.max(0.28, spec.size.y * 0.5)),
+      new THREE.MeshBasicMaterial({ color: 0x0a0a0a }),
+    );
+    screen.name = 'tv_screen';
+    screen.position.set(0, Math.max(0.55, spec.size.y * 0.55), spec.size.z * 0.42);
+    group.add(screen);
+  }
+
   markInterior(group);
 
   void loadShared(spec.glb).then((scene) => {
@@ -481,6 +555,10 @@ export function buildRealFurniture(modelType: string): THREE.Group | null {
     shadow.geometry.dispose();
     (shadow.material as THREE.Material).dispose();
     const fitted = fitModel(scene, spec);
+    // Keep the sync tv_screen on the group (Television already holds it); hide GLB duplicates
+    fitted.traverse((node) => {
+      if ((node as THREE.Mesh).isMesh && node.name === 'tv_screen') node.visible = false;
+    });
     markInterior(fitted);
     group.add(fitted);
   });

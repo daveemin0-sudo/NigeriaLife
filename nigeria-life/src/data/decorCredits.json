@@ -399,7 +399,7 @@
     "kind": "massage_chair",
     "file": "models/decor/massage_chair.glb",
     "name": "Comfortable Chair",
-    "author": "Nội Thất Đương Đại",
+    "author": "N\u1ed9i Th\u1ea5t \u0110\u01b0\u01a1ng \u0110\u1ea1i",
     "source": "https://sketchfab.com/3d-models/0cef2d3d24ff49ce965682714788ff7b",
     "licence": "CC BY 4.0",
     "changed": "meshopt + webp; via Objaverse 0cef2d3d24ff49ce965682714788ff7b"
@@ -407,11 +407,11 @@
   {
     "kind": "kitchen_island",
     "file": "models/decor/kitchen_island.glb",
-    "name": "Island counter",
-    "author": "SillyPyxL",
-    "source": "https://sketchfab.com/3d-models/bab4f1912c9f457491c251764571b557",
+    "name": "Kitchen isle with pan",
+    "author": "Hallodriiiii",
+    "source": "https://sketchfab.com/3d-models/1eef4e22f37742e9a9fe79e7e7d61b36",
     "licence": "CC BY 4.0",
-    "changed": "meshopt + webp; via Objaverse bab4f1912c9f457491c251764571b557"
+    "changed": "meshopt + webp; height-fit for elongated Sketchfab AABB; via Objaverse 1eef4e22f37742e9a9fe79e7e7d61b36"
   },
   {
     "kind": "creator_ringlight",
@@ -461,11 +461,11 @@
   {
     "kind": "rain_shower",
     "file": "models/decor/rain_shower.glb",
-    "name": "Shower cubicle",
-    "author": "stu82",
-    "source": "https://sketchfab.com/3d-models/a8ebef3c06e2452a93a4ef89703db446",
+    "name": "Shower Cabin",
+    "author": "Heliona",
+    "source": "https://sketchfab.com/3d-models/e2c6a8dd490e4e4398378e1f6c9121a8",
     "licence": "CC BY 4.0",
-    "changed": "tile/CAD meshes stripped; meshopt; via Objaverse a8ebef3c06e2452a93a4ef89703db446"
+    "changed": "meshopt + webp; via Objaverse e2c6a8dd490e4e4398378e1f6c9121a8"
   },
   {
     "kind": "smart_mirror",
@@ -847,11 +847,83 @@
   },
   {
     "kind": "full_length_mirror",
-    "file": "models/decor/standing_mirror.glb",
-    "name": "Cosmetic Mirror 3",
-    "author": "plaggy",
-    "source": "https://sketchfab.com/3d-models/659afc7b5cd84c91beaf3911888acb30",
+    "file": "models/decor/floor_mirror.glb",
+    "name": "Amalia Floor Mirror",
+    "author": "Sketchfab CC BY",
+    "source": "https://sketchfab.com/3d-models/c73b336f45bc450b803c720f5c22a324",
     "licence": "CC BY 4.0",
-    "changed": "taller scale than smart_mirror; via Objaverse 659afc7b5cd84c91beaf3911888acb30"
+    "changed": "meshopt + webp; via Objaverse"
+  },
+  {
+    "kind": "bunk_bed",
+    "file": "models/decor/bunk_bed.glb",
+    "name": "Simple Bunk Bed",
+    "author": "Blender3D",
+    "source": "https://sketchfab.com/3d-models/9fb7c54715dd41b98b3dc67b367cf81d",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse"
+  },
+  {
+    "kind": "hotel_king_bed",
+    "file": "models/decor/bed_king_size.glb",
+    "name": "King size bed 3d model",
+    "author": "all3dfree",
+    "source": "https://sketchfab.com/3d-models/53acd9ae99e34bf69aea420121bc5b24",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse"
+  },
+  {
+    "kind": "super_king_bed",
+    "file": "models/decor/bed_chelsea.glb",
+    "name": "Chelsea bed with storage",
+    "author": "BertO",
+    "source": "https://sketchfab.com/3d-models/cbe6e0dcc10a414a84acc5cc08171b87",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse"
+  },
+  {
+    "kind": "presidential_bed",
+    "file": "models/decor/bed_soho.glb",
+    "name": "Soho bed",
+    "author": "BertO",
+    "source": "https://sketchfab.com/3d-models/97e361e8beda4112ac5b1b5bcd388cdf",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse"
+  },
+  {
+    "kind": "painted_sofa",
+    "file": "models/decor/painted_sofa.glb",
+    "name": "Painted Wooden Sofa",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/painted_wooden_sofa",
+    "licence": "CC0 1.0",
+    "changed": "meshopt + webp 512"
+  },
+  {
+    "kind": "standing_fan",
+    "file": "models/decor/standing_fan.glb",
+    "name": "Pedestal Fan",
+    "author": "Ahmed Emara",
+    "source": "https://sketchfab.com/3d-models/fbde233657574586aa5e8fe83b2f4675",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse fbde233657574586aa5e8fe83b2f4675"
+  },
+  {
+    "kind": "drum_bucket",
+    "file": "models/decor/water_drum.glb",
+    "name": "Plastic barrel",
+    "author": "BlackMike",
+    "source": "https://sketchfab.com/3d-models/36eed80bde5b4346be3c8de19c15a006",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse 36eed80bde5b4346be3c8de19c15a006"
+  },
+  {
+    "kind": "double_door_fridge",
+    "file": "models/decor/fridge.glb",
+    "name": "Retro Fridge",
+    "author": "dylanheyes",
+    "source": "https://sketchfab.com/3d-models/3b130f0ba4304966a101c82be2429cc7",
+    "licence": "CC BY 4.0",
+    "changed": "meshopt + webp; via Objaverse 3b130f0ba4304966a101c82be2429cc7"
   }
 ]

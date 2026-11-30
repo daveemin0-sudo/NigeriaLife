@@ -303,7 +303,8 @@ export class ResidentialInterior {
     this.tvScreen?.position.setY(y);
     this.tvUnit.scale.set(1, (2.8 * k + 0.4) / 3.2, (6.2 * k + 0.3) / 6.5);
     this.tvUnit.position.setY(y);
-    this.fridgeGroup.scale.set(basic ? 0.8 : 1, basic ? 0.55 : 1, basic ? 0.8 : 1);
+    // Real fridge GLB keeps its catalogue size; do not squash into a box silhouette
+    this.fridgeGroup.scale.setScalar(basic ? 0.92 : 1);
     (this.masterMattress.material as THREE.MeshStandardMaterial).color.setHex(basic ? 0x93c5fd : 0x7c3aed);
   }
 
@@ -1410,20 +1411,10 @@ export class ResidentialInterior {
     wc.position.set(14, 0.45, 1.5);
     this.group.add(wc);
 
-    // Iconic Nigerian Blue Water Storage Drum & Red Fetch Bucket (Screenshot 5)
-    const drum = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.8, 0.8, 1.8, 16),
-      new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.5 })
-    );
-    drum.position.set(8.5, 0.9, 0.5);
+    // Iconic Nigerian water drum (real CC BY GLB — never a code cylinder)
+    const drum = buildFurniture('drum_bucket')!;
+    drum.position.set(8.5, 0, 0.5);
     this.group.add(drum);
-
-    const bucket = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 0.35, 0.8, 16),
-      new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 })
-    );
-    bucket.position.set(9.8, 0.4, 0.6);
-    this.group.add(bucket);
 
     // 7. Outdoor Covered Carport with Wooden Pergola & Parked Cars (Screenshot 5):
     this.createOutdoorCarport(20.6, 0, 0);
@@ -1452,21 +1443,9 @@ export class ResidentialInterior {
     };
     decorationSystem.attach(this.room);
 
-    // 9. Kitchen corner: fridge
-    const fridge = new THREE.Group();
+    // 9. Kitchen corner: fridge (real CC BY GLB — never a code box)
+    const fridge = buildFurniture('double_door_fridge')!;
     fridge.position.copy(HOME.fridge.position);
-    const fridgeBody = new THREE.Mesh(
-      new THREE.BoxGeometry(1.0, 2.1, 1.0),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.5, roughness: 0.3 })
-    );
-    fridgeBody.position.y = 1.05;
-    fridge.add(fridgeBody);
-    const fridgeHandle = new THREE.Mesh(
-      new THREE.BoxGeometry(0.05, 0.9, 0.06),
-      new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.3 })
-    );
-    fridgeHandle.position.set(0.53, 1.3, 0.3);
-    fridge.add(fridgeHandle);
     this.group.add(fridge);
     this.fridgeGroup = fridge;
 
@@ -2129,6 +2108,9 @@ export class ResidentialInterior {
         { id: 'wardrobe_double', x: s.bed.x + 1.6, z: s.bed.z, turns: s.bed.turns, storey: s.bed.storey },
         { id: 'plastic_set', x: s.sofa.x + 1.8, z: s.sofa.z - 0.4, turns: 0 },
         { id: 'lontor_fan', x: s.sofa.x - 1.6, z: s.sofa.z + 0.8, turns: 1 },
+        { id: 'nightstand_lamp', x: s.bed.x - 1.1, z: s.bed.z + 0.6, turns: s.bed.turns, storey: s.bed.storey },
+        { id: 'ceiling_fan', x: s.sofa.x, z: s.sofa.z, turns: 0 },
+        { id: 'majesty_palm', x: s.sofa.x - 1.8, z: s.sofa.z - 1.0, turns: 0 },
       );
     }
     // The other bedrooms: a bed in each in a family home; in a first home, the first one only

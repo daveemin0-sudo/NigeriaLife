@@ -50,6 +50,7 @@ export const REAL_NEW_KINDS: Record<string, FurnitureKind> = {
   horse_statue: { solid: true, use: 'none' },
   antique_vase: { solid: true, use: 'none' },
   potted_palm: { solid: true, use: 'none' },
+  painted_sofa: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.48 }, seats: [{ x: -0.4, z: 0.18, top: 0.48 }, { x: 0.4, z: 0.18, top: 0.48 }] },
 };
 
 /** One unique GLB per furniture kind below. Architectural packs use RoomMaterials / kit later. */
@@ -67,8 +68,7 @@ export const REAL_NEW_SPECS: Record<string, RealFurnitureSpec> = {
     seats: [{ x: 0, z: 0.55, top: 0.5 }],
   },
   boutique_shelves: { glb: 'models/decor/shelf_01.glb', size: { x: 1.2, y: 1.8, z: 0.4 } },
-  // Size-only cousin of smart_mirror (same standing mirror GLB)
-  full_length_mirror: { glb: 'models/decor/standing_mirror.glb', size: { x: 0.7, y: 1.9, z: 0.4 } },
+  full_length_mirror: { glb: 'models/decor/floor_mirror.glb', size: { x: 0.75, y: 1.9, z: 0.4 } },
   brass_palm_vase: { glb: 'models/decor/brass_vase.glb', size: { x: 0.35, y: 0.85, z: 0.35 } },
   throw_pillows_set: {
     glb: 'models/decor/throw_pillows.glb',
@@ -158,6 +158,13 @@ export const REAL_NEW_SPECS: Record<string, RealFurnitureSpec> = {
   horse_statue: { glb: 'models/decor/horse_statue.glb', size: { x: 0.45, y: 0.55, z: 0.25 } },
   antique_vase: { glb: 'models/decor/antique_vase.glb', size: { x: 0.3, y: 0.6, z: 0.3 } },
   potted_palm: { glb: 'models/decor/potted_plant_02.glb', size: { x: 0.7, y: 1.4, z: 0.7 } },
+  painted_sofa: {
+    glb: 'models/decor/painted_sofa.glb',
+    size: { x: 1.8, y: 0.95, z: 0.85 },
+    seatTop: 0.48,
+    seats: [{ x: -0.4, z: 0.18, top: 0.48 }, { x: 0.4, z: 0.18, top: 0.48 }],
+    fabricHints: ['fabric', 'paint', 'wood', 'sofa'],
+  },
 };
 
 export const REAL_NEW_ITEMS: CatalogueItem[] = [
@@ -204,4 +211,5 @@ export const REAL_NEW_ITEMS: CatalogueItem[] = [
   { id: 'horse_statue', name: 'Horse statue', category: 'decor', price: 185000, icon: '🐴', description: 'A small statue for the shelf or console.', modelType: 'horse_statue', isNew: true },
   { id: 'antique_vase', name: 'Antique ceramic vase', category: 'decor', price: 65000, icon: '🏺', description: 'An aged vase for the mansion parlour.', modelType: 'antique_vase', isNew: true },
   { id: 'potted_palm', name: 'Potted palm', category: 'decor', price: 55000, icon: '🌴', description: 'A taller plant for corners and the compound.', modelType: 'potted_palm', isNew: true },
+  { id: 'painted_sofa', name: 'Painted wooden sofa', category: 'furniture', price: 195000, icon: '🛋️', description: 'A painted wood sofa for a formal parlour.', modelType: 'painted_sofa', isNew: true },
 ];

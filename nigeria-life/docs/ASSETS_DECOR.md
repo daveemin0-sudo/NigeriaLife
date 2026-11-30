@@ -62,6 +62,20 @@ Fetch scripts: `tools/decor/fetch-parlour12.mjs`, `tools/decor/fetch-catalogue-b
 
 `public/models/decor` + `public/textures/decor` together stay under 45 MB (currently ~10.5 MB).
 
-## Still to do
+## Modest essentials (step 5)
 
-Step 4 outdoor compound wiring, step 5 proof suite `tests/e2e/realhomes.mjs`, full photo set, hotel/presidential bed unique GLBs (currently size variants of `bed_gothic`), bunk vs single unique GLBs (both `bed_frame` for now).
+| Kind | GLB | Licence |
+| --- | --- | --- |
+| `standing_fan` | `standing_fan.glb` | CC BY (Pedestal Fan) |
+| `drum_bucket` | `water_drum.glb` | CC BY (Plastic barrel) |
+| `double_door_fridge` | `fridge.glb` | CC BY (Retro Fridge) |
+| `kitchen_island` | `kitchen_island.glb` | CC BY (replaced) |
+| `rain_shower` | `rain_shower.glb` | CC BY (Shower Cabin) |
+
+Unique beds/mirrors: hotel/presidential/super king/bunk and full-length/smart mirrors each have their own GLB.
+
+## Still open
+
+- Some legacy code bedding/tub/WC cutaway meshes in `ResidentialInterior` beside catalogue starters
+- New uses: fireplace, curtains, piano, bath fill
+- Full §7.2 suite list not every name in one run

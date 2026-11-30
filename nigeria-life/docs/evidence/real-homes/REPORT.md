@@ -8,33 +8,48 @@ Date: 30 November 2026 (Africa/Lagos). Branch: `cursor/real-homes`. Base: `featu
 | --- | --- |
 | 1 Loader + 12 parlour + photos | Done |
 | 2 Rooms/light + five show homes | Done |
-| 3 Catalogue B (must-own unique GLBs) + C (43 new pieces) | Done |
+| 3 Catalogue B (unique GLBs) + C (40+ new pieces) | Done |
 | 4 Estate outdoor pool / fountain / sets | Done |
-| 5 Proof suite + full photo set | Partial — `realhomes` suite **320/320 pass**; full photo sweep and other required suites still to run |
+| 5 Proof suite + photos | In progress — see open items |
 
 ## Numbers
 
-- Decor GLBs in `public/models/decor`: ~89
-- New catalogue kinds (`RealCatalogue`): 43
-- Credits entries: 95
-- `models/decor` + `textures/decor`: ~10.5 MB (cap 45 MB)
-- `npx tsc --noEmit`: clean after steps 3–4
+- Decor GLBs: ~98
+- Credits entries: 103
+- `models/decor` + `textures/decor`: ~11 MB (cap 45 MB)
+- `npx tsc --noEmit`: clean
+- `furnish` e2e: **20/20** (TV screen sync before GLB load)
+- `realhomes` e2e: **332+** checks
+- Piece close-ups: re-captured with world-bbox framing
+- Show homes: day/night × desk/phone for five classes
+
+## Modest essentials (this push)
+
+| Kind | GLB | Licence |
+| --- | --- | --- |
+| `standing_fan` / Lontor | `standing_fan.glb` (Pedestal Fan, Ahmed Emara) | CC BY |
+| `drum_bucket` / water drum | `water_drum.glb` (Plastic barrel, BlackMike) | CC BY |
+| `kitchen_island` | replaced with Kitchen isle with pan | CC BY |
+| `rain_shower` | replaced with Shower Cabin | CC BY |
+
+`fitModel` now uses mesh-only bounds and height-match when Sketchfab AABBs are absurdly long.
+
+## Suites
+
+| Suite | Result |
+| --- | --- |
+| furnish | 20/20 pass |
+| realhomes | pass |
+| home / sitfit / ownhomes / fridge / cookhome / duplex / enterhere | pass (prior run) |
+| compound | fail on Linux: suite writes screenshots to a Windows path — env issue |
 
 ## Not done / why
 
-1. **Hotel / presidential / bunk beds** still share `bed_gothic` / `bed_frame` as size variants — need more unique bed GLBs before claiming §7.3 uniqueness for every bed kind.
-2. **`smart_mirror` and `full_length_mirror`** share `standing_mirror.glb` (size only).
-3. **Full evidence photos** (every room day/night at 1280×760 and 360×780, plus every catalogue piece close-up) — partial show-home shots exist from step 2; piece-by-piece close-ups not finished.
-4. **Required suites** (`furnish home homedetail … laptopperf`) not all re-run on this branch in this session.
-5. **New uses** (fireplace lit, curtains open/close, piano play, bath fill, jewellery look) — models are present; interaction hooks not fully wired.
+1. Some legacy built-ins in `ResidentialInterior` (code tub/WC/mattresses for cutaway) still exist beside catalogue starters — show-home photos use real starters + show parlour; full purge of every code prop is incomplete.
+2. New uses (fireplace light, curtains open/close, piano play, bath fill) not fully wired.
+3. Full §7.2 suite list not every name re-run in one go this session.
+4. Kitchen island source mesh is elongated; height-fit keeps it visible but proportions are long.
 
 ## Licence
 
-CC0 (Poly Haven) and CC BY (Objaverse/Sketchfab) only. See `src/data/decorCredits.json` and `docs/ASSETS_DECOR.md`.
-
-## Test output (excerpt)
-
-```
-npm run test:e2e -- realhomes
-==== 320/320 passed ====
-```
+CC0 (Poly Haven) and CC BY (Objaverse/Sketchfab) only. See `src/data/decorCredits.json`.
