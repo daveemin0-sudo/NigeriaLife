@@ -473,6 +473,12 @@ function cornersFor(room) {
       { tag: 'cornerB', x: -1.4, z: 1.3, lx: 0.5, lz: -0.7 },
     ];
   }
+  if (room.id === 'bathroom') {
+    return [
+      { tag: 'cornerA', x: 2.0, z: 2.8, lx: -0.3, lz: -1.5 },
+      { tag: 'cornerB', x: -2.0, z: 2.6, lx: 0.4, lz: -1.6 },
+    ];
+  }
   if (room.id === 'stairs') {
     // A: foot looking up; B: top landing looking down the flight (eye above final tread)
     return [

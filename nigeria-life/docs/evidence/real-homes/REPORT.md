@@ -88,11 +88,11 @@ Cabinets on two walls, stone tops, hob+hood, sink+tap, island, 4 stools, 3 penda
 
 ## Bathrooms (honest)
 
-`bathroom | pieces 14+tiles/glass | day 142/161 | night 80/89` — B day 1 over  
-`ensuite | pieces 12 + glass shower | day 159/158 | night 89/86 | hot% 0` — framing fixed  
+`bathroom | pieces 14+tiles/glass | day 151/149 | night 80/80 | hot% 0`  
+`ensuite | pieces 12 + glass shower | day 159/158 | night 89/86 | hot% 0`  
 `bathroom2 | pieces 14+tiles/glass | day 140/139 | night 72/69` — in band  
 
-Ensuite retake: clear glass enclosure + chrome head (no dark slab), cameras show bath/shower/vanity. Bathroom B day still 1 over — next.
+Ensuite + bathroom retakes in band. Glass shower (not dark slab).
 
 ## Closet / boutique (honest)
 
@@ -258,7 +258,7 @@ Day over; night B 6 over. Luxury dress + ring chandelier. Not Done.
 | parlour | 44 | ~219k / ~2574 | 157/152 | 85/82 |
 | master | 21+duvet/6pillows | — | 110/109 | 54/51 |
 | kitchen | 18+cabinets | — | 135/136 | 72/70 |
-| bathroom | 14+tiles | — | 142/161 | 80/89 |
+| bathroom | 14+tiles | — | 151/149 | 80/80 |
 | ensuite | 12+glass | — | 159/158 | 89/86 |
 | bathroom2 | 14+tiles | — | 140/139 | 72/69 |
 | boutique | 20+build | — | 147/146 | 76/75 |

@@ -696,10 +696,26 @@ function roomShell(def: WingRoomDef): THREE.Group {
       // Soften so corner B day stays ≤160
       const bk = g.getObjectByName('mansion-wing-key') as THREE.PointLight | null;
       if (bk?.isLight) {
-        bk.intensity = 1.85;
-        bk.userData.dayIntensity = 1.85;
-        bk.userData.nightIntensity = 0.45;
+        bk.intensity = 1.65;
+        bk.userData.dayIntensity = 1.65;
+        bk.userData.nightIntensity = 0.42;
       }
+      const bh = g.getObjectByName('mansion-wing-hemi') as THREE.HemisphereLight | null;
+      if (bh?.isLight) {
+        bh.intensity = 0.5;
+        bh.userData.dayIntensity = 0.5;
+        bh.userData.nightIntensity = 0.16;
+      }
+      g.traverse((n) => {
+        if (n.name === 'mansion-wing-vanity-light' && (n as THREE.Mesh).isMesh) {
+          const m = (n as THREE.Mesh).material as THREE.MeshStandardMaterial;
+          if (m?.emissive) {
+            m.emissiveIntensity = 0.55;
+            m.userData.dayEmissive = 0.55;
+            m.userData.nightEmissive = 0.7;
+          }
+        }
+      });
     }
     g.add(bath);
   }
