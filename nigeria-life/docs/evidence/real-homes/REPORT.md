@@ -100,6 +100,12 @@ Tiles to ceiling + glass shower screen + double basin/mirror/light in code. Not 
 
 Full-height wardrobes with hanging clothes, shoe wall, bag shelves, island, mirrors, lights. Not Done if garments still read sparse.
 
+## Study (honest)
+
+`study | pieces 16 | day 115/116 | night 54/55 | hot% 0`
+
+Desk, chair, bookshelves, 0.35 m mantel clock on shelf, lamp, rug, two lounges.
+
 ### Checklist vs photographs
 
 | # | Ask | Photo says |
