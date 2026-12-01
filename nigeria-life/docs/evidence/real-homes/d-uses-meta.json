@@ -1,0 +1,26 @@
+{
+  "prop": {
+    "id": "prop_banana_island_villa",
+    "name": "Banana Island Waterfront Horizon Villa",
+    "bedrooms": 6
+  },
+  "uses": {
+    "fire": true,
+    "curtains": true,
+    "piano": true,
+    "bath": true,
+    "parlour": true,
+    "cards": {
+      "fire": true,
+      "curtains": true,
+      "piano": true
+    },
+    "bathAt": {
+      "x": 12.55,
+      "z": 3.75
+    },
+    "placed": 8,
+    "standard": "luxury"
+  },
+  "at": "2026-12-01T05:58:23.417Z"
+}

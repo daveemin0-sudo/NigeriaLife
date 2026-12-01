@@ -123,6 +123,12 @@ export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
     size: { x: 4.0, y: 0.04, z: 3.0 },
     uniform: false,
   },
+  /** Catalogue persian_rug shares the parlour rug GLB (colour-only / name variant). */
+  persian_rug: {
+    glb: 'models/decor/parlour_rug.glb',
+    size: { x: 3.6, y: 0.04, z: 2.8 },
+    uniform: false,
+  },
   table_lamp: {
     glb: 'models/decor/table_lamp_abo.glb',
     size: { x: 0.28, y: 0.55, z: 0.28 },

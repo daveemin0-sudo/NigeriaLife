@@ -1,0 +1,18 @@
+{
+  "decorMB": 14.01,
+  "texMB": 5.4,
+  "glbCount": 104,
+  "overs": [
+    {
+      "f": "parlour_rug.glb",
+      "kb": 1705.6,
+      "lim": 250
+    },
+    {
+      "f": "sectional_hoffman.glb",
+      "kb": 1931.5,
+      "lim": 250
+    }
+  ],
+  "limitDecorMB": 45
+}

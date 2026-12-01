@@ -1,4 +1,3 @@
-import { fineBasin, fineCounter, fineSink, fineToilet } from '../../housing/FineFurniture';
 import { floorSurface, lightPool, repeated, smallTiles } from '../../graphics/Surfaces';
 import { dressFloorPbr, dressWallPbr } from '../../housing/real/RoomMaterials';
 import * as THREE from 'three';
@@ -22,6 +21,13 @@ import { TV_SCREEN, buildFurniture, sitSpots } from '../../housing/FurnitureMode
 import { buildMansionParlour, mansionParlourBlocks, setMansionParlourNight } from '../../housing/real/MansionParlour';
 import { buildMansionWing, setMansionWingNight } from '../../housing/real/MansionWing';
 import { applyInteriorEnv } from '../../housing/real/InteriorEnv';
+import {
+  bathIsFilled,
+  curtainsAreOpen,
+  setBathFilled,
+  setCurtainsOpen,
+  toggleFireplace,
+} from '../../housing/real/HomeLiveUses';
 import {
   SHOW_HOME_PALETTES,
   applyShowHomePalette,
@@ -130,11 +136,9 @@ export class ResidentialInterior {
   /** What the home came with, and in which homes */
   private kits: Array<{ object: THREE.Object3D; on: readonly HomeStandard[] }> = [];
   private kitSolids: Array<{ at: [number, number, number, number]; on: readonly HomeStandard[]; solid: { x: number; z: number; halfWidth: number; halfLength: number } | null }> = [];
-  private leather!: THREE.MeshStandardMaterial;
-  private coffeeTable!: THREE.Mesh;
-  private tvUnit!: THREE.Mesh;
+  private coffeeTable!: THREE.Object3D;
+  private tvUnit!: THREE.Object3D;
   private fridgeGroup!: THREE.Group;
-  private masterMattress!: THREE.Mesh;
   private carportCars = new THREE.Group();
   /** The furniture the home was built with, hidden once it has been handed over as the player's own pieces */
   private builtIns: THREE.Object3D[] = [];
@@ -144,9 +148,10 @@ export class ResidentialInterior {
   /** Luxury mansion wing: kitchen / beds / baths / study / landing. */
   private mansionWing: THREE.Group | null = null;
   private fixedSolids: Array<{ x: number; z: number; halfWidth: number; halfLength: number }> = [];
+  /** Cards registered for mansion parlour live uses (fire / curtains / piano) */
+  private parlourLiveIds: string[] = [];
   /** Set once the home's own furniture has become the player's, to move, put away or sell */
   private handedOver = false;
-  private readonly handedOverKey = profileKey('nigeria_life_home_handed_over_v1');
   private room!: RoomForFurniture;
   /** The doors in the home's own doorways */
   private doors: HomeDoor[] = [];
@@ -216,8 +221,10 @@ export class ResidentialInterior {
     const standard = ResidentialInterior.standardNow?.() ?? this.standard;
     this.furnish(standard);
     this.settleFurniture();
-    // Settle can move starters into the parlour — strip again after it.
-    if (standard === 'luxury' && this.mansionParlour) this.stripClutterInsideMansionParlour(this.mansionParlour);
+    // Settle can move starters into the estate parlour — strip only for the villa mansion module.
+    if (standard === 'luxury' && this.mansionParlour && isEstateMansionHome(this.showHomeContext())) {
+      this.stripClutterInsideMansionParlour(this.mansionParlour);
+    }
     const home = ResidentialInterior.homeName?.();
     this.def.name = home?.name ?? (standard === 'basic' ? 'Your room & parlour' : standard === 'comfortable' ? 'Your flat' : 'Your house');
     if (home?.area) this.def.districtName = home.area;
@@ -239,29 +246,31 @@ export class ResidentialInterior {
   }
 
   /**
-   * The first time the player comes home, what the home came with becomes theirs: the same pieces
-   * from the catalogue, standing where the built ones stood, to move, put away or sell. From then
-   * on the built pieces stay hidden and are not solid, whatever home the player moves to.
+   * The first time the player comes into a rented/owned property home, what it came with becomes
+   * theirs (catalogue GLBs). A house they build on a plot stays bare for them to furnish. Built-in
+   * kit meshes stay hidden after hand-over.
    */
   private handOver(standard: HomeStandard): void {
-    if (!this.handedOver) {
-      let done = false;
-      try {
-        done = localStorage.getItem(this.handedOverKey) === '1';
-      } catch {
-        // No storage: handed over again each time the page is loaded, and adopt skips what is there
-      }
-      // Only the first home came furnished; a house the player builds is theirs to furnish
-      if (!done && HouseDecorationSystem.getInstance().homeId === 'main') {
-        HouseDecorationSystem.getInstance().adopt(this.startersFor(standard));
-        try {
-          localStorage.setItem(this.handedOverKey, '1');
-        } catch {
-          // As above
-        }
-      }
-      this.handedOver = true;
+    const decor = HouseDecorationSystem.getInstance();
+    const homeKey = decor.homeId === 'main' ? '' : `:${decor.homeId}`;
+    const handedKey = profileKey(`nigeria_life_home_handed_over_v1${homeKey}`);
+    let done = false;
+    try {
+      done = localStorage.getItem(handedKey) === '1';
+    } catch {
+      // No storage: handed over again each time the page is loaded, and adopt skips what is there
     }
+    // Property homes (main / prop:*) come furnished; plot builds stay empty for the player
+    const propertyHome = decor.homeId === 'main' || decor.homeId.startsWith('prop:');
+    if (!done && propertyHome && decor.placed.length === 0) {
+      decor.adopt(this.startersFor(standard));
+      try {
+        localStorage.setItem(handedKey, '1');
+      } catch {
+        // As above
+      }
+    }
+    this.handedOver = true;
     for (const object of this.builtIns) object.visible = false;
     for (const kit of this.kits) kit.object.visible = false;
     for (const entry of this.kitSolids) {
@@ -372,6 +381,105 @@ export class ResidentialInterior {
   private syncMansionWing(standard: HomeStandard): void {
     if (!this.mansionWing) return;
     this.mansionWing.visible = standard === 'luxury' && isEstateMansionHome(this.showHomeContext());
+  }
+
+  /**
+   * Register fireplace / curtains / piano cards on the estate mansion parlour so §6 uses work
+   * without placing those pieces from the catalogue.
+   */
+  private registerParlourLiveUses(standard: HomeStandard): void {
+    for (const id of this.parlourLiveIds) {
+      const at = this.interactiveList.findIndex((o) => o.id === id);
+      if (at >= 0) this.interactiveList.splice(at, 1);
+      PlaceActions.unregister(id);
+    }
+    this.parlourLiveIds = [];
+    const root = this.mansionParlour;
+    if (!root || !root.visible || standard !== 'luxury' || !isEstateMansionHome(this.showHomeContext())) return;
+
+    const origin = this.group.position;
+    const add = (
+      id: string,
+      mesh: THREE.Object3D,
+      name: string,
+      description: string,
+      label: () => string,
+      run: (host: PlaceHost) => void,
+    ) => {
+      const wx = origin.x + root.position.x + mesh.position.x;
+      const wz = origin.z + root.position.z + mesh.position.z;
+      this.interactiveList.push({
+        mesh,
+        id,
+        name,
+        category: 'Your home',
+        description,
+        interactionPoint: new THREE.Vector3(wx + 0.9, 0, wz + 0.6),
+      });
+      PlaceActions.register(id, { label, run });
+      this.parlourLiveIds.push(id);
+    };
+
+    root.traverse((n) => {
+      const kind = String(n.userData?.showParlourKind || '');
+      if (kind === 'fireplace_mantel' && !this.parlourLiveIds.includes('mansion_fireplace')) {
+        add(
+          'mansion_fireplace',
+          n,
+          'Fireplace',
+          'Light the fire or put it out.',
+          () => (n.userData.nlFireLit ? '🔥 Put the fire out' : '🔥 Light the fire'),
+          (host) => {
+            const now = toggleFireplace(n);
+            host.say(now ? '🔥 Fire lit. The parlour feels warmer.' : 'Fire put out.', 'success');
+          },
+        );
+      }
+      if (kind === 'grand_piano' && !this.parlourLiveIds.includes('mansion_piano')) {
+        add(
+          'mansion_piano',
+          n,
+          'Grand piano',
+          'Sit and play.',
+          () => '🎹 Play the grand piano',
+          (host) => {
+            this.actOut(
+              {
+                mesh: n,
+                modelType: 'grand_piano',
+                x: root.position.x + n.position.x,
+                z: root.position.z + n.position.z,
+                turns: 3,
+                uid: 'mansion_piano',
+                id: 'grand_piano',
+              } as PlacedItem,
+              host,
+              [{ pose: { arms: 'reach' }, seconds: 4.5, effect: () => {
+                host.backend.addSkillExp('music', 1);
+                host.backend.modifyNeed('fun', 30);
+                host.say('🎹 Soft chords on the grand piano. Music +1, Fun +30.', 'success');
+              } }],
+            );
+          },
+        );
+      }
+    });
+
+    const curtains = root.getObjectByName('mansion-floor-curtains');
+    if (curtains) {
+      add(
+        'mansion_curtains',
+        curtains,
+        'Parlour curtains',
+        'Draw them open or closed.',
+        () => (curtainsAreOpen(curtains) ? '🪟 Draw the curtains' : '🪟 Open the curtains'),
+        (host) => {
+          const open = !curtainsAreOpen(curtains);
+          setCurtainsOpen(curtains, open);
+          host.say(open ? 'Curtains opened to the garden.' : 'Curtains drawn.', 'info');
+        },
+      );
+    }
   }
 
   /** Phase C: each non-mansion show home gets its own wall/floor/ceiling/curtain mood. */
@@ -620,27 +728,14 @@ export class ResidentialInterior {
     // Non-mansion show homes: distinct wall / floor / ceiling / curtain palette
     this.applyShowHomeLook();
     this.furnitureChanged();
-    // A first home: the sofa is old cloth, the table plastic, the television small on a table
     const basic = standard === 'basic';
     const luxury = standard === 'luxury';
-    this.leather.color.setHex(basic ? 0x6b4f35 : 0x18181b);
-    this.leather.roughness = basic ? 0.95 : 0.6;
-    (this.coffeeTable.material as THREE.MeshStandardMaterial).color.setHex(basic ? 0xf1f5f9 : 0xfef08a);
-    this.coffeeTable.scale.set(basic ? 0.6 : 1, basic ? 1.1 : 1, basic ? 0.7 : 1);
-    const width = basic ? 1.6 : standard === 'comfortable' ? 3.0 : 6.2;
-    const k = width / 6.2;
-    const y = basic ? 1.55 : standard === 'comfortable' ? 2.1 : 2.4;
-    this.tvScreen?.scale.set(k, k, 1);
-    this.tvScreen?.position.setY(y);
-    this.tvUnit.scale.set(1, (2.8 * k + 0.4) / 3.2, (6.2 * k + 0.3) / 6.5);
-    this.tvUnit.position.setY(y);
-    // Luxury mansion parlour owns the living room — hide floating CRT / code TV kit.
-    this.tvUnit.visible = !luxury;
-    if (this.tvScreen) this.tvScreen.visible = !luxury;
+    // Luxury mansion parlour owns the living room — hide the kit TV / coffee stand-ins.
+    this.tvUnit.visible = this.tvUnit.visible && !luxury;
+    if (this.tvScreen) this.tvScreen.visible = !!this.tvScreen.parent?.visible && !luxury;
     this.coffeeTable.visible = this.coffeeTable.visible && !luxury;
-    // Real fridge GLB keeps its catalogue size; do not squash into a box silhouette
     this.fridgeGroup.scale.setScalar(basic ? 0.92 : 1);
-    (this.masterMattress.material as THREE.MeshStandardMaterial).color.setHex(basic ? 0x93c5fd : 0x7c3aed);
+    this.registerParlourLiveUses(standard);
   }
 
   /** The carport has the player's own vehicles in it, one to a bay, up to five, and nothing if they have none */
@@ -724,25 +819,20 @@ export class ResidentialInterior {
     });
     if (!lit) for (const set of this.televisions()) if (set.on) set.turnOff();
     if (!this.lamp) {
-      const lamp = new THREE.Group();
+      const lamp = buildFurniture('table_lamp') ?? new THREE.Group();
       lamp.name = 'rechargeable_lamp';
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.34, 12), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 }));
-      body.position.y = 0.17;
-      const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.16, 12), new THREE.MeshBasicMaterial({ color: 0xffd08a }));
-      glow.position.y = 0.42;
-      // The light itself stays in the scene at nothing (taking a light away recompiles every material)
+      // Keep a PointLight in the scene at intensity 0 so materials are not recompiled when NEPA fails
       const light = new THREE.PointLight(0xffb45c, 0, 16, 1.4);
       light.name = 'rechargeable_lamp_light';
       light.position.y = 1.4;
-      lamp.add(body, glow, light);
+      lamp.add(light);
       this.group.add(lamp);
       this.lamp = lamp;
     }
     if (this.plan) this.lamp.position.set(this.plan.entrance.x + 1.2, 0, this.plan.frontZ - 1.6);
-    for (const child of this.lamp.children) {
-      if (child instanceof THREE.PointLight) child.intensity = lit ? 0 : 2.2;
-      else child.visible = !lit;
-    }
+    const light = this.lamp.getObjectByName('rechargeable_lamp_light') as THREE.PointLight | undefined;
+    if (light) light.intensity = lit ? 0 : 2.2;
+    this.lamp.visible = !lit;
     this.lamp.userData.on = !lit;
   }
 
@@ -1193,9 +1283,11 @@ export class ResidentialInterior {
         if (kind.use === 'tv') return set?.on ? `📺 On: ${set.showing()}` : '📺 Turn it on, move it or sell it';
         if (kind.use === 'cook') return '🍳 Cook food, move it or sell it';
         if (kind.use === 'bath') return '🛁 Bath & Spa, move it or sell it';
+        if (kind.use === 'fire') return item.mesh.userData.nlFireLit ? '🔥 Put the fire out, move it or sell it' : '🔥 Light the fire, move it or sell it';
+        if (kind.use === 'curtain') return curtainsAreOpen(item.mesh) ? 'カーテン Draw the curtains, move it or sell it' : '🪟 Open the curtains, move it or sell it';
         if (kind.use === 'game') return '🎮 Play PS5, move it or sell it';
         if (kind.use === 'work') return '💻 Workstation, move it or sell it';
-        if (kind.use === 'music') return '🎹 Play music, move it or sell it';
+        if (kind.use === 'music') return /piano/.test(item.modelType) ? '🎹 Play the piano, move it or sell it' : '🎹 Play music, move it or sell it';
         if (kind.use === 'snooker') return '🎱 Play snooker, move it or sell it';
         if (kind.use === 'fitness') return '🏋️ Workout, move it or sell it';
         if (kind.use === 'drink') return /fridge/.test(item.modelType) ? '🧊 Open the fridge, move it or sell it' : '🧊 Refreshment, move it or sell it';
@@ -1336,6 +1428,7 @@ export class ResidentialInterior {
             pick: () => {
               const actor = host.actor;
               if (host.director.interrupt(actor) === 'locked') return;
+              if (soak) setBathFilled(item.mesh, true);
               const wash = new Sequence(soak ? 'soak in the bath' : 'wash', [actor]).add(
                 steps.walk(actor, stand, { nav: this.life.nav, ifStuck: 'snap' }),
                 steps.face(actor, at),
@@ -1350,7 +1443,39 @@ export class ResidentialInterior {
                 steps.setPose(actor, { legs: 'stand', arms: 'rest' }),
                 steps.slide(actor, stand, 0.6),
               );
+              wash.onEnd(() => { if (soak) setBathFilled(item.mesh, false); });
               host.director.run(wash);
+            },
+          });
+          if (soak) {
+            choices.push({
+              label: bathIsFilled(item.mesh) ? 'Empty the bath' : 'Fill the bath',
+              pick: () => {
+                const filled = !bathIsFilled(item.mesh);
+                setBathFilled(item.mesh, filled);
+                host.say(filled ? '🛁 Bath filled with warm water.' : '🛁 Bath emptied.', 'info');
+              },
+            });
+          }
+        }
+        if (kind.use === 'fire') {
+          const lit = item.mesh.userData.nlFireLit === true;
+          choices.push({
+            label: lit ? 'Put the fire out' : 'Light the fire',
+            note: lit ? 'Warmth off' : 'Warm glow',
+            pick: () => {
+              const now = toggleFireplace(item.mesh);
+              host.say(now ? '🔥 Fire lit. The room feels warmer.' : 'Fire put out.', 'success');
+            },
+          });
+        }
+        if (kind.use === 'curtain') {
+          const open = curtainsAreOpen(item.mesh);
+          choices.push({
+            label: open ? 'Draw the curtains' : 'Open the curtains',
+            pick: () => {
+              setCurtainsOpen(item.mesh, !open);
+              host.say(!open ? 'Curtains opened to the day.' : 'Curtains drawn.', 'info');
             },
           });
         }
@@ -1377,13 +1502,16 @@ export class ResidentialInterior {
           });
         }
         if (kind.use === 'music') {
+          const piano = /piano/.test(item.modelType);
           choices.push({
-            label: 'Play Afrobeats Melodies',
+            label: piano ? 'Play the grand piano' : 'Play Afrobeats Melodies',
             note: 'Music +1, Fun +30',
-            pick: () => this.actOut(item, host, [{ pose: { arms: 'drum' }, seconds: 4.5, effect: () => {
+            pick: () => this.actOut(item, host, [{ pose: { arms: piano ? 'reach' : 'drum' }, seconds: 4.5, effect: () => {
               (host as any).backend.addSkillExp('music', 1);
               (host as any).backend.modifyNeed('fun', 30);
-              host.say('Playing soulful Afrobeats chords and bass grooves! Music +1, Fun +30.', 'success');
+              host.say(piano
+                ? '🎹 Soft chords on the grand piano. Music +1, Fun +30.'
+                : 'Playing soulful Afrobeats chords and bass grooves! Music +1, Fun +30.', 'success');
             } }]),
           });
         }
@@ -1521,57 +1649,26 @@ export class ResidentialInterior {
     };
     this.interactiveList.push(this.exitCard);
 
-    // 4. Living Room:
+    // 4. Living Room — real GLBs only (CURSOR_PROMPT_HOMES: no BoxGeometry furniture)
     const firstBuiltIn = this.group.children.length;
-    // A. Circular Orange & Gold Heritage Rug (Screenshot 5)
-    const rugOuter = new THREE.Mesh(
-      new THREE.RingGeometry(1.6, 2.7, 32),
-      new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.9, side: THREE.DoubleSide })
-    );
-    rugOuter.rotation.x = -Math.PI / 2;
-    rugOuter.position.set(-6, 0.02, 5);
-    this.group.add(rugOuter);
-    this.only(rugOuter, 'comfortable'); // luxury uses mansion-parlour rug
+    const placeKit = (kind: string, x: number, z: number, ...on: HomeStandard[]): THREE.Group => {
+      const piece = buildFurniture(kind)!;
+      piece.position.set(x, 0, z);
+      this.group.add(piece);
+      this.only(piece, ...on);
+      return piece;
+    };
 
-    const rugInner = new THREE.Mesh(
-      new THREE.CircleGeometry(1.6, 32),
-      new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.9 })
-    );
-    rugInner.rotation.x = -Math.PI / 2;
-    rugInner.position.set(-6, 0.022, 5);
-    this.group.add(rugInner);
-    this.only(rugInner, 'comfortable');
+    const rug = placeKit('parlour_rug', -6, 5, 'comfortable');
+    rug.scale.setScalar(1.05);
 
-    // B/C. Black leather sofa — basic/comfortable only; luxury uses mansion parlour.
-    const sofaBlack = new THREE.Group();
-    sofaBlack.position.set(-7.5, 0, 2.5);
-    const leather = (this.leather = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 }));
-    const sofaSeat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 3.4), leather);
-    sofaSeat.position.set(-0.15, 0.25, 0);
-    sofaBlack.add(sofaSeat);
-    const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.15, 3.4), leather);
-    sofaBack.position.set(0.7, 0.575, 0);
-    sofaBlack.add(sofaBack);
-    for (const side of [-1, 1]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.78, 0.3), leather);
-      arm.position.set(-0.15, 0.39, side * 1.55);
-      sofaBlack.add(arm);
-    }
-    this.group.add(sofaBlack);
-    this.only(sofaBlack, 'basic', 'comfortable');
+    const sofaBlack = placeKit('sofa3_leather', -7.5, 2.5, 'basic', 'comfortable');
     this.fixedSolids.push(this.life.block(-7.5, 2.5, 0.9, 1.7));
 
-    // D. Wooden Coffee Table in Living Room (box stand-in for basic/comfortable only)
-    const coffeeTable = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 0.6, 1.4),
-      new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.5 })
-    );
-    coffeeTable.position.set(-6, 0.3, 5);
-    this.group.add(coffeeTable);
+    const coffeeTable = placeKit('coffee_table', -6, 5, 'basic', 'comfortable');
     this.coffeeTable = coffeeTable;
-    this.only(coffeeTable, 'basic', 'comfortable');
 
-    // D2. Luxury mansion parlour — marble, tray ceiling, TV wall, 25+ real pieces.
+    // Luxury mansion parlour — marble, tray ceiling, TV wall, 25+ real pieces.
     // Not registered with only()/builtIns: handOver hides those; this stays for luxury.
     const mansionParlour = buildMansionParlour();
     mansionParlour.position.set(-6, 0, 4);
@@ -1579,35 +1676,30 @@ export class ResidentialInterior {
     this.group.add(mansionParlour);
     this.mansionParlour = mansionParlour;
 
-    // D3. Luxury mansion wing — kitchen, master, ensuite, bedroom2, baths, study, landing.
     const mansionWing = buildMansionWing();
     mansionWing.visible = this.standard === 'luxury';
     this.group.add(mansionWing);
     this.mansionWing = mansionWing;
 
-    // E. 75-inch Flat Screen TV & Entertainment Wall Console
-    const tvUnit = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2, 3.2, 6.5),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 })
-    );
-    tvUnit.position.set(-15.8, 2.4, 4);
-    this.group.add(tvUnit);
+    // TV: real console + screen (named tv_screen inside GLB)
+    const tvUnit = placeKit('home_cinema', -15.4, 4, 'basic', 'comfortable');
     this.tvUnit = tvUnit;
-    // In a first home the set stands on a small table instead of hanging on the wall
-    const tvTable = new Builder().box(0x8b5a2b, 1.0, 0.08, 2.1, 0, 1.0, 0).box(0x6b4423, 0.08, 1.0, 0.08, -0.4, 0, -0.95).box(0x6b4423, 0.08, 1.0, 0.08, -0.4, 0, 0.95).box(0x6b4423, 0.08, 1.0, 0.08, 0.4, 0, -0.95).box(0x6b4423, 0.08, 1.0, 0.08, 0.4, 0, 0.95).build('tv table');
-    tvTable.position.set(-15.2, 0, 4);
-    this.group.add(tvTable);
-    this.only(tvTable, 'basic');
-
-    const screenGeo = new THREE.PlaneGeometry(6.2, 2.8);
-    const screenMat = new THREE.MeshBasicMaterial({ color: 0x15803d });
-    this.tvScreen = new THREE.Mesh(screenGeo, screenMat);
-    this.tvScreen.rotation.y = Math.PI / 2;
-    this.tvScreen.position.set(-15.65, 2.4, 4);
-    this.group.add(this.tvScreen);
+    const tvSet = placeKit('tv_43', -15.2, 4, 'basic', 'comfortable');
+    tvSet.position.y = 0.55;
+    this.tvScreen = (tvSet.getObjectByName(TV_SCREEN) as THREE.Mesh | undefined)
+      ?? (tvUnit.getObjectByName(TV_SCREEN) as THREE.Mesh | undefined)
+      ?? null;
+    if (!this.tvScreen) {
+      // Soft-shadow placeholder until GLB loads — still a named plane, never a black wall box
+      this.tvScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.6, 0.9),
+        new THREE.MeshBasicMaterial({ color: 0x15803d }),
+      );
+      this.tvScreen.name = TV_SCREEN;
+      this.tvScreen.position.set(0, 0.9, 0.2);
+      tvSet.add(this.tvScreen);
+    }
     this.television = new Television(this.tvScreen);
-    // Sitting down to watch turns the set on; whoever is sitting can turn it to something else
-    // Sat down to watch: the TV comes on, if there is light to run it (src/housing/HomePower.ts)
     this.life.onWatch = () => {
       const dark = HomePower.get().whyNot('tv_75', 'TV');
       if (dark) {
@@ -1627,7 +1719,6 @@ export class ResidentialInterior {
       return [
         ...CHANNELS.map((channel) => ({
           id: channel.id,
-          // Icon + short name; layout keeps chips on their own row so nothing overlaps the title
           label: `${channel.icon} ${channel.id === 'football' ? 'Football' : channel.id === 'news' ? 'News' : 'Music'}`,
           current: set.on && set.channel === channel.id,
           pick: () => { set.turnOn(channel.id); this.life.refresh(); },
@@ -1636,126 +1727,24 @@ export class ResidentialInterior {
       ];
     };
 
-    // F. Round Wooden Dining Table with 4 Chairs — comfortable only (luxury dining is in mansion parlour)
-    const diningTable = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.5, 1.5, 0.12, 24),
-      new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 })
-    );
-    diningTable.position.set(-8, 1.1, 10);
-    this.group.add(diningTable);
-    this.only(diningTable, 'comfortable');
+    placeKit('dining_table_6', -8, 10, 'comfortable');
+    placeKit('pachira_aquatica', -0.5, 0.5, 'comfortable');
 
-    const tableLeg = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.12, 1.1, 8),
-      new THREE.MeshStandardMaterial({ color: 0xd97706 })
-    );
-    tableLeg.position.set(-8, 0.55, 10);
-    this.group.add(tableLeg);
-    this.only(tableLeg, 'comfortable');
+    // 5. Bedrooms — real bed GLBs
+    const masterBed = placeKit('king_bed_purple', 10.5, -6.5, 'basic', 'comfortable', 'luxury');
+    placeKit('double_bed_purple', -3, -7, 'comfortable', 'luxury');
+    placeKit('double_bed_blue', -12, -7, 'luxury');
 
-    for (let a = 0; a < Math.PI * 2; a += Math.PI / 2) {
-      const chair = new THREE.Mesh(
-        new THREE.BoxGeometry(0.5, 0.7, 0.5),
-        new THREE.MeshStandardMaterial({ color: 0x9a3412 })
-      );
-      chair.position.set(-8 + Math.cos(a) * 1.8, 0.35, 10 + Math.sin(a) * 1.8);
-      this.group.add(chair);
-      this.only(chair, 'comfortable');
-    }
+    // 6. Bathroom — real GLBs
+    placeKit('bathtub', 9.5, 3, 'comfortable', 'luxury');
+    placeKit('rain_shower', 13.5, 4.5, 'luxury');
+    placeKit('toilet_wc', 14, 1.5, 'basic', 'comfortable', 'luxury');
 
-    // G. Potted palm — comfortable only (luxury plants are real GLBs in mansion parlour)
-    const pot = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.35, 0.25, 0.7, 14),
-      new THREE.MeshStandardMaterial({ color: 0xfef08a })
-    );
-    pot.position.set(-0.5, 0.35, 0.5);
-    this.group.add(pot);
-    this.only(pot, 'comfortable');
-
-    // 5. Bedrooms:
-    // A. Master Bedroom (Right) - Purple Duvet King Bed (Screenshot 5)
-    const masterBed = new THREE.Mesh(
-      new THREE.BoxGeometry(4.8, 0.8, 5.2),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b })
-    );
-    masterBed.position.set(10.5, 0.4, -6.5);
-    this.group.add(masterBed);
-
-    const masterMattress = new THREE.Mesh(
-      new THREE.BoxGeometry(4.4, 0.5, 4.8),
-      new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.7 }) // Royal Purple
-    );
-    masterMattress.position.set(10.5, 0.9, -6.5);
-    this.group.add(masterMattress);
-    this.masterMattress = masterMattress;
-
-    // B. Center Bedroom - Purple Bed (Screenshot 5)
-    const centerBed = new THREE.Mesh(
-      new THREE.BoxGeometry(4.2, 0.8, 4.6),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b })
-    );
-    centerBed.position.set(-3, 0.4, -7);
-    this.group.add(centerBed);
-    this.only(centerBed, 'comfortable', 'luxury');
-
-    const centerMattress = new THREE.Mesh(
-      new THREE.BoxGeometry(3.8, 0.5, 4.2),
-      new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.7 })
-    );
-    centerMattress.position.set(-3, 0.9, -7);
-    this.group.add(centerMattress);
-    this.only(centerMattress, 'comfortable', 'luxury');
-
-    // C. Guest Bedroom (Left) - Blue Bed (Screenshot 5)
-    const guestBed = new THREE.Mesh(
-      new THREE.BoxGeometry(3.6, 0.8, 4.4),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b })
-    );
-    guestBed.position.set(-12, 0.4, -7);
-    this.group.add(guestBed);
-    this.only(guestBed, 'luxury');
-
-    const guestMattress = new THREE.Mesh(
-      new THREE.BoxGeometry(3.3, 0.5, 4.0),
-      new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.7 }) // Vibrant Blue
-    );
-    guestMattress.position.set(-12, 0.9, -7);
-    this.group.add(guestMattress);
-    this.only(guestMattress, 'luxury');
-
-    // 6. Bathroom (Tiled with Bathtub, Glass Shower, WC, Blue Drum & Red Bucket!):
-    // White Ceramic Bathtub
-    const tub = new THREE.Mesh(
-      new THREE.BoxGeometry(3.4, 0.8, 1.6),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 })
-    );
-    tub.position.set(9.5, 0.4, 3);
-    this.group.add(tub);
-    this.only(tub, 'comfortable', 'luxury');
-
-    // Glass Shower Booth
-    const showerGlass = new THREE.Mesh(
-      new THREE.BoxGeometry(2.2, 3.2, 2.2),
-      new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.4, roughness: 0.1 })
-    );
-    showerGlass.position.set(13.5, 1.6, 4.5);
-    this.group.add(showerGlass);
-    this.only(showerGlass, 'luxury');
-
-    // Toilet WC
-    const wc = new THREE.Mesh(
-      new THREE.BoxGeometry(0.8, 0.9, 1.1),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 })
-    );
-    wc.position.set(14, 0.45, 1.5);
-    this.group.add(wc);
-
-    // Iconic Nigerian water drum (real CC BY GLB — never a code cylinder)
     const drum = buildFurniture('drum_bucket')!;
     drum.position.set(8.5, 0, 0.5);
     this.group.add(drum);
 
-    // 7. Outdoor Covered Carport with Wooden Pergola & Parked Cars (Screenshot 5):
+    // 7. Outdoor Covered Carport with Wooden Pergola & Parked Cars
     this.createOutdoorCarport(20.6, 0, 0);
 
     // 8. Attach House Decoration System Placed Items Group
@@ -1772,7 +1761,6 @@ export class ResidentialInterior {
       halfWidth: 16,
       halfLength: 13,
       solids: () => this.life.solids,
-      // The furniture's own floor is marked directly: it is not part of what the home came with
       block: (x, z, halfWidth, halfLength) => this.life.nav.blockRect(x, z, halfWidth, halfLength),
       unblock: (x, z, halfWidth, halfLength) => this.life.nav.clearRect(x, z, halfWidth, halfLength),
       keepClear: [{ x: 0, z: 8 }, { x: 0, z: 10.6 }],
@@ -1782,53 +1770,25 @@ export class ResidentialInterior {
     };
     decorationSystem.attach(this.room);
 
-    // 9. Kitchen corner: fridge (real CC BY GLB — never a code box)
+    // 9. Kitchen corner: fridge (real CC BY GLB)
     const fridge = buildFurniture('double_door_fridge')!;
     fridge.position.copy(HOME.fridge.position);
     this.group.add(fridge);
     this.fridgeGroup = fridge;
 
-    // Pillow at the head of the master bed
-    const pillow = new THREE.Mesh(
-      new THREE.BoxGeometry(2.6, 0.22, 0.9),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 })
-    );
-    pillow.position.set(10.5, 1.26, -8.2);
-    this.group.add(pillow);
-
-    // Each bed has a headboard, pillows and a turned-down cover, so it reads as a bed and not a slab
-    const beds: Array<[number, number, number, number, number, HomeStandard[]]> = [
-      [10.5, -6.5, 4.8, 5.2, 0x6d28d9, ['basic', 'comfortable', 'luxury']],
-      [-3, -7, 4.2, 4.6, 0x6d28d9, ['comfortable', 'luxury']],
-      [-12, -7, 3.6, 4.4, 0x1d4ed8, ['luxury']],
-    ];
-    for (const [x, z, width, depth, cover, on] of beds) {
-      const bedding = new Builder();
-      const head = z - depth / 2;
-      bedding.box(0x3f2a17, width + 0.2, 1.9, 0.22, x, 0, head + 0.05);
-      for (const side of [-1, 1]) bedding.box(0xffffff, width * 0.36, 0.2, 0.8, x + side * width * 0.22, 1.15, head + 0.85);
-      bedding.box(cover, width - 0.36, 0.09, depth * 0.5, x, 1.15, z + depth * 0.2).box(0xf8fafc, width - 0.36, 0.1, 0.42, x, 1.16, z - depth * 0.08);
-      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bedding.box(0x1c1917, 0.18, 0.12, 0.18, x + sx * (width / 2 - 0.2), -0.02, z + sz * (depth / 2 - 0.2));
-      const built = bedding.build('bedding');
-      this.group.add(built);
-      this.only(built, ...on);
-    }
-
-    // 10. Everything solid, so walking goes around it
-    this.fixedSolids.push(this.life.block(-6, 5, 1.2, 0.7)); // coffee table (basic/comfortable kits)
-    this.onlyBlock(-8, 10, 2.05, 2.05, 'comfortable'); // dining table and chairs
-    this.onlyBlock(-0.5, 0.5, 0.35, 0.35, 'comfortable'); // palm pot
-    this.fixedSolids.push(this.life.block(10.5, -6.5, 2.4, 2.6)); // master bed
-    this.onlyBlock(-3, -7, 2.1, 2.3, 'comfortable', 'luxury'); // centre bed
-    this.onlyBlock(-12, -7, 1.8, 2.2, 'luxury'); // guest bed
-    this.onlyBlock(9.5, 3, 1.7, 0.8, 'comfortable', 'luxury'); // bathtub
-    this.onlyBlock(13.5, 4.5, 1.1, 1.1, 'luxury'); // shower
-    this.fixedSolids.push(this.life.block(14, 1.5, 0.4, 0.55)); // toilet
+    // 10. Floor blocks
+    this.fixedSolids.push(this.life.block(-6, 5, 1.2, 0.7));
+    this.onlyBlock(-8, 10, 2.05, 2.05, 'comfortable');
+    this.onlyBlock(-0.5, 0.5, 0.35, 0.35, 'comfortable');
+    this.fixedSolids.push(this.life.block(10.5, -6.5, 2.4, 2.6));
+    this.onlyBlock(-3, -7, 2.1, 2.3, 'comfortable', 'luxury');
+    this.onlyBlock(-12, -7, 1.8, 2.2, 'luxury');
+    this.onlyBlock(9.5, 3, 1.7, 0.8, 'comfortable', 'luxury');
+    this.onlyBlock(13.5, 4.5, 1.1, 1.1, 'luxury');
+    this.fixedSolids.push(this.life.block(14, 1.5, 0.4, 0.55));
     this.fixedSolids.push(this.life.block(HOME.drum.position.x, HOME.drum.position.z, 0.8, 0.8));
-    this.fixedSolids.push(this.life.block(9.8, 0.6, 0.45, 0.45)); // bucket
     this.fixedSolids.push(this.life.block(HOME.fridge.position.x, HOME.fridge.position.z, 0.5, 0.5));
 
-    // A first home: plastic chairs where the dining set would be, a fan, and a kerosene stove by the fridge
     const plastic = buildFurniture('plastic_set')!;
     plastic.scale.setScalar(1.5);
     plastic.position.set(-8, 0, 10);
@@ -1848,14 +1808,15 @@ export class ResidentialInterior {
     this.only(stove, 'basic');
     this.onlyBlock(-12.4, 11.4, 0.45, 0.45, 'basic');
 
-    // Everything built from the living room on is furniture, but for the carport and the player's own pieces
     this.builtIns = this.group.children.slice(firstBuiltIn).filter(
       (child) =>
         child !== decorationSystem.placedItemsGroup
         && child.name !== 'carport'
         && child !== this.carportCars
         && child !== this.mansionParlour
-        && child.name !== 'mansion-parlour',
+        && child.name !== 'mansion-parlour'
+        && child !== this.mansionWing
+        && child.name !== 'mansion-wing',
     );
 
     // 11. Things to do, each registered where the player stands to use it
@@ -2283,42 +2244,29 @@ export class ResidentialInterior {
     }
   }
 
-  /** A toilet, a shower, a basin or a kitchen counter, facing +z */
+  /** A toilet, a shower, a basin or a kitchen counter — real GLBs (never FineFurniture boxes). */
   private buildFixture(f: Fixture): THREE.Object3D {
-    const b = new Builder();
-    const white = 0xf8fafc;
-    const chrome = 0xb8c2cc;
-    // Along its front, the way it faces, `w` wide and `d` deep
-    const w = f.face.x !== 0 ? f.depth : f.width;
-    const d = f.face.x !== 0 ? f.width : f.depth;
     const group = new THREE.Group();
     group.name = `fitting ${f.kind}`;
-    // The toilet, the basin, the kitchen run and its sink: the fine pieces (curved porcelain, stone, shaker doors)
-    if (f.kind === 'wc' || f.kind === 'basin' || f.kind === 'counter' || f.kind === 'sink') {
-      group.add(f.kind === 'wc' ? fineToilet() : f.kind === 'basin' ? fineBasin(-d / 2 + 0.02) : f.kind === 'counter' ? fineCounter(w, d) : fineSink());
-      return group;
+    const kind =
+      f.kind === 'wc' ? 'toilet_wc'
+        : f.kind === 'shower' ? 'rain_shower'
+          : f.kind === 'basin' || f.kind === 'sink' ? 'bathroom_vanity'
+            : f.kind === 'counter' ? 'kitchen_island'
+              : null;
+    if (kind) {
+      const piece = buildFurniture(kind);
+      if (piece) {
+        // Scale island/vanity roughly to the plan footprint; toilets/showers keep catalogue size
+        if (f.kind === 'counter') {
+          const w = f.face.x !== 0 ? f.depth : f.width;
+          const d = f.face.x !== 0 ? f.width : f.depth;
+          piece.scale.set(Math.max(0.55, w / 2.2), 1, Math.max(0.55, d / 1.1));
+        }
+        group.add(piece);
+        return group;
+      }
     }
-    if (f.kind === 'shower') {
-      b.box(white, w, 0.08, d, 0, 0, 0).box(chrome, 0.05, 2.1, 0.05, 0, 0.08, -d / 2 + 0.08).box(chrome, 0.28, 0.04, 0.28, 0, 2.1, -d / 2 + 0.26);
-      const glass = new THREE.Mesh(new THREE.BoxGeometry(w, 2.0, 0.04), new THREE.MeshStandardMaterial({ color: 0xbfe3f2, transparent: true, opacity: 0.32, roughness: 0.05 }));
-      glass.position.set(0, 1.08, d / 2 - 0.02);
-      glass.scale.x = 0.55;
-      glass.position.x = w * 0.22;
-      group.add(glass);
-    } else if (f.kind === 'basin') {
-      b.cylinder(white, 0.09, 0.72, 0, 0, 0, { sides: 12 }).box(white, 0.5, 0.14, 0.4, 0, 0.72, 0).box(chrome, 0.04, 0.12, 0.04, 0, 0.86, -0.12);
-      b.box(0xdbeafe, 0.46, 0.6, 0.03, 0, 1.25, -d / 2 + 0.02);
-    } else if (f.kind === 'counter') {
-      b.box(0x8b5e3c, w, 0.86, d, 0, 0, 0).box(0x2d2a26, w + 0.04, 0.05, d + 0.04, 0, 0.86, 0);
-      // Cupboard doors along its front
-      const doors = Math.max(1, Math.round(w / 0.6));
-      for (let i = 0; i < doors; i++) b.box(0x6f4a2f, w / doors - 0.06, 0.7, 0.02, -w / 2 + (i + 0.5) * (w / doors), 0.08, d / 2);
-      // Wall cupboards above it
-      b.box(0x8b5e3c, w, 0.6, 0.34, 0, 1.6, -d / 2 + 0.17);
-    } else if (f.kind === 'sink') {
-      b.box(0xcbd5e1, 0.52, 0.05, 0.36, 0, 0.89, 0.02).box(chrome, 0.04, 0.26, 0.04, 0, 0.91, -0.16).box(chrome, 0.04, 0.04, 0.16, 0, 1.15, -0.1);
-    }
-    group.add(b.build(`fitting ${f.kind}`, { roughness: 0.35 }));
     return group;
   }
 
@@ -2443,11 +2391,13 @@ export class ResidentialInterior {
       { uid: 'home_fridge', id: 'double_door_fridge', ...s.fridge },
       { id: standard === 'basic' ? 'kerosene_stove' : 'gas_cooker', ...s.cooker },
     ];
-    // Luxury parlour owns the living room — no sofa/TV/drum/fan starters into that room.
-    if (standard !== 'luxury') {
+    // Estate mansion parlour owns the living room — no sofa/TV/drum starters into that volume.
+    // Other luxury homes (penthouse, duplex) still need their own real seating and TV.
+    const mansion = standard === 'luxury' && isEstateMansionHome(this.showHomeContext());
+    if (!mansion) {
       pieces.push(
-        { uid: 'home_sofa', id: standard === 'basic' ? 'sofa2_brown' : 'sofa3_leather', ...s.sofa },
-        { uid: CORE_TV, id: standard === 'basic' ? 'tv_24' : 'tv_43', ...s.tv },
+        { uid: 'home_sofa', id: standard === 'basic' ? 'sofa2_brown' : standard === 'comfortable' ? 'sofa3_leather' : 'sectional_sofa', ...s.sofa },
+        { uid: CORE_TV, id: standard === 'basic' ? 'tv_24' : standard === 'comfortable' ? 'tv_43' : 'tv_75', ...s.tv },
         { uid: 'home_drum', id: 'water_drum', ...s.drum },
       );
     }
@@ -2467,15 +2417,16 @@ export class ResidentialInterior {
     const others = standard === 'basic' ? s.beds.slice(0, 1) : s.beds;
     const covers = ['double_bed_purple', 'double_bed_blue', 'double_bed_green', 'double_bed_ankara', 'double_bed_red'];
     others.forEach((spot, i) => pieces.push({ id: covers[i % covers.length], ...spot }));
-    // Comfortable flat: 6-seater. Luxury dining lives inside mansion-parlour — skip duplicate.
+    // Dining: comfortable 6-seater; non-mansion luxury gets the 10-seater; mansion parlour owns dining.
     if (s.dining && standard === 'comfortable') pieces.push({ id: 'dining_table_6', ...s.dining });
+    if (s.dining && standard === 'luxury' && !mansion) pieces.push({ id: 'dining_table_10', ...s.dining });
     // A bathtub in the bathroom of a well-off home
     if (standard !== 'basic') pieces.push({ id: 'bathtub', ...s.bath });
     for (const extra of s.extras) {
       const storey = extra.storey ?? 0;
       if (extra.what === 'chairs' || (extra.what === 'fan' && standard === 'basic')) pieces.push({ id: extra.what === 'chairs' ? 'plastic_set' : 'lontor_fan', x: extra.x, z: extra.z, turns: extra.turns, storey });
-      // Luxury parlour already has plants/rug/coffee — skip duplicates in the living zone
-      if (standard === 'luxury') continue;
+      // Estate mansion parlour already has plants/rug/coffee — skip duplicates in that living zone
+      if (mansion) continue;
       if (extra.what === 'plant' && standard !== 'basic') pieces.push({ id: 'majesty_palm', x: extra.x, z: extra.z, turns: extra.turns, storey });
       if (extra.what === 'rug' && standard !== 'basic') {
         pieces.push({ id: 'ankara_rug', x: extra.x, z: extra.z, turns: extra.turns, storey });
@@ -2491,6 +2442,8 @@ export class ResidentialInterior {
         { id: 'bookshelf_oak', x: cx + 2.2, z: cz - 0.5, turns: 3 },
         { id: 'wall_art', x: cx - 2.4, z: cz - 0.2, turns: 1 },
         { id: 'wall_clock', x: s.tv.x, z: s.tv.z + 1.0, turns: s.tv.turns },
+        { id: 'curtains_velvet', x: s.tv.x - 1.2, z: s.tv.z, turns: s.tv.turns },
+        { id: 'fireplace_mantel', x: cx + 2.6, z: cz + 1.4, turns: 2 },
       );
     }
     // Luxury parlour is the mansion-parlour showcase (25+ real pieces). Do not also drop
@@ -2528,6 +2481,16 @@ export class ResidentialInterior {
       laid = null;
     }
     if (laid === plan.key) return;
+    // First visit for this plan: starters were just adopted onto the plan spots — do not relay
+    // them into storage (relay against wall solids was dumping sofa/fridge/dining).
+    if (laid === null) {
+      try {
+        localStorage.setItem(key, plan.key);
+      } catch {
+        // Settled again next time
+      }
+      return;
+    }
     const s = plan.spots;
     const moves: Record<string, { x: number; z: number; turns: number; storey?: number }> = {
       home_bed: s.bed,

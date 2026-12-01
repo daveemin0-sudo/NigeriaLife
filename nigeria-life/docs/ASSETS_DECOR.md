@@ -76,6 +76,6 @@ Unique beds/mirrors: hotel/presidential/super king/bunk and full-length/smart mi
 
 ## Still open
 
-- Some legacy code bedding/tub/WC cutaway meshes in `ResidentialInterior` beside catalogue starters
-- New uses: fireplace, curtains, piano, bath fill
-- Full §7.2 suite list not every name in one run
+- Fire/bath evidence camera aims (uses wired; photos missed subjects once)
+- `parlour_rug.glb` / `sectional_hoffman.glb` above 250 KB phone piece budget
+- Phone UI `phonefit` overflows (outside homes file ownership)

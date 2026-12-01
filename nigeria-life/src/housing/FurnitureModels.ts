@@ -34,6 +34,10 @@ export type FurnitureUse =
   | 'garden'
   /** A pet's home: the pet is adopted, fed and played with there */
   | 'pet'
+  /** Fireplace / fire pit: lit and put out */
+  | 'fire'
+  /** Curtains: drawn open or closed */
+  | 'curtain'
   | 'none';
 
 /** Where a piece is attached in a room: standing on the floor or mounted on a wall */
@@ -160,7 +164,7 @@ export const FURNITURE: Record<string, FurnitureKind> = {
   wall_mirror: { solid: false, use: 'none', mount: 'wall', elevation: 1.8 },
   wall_clock: { solid: false, use: 'none', mount: 'wall', elevation: 2.1 },
   potted_plant: { solid: true, use: 'none' },
-  curtains_velvet: { solid: false, use: 'none', mount: 'wall', elevation: 2.4 },
+  curtains_velvet: { solid: false, use: 'curtain', mount: 'wall', elevation: 2.4 },
 
   // Nigerian Power & Household Essentials
   generator_small: { solid: true, use: 'power' },

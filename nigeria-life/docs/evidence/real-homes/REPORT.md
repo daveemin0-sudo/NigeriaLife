@@ -136,9 +136,42 @@ Hot% all ≤ 0.7. Means often outside 110–160 / 45–90 (shared shell + day sk
 - `tests/e2e/capture_show_palettes.mjs` — eye-height evidence
 - Evidence PNGs + this report
 
-## D
+## D — Uses, no code furniture kits, §7.2, budgets (this push)
 
-Not started in this push. Next: D (no code furniture left; interactions; §7.2; budgets; rebase).
+Date: 1 December 2026 (Africa/Lagos). Photos: `d-fireplace-lit-{day,night}.png`, `d-parlour-curtains-{day,night}.png`, `d-piano-day.png`, `d-bath-filled-day.png`. Meta: `d-uses-meta.json`, `d-suites-summary.json`, `d-phone-budgets.json`, `d-code-furniture-audit.json`.
+
+### Verdict
+
+**D pushed with photographs and suite numbers. Not Done. Not merged.**
+
+Code sofa/bed/tub/WC/dining kits in `ResidentialInterior` replaced with `buildFurniture` GLBs. Plan fixtures use toilet/vanity/shower/island GLBs. Fire / curtain / bath-fill / piano uses wired (`HomeLiveUses` + furnitureAction + mansion parlour cards). Non-mansion luxury no longer stripped of sofa/fridge by the estate parlour cleaner. First-plan settle no longer relays starters into storage.
+
+### Photograph honesty
+
+| Shot | Shows | Faults |
+| --- | --- | --- |
+| d-piano-day | Grand piano GLB, emerald fold curtains, tray ceiling, garden through glass | Curtains open (not drawn closed); “played” is use wiring, not a visible animation |
+| d-parlour-curtains-* | Emerald folds + parlour shell | Night shot timed out once; re-shot. Fire/curtain cards registered in meta |
+| d-fireplace-lit-* | Warm wall / light pools | **Camera missed the mantel** — does not prove the fire glow. Meta: fire toggled true |
+| d-bath-filled-day | Empty terracotta corner | **Camera missed the tub** — does not prove water fill. Meta: bath filled true at bath spot |
+
+Do not treat fire or bath photos as Done.
+
+### §7.2 suites (one-by-one)
+
+See `d-suites-summary.json`. Highlights: furnish 20/20, home 22/22, sitfit 3/3, seats 5/5, fridge/cookhome/duplex/enterhere pass. **home_seats 7/7** after strip-gate fix. Failures / flakes: homelayout aerial+EIO, compound Windows screenshot path, perfbudget/laptopperf nav/EIO, phonefit nav overflow (phone UI, not owned files). **realhomes 346/348** — only `parlour_rug.glb` and `sectional_hoffman.glb` over 250 KB piece budget.
+
+### Phone budgets
+
+`d-phone-budgets.json`: decor folder **14.01 MB** / 45 MB limit; 104 GLBs. Oversized pieces: parlour_rug ~1.7 MB, sectional_hoffman ~1.9 MB.
+
+### Still open
+
+- Fire and bath need re-aimed evidence photos
+- Oversized rug/sectional for phone piece budget
+- Parlour architecture still uses allowed code boxes (tray, coffee marble, dining place-settings) — not catalogue furniture kits
+- Do not merge / do not deploy
+
 
 ## Licence
 

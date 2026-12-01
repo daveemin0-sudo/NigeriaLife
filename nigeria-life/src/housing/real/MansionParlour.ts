@@ -93,6 +93,8 @@ export const MANSION_PARLOUR_PIECES: MansionPiece[] = [
   { kind: 'ceramic_vase', x: 4.45, z: -2.5, y: 0.95 },
   { kind: 'fireplace_mantel', x: -4.55, z: -0.85, yaw: Math.PI / 2 },
   { kind: 'mantel_clock', x: -4.55, z: -0.85, y: 1.35 },
+  // Grand piano — playable (music use) for §6 / phase D proof
+  { kind: 'grand_piano', x: 1.1, z: 2.55, yaw: -Math.PI / 2 },
 ];
 
 export const MANSION_PARLOUR_LAYOUT = MANSION_PARLOUR_PIECES;
