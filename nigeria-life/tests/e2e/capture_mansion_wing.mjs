@@ -510,6 +510,12 @@ function cornersFor(room) {
       { tag: 'cornerB', x: -3.0, z: 2.4, lx: 0.5, lz: -1.6 },
     ];
   }
+  if (room.id === 'bedroom2') {
+    return [
+      { tag: 'cornerA', x: 3.2, z: 2.5, lx: -0.8, lz: -1.5 },
+      { tag: 'cornerB', x: -3.6, z: 2.3, lx: 0.6, lz: -1.4 },
+    ];
+  }
   // Inset from walls; look at room centre
   return [
     { tag: 'cornerA', x: -hx * 0.75, z: hz * 0.65, lx: 0, lz: 0 },

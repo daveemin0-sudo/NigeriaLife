@@ -415,26 +415,31 @@ function roomShell(def: WingRoomDef): THREE.Group {
     g.add(piece);
   }
 
-  // Master: duvet + six pillows at true bed size (GLB bed is frame-only)
-  if (def.id === 'master') {
+  // Master / bedroom2: duvet + six pillows at true bed size (GLB bed is frame-only)
+  if (def.id === 'master' || def.id === 'bedroom2') {
     const bedding = new THREE.Group();
-    bedding.name = 'mansion-wing-master-bedding';
-    bedding.position.set(-1.5, 0, -1.6);
+    bedding.name = def.id === 'master' ? 'mansion-wing-master-bedding' : 'mansion-wing-bed2-bedding';
+    bedding.position.set(def.id === 'master' ? -1.5 : 0, 0, def.id === 'master' ? -1.6 : -1.5);
     bedding.rotation.y = Math.PI;
+    const duvetCol = def.id === 'master' ? 0xe8e0d4 : 0xd8e2dc;
+    const foldCol = def.id === 'master' ? 0xd8cfc2 : 0xa8c0b4;
     const duvet = new THREE.Mesh(
-      new THREE.BoxGeometry(2.35, 0.12, 2.05),
-      mat(0xe8e0d4, 0.82, 0.02),
+      new THREE.BoxGeometry(def.id === 'master' ? 2.35 : 2.05, 0.12, def.id === 'master' ? 2.05 : 1.95),
+      mat(duvetCol, 0.82, 0.02),
     );
     duvet.position.set(0, 0.72, 0.05);
     duvet.name = 'mansion-wing-duvet';
     bedding.add(duvet);
     const fold = new THREE.Mesh(
-      new THREE.BoxGeometry(2.35, 0.06, 0.45),
-      mat(0xd8cfc2, 0.78, 0.02),
+      new THREE.BoxGeometry(def.id === 'master' ? 2.35 : 2.05, 0.06, 0.45),
+      mat(foldCol, 0.78, 0.02),
     );
     fold.position.set(0, 0.8, -0.85);
     bedding.add(fold);
-    const accents = [0xc45c26, 0xd8cfc2, 0xe8e0d4, 0xb45309, 0xf5f0e8, 0xd4c4b0];
+    const accents =
+      def.id === 'master'
+        ? [0xc45c26, 0xd8cfc2, 0xe8e0d4, 0xb45309, 0xf5f0e8, 0xd4c4b0]
+        : [0x2f4f4f, 0x6b8f71, 0xd8e2dc, 0x3d5c5c, 0xc9d2c4, 0x8fbc8f];
     const pillowPos: Array<[number, number, number, number, number, number]> = [
       [-0.55, 0.92, -0.85, 0.55, 0.18, 0.38],
       [0.55, 0.92, -0.85, 0.55, 0.18, 0.38],
@@ -892,24 +897,36 @@ export const MANSION_WING_ROOMS: WingRoomDef[] = [
     w: 9.4,
     d: 7.2,
     floor: 'wood',
-    wall: 0xd8cfc2,
-    feature: 0x4a3728,
+    // Own palette vs master warm beige — cool sage walls + deep teal feature
+    wall: 0xc9d2c4,
+    feature: 0x2f4f4f,
     windowWall: 'north',
     pieces: [
-      { kind: 'king_bed_purple', x: 0, z: -1.4, yaw: Math.PI },
-      { kind: 'nightstand', x: -1.5, z: -1.4 },
-      { kind: 'nightstand', x: 1.5, z: -1.4 },
-      { kind: 'table_lamp', x: -1.5, z: -1.4, y: 0.55 },
-      { kind: 'table_lamp', x: 1.5, z: -1.4, y: 0.55 },
-      { kind: 'wardrobe', x: 3.8, z: 1.8, yaw: -Math.PI / 2 },
-      { kind: 'wall_art', x: 0, z: -3.4, yaw: Math.PI },
-      { kind: 'potted_plant', x: -3.5, z: 2.5 },
-      { kind: 'pachira_aquatica', x: 3.5, z: 2.5 },
-      { kind: 'wall_sconce', x: -4.5, z: -0.5, yaw: Math.PI / 2 },
-      { kind: 'wall_sconce', x: -4.5, z: 1.2, yaw: Math.PI / 2 },
-      { kind: 'parlour_rug', x: 0, z: 0.5 },
-      { kind: 'side_table', x: -3.2, z: 2.0 },
-      { kind: 'round_coffee_table', x: 0, z: 1.2 },
+      // As master, slightly smaller layout; own colours
+      { kind: 'king_bed', x: 0, z: -1.5, yaw: Math.PI },
+      { kind: 'throw_pillows_set', x: 0, z: -2.2, y: 0.85 },
+      { kind: 'nightstand', x: -1.55, z: -1.5 },
+      { kind: 'nightstand', x: 1.55, z: -1.5 },
+      { kind: 'table_lamp', x: -1.55, z: -1.5, y: 0.68 },
+      { kind: 'table_lamp', x: 1.55, z: -1.5, y: 0.68 },
+      { kind: 'ottoman', x: 0, z: -0.15 },
+      { kind: 'parlour_rug', x: 0, z: 0.6 },
+      { kind: 'wardrobe', x: 3.8, z: 1.6, yaw: -Math.PI / 2 },
+      { kind: 'wardrobe', x: 3.8, z: -0.4, yaw: -Math.PI / 2 },
+      { kind: 'drawer_chest', x: 3.6, z: -2.5, yaw: -Math.PI / 2 },
+      { kind: 'full_length_mirror', x: 4.1, z: -1.4, yaw: -Math.PI / 2 },
+      { kind: 'armchair', x: -3.5, z: 1.6, yaw: Math.PI / 2 },
+      { kind: 'armchair', x: -2.3, z: 2.4, yaw: Math.PI },
+      { kind: 'curtains_velvet', x: -1.2, z: -3.35 },
+      { kind: 'curtains_velvet', x: 1.0, z: -3.35 },
+      { kind: 'wall_art', x: 0, z: -3.45, yaw: Math.PI },
+      { kind: 'wall_art', x: -4.5, z: 0.4, yaw: Math.PI / 2 },
+      { kind: 'pendant_lamp', x: 0, z: -0.3, y: 2.55 },
+      { kind: 'wall_sconce', x: -4.5, z: -1.2, yaw: Math.PI / 2 },
+      { kind: 'wall_sconce', x: -4.5, z: 1.0, yaw: Math.PI / 2 },
+      { kind: 'potted_plant', x: -3.8, z: 2.6 },
+      { kind: 'side_table', x: -3.2, z: 1.9 },
+      { kind: 'ceramic_vase', x: 3.6, z: -2.5, y: 0.95 },
     ],
   },
   {

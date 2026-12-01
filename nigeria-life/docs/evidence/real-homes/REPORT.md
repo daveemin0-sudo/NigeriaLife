@@ -132,6 +132,19 @@ Full-height plaster walls + ceiling (no sky/void), marble-mapped treads, red run
 
 Marble floor, chandelier + pendants, 3 sideboards with vases, 2 armchairs, ottoman, rug, mirror, 3 arts, 4 sconces, 2 potted plants. Stair rail visible into enclosed well. Wall art/panels still weak. Not Done to parlour polish.
 
+## Second bedroom (honest)
+
+`bedroom2 | pieces 24 + duvet/6 pillows | day 119/117 | night 57/55 | hot% 0`
+
+| Shot | Mean | Hot % | Pass? |
+| --- | ---: | ---: | --- |
+| cornerA-day | 119 | 0 | ✓ |
+| cornerA-night | 57 | 0 | ✓ |
+| cornerB-day | 117 | 0 | ✓ |
+| cornerB-night | 55 | 0 | ✓ |
+
+Sage walls + teal accents (own colours vs master beige). King bed + duvet + 6 pillows, nightstands + lamps, foot bench, rug, wardrobe wall, dresser + mirror, 2 armchairs, curtains, art, pendant, sconces, plant. Herringbone wood floor. Code pillows still read as blocks. Not Done to parlour polish.
+
 ### Checklist vs photographs
 
 | # | Ask | Photo says |
