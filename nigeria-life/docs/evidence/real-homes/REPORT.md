@@ -4,7 +4,7 @@ Date: 1 December 2026 (Africa/Lagos). Branch: `cursor/real-homes`.
 
 ## Verdict
 
-**A + B + C pushed with photographs. Method kept. Not Done. Not merged.**
+**A + B + C + D pushed with photographs. Method kept. Not Done. Not merged.**
 
 Kept: sectional, rug, lounge chairs, dining chairs, layout, honesty.
 
@@ -150,12 +150,12 @@ Code sofa/bed/tub/WC/dining kits in `ResidentialInterior` replaced with `buildFu
 
 | Shot | Shows | Faults |
 | --- | --- | --- |
-| d-piano-day | Grand piano GLB, emerald fold curtains, tray ceiling, garden through glass | Curtains open (not drawn closed); “played” is use wiring, not a visible animation |
-| d-parlour-curtains-* | Emerald folds + parlour shell | Night shot timed out once; re-shot. Fire/curtain cards registered in meta |
-| d-fireplace-lit-* | Warm wall / light pools | **Camera missed the mantel** — does not prove the fire glow. Meta: fire toggled true |
-| d-bath-filled-day | Empty terracotta corner | **Camera missed the tub** — does not prove water fill. Meta: bath filled true at bath spot |
+| d-piano-day | Grand piano GLB, emerald fold curtains, tray ceiling, garden through glass | “Played” is use wiring, not a visible animation |
+| d-parlour-curtains-* | Parlour shell, piano, sectional, TV wall, dining through glass | Curtains not the main subject in this angle; still somewhat flat |
+| d-fireplace-lit-* | Stone surround + glowing yellow-orange firebox (lit). Mantel clock on shelf | Code surround (not a carved marble mantel); west wall still reads orange vs greige; glow is a plane, not flames |
+| d-bath-filled-day | Freestanding tub with visible blue water plane; two wood vanities | Bright bathroom; water is a flat plane, not ripples |
 
-Do not treat fire or bath photos as Done.
+Fire and bath are shown in photographs. Not photoreal — do not call the whole of D Done.
 
 ### §7.2 suites (one-by-one)
 
@@ -167,9 +167,9 @@ See `d-suites-summary.json`. Highlights: furnish 20/20, home 22/22, sitfit 3/3, 
 
 ### Still open
 
-- Fire and bath need re-aimed evidence photos
+- Fire/bath shown but stylized (plane glow / flat water); west wall still reads orange
 - Oversized rug/sectional for phone piece budget
-- Parlour architecture still uses allowed code boxes (tray, coffee marble, dining place-settings) — not catalogue furniture kits
+- Parlour architecture still uses allowed code boxes (tray, coffee marble, dining place-settings, stone fireplace surround) — not catalogue furniture kits
 - Do not merge / do not deploy
 
 

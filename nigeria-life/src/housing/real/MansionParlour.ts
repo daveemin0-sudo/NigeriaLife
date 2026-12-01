@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { assetUrl } from '../../assets/assetUrl';
+import { RENDER_LAYERS } from '../../interiors/InteriorTypes';
 import { buildFurniture } from '../FurnitureModels';
 import { hasRealFurniture, REAL_SPECS, resolveRealSpec } from './RealFurniture';
 import { applyDecorMaps, loadDecorSurface } from './RoomMaterials';
@@ -83,7 +84,8 @@ export const MANSION_PARLOUR_PIECES: MansionPiece[] = [
   { kind: 'wooden_sideboard', x: -4.55, z: 2.2, yaw: Math.PI / 2 },
   { kind: 'full_length_mirror', x: -5.15, z: 2.2, yaw: Math.PI / 2 },
   { kind: 'brass_palm_vase', x: -4.55, z: 2.2, y: 0.92 },
-  { kind: 'pachira_aquatica', x: -4.55, z: -2.55 },
+  // Plant sits past the west-wall solid panel (not in the doorway bay)
+  { kind: 'pachira_aquatica', x: -4.55, z: -3.85 },
   { kind: 'pachira_aquatica', x: 4.55, z: 3.0 },
   { kind: 'wall_art', x: -5.15, z: -0.35, yaw: Math.PI / 2 },
   { kind: 'wall_art', x: -5.15, z: 0.75, yaw: Math.PI / 2 },
@@ -91,8 +93,9 @@ export const MANSION_PARLOUR_PIECES: MansionPiece[] = [
   { kind: 'wooden_sideboard', x: 4.45, z: -2.85, yaw: -Math.PI / 2 },
   { kind: 'wine_cabinet', x: 4.45, z: -2.85, y: 0.95 },
   { kind: 'ceramic_vase', x: 4.45, z: -2.5, y: 0.95 },
-  { kind: 'fireplace_mantel', x: -4.55, z: -0.85, yaw: Math.PI / 2 },
-  { kind: 'mantel_clock', x: -4.55, z: -0.85, y: 1.35 },
+  // Fireplace proud of the solid SW west-wall panel (never in the doorway bay)
+  { kind: 'fireplace_mantel', x: -4.15, z: -3.05, yaw: Math.PI / 2 },
+  { kind: 'mantel_clock', x: -4.15, z: -3.05, y: 1.45 },
   // Grand piano — playable (music use) for §6 / phase D proof
   { kind: 'grand_piano', x: 1.1, z: 2.55, yaw: -Math.PI / 2 },
 ];
@@ -207,6 +210,76 @@ function fabricNormalMap(): THREE.CanvasTexture {
       g.fillRect(x, 0, 4, n);
     }
   }, 256);
+}
+
+/**
+ * Stone fireplace surround (architecture) — hearth + firebox that HomeLiveUses can light.
+ * Faces +X into the parlour. Placed on the solid west-wall bay, not the doorway.
+ */
+function buildStoneFireplace(parent: THREE.Object3D, x: number, z: number): void {
+  const g = new THREE.Group();
+  g.name = 'mansion-stone-fireplace';
+  g.position.set(x, 0, z);
+  g.userData.showParlourKind = 'fireplace_mantel';
+  g.userData.modelType = 'fireplace_mantel';
+  g.userData.mansionParlour = true;
+  // Outer surround
+  box(g, 0x6b5e52, 0.42, 1.45, 1.7, 0, 0.725, 0, { roughness: 0.88 });
+  // Inner firebox recess
+  const boxMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.72, 0.95),
+    mat(0x2a221c, 0.92, 0.02),
+  );
+  boxMesh.position.set(0.12, 0.55, 0);
+  boxMesh.name = 'mansion-firebox';
+  g.add(boxMesh);
+  // Mantel shelf
+  box(g, 0x8a7a6a, 0.5, 0.08, 1.85, 0.05, 1.32, 0, { roughness: 0.7 });
+  // Hearth slab
+  box(g, 0x5c534a, 0.55, 0.08, 1.5, 0.2, 0.04, 0, { roughness: 0.75 });
+  // Default-off glow plane (lit by HomeLiveUses / evidence)
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.75, 0.55),
+    new THREE.MeshBasicMaterial({
+      color: 0xff8a3a,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  glow.name = 'nl_fireplace_glow';
+  glow.position.set(0.35, 0.55, 0);
+  glow.rotation.y = Math.PI / 2;
+  glow.visible = false;
+  g.add(glow);
+  // Extra emissive billboard so the lit state reads under SwiftShader
+  const flare = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.1, 0.9),
+    new THREE.MeshBasicMaterial({
+      color: 0xffb040,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  flare.name = 'nl_fireplace_flare';
+  flare.position.set(0.4, 0.6, 0);
+  flare.rotation.y = Math.PI / 2;
+  flare.visible = false;
+  g.add(flare);
+  const coals = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.14, 0.85),
+    new THREE.MeshBasicMaterial({ color: 0xff4d1a }),
+  );
+  coals.name = 'nl_fireplace_coals';
+  coals.position.set(0.22, 0.22, 0);
+  coals.visible = false;
+  g.add(coals);
+  contactShadow(g, 1.6, 0.7, 0.1, 0, 0.3);
+  g.traverse((n) => n.layers.set(RENDER_LAYERS.INTERIOR));
+  parent.add(g);
 }
 
 /** Soft oval contact shadow under a footprint. */
@@ -738,6 +811,9 @@ function buildShell(root: THREE.Group): void {
   buildMarbleBrassSideTable(shell, -1.95, -0.65);
   buildMarbleBrassSideTable(shell, 1.65, -0.65);
 
+  // Code stone surround well proud of the west wall so the lit hearth always reads in evidence
+  buildStoneFireplace(shell, -3.6, -3.05);
+
   // Contact shadows under major seating footprints
   contactShadow(shell, 3.0, 3.0, -0.2, -1.2, 0.3);
   contactShadow(shell, 1.0, 1.0, -2.65, 0.2, 0.28);
@@ -791,9 +867,9 @@ export function mansionParlourBlocks(ox: number, oz: number): Array<[number, num
     [ox, oz - 2.15, 0.75, 0.4],
     [ox, oz - 4.1, 1.6, 0.45],
     [ox + 3.55, oz - 0.15, 1.6, 1.1],
-    [ox - 4.55, oz - 0.85, 0.4, 0.9],
+    [ox - 4.55, oz - 3.05, 0.4, 0.9],
     [ox - 4.55, oz + 2.2, 0.4, 0.8],
-    [ox - 4.55, oz - 2.55, 0.45, 0.45],
+    [ox - 4.55, oz - 3.85, 0.45, 0.45],
     [ox + 4.55, oz + 3.0, 0.45, 0.45],
   ];
 }

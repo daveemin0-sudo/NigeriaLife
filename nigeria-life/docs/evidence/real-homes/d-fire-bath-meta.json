@@ -1,0 +1,41 @@
+{
+  "prop": {
+    "id": "prop_banana_island_villa",
+    "name": "Banana Island Waterfront Horizon Villa",
+    "bedrooms": 6
+  },
+  "fire": {
+    "ok": true,
+    "center": {
+      "x": 247.05,
+      "y": 0.7250000000000001,
+      "z": 439.5
+    },
+    "cam": {
+      "x": 249.65,
+      "y": 1.4,
+      "z": 441.3
+    },
+    "ox": 250.55,
+    "oz": 442.55,
+    "glow": true,
+    "flare": true,
+    "size": {
+      "x": 1.5360000133514404,
+      "y": 1.4500000476837158,
+      "z": 1.850000023841858
+    },
+    "childNames": [
+      "Mesh",
+      "mansion-firebox",
+      "Mesh",
+      "Mesh",
+      "nl_fireplace_glow",
+      "nl_fireplace_flare",
+      "nl_fireplace_coals",
+      "mansion-contact-shadow",
+      "nl_fireplace_light"
+    ]
+  },
+  "at": "2026-12-01T07:39:56.154Z"
+}

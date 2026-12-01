@@ -1,5 +1,5 @@
 {
-  "boxFurniture": 155,
+  "boxFurniture": 221,
   "names": [
     "BoxGeometry",
     "BoxGeometry",
@@ -16,6 +16,10 @@
     "mansion-parlour-ceiling",
     "mansion-parlour-ceiling",
     "mansion-parlour-ceiling",
+    "mansion-cove-s",
+    "mansion-cove-n",
+    "mansion-cove-w",
+    "mansion-cove-e",
     "mansion-dining-setting",
     "mansion-dining-setting",
     "mansion-dining-setting",
@@ -36,12 +40,9 @@
     "mansion-dining-setting",
     "mansion-dining-setting",
     "mansion-dining-setting",
-    "mansion-coffee-marble-brass",
-    "mansion-coffee-marble-brass",
-    "mansion-coffee-marble-brass",
-    "mansion-coffee-marble-brass",
     "mansion-coffee-marble-brass"
   ],
   "placed": 8,
-  "realPlaced": 8
+  "realPlaced": 8,
+  "parlourVisible": true
 }

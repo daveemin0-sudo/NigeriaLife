@@ -366,6 +366,8 @@ function roomShell(def: WingRoomDef): THREE.Group {
     if (place.y == null && spec?.wall) piece.position.y = spec.elevation ?? 1.8;
     if (place.yaw != null) piece.rotation.y = place.yaw;
     piece.userData.mansionWing = def.id;
+    piece.userData.showParlourKind = place.kind;
+    piece.userData.modelType = place.kind;
     // Sketchfab GLBs often ship metalness=1 → neon purple under SwiftShader / weak IBL
     piece.traverse((n) => {
       if (!(n as THREE.Mesh).isMesh) return;

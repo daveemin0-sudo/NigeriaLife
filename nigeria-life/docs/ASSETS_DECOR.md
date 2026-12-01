@@ -76,6 +76,6 @@ Unique beds/mirrors: hotel/presidential/super king/bunk and full-length/smart mi
 
 ## Still open
 
-- Fire/bath evidence camera aims (uses wired; photos missed subjects once)
+- Fire/bath photos now show lit hearth + filled tub (stylized glow/plane water); west wall still reads orange
 - `parlour_rug.glb` / `sectional_hoffman.glb` above 250 KB phone piece budget
 - Phone UI `phonefit` overflows (outside homes file ownership)

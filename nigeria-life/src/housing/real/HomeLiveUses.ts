@@ -19,16 +19,16 @@ export function toggleFireplace(root: THREE.Object3D, want?: boolean): boolean {
 
   if (next) {
     if (!light) {
-      light = new THREE.PointLight(0xff6a2a, 1.35, 4.5, 2);
+      light = new THREE.PointLight(0xff6a2a, 2.0, 6.5, 2);
       light.name = FIRE_LIGHT;
-      light.position.set(0, 0.55, 0.15);
+      light.position.set(0, 0.45, 0.35);
       root.add(light);
     }
-    light.intensity = 1.35;
+    light.intensity = 2.0;
     light.visible = true;
     if (!glow) {
       glow = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.55, 0.42),
+        new THREE.PlaneGeometry(0.85, 0.65),
         new THREE.MeshBasicMaterial({
           color: 0xff8a3a,
           transparent: true,
@@ -38,7 +38,7 @@ export function toggleFireplace(root: THREE.Object3D, want?: boolean): boolean {
         }),
       );
       glow.name = FIRE_GLOW;
-      glow.position.set(0, 0.42, 0.22);
+      glow.position.set(0, 0.45, 0.32);
       root.add(glow);
     }
     glow.visible = true;
@@ -46,6 +46,10 @@ export function toggleFireplace(root: THREE.Object3D, want?: boolean): boolean {
     if (light) light.visible = false;
     if (glow) glow.visible = false;
   }
+  const coals = root.getObjectByName('nl_fireplace_coals');
+  if (coals) coals.visible = next;
+  const flare = root.getObjectByName('nl_fireplace_flare');
+  if (flare) flare.visible = next;
   return next;
 }
 

@@ -10,6 +10,7 @@
     "piano": true,
     "bath": true,
     "parlour": true,
+    "fireName": "mansion-stone-fireplace",
     "cards": {
       "fire": true,
       "curtains": true,
@@ -19,8 +20,10 @@
       "x": 12.55,
       "z": 3.75
     },
+    "bathSource": "placed",
+    "wingBaths": 5,
     "placed": 8,
     "standard": "luxury"
   },
-  "at": "2026-12-01T05:58:23.417Z"
+  "at": "2026-12-01T07:27:25.728Z"
 }
