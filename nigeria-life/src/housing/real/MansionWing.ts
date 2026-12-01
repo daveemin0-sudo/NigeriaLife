@@ -453,31 +453,98 @@ function roomShell(def: WingRoomDef): THREE.Group {
     g.add(bedding);
   }
 
-  // Kitchen: code marble-top island (avoids purple kitchen_island GLB)
+  // Kitchen: cabinets on two walls + stone tops, hob, hood, sink/tap, island
   if (def.id === 'kitchen') {
+    const kit = new THREE.Group();
+    kit.name = 'mansion-wing-kitchen-build';
+    const stone = () => {
+      const m = new THREE.MeshStandardMaterial({ color: 0xe8e2d8, roughness: 0.2, metalness: 0.06 });
+      void loadDecorSurface('marble_vein').then((maps) => {
+        if (!maps) return;
+        applyDecorMaps(m, maps, 1.2 / SURFACE_METRES.marble_vein, 0.6 / SURFACE_METRES.marble_vein);
+        m.color.setHex(0xe8e2d8);
+        m.roughness = 0.18;
+      });
+      return m;
+    };
+    const cab = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(0xf3eee6, 0.72, 0.04));
+      mesh.position.set(x, y, z);
+      mesh.name = 'mansion-wing-cabinet';
+      kit.add(mesh);
+    };
+    // North wall run (window wall): base cabinets + stone worktop
+    cab(4.4, 0.82, 0.58, -0.2, 0.41, -def.d / 2 + 0.42);
+    const northTop = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.05, 0.64), stone());
+    northTop.position.set(-0.2, 0.84, -def.d / 2 + 0.42);
+    northTop.name = 'mansion-wing-worktop';
+    kit.add(northTop);
+    // East wall run
+    cab(0.58, 0.82, 3.6, def.w / 2 - 0.42, 0.41, -0.4);
+    const eastTop = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.05, 3.7), stone());
+    eastTop.position.set(def.w / 2 - 0.42, 0.84, -0.4);
+    eastTop.name = 'mansion-wing-worktop';
+    kit.add(eastTop);
+    // Upper cabinets (two walls)
+    cab(2.2, 0.7, 0.38, -1.4, 2.35, -def.d / 2 + 0.32);
+    cab(1.6, 0.7, 0.38, 1.0, 2.35, -def.d / 2 + 0.32);
+    cab(0.38, 0.7, 2.4, def.w / 2 - 0.32, 2.35, 0.2);
+    // Hob (4 rings) on north worktop
+    const hob = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.04, 0.52), mat(0x1c1917, 0.35, 0.4));
+    hob.position.set(-1.5, 0.9, -def.d / 2 + 0.42);
+    hob.name = 'mansion-wing-hob';
+    kit.add(hob);
+    for (const [hx, hz] of [[-0.18, -0.12], [0.18, -0.12], [-0.18, 0.12], [0.18, 0.12]] as const) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.08, 0.012, 8, 16),
+        mat(0x44403c, 0.4, 0.55),
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(-1.5 + hx, 0.93, -def.d / 2 + 0.42 + hz);
+      kit.add(ring);
+    }
+    // Hood above hob
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.35, 0.5), mat(0xd6d3d1, 0.45, 0.35));
+    hood.position.set(-1.5, 2.05, -def.d / 2 + 0.4);
+    hood.name = 'mansion-wing-hood';
+    kit.add(hood);
+    const hoodStem = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.7, 0.28), mat(0xd6d3d1, 0.45, 0.35));
+    hoodStem.position.set(-1.5, 2.55, -def.d / 2 + 0.35);
+    kit.add(hoodStem);
+    // Sink + tap on east run
+    const sink = new THREE.Mesh(
+      new THREE.BoxGeometry(0.48, 0.16, 0.4),
+      new THREE.MeshStandardMaterial({ color: 0xc0c0c0, metalness: 0.85, roughness: 0.25 }),
+    );
+    sink.position.set(def.w / 2 - 0.42, 0.78, -1.2);
+    sink.name = 'mansion-wing-sink';
+    kit.add(sink);
+    const tap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.018, 0.28, 8),
+      new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.9, roughness: 0.22 }),
+    );
+    tap.position.set(def.w / 2 - 0.55, 1.05, -1.2);
+    kit.add(tap);
+    const spout = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012, 0.012, 0.18, 8),
+      new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.9, roughness: 0.22 }),
+    );
+    spout.rotation.z = Math.PI / 2;
+    spout.position.set(def.w / 2 - 0.46, 1.16, -1.2);
+    kit.add(spout);
+    // Island + stone top
     const island = new THREE.Group();
     island.name = 'mansion-wing-kitchen-island';
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.78, 0.95), mat(PARLOUR_WALNUT, 0.55, 0.05));
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.78, 1.0), mat(PARLOUR_WALNUT, 0.55, 0.05));
     base.position.y = 0.39;
     island.add(base);
-    const topMat = new THREE.MeshStandardMaterial({
-      color: 0xe8e2d8,
-      roughness: 0.18,
-      metalness: 0.06,
-    });
-    const top = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.06, 1.05), topMat);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.06, 1.1), stone());
     top.position.y = 0.81;
     top.name = 'mansion-wing-island-top';
     island.add(top);
-    void loadDecorSurface('marble_vein').then((maps) => {
-      if (!maps) return;
-      applyDecorMaps(topMat, maps, 2.05 / SURFACE_METRES.marble_vein, 1.05 / SURFACE_METRES.marble_vein);
-      topMat.color.setHex(0xe8e2d8);
-      topMat.roughness = 0.18;
-      topMat.metalness = 0.06;
-    });
-    island.position.set(0, 0, 0.4);
-    g.add(island);
+    island.position.set(0, 0, 0.55);
+    kit.add(island);
+    g.add(kit);
   }
 
   return g;
@@ -500,17 +567,25 @@ export const MANSION_WING_ROOMS: WingRoomDef[] = [
     feature: PARLOUR_WALNUT,
     windowWall: 'north',
     pieces: [
-      // Island is code marble+walnut (kitchen_island GLB reads purple)
-      { kind: 'double_door_fridge', x: 2.1, z: -2.8, yaw: Math.PI },
-      { kind: 'cooker', x: -2.0, z: -3.0, yaw: Math.PI },
-      { kind: 'painted_cabinet', x: 2.0, z: 2.8 },
-      { kind: 'wooden_sideboard', x: -1.8, z: 2.8 },
-      { kind: 'bar_stool', x: -0.7, z: 1.1 },
-      { kind: 'bar_stool', x: 0.7, z: 1.1 },
-      { kind: 'pendant_lamp', x: 0, z: 0.4, y: 2.35 },
-      { kind: 'caged_pendant', x: -1.5, z: -2.5, y: 2.4 },
-      { kind: 'potted_palm', x: 2.2, z: 2.0 },
-      { kind: 'ceramic_vase', x: -1.5, z: 2.8, y: 0.95 },
+      // Code build: cabinets ×2 walls, stone tops, hob, hood, sink/tap, island
+      { kind: 'double_door_fridge', x: 2.2, z: -2.9, yaw: Math.PI },
+      { kind: 'cooker', x: 0.4, z: -3.05, yaw: Math.PI }, // oven under north run
+      { kind: 'microwave_oven', x: 1.4, z: -2.95, y: 0.95 },
+      { kind: 'electric_kettle', x: 1.0, z: -2.95, y: 0.9 },
+      { kind: 'blender_toaster', x: 2.0, z: -0.2, y: 0.9 },
+      { kind: 'bar_stool', x: -0.85, z: 1.35 },
+      { kind: 'bar_stool', x: -0.15, z: 1.35 },
+      { kind: 'bar_stool', x: 0.55, z: 1.35 },
+      { kind: 'bar_stool', x: 1.25, z: 1.35 },
+      { kind: 'pendant_lamp', x: -0.55, z: 0.55, y: 2.35 },
+      { kind: 'pendant_lamp', x: 0.2, z: 0.55, y: 2.35 },
+      { kind: 'pendant_lamp', x: 0.95, z: 0.55, y: 2.35 },
+      { kind: 'painted_cabinet', x: -2.2, z: 2.9 },
+      { kind: 'wooden_sideboard', x: 0.2, z: 2.9 },
+      { kind: 'wine_cabinet', x: 0.2, z: 2.9, y: 0.95 },
+      { kind: 'potted_palm', x: 2.2, z: 2.4 },
+      { kind: 'ceramic_vase', x: -2.2, z: 2.9, y: 1.65 },
+      { kind: 'wall_art', x: 0, z: 3.5, yaw: 0 },
     ],
   },
   {

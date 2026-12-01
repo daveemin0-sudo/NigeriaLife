@@ -73,6 +73,19 @@ Not Done: chandelier GLB, curtain fold fidelity, plants framing, fireplace unlit
 
 Photo shows king bed + duvet, herringbone wood, curtains, armchairs, plant, sconces, wardrobe wall. Pillow count still reads light in frame (code six + throw set). Not Done to parlour standard.
 
+## Kitchen (honest)
+
+`kitchen | pieces 18 + code cabinets/hob/hood/sink/island | day 135/136 | night 72/70 | hot% 0`
+
+| Shot | Mean | Hot % | Pass? |
+| --- | ---: | ---: | --- |
+| cornerA-day | 135 | 0 | ✓ |
+| cornerA-night | 72 | 0 | ✓ |
+| cornerB-day | 136 | 0 | ✓ |
+| cornerB-night | 70 | 0 | ✓ |
+
+Cabinets on two walls, stone tops, hob+hood, sink+tap, island, 4 stools, 3 pendants, fridge, oven, worktop appliances. Not Done if photos miss any piece.
+
 ### Checklist vs photographs
 
 | # | Ask | Photo says |
