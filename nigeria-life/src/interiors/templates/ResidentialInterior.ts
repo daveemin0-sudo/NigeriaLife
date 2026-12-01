@@ -285,12 +285,12 @@ export class ResidentialInterior {
       this.mansionParlourBlocksList.push(this.life.block(x, z, hw, hl));
     }
 
-    // Luxury look: large-vein marble floor, warm white walls — not beige yard tiles / orange shell.
+    // Luxury look: large-vein marble floor, warm greige walls (#D8CFC2) — never pure white.
     this.floorStyle = 'marble_vein';
-    this.wallPaint.color.setHex(0xfaf8f5);
+    this.wallPaint.color.setHex(0xd8cfc2);
     this.dressFloor();
     this.dressWalls();
-    // Clear stained plaster maps on shell walls — clean warm white for the show home.
+    // Clear stained plaster maps on shell walls — warm greige for the show home.
     this.group.traverse((n) => {
       const m = n as THREE.Mesh;
       if (!m.isMesh) return;
@@ -315,10 +315,11 @@ export class ResidentialInterior {
           || hex === 0xf97316
           || hex === 0xea580c
           || hex === 0xb45309
+          || hex === 0xfaf8f5
+          || hex === 0xf5f0e8
           || (r > 0.55 && g > 0.25 && g < 0.72 && b < 0.38)
         ) {
-          std.color.setHex(0xfaf8f5);
-          // Drop stained plaster maps so walls read clean
+          std.color.setHex(0xd8cfc2);
           if (named && std.map) {
             std.map = null;
             std.normalMap = null;
@@ -484,8 +485,8 @@ export class ResidentialInterior {
         scene.userData.__dayEnvIntensity = scene.environmentIntensity ?? 0.55;
       }
       scene.environmentIntensity = night
-        ? 0.12
-        : (scene.userData.__dayEnvIntensity as number);
+        ? 0.06
+        : Math.min(0.28, (scene.userData.__dayEnvIntensity as number) || 0.28);
     }
     // Dim house POP / storey lights so night is actually night
     for (const light of this.storeyLights ?? []) {

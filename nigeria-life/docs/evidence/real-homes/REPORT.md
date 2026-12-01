@@ -1,54 +1,59 @@
 # Real homes — progress report
 
-Date: 30 November 2026 (Africa/Lagos). Branch: `cursor/real-homes`. Rebased on `origin/feature/airport-real`.
+Date: 1 December 2026 (Africa/Lagos). Branch: `cursor/real-homes`.
 
 ## Verdict
 
-**Better than `79d66de`. Not accepted yet.** Same room only. Stop for review.
+**A pushed. Method kept. Not Done. Not merged.**
 
-Kept (as requested): eye-height photos, cream walls, glass partition, chandelier, flat TV, leather dining chairs.
+Kept: sectional, rug, lounge chairs, dining chairs, layout, honesty.
 
-## Checklist vs photographs
+## A — Mansion parlour (this push)
 
-| # | Ask | Status |
+### Exposure (measured on canvas)
+
+Target: &lt;2% pixels above 245; day mean 110–160; night mean 45–90.
+
+| Shot | Mean | Hot % | Pass? |
+| --- | ---: | ---: | --- |
+| cornerA-day | 116 | 0.0 | day mean ✓ hot ✓ |
+| cornerA-night | 80 | 0.0 | night mean ✓ hot ✓ |
+| cornerB-day | 120 | 0.3 | day mean ✓ hot ✓ |
+| cornerB-night | 77 | 0.0 | night mean ✓ hot ✓ |
+
+Root cause of prior blowout: `SkyEnvironmentManager` with `indoors=true` forced hemi ≥ 1.55 and exposure ≥ 1.08 every frame. Evidence capture now freezes sky update and keeps modest hemi/sun/ACES.
+
+### Checklist vs photographs
+
+| # | Ask | Photo says |
 | --- | --- | --- |
-| 1 | Big modern L-sectional ≥2.8 m (ABO Hoffman, name has sectional) | **Done** — `sectional_hoffman.glb` ~3.0×3.1 m. Wooden daybed gone. |
-| 2 | Remove (not hide): teal shutters, bars, cream window card, grey cylinder, fan, black wall/skirting boxes, orange desk lamps, wine rack + pale wardrobe by TV, floating teacups | **Mostly done** — HomeDress skipped for luxury; burglar windows not built; scene-graph strip by world position; tea_set GLB removed (code place settings instead); fan/drum left = 0 in capture. |
-| 3 | TV wall 4 m: veined marble, TV 1.9 m, media 3 m, lit shelves, LED | **Partial** — unit exists (slab + shelves + LED + 3 m console + flat TV). Veins read faintly; shelves still look like two dark cabinets more than one built marble unit. |
-| 4 | Tray ceiling 0.8 m / 0.25 m, cove, crown, 12 downlights; chandelier 1.4 m over rug | **Partial** — tray + cove + 12 spots present; chandelier is `chandelier_02` at 1.4 m spec but still reads as a traditional brass shade ring, a bit small in frame. |
-| 5 | Polished white marble 1.2 m tiles, roughness 0.12, dark border | **Partial** — polished reflections + dark border present; tile grid / bold veins still weak under bright fill. |
-| 6 | Patterned rug 3×4 m with pile, under seat fronts | **Done** — ABO `parlour_rug.glb` at 4×3 m, non-uniform scale (thin-rug explode bug fixed). Chevron pattern; marble shows around it. |
-| 7 | Face TV; sofa 3.2 m; coffee 1.4 m marble/brass; matching armchairs; side tables + real lamps; console/mirror/flowers; two pachira; art; bar; no mismatched chairs | **Mostly done** — layout faces TV; matching `modern_lounge` pair; coffee `coffee_table_01` at 1.4 m; ABO table lamps; pachira; bar on dining wall (not by TV). |
-| 8 | Dining 3 m table, laid, pendant, chairs pushed in | **Mostly done** — 3 m table, 6 chairs tight, code place settings, pendant. Table still partly hidden by glass/chairs from corner A. |
-| 9 | F2C curtains both sides of each window; sky + garden outside | **Partial** — procedural full-height red panels + sky/garden cards. Curtains can still read narrow from some angles; garden is simplified. |
-| 10 | Clean warm white panels + mouldings; two sconces a wall | **Partial** — cream walls, plaster maps cleared on shell; sconces cast pools; panel mouldings still thin. |
-| 11 | Night = warm lamps, dim room, dark windows | **Partial** — windows go dark, lamp pool warms, HDRI dimmed. Corner A night still looks too bright (no window in frame; fill/spots wash). |
+| 1 | Cut ambient/fill; contact shadows; exposure numbers | Exposure numbers pass. Contact shadows present but soft. |
+| 2 | Greige #D8CFC2 + raised panels; walnut feature; tray 0.25 m | Walls read cream/off-white more than greige; walnut flanks visible; tray present but shallow in frame. |
+| 3 | Floor marble veins at 5 m, 1.2 m joints, dark border | Veins/joints still faint; border weak. |
+| 4 | TV wall 4 m dark marble + gold veins; 3 m media; ~20 props/side | Dark feature + lit open shelves with books visible (esp. night A). Still reads as panel + shelves more than one veined slab. Media unit present. |
+| 5 | Curtains 12+ folds, cream/emerald velvet + sheer | Emerald panels present; folds still read flat. No red runner. |
+| 6 | Garden/city HDRI day/night behind glass | Exterior visible (suburban/courtyard HDRI); still coarse. |
+| 7 | Coffee 1.4 m marble+brass mid-rug; marble/brass sides | Side tables marble-top. Code marble+brass coffee added at z=−2.15 — **not clearly visible in corner A photos yet**. |
+| 8 | Three large artworks, 1.2×2 m mirror, console, soft sconce pools | Sparse; sconces cast hot cones. |
+| 9 | Plants 1.6 m in pots on floor | Not clearly visible as 1.6 m plants. |
+| 10 | Remove black bars / wall speaker / black skirting | Glass frame remains; some black skirting still reads. |
+| 11 | Crystal/ring chandelier 1.4 m; 10 chairs; pendant 0.8 m over table | 10 chairs visible. Chandelier still reads traditional dark, not crystal ring. Pendant present. |
 
-## What the photographs show
+### Files touched (A)
 
-| File | Notes |
-| --- | --- |
-| `mansion-parlour-cornerA-day.png` | Sectional → TV wall, matching lounges, glass dining, tray/cove, marble floor reflections |
-| `mansion-parlour-cornerA-night.png` | Same corner; exterior not in frame — interior still too bright for “night” |
-| `mansion-parlour-cornerB-day.png` | Through glass → sofa, curtains, sky/garden |
-| `mansion-parlour-cornerB-night.png` | Dark outside; interior still high-key |
-| `mansion-parlour-sheet.png` | 2×2 |
+- `src/housing/real/MansionParlour.ts` — greige/walnut, dark TV slab, open shelves, velvet folds, HDRI dome, dim lights, contact shadows
+- `src/housing/real/RealFurniture.ts` — keep contact shadows; coffee/pachira sizes
+- `src/housing/real/RealCatalogue.ts` — crystal ring 1.4 m
+- `src/housing/real/InteriorEnv.ts` — lower IBL
+- `src/interiors/templates/ResidentialInterior.ts` — greige paint; night env
+- `tests/e2e/capture_mansion_parlour.mjs` — exposure metrics; freeze sky update
+- `public/textures/decor/suburban_garden_1k.hdr`, `courtyard_night_1k.hdr`
+- Evidence PNGs + this report
 
-## Numbers
+## B / C / D
 
-- Parlour GLB placements: **47** (+ code curtains / dining setting / tray / TV slab)
-- Sofa: ABO Stone & Beam Hoffman sectional (CC BY 4.0)
-- TV: `television_02.glb` 1.9 m (`uniform: false`)
-- `npx tsc --noEmit`: clean
-- Decor size: under 45 MB cap
-
-## Still short of “would live there”
-
-- TV marble unit must read as one 4 m veined slab, not white wall + two cabinets
-- Night must feel dim and warm when windows are in frame *and* when they are not
-- Tray / mouldings / sconces need more presence
-- Curtains need fuller drape at both sides of each opening
+Not started in this push. Next: B (rest of mansion rooms).
 
 ## Licence
 
-CC0 (Poly Haven) and CC BY (ABO / Objaverse) only. See `src/data/decorCredits.json`.
+CC0 Poly Haven (incl. suburban_garden, courtyard_night) + ABO CC BY. See `decorCredits.json`.

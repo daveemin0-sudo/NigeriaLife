@@ -63,6 +63,24 @@
     "changed": "2K JPG → webp"
   },
   {
+    "kind": "garden_hdri_day",
+    "file": "textures/decor/suburban_garden_1k.hdr",
+    "name": "Suburban Garden",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/suburban_garden",
+    "licence": "CC0 1.0",
+    "changed": "1k HDR"
+  },
+  {
+    "kind": "garden_hdri_night",
+    "file": "textures/decor/courtyard_night_1k.hdr",
+    "name": "Courtyard Night",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/courtyard_night",
+    "licence": "CC0 1.0",
+    "changed": "1k HDR"
+  },
+  {
     "kind": "velvet_looveseat",
     "file": "models/decor/sofa_03.glb",
     "name": "Sofa 03",

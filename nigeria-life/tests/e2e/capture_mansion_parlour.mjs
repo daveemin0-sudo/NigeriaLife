@@ -112,8 +112,8 @@ async function hideClutter(page) {
         for (const m of mats) {
           if (!m?.color?.getHex) continue;
           const hex = m.color.getHex();
-          if (hex === 0xd97706 || hex === 0xf97316 || hex === 0xea580c || hex === 0xb45309) {
-            m.color.setHex(0xfaf8f5);
+          if (hex === 0xd97706 || hex === 0xf97316 || hex === 0xea580c || hex === 0xb45309 || hex === 0xfaf8f5 || hex === 0xf5f0e8) {
+            m.color.setHex(0xd8cfc2);
             painted++;
           }
           // Teal shutters / bars leftovers
@@ -124,7 +124,7 @@ async function hideClutter(page) {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
         if (m?.color) {
-          m.color.setHex(0xfaf8f5);
+          m.color.setHex(0xd8cfc2);
           if (m.map) { m.map = null; m.normalMap = null; m.roughnessMap = null; m.needsUpdate = true; }
           painted++;
         }
@@ -273,10 +273,54 @@ async function lockEye(page, localX, localZ, lookX, lookZ) {
   await wait(100);
 }
 
+/** Mean luminance + % of near-white pixels (target: <2% above 245; day 110–160, night 45–90). */
+async function measureExposure(page) {
+  return page.evaluate(() => {
+    const g = window.game;
+    // Re-assert indoor dim right before the sample (sky update may have ticked)
+    const sky = g.world?.skyEnvironment;
+    const hour = sky?.currentHour ?? 14;
+    const night = hour < 6 || hour >= 19;
+    if (sky) {
+      sky.indoors = false;
+      if (sky.hemiLight) sky.hemiLight.intensity = night ? 0.04 : 0.14;
+      if (sky.sunLight) {
+        sky.sunLight.intensity = night ? 0.01 : 0.06;
+        sky.sunLight.visible = !night;
+      }
+    }
+    if (g.scene) g.scene.environmentIntensity = night ? 0.04 : 0.16;
+    if (g.renderer) g.renderer.toneMappingExposure = night ? 0.4 : 0.6;
+    if (g?.renderer) g.renderer.render(g.scene, g.cameraManager.camera);
+    const canvas = g?.renderer?.domElement || document.querySelector('canvas');
+    const w = Math.min(canvas.width, 640);
+    const h = Math.min(canvas.height, 380);
+    const off = document.createElement('canvas');
+    off.width = w;
+    off.height = h;
+    const ctx = off.getContext('2d');
+    ctx.drawImage(canvas, 0, 0, w, h);
+    const { data } = ctx.getImageData(0, 0, w, h);
+    let sum = 0;
+    let hot = 0;
+    const n = w * h;
+    for (let i = 0; i < data.length; i += 4) {
+      const y = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      sum += y;
+      if (y > 245) hot++;
+    }
+    return {
+      mean: Math.round(sum / n),
+      hotPct: Math.round((hot / n) * 1000) / 10,
+      samples: n,
+    };
+  });
+}
+
 async function shot(page, name) {
   await hideUi(page);
   const file = path.join(OUT, name);
-  // Read pixels from the WebGL canvas (element screenshot can fail on zero-layout canvases)
+  const exposure = await measureExposure(page);
   const dataUrl = await page.evaluate(() => {
     const g = window.game;
     if (g?.renderer) g.renderer.render(g.scene, g.cameraManager.camera);
@@ -284,8 +328,8 @@ async function shot(page, name) {
     return canvas.toDataURL('image/png');
   });
   fs.writeFileSync(file, Buffer.from(dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64'));
-  console.log('wrote', file);
-  return file;
+  console.log('wrote', file, 'exposure', JSON.stringify(exposure));
+  return { file, exposure };
 }
 
 async function composeSheet(page, files, outName) {
@@ -330,19 +374,38 @@ async function captureCorner(browser, corner, hours) {
   const written = [];
   for (const hour of hours) {
     await page.evaluate((h) => {
-      window.game.world.skyEnvironment.setHour(h);
-      const night = h < 6 || h >= 19;
-      window.game.world.interiorManager.residence?.setMansionNight?.(night);
-      // Extra night dim: street/sun contribution should not wash the parlour
-      if (night && window.game.scene) {
-        window.game.scene.environmentIntensity = 0.1;
+      const g = window.game;
+      const sky = g.world.skyEnvironment;
+      // CRITICAL: sky.indoors=true forces hemi≥1.55 and exposure≥1.08 every frame —
+      // that is what blew the parlour white. Keep outdoors=false and freeze update.
+      sky.indoors = false;
+      if (!sky.__evidenceFrozen) {
+        sky.__evidenceFrozen = true;
+        sky.update = () => {};
       }
+      sky.setHour(h);
+      const night = h < 6 || h >= 19;
+      g.world.interiorManager.residence?.setMansionNight?.(night);
+      if (sky.hemiLight) sky.hemiLight.intensity = night ? 0.04 : 0.14;
+      if (sky.sunLight) {
+        sky.sunLight.intensity = night ? 0.01 : 0.06;
+        sky.sunLight.visible = !night;
+      }
+      if (g.scene) g.scene.environmentIntensity = night ? 0.04 : 0.16;
+      if (g.renderer) g.renderer.toneMappingExposure = night ? 0.4 : 0.6;
+      g.world.interiorManager.residence?.group?.traverse((o) => {
+        if (o.isLight && !/^mansion-/.test(o.name || '')) {
+          if (o.userData.__dayInt == null) o.userData.__dayInt = o.intensity;
+          o.intensity = night ? o.userData.__dayInt * 0.06 : o.userData.__dayInt * 0.3;
+        }
+      });
     }, hour.h);
     await hideClutter(page);
     await lockEye(page, corner.x, corner.z, corner.lx, corner.lz);
     await hideUi(page);
     await lockEye(page, corner.x, corner.z, corner.lx, corner.lz);
-    written.push(await shot(page, `mansion-parlour-${corner.tag}-${hour.tag}.png`));
+    const shotResult = await shot(page, `mansion-parlour-${corner.tag}-${hour.tag}.png`);
+    written.push(shotResult);
   }
   await ctx.close();
   return { meta, written };
@@ -363,17 +426,32 @@ async function main() {
     ];
 
     const all = [];
+    const exposures = {};
     let meta = null;
     for (const corner of corners) {
       const result = await captureCorner(browser, corner, hours);
       meta = result.meta;
-      all.push(...result.written);
+      for (const s of result.written) {
+        all.push(s.file);
+        const key = path.basename(s.file, '.png');
+        exposures[key] = s.exposure;
+      }
     }
 
     const ctx = await newPlayer(browser);
     const { page } = await open(ctx, { w: 400, h: 300 });
     await composeSheet(page, all, 'mansion-parlour-sheet.png');
-    fs.writeFileSync(path.join(OUT, 'mansion-parlour-meta.json'), JSON.stringify(meta, null, 2));
+    const report = {
+      ...meta,
+      exposures,
+      targets: {
+        hotPctMax: 2,
+        dayMean: [110, 160],
+        nightMean: [45, 90],
+      },
+    };
+    fs.writeFileSync(path.join(OUT, 'mansion-parlour-meta.json'), JSON.stringify(report, null, 2));
+    console.log('exposures', JSON.stringify(exposures, null, 2));
     console.log('mansion parlour evidence complete →', OUT);
     await ctx.close();
   } finally {

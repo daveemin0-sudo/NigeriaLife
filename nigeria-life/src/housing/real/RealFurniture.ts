@@ -128,13 +128,15 @@ export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
     size: { x: 0.28, y: 0.55, z: 0.28 },
   },
   coffee_table_marble: {
-    /** Marble top + brass legs look — coffee_table_01 reads better than the tiny placeholder. */
+    /** Poly Haven coffee_table_01 scaled to 1.4 m — marble/brass read after material tint. */
     glb: 'models/decor/coffee_table_01.glb',
-    size: { x: 1.4, y: 0.42, z: 0.75 },
+    size: { x: 1.4, y: 0.45, z: 0.8 },
   },
   pachira_aquatica: {
     glb: 'models/decor/pachira_aquatica_01.glb',
-    size: { x: 0.85, y: 1.85, z: 0.85 },
+    /** Whole plant in a pot on the floor — 1.6 m tall (not a few floating leaves). */
+    size: { x: 1.1, y: 1.65, z: 1.1 },
+    uniform: false,
   },
   velvet_looveseat: {
     glb: 'models/decor/sofa_03.glb',
@@ -439,16 +441,17 @@ const pending = new Map<string, Promise<THREE.Object3D | null>>();
 
 function softShadow(width: number, depth: number): THREE.Mesh {
   const mesh = new THREE.Mesh(
-    new THREE.CircleGeometry(Math.max(width, depth) * 0.42, 24),
+    new THREE.CircleGeometry(Math.max(width, depth) * 0.45, 24),
     new THREE.MeshBasicMaterial({
       color: 0x1c1917,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.3,
       depthWrite: false,
     }),
   );
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = 0.01;
+  mesh.position.y = 0.011;
+  mesh.scale.set(1, Math.min(1.15, depth / Math.max(width, 1e-4)), 1);
   mesh.name = 'real-furniture-shadow';
   return mesh;
 }
@@ -589,10 +592,8 @@ export function buildRealFurniture(modelType: string): THREE.Group | null {
 
   void loadShared(spec.glb).then((scene) => {
     if (!scene) return;
-    // Drop shadow once the model is in
-    shadow.removeFromParent();
-    shadow.geometry.dispose();
-    (shadow.material as THREE.Material).dispose();
+    // Keep the contact shadow under the real mesh (do not dispose on load).
+    shadow.renderOrder = -1;
     const fitted = fitModel(scene, spec);
     // Prefer the real GLB frame; keep one named tv_screen for Television (sync plane if GLB has none)
     const glbScreens: THREE.Mesh[] = [];

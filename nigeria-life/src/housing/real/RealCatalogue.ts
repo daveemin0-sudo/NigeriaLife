@@ -57,7 +57,7 @@ export const REAL_NEW_KINDS: Record<string, FurnitureKind> = {
 export const REAL_NEW_SPECS: Record<string, RealFurnitureSpec> = {
   pendant_lamp: { glb: 'models/decor/ceiling_lamp.glb', size: { x: 0.45, y: 0.7, z: 0.45 }, wall: true, elevation: 2.7 },
   ring_chandelier: { glb: 'models/decor/chandelier_02.glb', size: { x: 1.4, y: 0.95, z: 1.4 }, wall: true, elevation: 2.85 },
-  crystal_chandelier_ring: { glb: 'models/decor/chandelier_03.glb', size: { x: 0.85, y: 1.0, z: 0.85 }, wall: true, elevation: 2.9 },
+  crystal_chandelier_ring: { glb: 'models/decor/chandelier_03.glb', size: { x: 1.4, y: 1.05, z: 1.4 }, wall: true, elevation: 2.85 },
   wall_sconce: { glb: 'models/decor/wall_sconce.glb', size: { x: 0.25, y: 0.4, z: 0.2 }, wall: true, elevation: 1.9 },
   ceiling_fan: { glb: 'models/decor/ceiling_fan.glb', size: { x: 1.3, y: 0.45, z: 1.3 }, wall: true, elevation: 2.75 },
   fireplace_mantel: { glb: 'models/decor/fireplace.glb', size: { x: 1.6, y: 1.35, z: 0.55 } },

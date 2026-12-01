@@ -50,7 +50,8 @@ export function applyInteriorEnv(scene: THREE.Scene, renderer: THREE.WebGLRender
   void loadEnv(renderer).then((map) => {
     if (!active || !map) return;
     scene.environment = map;
-    scene.environmentIntensity = 0.55;
+    // Keep IBL modest so greige walls / marble do not blow to pure white
+    scene.environmentIntensity = 0.18;
   });
 }
 
