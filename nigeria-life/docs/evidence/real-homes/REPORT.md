@@ -245,6 +245,34 @@ Day B and both nights **over** target (window sky + light sofa). Living dress pr
 
 Night in band; day B 7 over. Indigo curtains, dress present. Not Done.
 
+### Penthouse (honest)
+
+`penthouse | pieces 22 (dress) + starters | day 163/172 | night 86/96 | hot% ≤0.6 | wall cool stone | floor calacatta`
+
+Day over; night B 6 over. Luxury dress + ring chandelier. Not Done.
+
+## Room lines (honest photographs — point 6)
+
+| Room | Pieces | Tris / draws | Day A/B | Night A/B |
+| --- | ---: | --- | ---: | ---: |
+| parlour | 44 | ~219k / ~2574 | 157/152 | 85/82 |
+| master | 21+duvet/6pillows | — | 110/109 | 54/51 |
+| kitchen | 18+cabinets | — | 135/136 | 72/70 |
+| bathroom | 14+tiles | — | 142/161 | 80/89 |
+| ensuite | 13+tiles | — | 163/79 | 92/32 |
+| bathroom2 | 14+tiles | — | 140/139 | 72/69 |
+| boutique | 20+build | — | 147/146 | 76/75 |
+| study | 16 | — | 115/116 | 54/55 |
+| stairs | 12 | ~31k / ~598 | 126/129 | 68/70 |
+| landing | 23 | ~603 draws | 153/150 | 83/81 |
+| bedroom2 | 24+duvet/6pillows | — | 119/117 | 57/55 |
+| selfcontain | 14+starters | — | 153/149 | 69/76 |
+| flat2 | 16+starters | — | 160/168 | 110/118 |
+| duplex4 | 18+starters | — | 156/167 | 82/90 |
+| penthouse | 22+starters | — | 163/172 | 86/96 |
+
+**Not accepted. Not merged. Not deployed.** Parlour kept. Several rooms still miss day/night bands or read weak in photographs.
+
 Each non-mansion class now paints its own wall / floor / ceiling / curtain mood. Estate mansion modules gated to villa only (penthouse no longer inherits greige parlour). Camera framing for small homes still weak: some shots clip into walls; larger shared shell often fills the frame.
 
 ### Palette applied (from capture meta)
