@@ -86,6 +86,14 @@ Photo shows king bed + duvet, herringbone wood, curtains, armchairs, plant, scon
 
 Cabinets on two walls, stone tops, hob+hood, sink+tap, island, 4 stools, 3 pendants, fridge, oven, worktop appliances. Not Done if photos miss any piece.
 
+## Bathrooms (honest)
+
+`bathroom | pieces 14+tiles/glass | day 142/161 | night 80/89` — B day 1 over  
+`ensuite | pieces 13+tiles/glass | day 163/79 | night 92/32` — **weak framing / exposure**  
+`bathroom2 | pieces 14+tiles/glass | day 140/139 | night 72/69` — in band  
+
+Tiles to ceiling + glass shower screen + double basin/mirror/light in code. Not Done on ensuite.
+
 ### Checklist vs photographs
 
 | # | Ask | Photo says |

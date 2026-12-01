@@ -453,6 +453,94 @@ function roomShell(def: WingRoomDef): THREE.Group {
     g.add(bedding);
   }
 
+  // Bathrooms: wall tiles to ceiling + glass shower enclosure (not a dark slab)
+  if (def.id === 'bathroom' || def.id === 'ensuite' || def.id === 'bathroom2') {
+    const bath = new THREE.Group();
+    bath.name = 'mansion-wing-bath-build';
+    const tileMat = new THREE.MeshStandardMaterial({
+      color: 0xf5f0e8,
+      roughness: 0.35,
+      metalness: 0.05,
+    });
+    void loadDecorSurface('marble').then((maps) => {
+      if (!maps) return;
+      applyDecorMaps(tileMat, maps, 0.4, 0.4);
+      tileMat.color.setHex(0xf5f0e8);
+      tileMat.roughness = 0.38;
+    });
+    // Tile the four walls to ceiling height
+    const Htile = H - 0.15;
+    const tw = 0.04;
+    const walls: Array<[number, number, number, number, number, number]> = [
+      [def.w - 0.3, Htile, tw, 0, Htile / 2, -def.d / 2 + 0.14],
+      [def.w - 0.3, Htile, tw, 0, Htile / 2, def.d / 2 - 0.14],
+      [tw, Htile, def.d - 0.3, -def.w / 2 + 0.14, Htile / 2, 0],
+      [tw, Htile, def.d - 0.3, def.w / 2 - 0.14, Htile / 2, 0],
+    ];
+    for (const [w, h, d, x, y, z] of walls) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), tileMat.clone());
+      m.position.set(x, y, z);
+      m.name = 'mansion-wing-bath-tile';
+      bath.add(m);
+    }
+    // Glass shower screen + chrome frame (clear, not a dark slab)
+    const glass = new THREE.Mesh(
+      new THREE.BoxGeometry(0.04, 2.1, 1.15),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xe8f4ff,
+        roughness: 0.05,
+        metalness: 0,
+        transmission: 0.88,
+        transparent: true,
+        opacity: 0.28,
+        thickness: 0.02,
+      }),
+    );
+    glass.position.set(0.55, 1.05, 2.0);
+    glass.name = 'mansion-wing-shower-glass';
+    bath.add(glass);
+    const frame = new THREE.Mesh(
+      new THREE.BoxGeometry(0.05, 2.15, 0.04),
+      new THREE.MeshStandardMaterial({ color: 0xc0c0c0, metalness: 0.85, roughness: 0.25 }),
+    );
+    frame.position.set(0.55, 1.05, 2.55);
+    bath.add(frame);
+    // Double basin slab + mirror strip light (code)
+    const vanityTop = new THREE.Mesh(
+      new THREE.BoxGeometry(1.6, 0.05, 0.5),
+      new THREE.MeshStandardMaterial({ color: 0xe8e2d8, roughness: 0.2, metalness: 0.08 }),
+    );
+    vanityTop.position.set(-1.4, 0.92, -def.d / 2 + 0.55);
+    bath.add(vanityTop);
+    for (const bx of [-0.35, 0.35]) {
+      const basin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.16, 0.12, 16),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.05 }),
+      );
+      basin.position.set(-1.4 + bx, 0.98, -def.d / 2 + 0.55);
+      bath.add(basin);
+    }
+    const mirror = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 0.85),
+      new THREE.MeshStandardMaterial({ color: 0xdbeafe, metalness: 0.7, roughness: 0.12 }),
+    );
+    mirror.position.set(-1.4, 1.75, -def.d / 2 + 0.2);
+    bath.add(mirror);
+    const strip = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 0.04, 0.04),
+      new THREE.MeshStandardMaterial({
+        color: 0xffe8c8,
+        emissive: 0xffd59a,
+        emissiveIntensity: 1.1,
+        roughness: 0.9,
+      }),
+    );
+    strip.position.set(-1.4, 2.25, -def.d / 2 + 0.22);
+    strip.name = 'mansion-wing-vanity-light';
+    bath.add(strip);
+    g.add(bath);
+  }
+
   // Kitchen: cabinets on two walls + stone tops, hob, hood, sink/tap, island
   if (def.id === 'kitchen') {
     const kit = new THREE.Group();
@@ -631,12 +719,19 @@ export const MANSION_WING_ROOMS: WingRoomDef[] = [
     windowWall: 'north',
     pieces: [
       { kind: 'bathtub', x: -1.4, z: 2.0, yaw: Math.PI / 2 },
-      { kind: 'rain_shower', x: 1.6, z: 2.2 },
+      { kind: 'rain_shower', x: 1.5, z: 2.2 },
       { kind: 'toilet_wc', x: 1.6, z: -2.4, yaw: Math.PI },
       { kind: 'bathroom_vanity', x: -1.5, z: -2.4 },
+      { kind: 'bathroom_vanity', x: -0.4, z: -2.4 },
+      { kind: 'full_length_mirror', x: -1.0, z: -3.35, yaw: Math.PI },
       { kind: 'towel_rack', x: -2.3, z: 0.2, yaw: Math.PI / 2 },
+      { kind: 'towel_rack', x: 2.3, z: 0.4, yaw: -Math.PI / 2 },
       { kind: 'wall_sconce', x: -2.4, z: -2.4, yaw: Math.PI / 2 },
       { kind: 'wall_sconce', x: -0.6, z: -2.4, yaw: Math.PI / 2 },
+      { kind: 'pendant_lamp', x: 0, z: 0, y: 2.5 },
+      { kind: 'pachira_aquatica', x: -2.0, z: 2.8 },
+      { kind: 'ceramic_vase', x: 1.6, z: -2.4, y: 0.95 },
+      { kind: 'wall_art', x: 2.4, z: 0, yaw: -Math.PI / 2 },
     ],
   },
   {
@@ -690,8 +785,15 @@ export const MANSION_WING_ROOMS: WingRoomDef[] = [
       { kind: 'rain_shower', x: 1.0, z: 1.0 },
       { kind: 'toilet_wc', x: 1.0, z: -1.1, yaw: Math.PI },
       { kind: 'bathroom_vanity', x: -1.0, z: -1.2 },
+      { kind: 'bathroom_vanity', x: 0.1, z: -1.2 },
+      { kind: 'full_length_mirror', x: -0.5, z: -1.7, yaw: Math.PI },
       { kind: 'towel_rack', x: -1.55, z: 0.1, yaw: Math.PI / 2 },
+      { kind: 'towel_rack', x: 1.55, z: 0.2, yaw: -Math.PI / 2 },
       { kind: 'wall_sconce', x: -1.6, z: -1.2, yaw: Math.PI / 2 },
+      { kind: 'wall_sconce', x: 0.2, z: -1.2, yaw: Math.PI / 2 },
+      { kind: 'pendant_lamp', x: 0, z: 0, y: 2.4 },
+      { kind: 'pachira_aquatica', x: -1.4, z: 1.4 },
+      { kind: 'ceramic_vase', x: 1.0, z: -1.1, y: 0.95 },
     ],
   },
   {
@@ -734,12 +836,19 @@ export const MANSION_WING_ROOMS: WingRoomDef[] = [
     windowWall: 'south',
     pieces: [
       { kind: 'bathtub', x: -1.5, z: 2.2, yaw: Math.PI / 2 },
-      { kind: 'rain_shower', x: 1.6, z: 2.5 },
+      { kind: 'rain_shower', x: 1.5, z: 2.5 },
       { kind: 'toilet_wc', x: 1.6, z: -2.6, yaw: Math.PI },
       { kind: 'bathroom_vanity', x: -1.5, z: -2.6 },
+      { kind: 'bathroom_vanity', x: -0.4, z: -2.6 },
+      { kind: 'full_length_mirror', x: -1.0, z: -3.5, yaw: Math.PI },
       { kind: 'towel_rack', x: -2.3, z: 0, yaw: Math.PI / 2 },
+      { kind: 'towel_rack', x: 2.3, z: 0.2, yaw: -Math.PI / 2 },
       { kind: 'wall_sconce', x: -2.3, z: -2.6, yaw: Math.PI / 2 },
       { kind: 'wall_sconce', x: -0.7, z: -2.6, yaw: Math.PI / 2 },
+      { kind: 'pendant_lamp', x: 0, z: 0, y: 2.5 },
+      { kind: 'pachira_aquatica', x: -2.0, z: 3.0 },
+      { kind: 'ceramic_vase', x: 1.6, z: -2.6, y: 0.95 },
+      { kind: 'wall_art', x: 2.4, z: 0, yaw: -Math.PI / 2 },
     ],
   },
   {
