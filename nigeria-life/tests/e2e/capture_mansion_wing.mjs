@@ -323,8 +323,8 @@ async function focusRoom(page, roomId) {
   return result;
 }
 
-async function lockEye(page, roomId, localX, localZ, lookX, lookZ) {
-  const info = await page.evaluate(({ roomId, localX, localZ, lookX, lookZ }) => {
+async function lockEye(page, roomId, localX, localZ, lookX, lookZ, eyeY = 1.6, lookY = 1.35) {
+  const info = await page.evaluate(({ roomId, localX, localZ, lookX, lookZ, eyeY, lookY }) => {
     const g = window.game;
     const res = g.world.interiorManager.residence;
     const wing = res.group.getObjectByName('mansion-wing');
@@ -346,17 +346,17 @@ async function lockEye(page, roomId, localX, localZ, lookX, lookZ) {
     room.getWorldPosition(origin);
 
     const eyeX = origin.x + localX;
-    const eyeY = origin.y + 1.6;
+    const eyeYw = origin.y + eyeY;
     const eyeZ = origin.z + localZ;
     const lookXw = origin.x + lookX;
-    const lookYw = origin.y + 1.35;
+    const lookYw = origin.y + lookY;
     const lookZw = origin.z + lookZ;
 
     g.player.mesh.position.set(eyeX, origin.y + 0.05, eyeZ);
     g.player.position.copy(g.player.mesh.position);
 
     const cam = cm.camera;
-    cam.position.set(eyeX, eyeY, eyeZ);
+    cam.position.set(eyeX, eyeYw, eyeZ);
     cam.lookAt(lookXw, lookYw, lookZw);
     cam.near = 0.08;
     cam.fov = 68;
@@ -369,9 +369,9 @@ async function lockEye(page, roomId, localX, localZ, lookX, lookZ) {
       ox: +origin.x.toFixed(2),
       oy: +origin.y.toFixed(2),
       oz: +origin.z.toFixed(2),
-      eye: [+eyeX.toFixed(2), +eyeY.toFixed(2), +eyeZ.toFixed(2)],
+      eye: [+eyeX.toFixed(2), +eyeYw.toFixed(2), +eyeZ.toFixed(2)],
     };
-  }, { roomId, localX, localZ, lookX, lookZ });
+  }, { roomId, localX, localZ, lookX, lookZ, eyeY, lookY });
   await wait(60);
   return info;
 }
@@ -473,9 +473,16 @@ function cornersFor(room) {
     ];
   }
   if (room.id === 'stairs') {
+    // A: foot looking up; B: top landing looking down the flight (eye above final tread)
     return [
-      { tag: 'cornerA', x: -2.0, z: 1.2, lx: 0.5, lz: 0 },
-      { tag: 'cornerB', x: 1.8, z: -0.8, lx: -0.5, lz: 0.2 },
+      { tag: 'cornerA', x: -2.05, z: 0.15, lx: 1.6, lz: 0, ey: 1.55, ly: 2.9 },
+      { tag: 'cornerB', x: 1.65, z: -0.25, lx: -1.7, lz: 0.05, ey: STOREY_H + 0.55, ly: 1.2 },
+    ];
+  }
+  if (room.id === 'landing') {
+    return [
+      { tag: 'cornerA', x: 2.4, z: -2.4, lx: -0.5, lz: 1.5 },
+      { tag: 'cornerB', x: -2.4, z: 2.2, lx: 0.4, lz: -0.8 },
     ];
   }
   if (room.id === 'master') {
@@ -547,10 +554,28 @@ async function captureStorey(browser, rooms) {
       for (const hour of hours) {
         await setHour(page, hour.h);
         await play(page, 3);
-        const info = await lockEye(page, room.id, corner.x, corner.z, corner.lx, corner.lz);
+        const info = await lockEye(
+          page,
+          room.id,
+          corner.x,
+          corner.z,
+          corner.lx,
+          corner.lz,
+          corner.ey ?? 1.6,
+          corner.ly ?? 1.35,
+        );
         console.log('cam', room.id, corner.tag, hour.tag, JSON.stringify(info));
         await hideUi(page);
-        await lockEye(page, room.id, corner.x, corner.z, corner.lx, corner.lz);
+        await lockEye(
+          page,
+          room.id,
+          corner.x,
+          corner.z,
+          corner.lx,
+          corner.lz,
+          corner.ey ?? 1.6,
+          corner.ly ?? 1.35,
+        );
         const shotResult = await shot(page, `mansion-${room.id}-${corner.tag}-${hour.tag}.png`);
         written.push(shotResult);
       }

@@ -106,6 +106,19 @@ Full-height wardrobes with hanging clothes, shoe wall, bag shelves, island, mirr
 
 Desk, chair, bookshelves, 0.35 m mantel clock on shelf, lamp, rug, two lounges.
 
+## Stairs (honest)
+
+`stairs | pieces 12 | tris ~31k (group) | draws ~598 (sample frame) | day 126/129 | night 68/70 | hot% ≤0.5`
+
+| Shot | Mean | Hot % | Pass? |
+| --- | ---: | ---: | --- |
+| cornerA-day | 126 | 0 | ✓ |
+| cornerA-night | 68 | 0 | ✓ |
+| cornerB-day | 129 | 0.5 | ✓ |
+| cornerB-night | 70 | 0.3 | ✓ |
+
+Full-height plaster walls + ceiling (no sky/void), marble-mapped treads, red runner pads, wood handrail + balusters, pendant, wall art, sconces, sideboard + vases + plant + rug at foot. Art still reads dark in frame; runner is per-tread pads not a continuous carpet. Not Done to parlour polish.
+
 ### Checklist vs photographs
 
 | # | Ask | Photo says |

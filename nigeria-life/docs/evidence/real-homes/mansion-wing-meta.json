@@ -6,204 +6,24 @@
     "standard": "luxury"
   },
   "exposures": {
-    "mansion-kitchen-cornerA-day": {
-      "mean": 147,
-      "hotPct": 0.3,
-      "samples": 243200
-    },
-    "mansion-kitchen-cornerA-night": {
-      "mean": 84,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-kitchen-cornerB-day": {
-      "mean": 142,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-kitchen-cornerB-night": {
-      "mean": 85,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-study-cornerA-day": {
-      "mean": 122,
-      "hotPct": 0.1,
-      "samples": 243200
-    },
-    "mansion-study-cornerA-night": {
-      "mean": 79,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-study-cornerB-day": {
-      "mean": 112,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-study-cornerB-night": {
-      "mean": 74,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-bathroom-cornerA-day": {
-      "mean": 163,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-bathroom-cornerA-night": {
-      "mean": 93,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-bathroom-cornerB-day": {
-      "mean": 172,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-bathroom-cornerB-night": {
-      "mean": 95,
-      "hotPct": 0,
-      "samples": 243200
-    },
     "mansion-stairs-cornerA-day": {
-      "mean": 166,
-      "hotPct": 0.7,
+      "mean": 126,
+      "hotPct": 0,
       "samples": 243200
     },
     "mansion-stairs-cornerA-night": {
-      "mean": 121,
-      "hotPct": 0.6,
+      "mean": 68,
+      "hotPct": 0,
       "samples": 243200
     },
     "mansion-stairs-cornerB-day": {
-      "mean": 154,
-      "hotPct": 0,
+      "mean": 129,
+      "hotPct": 0.5,
       "samples": 243200
     },
     "mansion-stairs-cornerB-night": {
-      "mean": 114,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-master-cornerA-day": {
-      "mean": 118,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-master-cornerA-night": {
-      "mean": 76,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-master-cornerB-day": {
-      "mean": 108,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-master-cornerB-night": {
-      "mean": 72,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-ensuite-cornerA-day": {
-      "mean": 175,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-ensuite-cornerA-night": {
-      "mean": 96,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-ensuite-cornerB-day": {
-      "mean": 105,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-ensuite-cornerB-night": {
-      "mean": 58,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-bedroom2-cornerA-day": {
-      "mean": 117,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-bedroom2-cornerA-night": {
-      "mean": 74,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-bedroom2-cornerB-day": {
-      "mean": 112,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-bedroom2-cornerB-night": {
-      "mean": 75,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-bathroom2-cornerA-day": {
-      "mean": 171,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-bathroom2-cornerA-night": {
-      "mean": 95,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-bathroom2-cornerB-day": {
-      "mean": 158,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-bathroom2-cornerB-night": {
-      "mean": 91,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-boutique-cornerA-day": {
-      "mean": 133,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-boutique-cornerA-night": {
-      "mean": 81,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-boutique-cornerB-day": {
-      "mean": 117,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-boutique-cornerB-night": {
-      "mean": 77,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-landing-cornerA-day": {
-      "mean": 159,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-landing-cornerA-night": {
-      "mean": 93,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-landing-cornerB-day": {
-      "mean": 171,
-      "hotPct": 0,
-      "samples": 243200
-    },
-    "mansion-landing-cornerB-night": {
-      "mean": 96,
-      "hotPct": 0,
+      "mean": 70,
+      "hotPct": 0.3,
       "samples": 243200
     }
   },
@@ -218,5 +38,5 @@
       90
     ]
   },
-  "capturedAt": "2026-12-01T04:24:55.431Z"
+  "capturedAt": "2026-12-01T19:12:08.777Z"
 }

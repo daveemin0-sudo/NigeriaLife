@@ -989,10 +989,18 @@ export const MANSION_WING_ROOMS: WingRoomDef[] = [
       { kind: 'brass_palm_vase', x: -2.4, z: 2.4, y: 0.92 },
       { kind: 'wall_sconce', x: -3.2, z: 0, yaw: Math.PI / 2 },
       { kind: 'wall_sconce', x: 3.2, z: 0, yaw: -Math.PI / 2 },
+      { kind: 'wall_sconce', x: -3.2, z: 2.0, yaw: Math.PI / 2 },
+      { kind: 'wall_sconce', x: 3.2, z: 2.0, yaw: -Math.PI / 2 },
       { kind: 'crystal_chandelier_ring', x: 0, z: 0, y: 2.55 },
+      { kind: 'pendant_lamp', x: -1.5, z: -1.5, y: 2.5 },
       { kind: 'pachira_aquatica', x: 2.4, z: 2.4 },
       { kind: 'wall_art', x: 0, z: 3.4, yaw: 0 },
+      { kind: 'wall_art', x: -3.2, z: -1.5, yaw: Math.PI / 2 },
+      { kind: 'wall_art', x: 3.2, z: -1.5, yaw: -Math.PI / 2 },
       { kind: 'antique_vase', x: 2.4, z: 2.4, y: 0.95 },
+      { kind: 'parlour_rug', x: 0, z: 1.0 },
+      { kind: 'ottoman', x: 1.5, z: 1.5 },
+      { kind: 'full_length_mirror', x: 3.2, z: 2.5, yaw: -Math.PI / 2 },
     ],
   },
 ];
@@ -1036,32 +1044,193 @@ export function buildMansionWing(): THREE.Group {
     root.add(roomShell(def));
   }
 
-  // Stair flight accent — marble treads along the plan stair run (x from −12.4 toward −7.1, z ≈ −8.7)
+  // Stair flight — walls enclose the run (no sky/void), marble treads, runner, handrail, art, pendant
   const stairs = new THREE.Group();
   stairs.name = 'mansion-wing-stairs';
+  stairs.userData.mansionWing = 'stairs';
   stairs.position.set(-9.75, 0, -8.7);
-  for (let i = 0; i < 18; i++) {
-    const tread = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.08, 1.2),
-      mat(0xe8e2d8, 0.2, 0.05),
+  const H_WELL = STOREY_H * 2 - 0.15;
+  const WELL_D = 2.2;
+  const WELL_W = 5.4;
+  const stairWallMat = mat(PARLOUR_WALL, 0.78, 0);
+  void loadDecorSurface('plaster').then((maps) => {
+    if (!maps) return;
+    applyDecorMaps(stairWallMat, maps, WELL_W / SURFACE_METRES.plaster, H_WELL / SURFACE_METRES.plaster);
+  });
+  // Full-height side walls — close the void on both storeys
+  const wallL = new THREE.Mesh(new THREE.BoxGeometry(WELL_W, H_WELL, 0.12), stairWallMat);
+  wallL.position.set(0, H_WELL / 2, -WELL_D / 2);
+  wallL.name = 'mansion-wing-stair-wall';
+  wallL.receiveShadow = true;
+  stairs.add(wallL);
+  const wallR = new THREE.Mesh(new THREE.BoxGeometry(WELL_W, H_WELL, 0.12), stairWallMat.clone());
+  wallR.position.set(0, H_WELL / 2, WELL_D / 2);
+  wallR.name = 'mansion-wing-stair-wall';
+  wallR.receiveShadow = true;
+  stairs.add(wallR);
+  // End walls (bottom hall + upper landing return)
+  const wallBot = new THREE.Mesh(new THREE.BoxGeometry(0.12, STOREY_H - 0.05, WELL_D), stairWallMat.clone());
+  wallBot.position.set(-WELL_W / 2 + 0.05, (STOREY_H - 0.05) / 2, 0);
+  wallBot.name = 'mansion-wing-stair-wall';
+  stairs.add(wallBot);
+  const wallTop = new THREE.Mesh(new THREE.BoxGeometry(0.12, STOREY_H - 0.2, WELL_D), stairWallMat.clone());
+  wallTop.position.set(WELL_W / 2 - 0.05, STOREY_H + (STOREY_H - 0.2) / 2, 0);
+  wallTop.name = 'mansion-wing-stair-wall';
+  stairs.add(wallTop);
+  // Ceiling over the well — no sky
+  const stairCeil = new THREE.Mesh(
+    new THREE.BoxGeometry(WELL_W + 0.2, 0.1, WELL_D + 0.15),
+    mat(PARLOUR_CEILING, 0.85, 0),
+  );
+  stairCeil.position.set(0, H_WELL + 0.05, 0);
+  stairCeil.name = 'mansion-wing-stair-ceiling';
+  stairs.add(stairCeil);
+  // Landing plate under feet at top of flight
+  const topPlate = new THREE.Mesh(
+    new THREE.BoxGeometry(1.1, 0.08, WELL_D - 0.2),
+    mat(0xe8e2d8, 0.22, 0.05),
+  );
+  topPlate.position.set(WELL_W / 2 - 0.7, STOREY_H - 0.04, 0);
+  topPlate.name = 'mansion-wing-stair-landing-plate';
+  stairs.add(topPlate);
+  void loadDecorSurface('marble_vein').then((maps) => {
+    if (!maps) return;
+    applyDecorMaps(
+      topPlate.material as THREE.MeshStandardMaterial,
+      maps,
+      1.1 / SURFACE_METRES.marble_vein,
+      (WELL_D - 0.2) / SURFACE_METRES.marble_vein,
     );
-    tread.position.set(-2.4 + i * 0.25, 0.08 + i * (STOREY_H / 18), 0);
+  });
+  // Bottom hall floor so the foot of the stairs is not void
+  const botFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(1.4, 0.08, WELL_D - 0.25),
+    mat(0xe8e2d8, 0.22, 0.05),
+  );
+  botFloor.position.set(-WELL_W / 2 + 0.85, 0.04, 0);
+  botFloor.name = 'mansion-wing-stair-floor';
+  botFloor.receiveShadow = true;
+  stairs.add(botFloor);
+  void loadDecorSurface('marble_vein').then((maps) => {
+    if (!maps) return;
+    applyDecorMaps(
+      botFloor.material as THREE.MeshStandardMaterial,
+      maps,
+      1.4 / SURFACE_METRES.marble_vein,
+      (WELL_D - 0.25) / SURFACE_METRES.marble_vein,
+    );
+  });
+
+  const treadMat = mat(0xe8e2d8, 0.22, 0.05);
+  void loadDecorSurface('marble_vein').then((maps) => {
+    if (!maps) return;
+    applyDecorMaps(treadMat, maps, 0.28 / SURFACE_METRES.marble_vein, 1.35 / SURFACE_METRES.marble_vein);
+  });
+  const steps = 18;
+  for (let i = 0; i < steps; i++) {
+    const tread = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 1.45), treadMat);
+    tread.position.set(-2.4 + i * 0.26, 0.08 + i * (STOREY_H / steps), 0);
     tread.name = 'mansion-wing-tread';
+    tread.castShadow = true;
+    tread.receiveShadow = true;
     stairs.add(tread);
+    const runner = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.018, 0.7),
+      mat(0x7c2d12, 0.85, 0.02),
+    );
+    runner.position.set(-2.4 + i * 0.26, 0.13 + i * (STOREY_H / steps), 0);
+    runner.name = 'mansion-wing-runner';
+    stairs.add(runner);
   }
   const rail = new THREE.Mesh(
-    new THREE.BoxGeometry(4.6, 0.06, 0.06),
+    new THREE.BoxGeometry(4.8, 0.06, 0.06),
     mat(0xb45309, 0.35, 0.7),
   );
-  rail.position.set(0, STOREY_H * 0.55, 0.65);
-  rail.rotation.z = -Math.atan2(STOREY_H, 4.5);
+  rail.position.set(0, STOREY_H * 0.55, 0.72);
+  rail.rotation.z = -Math.atan2(STOREY_H, 4.7);
+  rail.name = 'mansion-wing-handrail';
   stairs.add(rail);
-  // Newel posts
-  for (const nx of [-2.5, 2.0] as const) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.1, 10), mat(0xb45309, 0.35, 0.7));
-    post.position.set(nx, nx < 0 ? 0.55 : STOREY_H - 0.4, 0.65);
+  for (let i = 0; i < 14; i++) {
+    const bal = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.02, 0.9, 8),
+      mat(0xb45309, 0.35, 0.65),
+    );
+    const t = i / 13;
+    bal.position.set(-2.25 + t * 4.5, 0.48 + t * (STOREY_H - 0.95), 0.72);
+    stairs.add(bal);
+  }
+  for (const nx of [-2.55, 2.1] as const) {
+    const post = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.06, 1.15, 10),
+      mat(0xb45309, 0.35, 0.7),
+    );
+    post.position.set(nx, nx < 0 ? 0.58 : STOREY_H - 0.35, 0.72);
     stairs.add(post);
   }
+
+  // ≥12 dressed pieces: pendant, 2 art, 2 sconces, plant, sideboard, vase, rug, 2 more art, console lamp feel
+  const stairDress: Array<{
+    kind: string;
+    x: number;
+    y: number;
+    z: number;
+    yaw?: number;
+  }> = [
+    { kind: 'pendant_lamp', x: -0.3, y: STOREY_H * 0.78, z: 0 },
+    { kind: 'crystal_chandelier_ring', x: 0.6, y: STOREY_H * 1.15, z: 0 },
+    { kind: 'wall_art', x: -0.4, y: 1.7, z: -WELL_D / 2 + 0.08, yaw: Math.PI },
+    { kind: 'wall_art', x: 0.9, y: STOREY_H * 0.55, z: -WELL_D / 2 + 0.08, yaw: Math.PI },
+    { kind: 'wall_art', x: -1.2, y: 1.55, z: WELL_D / 2 - 0.08, yaw: 0 },
+    { kind: 'wall_sconce', x: -1.8, y: 1.85, z: -WELL_D / 2 + 0.1, yaw: Math.PI },
+    { kind: 'wall_sconce', x: 0.4, y: STOREY_H * 0.55, z: WELL_D / 2 - 0.1, yaw: 0 },
+    { kind: 'wooden_sideboard', x: -2.15, y: 0, z: -0.35 },
+    { kind: 'brass_palm_vase', x: -2.15, y: 0.92, z: -0.35 },
+    { kind: 'pachira_aquatica', x: -2.2, y: 0, z: 0.55 },
+    { kind: 'parlour_rug', x: -2.0, y: 0, z: 0 },
+    { kind: 'antique_vase', x: -2.0, y: 0.95, z: -0.55 },
+  ];
+  for (const place of stairDress) {
+    if (!hasRealFurniture(place.kind)) continue;
+    const piece = buildFurniture(place.kind);
+    if (!piece) continue;
+    const spec = resolveRealSpec(place.kind) ?? REAL_SPECS[place.kind];
+    piece.position.set(place.x, place.y, place.z);
+    if (place.y === 0 && spec?.wall) piece.position.y = spec.elevation ?? 1.8;
+    if (place.yaw != null) piece.rotation.y = place.yaw;
+    piece.userData.mansionWing = 'stairs';
+    piece.userData.showParlourKind = place.kind;
+    piece.traverse((n) => {
+      if (!(n as THREE.Mesh).isMesh) return;
+      const mats = Array.isArray((n as THREE.Mesh).material)
+        ? ((n as THREE.Mesh).material as THREE.Material[])
+        : [(n as THREE.Mesh).material as THREE.Material];
+      for (const raw of mats) {
+        const m = raw as THREE.MeshStandardMaterial;
+        if (m && typeof m.metalness === 'number' && m.metalness > 0.35) m.metalness = 0.08;
+        if (m && typeof m.envMapIntensity === 'number') m.envMapIntensity = 0.15;
+      }
+    });
+    stripContactDiscs(piece);
+    stairs.add(piece);
+    if (place.kind === 'wall_sconce') {
+      const pool = new THREE.PointLight(0xffe0b0, 0.28, 2.6, 2.0);
+      pool.position.set(place.x, place.y, place.z + (place.z < 0 ? 0.25 : -0.25));
+      pool.name = 'mansion-wing-stair-sconce';
+      stairs.add(pool);
+    }
+  }
+
+  const stairLight = new THREE.PointLight(0xffe4c4, 0.9, 8, 1.6);
+  stairLight.position.set(0.2, STOREY_H * 0.68, 0);
+  stairLight.name = 'mansion-wing-stair-light';
+  stairs.add(stairLight);
+  const stairHemi = new THREE.HemisphereLight(0xfff1de, 0x4a4038, 0.3);
+  stairHemi.name = 'mansion-wing-stair-hemi';
+  stairHemi.position.set(0, STOREY_H * 0.5, 0);
+  stairs.add(stairHemi);
+  const stairAmb = new THREE.AmbientLight(0xe8dcc8, 0.26);
+  stairAmb.name = 'mansion-wing-stair-ambient';
+  stairs.add(stairAmb);
   root.add(stairs);
 
   attachWingHdri(root);
@@ -1094,6 +1263,18 @@ export function setMansionWingNight(root: THREE.Object3D, night: boolean): void 
     }
     if (n.name === 'mansion-wing-closet-pool' && (n as THREE.PointLight).isLight) {
       (n as THREE.PointLight).intensity = night ? 0.3 : 0.85;
+    }
+    if (n.name === 'mansion-wing-stair-light' && (n as THREE.PointLight).isLight) {
+      (n as THREE.PointLight).intensity = night ? 0.32 : 0.9;
+    }
+    if (n.name === 'mansion-wing-stair-sconce' && (n as THREE.PointLight).isLight) {
+      (n as THREE.PointLight).intensity = night ? 0.18 : 0.28;
+    }
+    if (n.name === 'mansion-wing-stair-hemi' && (n as THREE.HemisphereLight).isLight) {
+      (n as THREE.HemisphereLight).intensity = night ? 0.07 : 0.3;
+    }
+    if (n.name === 'mansion-wing-stair-ambient' && (n as THREE.AmbientLight).isLight) {
+      (n as THREE.AmbientLight).intensity = night ? 0.05 : 0.26;
     }
     if (n.name === 'mansion-wing-cove' && (n as THREE.Mesh).isMesh) {
       const m = (n as THREE.Mesh).material as THREE.MeshStandardMaterial;
