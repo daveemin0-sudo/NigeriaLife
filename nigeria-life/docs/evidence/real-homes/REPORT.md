@@ -94,6 +94,12 @@ Cabinets on two walls, stone tops, hob+hood, sink+tap, island, 4 stools, 3 penda
 
 Tiles to ceiling + glass shower screen + double basin/mirror/light in code. Not Done on ensuite.
 
+## Closet / boutique (honest)
+
+`boutique | pieces 20 + wardrobes/clothes/shoes/bags/island | day 147/146 | night 76/75 | hot% 0`
+
+Full-height wardrobes with hanging clothes, shoe wall, bag shelves, island, mirrors, lights. Not Done if garments still read sparse.
+
 ### Checklist vs photographs
 
 | # | Ask | Photo says |
