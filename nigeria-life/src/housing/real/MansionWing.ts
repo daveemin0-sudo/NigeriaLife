@@ -1,0 +1,738 @@
+/**
+ * Rest of the luxury mansion (Phase B) — kitchen, bedrooms, baths, study, stairs/landing, boutique.
+ * Same visual bar as the parlour: greige/walnut/marble shells + real GLBs, modest lights.
+ * Room centres match `planFor` of Banana Island 6-bed villa (house:6:c:2s:v3).
+ */
+import * as THREE from 'three';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { assetUrl } from '../../assets/assetUrl';
+import { STOREY_H } from '../HomePlan';
+import { buildFurniture } from '../FurnitureModels';
+import { hasRealFurniture, resolveRealSpec, REAL_SPECS } from './RealFurniture';
+import {
+  PARLOUR_WALL,
+  PARLOUR_CEILING,
+  PARLOUR_WALNUT,
+  PARLOUR_H,
+  PARLOUR_EMERALD,
+} from './MansionParlour';
+
+export interface WingPiece {
+  kind: string;
+  x: number;
+  z: number;
+  y?: number;
+  yaw?: number;
+}
+
+export interface WingRoomDef {
+  id: string;
+  /** World position of room centre (residence-local). */
+  x: number;
+  z: number;
+  storey: 0 | 1;
+  w: number;
+  d: number;
+  floor: 'marble' | 'wood' | 'tile';
+  wall: number;
+  feature?: number;
+  windowWall?: 'north' | 'south' | 'east' | 'west';
+  pieces: WingPiece[];
+}
+
+/** MeshBasic shell mats — Standard+IBL goes neon-purple under SwiftShader (headless evidence). */
+function mat(color: number, _roughness = 0.6, _metalness = 0): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({ color });
+}
+
+function box(
+  parent: THREE.Object3D,
+  color: number,
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  opts?: { roughness?: number; metalness?: number; emissive?: number; emissiveIntensity?: number; name?: string },
+): THREE.Mesh {
+  const useEmissive = (opts?.emissiveIntensity ?? 0) > 0;
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    useEmissive
+      ? new THREE.MeshStandardMaterial({
+          color,
+          roughness: opts?.roughness ?? 0.6,
+          metalness: opts?.metalness ?? 0,
+          emissive: opts?.emissive ?? 0,
+          emissiveIntensity: opts?.emissiveIntensity ?? 0,
+        })
+      : new THREE.MeshBasicMaterial({ color }),
+  );
+  mesh.position.set(x, y, z);
+  mesh.receiveShadow = true;
+  if (opts?.name) mesh.name = opts.name;
+  parent.add(mesh);
+  return mesh;
+}
+
+function contactShadow(parent: THREE.Object3D, w: number, d: number, x: number, z: number): void {
+  const mesh = new THREE.Mesh(
+    new THREE.CircleGeometry(Math.max(w, d) * 0.45, 20),
+    new THREE.MeshBasicMaterial({ color: 0x1c1917, transparent: true, opacity: 0.28, depthWrite: false }),
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, 0.012, z);
+  mesh.scale.set(1, d / Math.max(w, 1e-4), 1);
+  parent.add(mesh);
+}
+
+function raisedPanels(
+  g: THREE.Group,
+  _wall: number,
+  W: number,
+  D: number,
+  H: number,
+  skip?: 'north' | 'south' | 'east' | 'west',
+): void {
+  const panel = 0xcfc4b4;
+  const rail = 0xb8ab98;
+  const add = (pw: number, ph: number, px: number, py: number, pz: number, yaw = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, 0.04), mat(panel, 0.82));
+    m.position.set(px, py, pz);
+    m.rotation.y = yaw;
+    m.name = 'mansion-wing-panel';
+    g.add(m);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.06, ph + 0.06, 0.02), mat(rail, 0.75));
+    frame.position.set(px, py, pz + (yaw === 0 ? -0.025 : yaw === Math.PI ? 0.025 : 0));
+    if (Math.abs(yaw) === Math.PI / 2) frame.position.set(px + (yaw > 0 ? 0.025 : -0.025), py, pz);
+    frame.rotation.y = yaw;
+    g.add(frame);
+  };
+  // Back (−Z) and front (+Z) walls — two panels each (skip window wall)
+  if (skip !== 'north') {
+    const z = -D / 2 + 0.12;
+    add(W * 0.28, H * 0.5, -W * 0.28, H * 0.42, z, 0);
+    add(W * 0.28, H * 0.5, W * 0.28, H * 0.42, z, 0);
+  }
+  if (skip !== 'south') {
+    const z = D / 2 - 0.12;
+    add(W * 0.28, H * 0.5, -W * 0.28, H * 0.42, z, Math.PI);
+    add(W * 0.28, H * 0.5, W * 0.28, H * 0.42, z, Math.PI);
+  }
+  // Side walls
+  if (skip !== 'west') {
+    const x = -W / 2 + 0.12;
+    add(D * 0.24, H * 0.5, x, H * 0.42, -D * 0.22, Math.PI / 2);
+    add(D * 0.24, H * 0.5, x, H * 0.42, D * 0.22, Math.PI / 2);
+  }
+  if (skip !== 'east') {
+    const x = W / 2 - 0.12;
+    add(D * 0.24, H * 0.5, x, H * 0.42, -D * 0.22, -Math.PI / 2);
+    add(D * 0.24, H * 0.5, x, H * 0.42, D * 0.22, -Math.PI / 2);
+  }
+}
+
+/** Build a wall as three slabs with a window gap in the middle. */
+function wallWithWindow(
+  g: THREE.Group,
+  color: number,
+  wall: 'north' | 'south' | 'east' | 'west',
+  W: number,
+  D: number,
+  H: number,
+  t: number,
+): { paneW: number; paneH: number } {
+  const paneW = Math.min(2.4, W * 0.42);
+  const paneH = H * 0.52;
+  const sill = 0.9;
+  const head = sill + paneH;
+  if (wall === 'north' || wall === 'south') {
+    const z = wall === 'north' ? -D / 2 + t / 2 : D / 2 - t / 2;
+    const side = (W - paneW) / 2;
+    box(g, color, side, H, t, -W / 2 + side / 2, H / 2, z, { roughness: 0.78, name: 'mansion-wing-wall' });
+    box(g, color, side, H, t, W / 2 - side / 2, H / 2, z, { roughness: 0.78, name: 'mansion-wing-wall' });
+    box(g, color, paneW, sill, t, 0, sill / 2, z, { roughness: 0.78, name: 'mansion-wing-wall' });
+    box(g, color, paneW, H - head, t, 0, head + (H - head) / 2, z, { roughness: 0.78, name: 'mansion-wing-wall' });
+  } else {
+    const x = wall === 'west' ? -W / 2 + t / 2 : W / 2 - t / 2;
+    const side = (D - paneW) / 2;
+    box(g, color, t, H, side, x, H / 2, -D / 2 + side / 2, { roughness: 0.78, name: 'mansion-wing-wall' });
+    box(g, color, t, H, side, x, H / 2, D / 2 - side / 2, { roughness: 0.78, name: 'mansion-wing-wall' });
+    box(g, color, t, sill, paneW, x, sill / 2, 0, { roughness: 0.78, name: 'mansion-wing-wall' });
+    box(g, color, t, H - head, paneW, x, head + (H - head) / 2, 0, { roughness: 0.78, name: 'mansion-wing-wall' });
+  }
+  return { paneW, paneH };
+}
+
+function roomWindow(
+  g: THREE.Group,
+  W: number,
+  D: number,
+  H: number,
+  wall: 'north' | 'south' | 'east' | 'west',
+  paneW: number,
+  paneH: number,
+): void {
+  const glass = new THREE.Mesh(
+    new THREE.PlaneGeometry(paneW, paneH),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xdce8f0,
+      roughness: 0.05,
+      metalness: 0,
+      transmission: 0.65,
+      thickness: 0.02,
+      transparent: true,
+      opacity: 0.7,
+      side: THREE.DoubleSide,
+    }),
+  );
+  glass.name = 'mansion-wing-window-pane';
+  const sill = 0.9;
+  if (wall === 'south') glass.position.set(0, sill + paneH / 2, D / 2 - 0.06);
+  else if (wall === 'north') glass.position.set(0, sill + paneH / 2, -D / 2 + 0.06);
+  else if (wall === 'east') {
+    glass.position.set(W / 2 - 0.06, sill + paneH / 2, 0);
+    glass.rotation.y = Math.PI / 2;
+  } else {
+    glass.position.set(-W / 2 + 0.06, sill + paneH / 2, 0);
+    glass.rotation.y = Math.PI / 2;
+  }
+  g.add(glass);
+
+  // Folded velvet + sheer on the window wall
+  const curtains = new THREE.Group();
+  curtains.name = 'mansion-wing-curtains';
+  const velvet = new THREE.MeshBasicMaterial({ color: PARLOUR_EMERALD });
+  const sheerMat = new THREE.MeshBasicMaterial({
+    color: 0xf5f0e6, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false,
+  });
+  const alongX = wall === 'north' || wall === 'south';
+  const z0 = wall === 'south' ? D / 2 - 0.22 : wall === 'north' ? -D / 2 + 0.22 : 0;
+  const x0 = wall === 'east' ? W / 2 - 0.22 : wall === 'west' ? -W / 2 + 0.22 : 0;
+  for (const side of [-1, 1] as const) {
+    for (let i = 0; i < 12; i++) {
+      const fold = new THREE.Mesh(new THREE.BoxGeometry(0.07, H - 0.2, 0.1), velvet.clone());
+      if (alongX) fold.position.set(side * (0.85 + i * 0.065), H / 2 - 0.05, z0 + (i % 2) * 0.02);
+      else fold.position.set(x0 + (i % 2) * 0.02, H / 2 - 0.05, side * (0.85 + i * 0.065));
+      fold.name = 'mansion-wing-curtain-fold';
+      curtains.add(fold);
+    }
+  }
+  const sheer = new THREE.Mesh(new THREE.PlaneGeometry(paneW * 0.95, H - 0.25), sheerMat);
+  sheer.position.copy(glass.position);
+  sheer.position.y = H / 2 - 0.05;
+  if (wall === 'south') sheer.position.z -= 0.04;
+  if (wall === 'north') sheer.position.z += 0.04;
+  if (wall === 'east') { sheer.position.x -= 0.04; sheer.rotation.y = Math.PI / 2; }
+  if (wall === 'west') { sheer.position.x += 0.04; sheer.rotation.y = Math.PI / 2; }
+  sheer.name = 'mansion-wing-sheer';
+  curtains.add(sheer);
+  g.add(curtains);
+}
+
+function roomShell(def: WingRoomDef): THREE.Group {
+  const g = new THREE.Group();
+  g.name = `mansion-wing-${def.id}`;
+  g.position.set(def.x, def.storey * STOREY_H, def.z);
+  g.userData.mansionWing = def.id;
+  g.userData.storey = def.storey;
+
+  const H = PARLOUR_H - 0.1;
+  const t = 0.1;
+
+  // Floor — thick MeshBasic box (planes z-fight the stock slab + HDRI under SwiftShader)
+  const floorCol = def.floor === 'wood' ? 0x8b5a2b : def.floor === 'tile' ? 0xc4b8a8 : 0xd4cbb8;
+  const floor = new THREE.Mesh(
+    new THREE.BoxGeometry(def.w - 0.2, 0.08, def.d - 0.2),
+    new THREE.MeshBasicMaterial({ color: floorCol }),
+  );
+  floor.position.y = 0.04;
+  floor.name = 'mansion-wing-floor';
+  floor.receiveShadow = true;
+  floor.renderOrder = 2;
+  g.add(floor);
+
+  // Dark border for marble / wood
+  box(g, 0x3f3a36, def.w - 0.15, 0.025, 0.12, 0, 0.02, def.d / 2 - 0.18, { roughness: 0.7 });
+  box(g, 0x3f3a36, def.w - 0.15, 0.025, 0.12, 0, 0.02, -def.d / 2 + 0.18, { roughness: 0.7 });
+  box(g, 0x3f3a36, 0.12, 0.025, def.d - 0.15, def.w / 2 - 0.18, 0.02, 0, { roughness: 0.7 });
+  box(g, 0x3f3a36, 0.12, 0.025, def.d - 0.15, -def.w / 2 + 0.18, 0.02, 0, { roughness: 0.7 });
+
+  if (def.floor === 'marble') {
+    // Joint grid 1.2 m + soft grey vein stripes (maps optional — SwiftShader can purple-tint webp)
+    for (let x = -def.w / 2 + 1.2; x < def.w / 2 - 0.3; x += 1.2) {
+      box(g, 0xb0a89c, 0.02, 0.008, def.d - 0.4, x, 0.015, 0, { roughness: 0.85, name: 'mansion-wing-joint' });
+    }
+    for (let z = -def.d / 2 + 1.2; z < def.d / 2 - 0.3; z += 1.2) {
+      box(g, 0xb0a89c, def.w - 0.4, 0.008, 0.02, 0, 0.015, z, { roughness: 0.85, name: 'mansion-wing-joint' });
+    }
+    for (let i = 0; i < 5; i++) {
+      const vein = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.08 + (i % 3) * 0.04, def.d * 0.7),
+        new THREE.MeshBasicMaterial({ color: 0x9a9590, transparent: true, opacity: 0.35, depthWrite: false }),
+      );
+      vein.rotation.x = -Math.PI / 2;
+      vein.position.set(-def.w * 0.3 + i * def.w * 0.15, 0.014, (i % 2) * 0.3);
+      vein.name = 'mansion-wing-vein';
+      g.add(vein);
+    }
+    // No async PBR on MeshBasic floor — veins/joints above are the readable signal
+  } else if (def.floor === 'wood') {
+    // Wood colour is already on MeshBasicMaterial
+  } else {
+    // Tile: light stone with joints (no async map — kitchen was going purple)
+    for (let x = -def.w / 2 + 0.9; x < def.w / 2 - 0.2; x += 0.9) {
+      box(g, 0xb8b2a8, 0.015, 0.006, def.d - 0.35, x, 0.014, 0, { roughness: 0.9, name: 'mansion-wing-joint' });
+    }
+    for (let z = -def.d / 2 + 0.9; z < def.d / 2 - 0.2; z += 0.9) {
+      box(g, 0xb8b2a8, def.w - 0.35, 0.006, 0.015, 0, 0.014, z, { roughness: 0.9, name: 'mansion-wing-joint' });
+    }
+  }
+
+  // Four walls — window wall is cut with a gap
+  const ww = def.windowWall;
+  if (ww !== 'north') box(g, def.wall, def.w, H, t, 0, H / 2, -def.d / 2 + t / 2, { roughness: 0.78, name: 'mansion-wing-wall' });
+  if (ww !== 'south') box(g, def.feature ?? def.wall, def.w, H, t, 0, H / 2, def.d / 2 - t / 2, { roughness: 0.7, name: 'mansion-wing-wall' });
+  if (ww !== 'west') box(g, def.wall, t, H, def.d, -def.w / 2 + t / 2, H / 2, 0, { roughness: 0.78, name: 'mansion-wing-wall' });
+  if (ww !== 'east') box(g, def.wall, t, H, def.d, def.w / 2 - t / 2, H / 2, 0, { roughness: 0.78, name: 'mansion-wing-wall' });
+
+  let paneW = 2.2;
+  let paneH = H * 0.52;
+  if (ww) {
+    const cut = wallWithWindow(g, ww === 'south' ? (def.feature ?? def.wall) : def.wall, ww, def.w, def.d, H, t);
+    paneW = cut.paneW;
+    paneH = cut.paneH;
+  }
+
+  raisedPanels(g, def.wall, def.w, def.d, H, ww);
+
+  // Tray ceiling: warm white, 0.25 m drop + shadow line
+  box(g, PARLOUR_CEILING, def.w - 0.35, 0.04, def.d - 0.35, 0, H - 0.02, 0, { roughness: 0.85, name: 'mansion-wing-tray' });
+  box(g, 0xe4ddd2, def.w - 0.55, 0.25, def.d - 0.55, 0, H - 0.27, 0, { roughness: 0.82, name: 'mansion-wing-tray-drop' });
+  // Shadow line under tray lip
+  box(g, 0x9a9084, def.w - 0.5, 0.02, def.d - 0.5, 0, H - 0.4, 0, { roughness: 0.9, name: 'mansion-wing-tray-shadow' });
+
+  // Cove glow (modest)
+  box(g, 0xffe4c4, def.w - 1.4, 0.03, 0.04, 0, H - 0.45, def.d / 2 - 0.75, {
+    emissive: 0xffd59a,
+    emissiveIntensity: 0.55,
+    name: 'mansion-wing-cove',
+  });
+
+  if (ww) roomWindow(g, def.w, def.d, H, ww, paneW, paneH);
+
+  // Soft spots — target day mean ~110–160 (not blown white)
+  for (const [sx, sz] of [
+    [-def.w * 0.28, -def.d * 0.22],
+    [def.w * 0.28, -def.d * 0.22],
+    [-def.w * 0.28, def.d * 0.22],
+    [def.w * 0.28, def.d * 0.22],
+  ] as const) {
+    const spot = new THREE.SpotLight(0xffe8c8, 0.85, 10, Math.PI / 4, 0.4, 1.1);
+    spot.position.set(sx, H - 0.3, sz);
+    spot.target.position.set(sx, 0, sz);
+    spot.name = 'mansion-wing-spot';
+    g.add(spot);
+    g.add(spot.target);
+  }
+
+  const key = new THREE.PointLight(0xffe4c4, 1.35, 14, 1.4);
+  key.position.set(0, H - 0.45, 0);
+  key.name = 'mansion-wing-key';
+  g.add(key);
+
+  // Fill so walls read greige, not charcoal
+  const fill = new THREE.HemisphereLight(0xfff1de, 0x4a4038, 0.55);
+  fill.name = 'mansion-wing-hemi';
+  fill.position.set(0, H * 0.6, 0);
+  g.add(fill);
+
+  // Sconce pools (if wall sconces present as pieces — add soft point lights)
+  for (const place of def.pieces) {
+    if (place.kind !== 'wall_sconce') continue;
+    const pool = new THREE.PointLight(0xffe0b0, 0.45, 3.2, 1.8);
+    pool.position.set(place.x, place.y ?? 1.9, place.z);
+    pool.name = 'mansion-wing-sconce-pool';
+    g.add(pool);
+  }
+
+  for (const place of def.pieces) {
+    if (!hasRealFurniture(place.kind)) continue;
+    const piece = buildFurniture(place.kind);
+    if (!piece) continue;
+    const spec = resolveRealSpec(place.kind) ?? REAL_SPECS[place.kind];
+    piece.position.set(place.x, place.y ?? 0, place.z);
+    if (place.y == null && spec?.wall) piece.position.y = spec.elevation ?? 1.8;
+    if (place.yaw != null) piece.rotation.y = place.yaw;
+    piece.userData.mansionWing = def.id;
+    // Sketchfab GLBs often ship metalness=1 → neon purple under SwiftShader / weak IBL
+    piece.traverse((n) => {
+      if (!(n as THREE.Mesh).isMesh) return;
+      const mats = Array.isArray((n as THREE.Mesh).material)
+        ? ((n as THREE.Mesh).material as THREE.Material[])
+        : [(n as THREE.Mesh).material as THREE.Material];
+      for (const raw of mats) {
+        const m = raw as THREE.MeshStandardMaterial;
+        if (m && typeof m.metalness === 'number' && m.metalness > 0.35) m.metalness = 0.08;
+        if (m && typeof m.envMapIntensity === 'number') m.envMapIntensity = 0.15;
+      }
+    });
+    g.add(piece);
+    if (!spec?.wall) contactShadow(g, spec?.size.x ?? 0.8, spec?.size.z ?? 0.8, place.x, place.z);
+  }
+
+  // Kitchen: code marble-top island (avoids purple kitchen_island GLB)
+  if (def.id === 'kitchen') {
+    const island = new THREE.Group();
+    island.name = 'mansion-wing-kitchen-island';
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.78, 0.95), mat(PARLOUR_WALNUT, 0.55, 0.05));
+    base.position.y = 0.39;
+    island.add(base);
+    // MeshBasic marble top — Standard + env was reading purple under SwiftShader
+    const top = new THREE.Mesh(
+      new THREE.BoxGeometry(2.05, 0.06, 1.05),
+      new THREE.MeshBasicMaterial({ color: 0xe2d8cc }),
+    );
+    top.position.y = 0.81;
+    top.name = 'mansion-wing-island-top';
+    island.add(top);
+    for (const vx of [-0.7, -0.2, 0.35, 0.8] as const) {
+      const vein = new THREE.Mesh(
+        new THREE.BoxGeometry(0.045, 0.012, 0.92),
+        mat(0x8a8580, 0.4, 0.02),
+      );
+      vein.position.set(vx, 0.845, 0);
+      island.add(vein);
+    }
+    island.position.set(0, 0, 0.4);
+    g.add(island);
+    contactShadow(g, 2.0, 1.0, 0, 0.4);
+  }
+
+  return g;
+}
+
+/**
+ * Room centres for the 6-bed duplex banana-island plan (residence-local).
+ * From planFor({ kind:'house', bedrooms:6, carport:true, storeys:2 }).
+ */
+export const MANSION_WING_ROOMS: WingRoomDef[] = [
+  {
+    id: 'kitchen',
+    x: -3.25,
+    z: -5.8,
+    storey: 0,
+    w: 5.7,
+    d: 7.2,
+    floor: 'tile',
+    wall: PARLOUR_WALL,
+    feature: PARLOUR_WALNUT,
+    windowWall: 'north',
+    pieces: [
+      // Island is code marble+walnut (kitchen_island GLB reads purple)
+      { kind: 'double_door_fridge', x: 2.1, z: -2.8, yaw: Math.PI },
+      { kind: 'cooker', x: -2.0, z: -3.0, yaw: Math.PI },
+      { kind: 'painted_cabinet', x: 2.0, z: 2.8 },
+      { kind: 'wooden_sideboard', x: -1.8, z: 2.8 },
+      { kind: 'bar_stool', x: -0.7, z: 1.1 },
+      { kind: 'bar_stool', x: 0.7, z: 1.1 },
+      { kind: 'pendant_lamp', x: 0, z: 0.4, y: 2.35 },
+      { kind: 'caged_pendant', x: -1.5, z: -2.5, y: 2.4 },
+      { kind: 'potted_palm', x: 2.2, z: 2.0 },
+      { kind: 'ceramic_vase', x: -1.5, z: 2.8, y: 0.95 },
+    ],
+  },
+  {
+    id: 'study',
+    x: 9.25,
+    z: -5.8,
+    storey: 0,
+    w: 7.7,
+    d: 7.2,
+    floor: 'wood',
+    wall: PARLOUR_WALL,
+    feature: PARLOUR_WALNUT,
+    windowWall: 'north',
+    pieces: [
+      { kind: 'executive_desk', x: 0, z: -1.8, yaw: Math.PI },
+      { kind: 'ergonomic_chair', x: 0, z: -0.7, yaw: Math.PI },
+      { kind: 'bookshelf', x: -3.0, z: -2.8 },
+      { kind: 'bookshelf', x: 3.0, z: -2.8 },
+      { kind: 'bookshelf', x: -3.0, z: 0.5 },
+      { kind: 'floor_lamp', x: 3.0, z: 1.8 },
+      { kind: 'wall_art', x: 0, z: -3.45, yaw: Math.PI },
+      { kind: 'mantel_clock', x: 0, z: -1.8, y: 0.85 },
+      { kind: 'pachira_aquatica', x: -3.0, z: 2.6 },
+      { kind: 'wall_sconce', x: -3.7, z: -1.0, yaw: Math.PI / 2 },
+      { kind: 'wall_sconce', x: -3.7, z: 1.0, yaw: Math.PI / 2 },
+      { kind: 'chess_set', x: 2.2, z: 2.0, y: 0.45 },
+      { kind: 'side_table', x: 2.2, z: 2.0 },
+    ],
+  },
+  {
+    id: 'bathroom',
+    x: 2.5,
+    z: -5.8,
+    storey: 0,
+    w: 5.2,
+    d: 7.2,
+    floor: 'marble',
+    wall: 0xe8e0d4,
+    windowWall: 'north',
+    pieces: [
+      { kind: 'bathtub', x: -1.4, z: 2.0, yaw: Math.PI / 2 },
+      { kind: 'rain_shower', x: 1.6, z: 2.2 },
+      { kind: 'toilet_wc', x: 1.6, z: -2.4, yaw: Math.PI },
+      { kind: 'bathroom_vanity', x: -1.5, z: -2.4 },
+      { kind: 'towel_rack', x: -2.3, z: 0.2, yaw: Math.PI / 2 },
+      { kind: 'wall_sconce', x: -2.4, z: -2.4, yaw: Math.PI / 2 },
+      { kind: 'wall_sconce', x: -0.6, z: -2.4, yaw: Math.PI / 2 },
+    ],
+  },
+  {
+    id: 'master',
+    x: -1.38,
+    z: -5.8,
+    storey: 1,
+    w: 9.4,
+    d: 7.2,
+    floor: 'wood',
+    wall: 0xd4c8b8,
+    feature: PARLOUR_WALNUT,
+    windowWall: 'north',
+    pieces: [
+      { kind: 'super_king_bed', x: -1.5, z: -1.5, yaw: Math.PI },
+      { kind: 'nightstand', x: -3.2, z: -1.5 },
+      { kind: 'nightstand', x: 0.2, z: -1.5 },
+      { kind: 'table_lamp', x: -3.2, z: -1.5, y: 0.55 },
+      { kind: 'table_lamp', x: 0.2, z: -1.5, y: 0.55 },
+      { kind: 'walkin_closet', x: 3.5, z: 2.2, yaw: -Math.PI / 2 },
+      { kind: 'full_length_mirror', x: 4.0, z: 0.4, yaw: -Math.PI / 2 },
+      { kind: 'wall_sconce', x: -4.5, z: -1.2, yaw: Math.PI / 2 },
+      { kind: 'wall_sconce', x: -4.5, z: 1.0, yaw: Math.PI / 2 },
+      { kind: 'wall_art', x: -1.5, z: -3.45, yaw: Math.PI },
+      { kind: 'hanging_frame', x: 2.0, z: -3.45, yaw: Math.PI },
+      { kind: 'parlour_rug', x: -1.5, z: 0.6 },
+      { kind: 'pachira_aquatica', x: -3.8, z: 2.6 },
+      { kind: 'wooden_sideboard', x: 3.5, z: -2.5, yaw: -Math.PI / 2 },
+      { kind: 'ceramic_vase', x: 3.5, z: -2.5, y: 0.95 },
+    ],
+  },
+  {
+    id: 'ensuite',
+    x: 1.5,
+    z: -4.05,
+    storey: 1,
+    w: 3.7,
+    d: 3.7,
+    floor: 'marble',
+    wall: 0xe8e0d4,
+    pieces: [
+      { kind: 'bathtub', x: -0.9, z: 0.9, yaw: Math.PI / 2 },
+      { kind: 'rain_shower', x: 1.0, z: 1.0 },
+      { kind: 'toilet_wc', x: 1.0, z: -1.1, yaw: Math.PI },
+      { kind: 'bathroom_vanity', x: -1.0, z: -1.2 },
+      { kind: 'towel_rack', x: -1.55, z: 0.1, yaw: Math.PI / 2 },
+      { kind: 'wall_sconce', x: -1.6, z: -1.2, yaw: Math.PI / 2 },
+    ],
+  },
+  {
+    id: 'bedroom2',
+    x: 8.38,
+    z: -5.8,
+    storey: 1,
+    w: 9.4,
+    d: 7.2,
+    floor: 'wood',
+    wall: 0xd8cfc2,
+    feature: 0x4a3728,
+    windowWall: 'north',
+    pieces: [
+      { kind: 'king_bed_purple', x: 0, z: -1.4, yaw: Math.PI },
+      { kind: 'nightstand', x: -1.5, z: -1.4 },
+      { kind: 'nightstand', x: 1.5, z: -1.4 },
+      { kind: 'table_lamp', x: -1.5, z: -1.4, y: 0.55 },
+      { kind: 'table_lamp', x: 1.5, z: -1.4, y: 0.55 },
+      { kind: 'wardrobe', x: 3.8, z: 1.8, yaw: -Math.PI / 2 },
+      { kind: 'wall_art', x: 0, z: -3.4, yaw: Math.PI },
+      { kind: 'potted_plant', x: -3.5, z: 2.5 },
+      { kind: 'pachira_aquatica', x: 3.5, z: 2.5 },
+      { kind: 'wall_sconce', x: -4.5, z: -0.5, yaw: Math.PI / 2 },
+      { kind: 'wall_sconce', x: -4.5, z: 1.2, yaw: Math.PI / 2 },
+      { kind: 'parlour_rug', x: 0, z: 0.5 },
+      { kind: 'side_table', x: -3.2, z: 2.0 },
+      { kind: 'round_coffee_table', x: 0, z: 1.2 },
+    ],
+  },
+  {
+    id: 'bathroom2',
+    x: 10.5,
+    z: 4.55,
+    storey: 1,
+    w: 5.2,
+    d: 7.6,
+    floor: 'tile',
+    wall: 0xe8e0d4,
+    windowWall: 'south',
+    pieces: [
+      { kind: 'bathtub', x: -1.5, z: 2.2, yaw: Math.PI / 2 },
+      { kind: 'rain_shower', x: 1.6, z: 2.5 },
+      { kind: 'toilet_wc', x: 1.6, z: -2.6, yaw: Math.PI },
+      { kind: 'bathroom_vanity', x: -1.5, z: -2.6 },
+      { kind: 'towel_rack', x: -2.3, z: 0, yaw: Math.PI / 2 },
+      { kind: 'wall_sconce', x: -2.3, z: -2.6, yaw: Math.PI / 2 },
+      { kind: 'wall_sconce', x: -0.7, z: -2.6, yaw: Math.PI / 2 },
+    ],
+  },
+  {
+    id: 'boutique',
+    x: -9.75,
+    z: 4.55,
+    storey: 1,
+    w: 6.7,
+    d: 7.6,
+    floor: 'wood',
+    wall: 0xe5d9c8,
+    feature: PARLOUR_WALNUT,
+    windowWall: 'south',
+    pieces: [
+      { kind: 'boutique_shelves', x: -2.5, z: -2.8 },
+      { kind: 'boutique_shelves', x: 0, z: -2.8 },
+      { kind: 'boutique_shelves', x: 2.5, z: -2.8 },
+      { kind: 'walkin_closet', x: -2.8, z: 1.5, yaw: Math.PI / 2 },
+      { kind: 'walkin_closet', x: 2.8, z: 1.5, yaw: -Math.PI / 2 },
+      { kind: 'full_length_mirror', x: 0, z: 3.4, yaw: 0 },
+      { kind: 'ottoman', x: 0, z: 0.5 },
+      { kind: 'brass_palm_vase', x: -2.0, z: 2.8 },
+      { kind: 'wall_sconce', x: -3.2, z: -1.0, yaw: Math.PI / 2 },
+      { kind: 'wall_sconce', x: 3.2, z: -1.0, yaw: -Math.PI / 2 },
+      { kind: 'pendant_lamp', x: 0, z: 0.5, y: 2.5 },
+      { kind: 'pachira_aquatica', x: 2.5, z: 3.0 },
+    ],
+  },
+  {
+    id: 'landing',
+    x: -9.75,
+    z: -5.8,
+    storey: 1,
+    w: 6.7,
+    d: 7.2,
+    floor: 'marble',
+    wall: PARLOUR_WALL,
+    windowWall: 'north',
+    pieces: [
+      { kind: 'wooden_sideboard', x: -2.4, z: 2.4 },
+      { kind: 'brass_palm_vase', x: -2.4, z: 2.4, y: 0.92 },
+      { kind: 'wall_sconce', x: -3.2, z: 0, yaw: Math.PI / 2 },
+      { kind: 'wall_sconce', x: 3.2, z: 0, yaw: -Math.PI / 2 },
+      { kind: 'crystal_chandelier_ring', x: 0, z: 0, y: 2.55 },
+      { kind: 'pachira_aquatica', x: 2.4, z: 2.4 },
+      { kind: 'wall_art', x: 0, z: 3.4, yaw: 0 },
+      { kind: 'antique_vase', x: 2.4, z: 2.4, y: 0.95 },
+    ],
+  },
+];
+
+let wingHdriLoaded = false;
+
+function attachWingHdri(root: THREE.Group): void {
+  if (wingHdriLoaded) return;
+  wingHdriLoaded = true;
+  const loader = new RGBELoader();
+  loader.load(assetUrl('textures/decor/suburban_garden_1k.hdr'), (tex) => {
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(36, 32, 16),
+      new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide }),
+    );
+    dome.name = 'mansion-wing-hdri-day';
+    // Far behind the north windows so rooms are not inside the sphere
+    dome.position.set(0, 6, -48);
+    dome.scale.set(1, 0.6, 1);
+    root.add(dome);
+  });
+  loader.load(assetUrl('textures/decor/courtyard_night_1k.hdr'), (tex) => {
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(36, 32, 16),
+      new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide }),
+    );
+    dome.name = 'mansion-wing-hdri-night';
+    dome.position.set(0, 6, -48);
+    dome.scale.set(1, 0.6, 1);
+    dome.visible = false;
+    root.add(dome);
+  });
+}
+
+export function buildMansionWing(): THREE.Group {
+  const root = new THREE.Group();
+  root.name = 'mansion-wing';
+  for (const def of MANSION_WING_ROOMS) {
+    root.add(roomShell(def));
+  }
+
+  // Stair flight accent — marble treads along the plan stair run (x from −12.4 toward −7.1, z ≈ −8.7)
+  const stairs = new THREE.Group();
+  stairs.name = 'mansion-wing-stairs';
+  stairs.position.set(-9.75, 0, -8.7);
+  for (let i = 0; i < 18; i++) {
+    const tread = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.08, 1.2),
+      mat(0xe8e2d8, 0.2, 0.05),
+    );
+    tread.position.set(-2.4 + i * 0.25, 0.08 + i * (STOREY_H / 18), 0);
+    tread.name = 'mansion-wing-tread';
+    stairs.add(tread);
+  }
+  const rail = new THREE.Mesh(
+    new THREE.BoxGeometry(4.6, 0.06, 0.06),
+    mat(0xb45309, 0.35, 0.7),
+  );
+  rail.position.set(0, STOREY_H * 0.55, 0.65);
+  rail.rotation.z = -Math.atan2(STOREY_H, 4.5);
+  stairs.add(rail);
+  // Newel posts
+  for (const nx of [-2.5, 2.0] as const) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.1, 10), mat(0xb45309, 0.35, 0.7));
+    post.position.set(nx, nx < 0 ? 0.55 : STOREY_H - 0.4, 0.65);
+    stairs.add(post);
+  }
+  root.add(stairs);
+
+  attachWingHdri(root);
+  root.userData.roomCount = MANSION_WING_ROOMS.length;
+  return root;
+}
+
+export function setMansionWingNight(root: THREE.Object3D, night: boolean): void {
+  root.traverse((n) => {
+    if (n.name === 'mansion-wing-key' && (n as THREE.PointLight).isLight) {
+      (n as THREE.PointLight).intensity = night ? 0.4 : 1.35;
+    }
+    if ((n as THREE.SpotLight).isSpotLight && n.name === 'mansion-wing-spot') {
+      (n as THREE.SpotLight).intensity = night ? 0.28 : 0.85;
+    }
+    if (n.name === 'mansion-wing-hemi' && (n as THREE.HemisphereLight).isLight) {
+      (n as THREE.HemisphereLight).intensity = night ? 0.12 : 0.55;
+    }
+    if (n.name === 'mansion-wing-sconce-pool' && (n as THREE.PointLight).isLight) {
+      (n as THREE.PointLight).intensity = night ? 0.55 : 0.45;
+    }
+    if (n.name === 'mansion-wing-cove' && (n as THREE.Mesh).isMesh) {
+      const m = (n as THREE.Mesh).material as THREE.MeshStandardMaterial;
+      if (m.emissive) m.emissiveIntensity = night ? 1.15 : 0.55;
+    }
+    if (n.name === 'mansion-wing-hdri-day') n.visible = !night;
+    if (n.name === 'mansion-wing-hdri-night') n.visible = night;
+  });
+}
+
+export function mansionWingRoomIds(): string[] {
+  return MANSION_WING_ROOMS.map((r) => r.id);
+}
+
+export function mansionWingRoomDef(id: string): WingRoomDef | undefined {
+  return MANSION_WING_ROOMS.find((r) => r.id === id);
+}

@@ -20,6 +20,7 @@ import { HouseDecorationSystem, type PlacedItem } from '../../housing/HouseDecor
 import { Television, CHANNELS } from '../../housing/Television';
 import { TV_SCREEN, buildFurniture, sitSpots } from '../../housing/FurnitureModels';
 import { buildMansionParlour, mansionParlourBlocks, setMansionParlourNight } from '../../housing/real/MansionParlour';
+import { buildMansionWing, setMansionWingNight } from '../../housing/real/MansionWing';
 import { applyInteriorEnv } from '../../housing/real/InteriorEnv';
 import { Builder } from '../../world/kit/ArchKit';
 import { PlaceActions, type PlaceAction, type PlaceHost } from '../../destinations/PlaceActions';
@@ -134,6 +135,8 @@ export class ResidentialInterior {
   /** Luxury mansion parlour: architecture + 25+ real GLBs — kept after hand-over. */
   private mansionParlour: THREE.Group | null = null;
   private mansionParlourBlocksList: Array<{ x: number; z: number; halfWidth: number; halfLength: number }> = [];
+  /** Luxury mansion wing: kitchen / beds / baths / study / landing. */
+  private mansionWing: THREE.Group | null = null;
   private fixedSolids: Array<{ x: number; z: number; halfWidth: number; halfLength: number }> = [];
   /** Set once the home's own furniture has become the player's, to move, put away or sell */
   private handedOver = false;
@@ -350,6 +353,12 @@ export class ResidentialInterior {
    * Completely remove teal shutters / burglar bars / HomeDress crates / drum / fan / fridge
    * from the luxury parlour volume — visibility=false is not enough (review).
    */
+  /** Show / hide the finished wing with the luxury standard. */
+  private syncMansionWing(standard: HomeStandard): void {
+    if (!this.mansionWing) return;
+    this.mansionWing.visible = standard === 'luxury';
+  }
+
   /** Public so evidence capture can re-strip after settle / re-furnish. */
   public stripClutterInsideMansionParlour(root: THREE.Group): void {
     const decor = HouseDecorationSystem.getInstance();
@@ -469,6 +478,7 @@ export class ResidentialInterior {
   /** Night mood for evidence / evening hours. */
   public setMansionNight(night: boolean): void {
     if (this.mansionParlour) setMansionParlourNight(this.mansionParlour, night);
+    if (this.mansionWing) setMansionWingNight(this.mansionWing, night);
     // Dim interior HDRI so night is not daylight with dark windows
     let scene: THREE.Scene | null = null;
     const g = (typeof window !== 'undefined'
@@ -549,8 +559,9 @@ export class ResidentialInterior {
       }
     }
     this.handOver(standard);
-    // Mansion parlour survives hand-over: architecture + licensed GLBs, not the old box kit.
+    // Mansion parlour + wing survive hand-over: architecture + licensed GLBs, not the old box kit.
     this.syncMansionParlour(standard);
+    this.syncMansionWing(standard);
     this.life.reblock();
     // The player's own furniture keeps its floor
     HouseDecorationSystem.getInstance().attach(this.room);
@@ -1513,6 +1524,12 @@ export class ResidentialInterior {
     mansionParlour.visible = this.standard === 'luxury';
     this.group.add(mansionParlour);
     this.mansionParlour = mansionParlour;
+
+    // D3. Luxury mansion wing — kitchen, master, ensuite, bedroom2, baths, study, landing.
+    const mansionWing = buildMansionWing();
+    mansionWing.visible = this.standard === 'luxury';
+    this.group.add(mansionWing);
+    this.mansionWing = mansionWing;
 
     // E. 75-inch Flat Screen TV & Entertainment Wall Console
     const tvUnit = new THREE.Mesh(
