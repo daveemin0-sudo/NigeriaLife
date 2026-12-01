@@ -4,7 +4,7 @@ Date: 1 December 2026 (Africa/Lagos). Branch: `cursor/real-homes`.
 
 ## Verdict
 
-**A + B pushed with photographs. Method kept. Not Done. Not merged.**
+**A + B + C pushed with photographs. Method kept. Not Done. Not merged.**
 
 Kept: sectional, rug, lounge chairs, dining chairs, layout, honesty.
 
@@ -97,9 +97,48 @@ Target: hot% ≤ 2; day mean 110–160; night mean 45–90. All hot% ≤ 0.7.
 - `tests/e2e/capture_mansion_wing.mjs` — eye-height day/night evidence
 - Evidence PNGs + this report
 
-## C / D
+## C — Show-home palettes (this push)
 
-Not started in this push. Next: C (penthouse, duplex, 2-bed, self-contain palettes).
+Date: 1 December 2026 (Africa/Lagos). Photos: `{selfcontain|flat2|duplex4|penthouse}-corner{A|B}-{day|night}.png`.
+
+### Verdict
+
+**C pushed with photographs. Palettes distinct in metadata. Not Done. Not merged.**
+
+Each non-mansion class now paints its own wall / floor / ceiling / curtain mood. Estate mansion modules gated to villa only (penthouse no longer inherits greige parlour). Camera framing for small homes still weak: some shots clip into walls; larger shared shell often fills the frame.
+
+### Palette applied (from capture meta)
+
+| Home | Plan | Standard | Wall hex | Floor style |
+| --- | --- | --- | --- | --- |
+| selfcontain | self-contain:1 | basic | `0xf1dfb8` cream | terrazzo |
+| flat2 | flat:2 | basic | `0xe8dcc8` sand | parquet_wood |
+| duplex4 | house:4:c:2s | comfortable | `0xe5d5c5` clay cream | chevron_oak |
+| penthouse | flat:3 | luxury | `0xe7e2db` cool stone | calacatta_gold |
+
+### Exposure (honest)
+
+Hot% all ≤ 0.7. Means often outside 110–160 / 45–90 (shared shell + day sky still bright; selfcontain A day mean 47 = camera in wall).
+
+### Photograph honesty
+
+| Home | Shows | Faults |
+| --- | --- | --- |
+| selfcontain | Cream + terrazzo in meta; corner B open room with modest pieces | Corner A clipped into wall; not yet a tight modest room read |
+| flat2 | Sand walls + parquet; furnished parlour | Still reads oversized; day over-bright |
+| duplex4 | Clay cream + chevron oak | Same open-plan shell; floating pillow sofa glitch |
+| penthouse | Cool stone + calacatta; luxury furniture | Over-bright; not a distinct penthouse shell yet |
+
+### Files touched (C)
+
+- `src/housing/real/ShowHomePalettes.ts` — four palettes + class detection
+- `src/interiors/templates/ResidentialInterior.ts` — apply look; mansion gated to villa
+- `tests/e2e/capture_show_palettes.mjs` — eye-height evidence
+- Evidence PNGs + this report
+
+## D
+
+Not started in this push. Next: D (no code furniture left; interactions; §7.2; budgets; rebase).
 
 ## Licence
 

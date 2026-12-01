@@ -22,6 +22,12 @@ import { TV_SCREEN, buildFurniture, sitSpots } from '../../housing/FurnitureMode
 import { buildMansionParlour, mansionParlourBlocks, setMansionParlourNight } from '../../housing/real/MansionParlour';
 import { buildMansionWing, setMansionWingNight } from '../../housing/real/MansionWing';
 import { applyInteriorEnv } from '../../housing/real/InteriorEnv';
+import {
+  SHOW_HOME_PALETTES,
+  applyShowHomePalette,
+  isEstateMansionHome,
+  showHomeClassFor,
+} from '../../housing/real/ShowHomePalettes';
 import { Builder } from '../../world/kit/ArchKit';
 import { PlaceActions, type PlaceAction, type PlaceHost } from '../../destinations/PlaceActions';
 import type { NavGrid } from '../../interactions/NavGrid';
@@ -270,10 +276,19 @@ export class ResidentialInterior {
    * Luxury homes keep the finished mansion parlour (marble, tray ceiling, 25+ real pieces)
    * after hand-over. Box kits stay hidden.
    */
+  private showHomeContext() {
+    return {
+      propertyId: ResidentialInterior.homeId?.() ?? '',
+      brief: ResidentialInterior.briefNow?.() ?? null,
+      homeName: ResidentialInterior.homeName?.()?.name ?? '',
+    };
+  }
+
   private syncMansionParlour(standard: HomeStandard): void {
     const root = this.mansionParlour;
     if (!root) return;
-    const on = standard === 'luxury';
+    // Only the estate villa — not every luxury rent (penthouse keeps its own palette)
+    const on = standard === 'luxury' && isEstateMansionHome(this.showHomeContext());
     root.visible = on;
     for (const b of this.mansionParlourBlocksList) this.life.unblock(b);
     this.mansionParlourBlocksList = [];
@@ -353,10 +368,47 @@ export class ResidentialInterior {
    * Completely remove teal shutters / burglar bars / HomeDress crates / drum / fan / fridge
    * from the luxury parlour volume — visibility=false is not enough (review).
    */
-  /** Show / hide the finished wing with the luxury standard. */
+  /** Show / hide the finished wing with the estate villa only. */
   private syncMansionWing(standard: HomeStandard): void {
     if (!this.mansionWing) return;
-    this.mansionWing.visible = standard === 'luxury';
+    this.mansionWing.visible = standard === 'luxury' && isEstateMansionHome(this.showHomeContext());
+  }
+
+  /** Phase C: each non-mansion show home gets its own wall/floor/ceiling/curtain mood. */
+  private applyShowHomeLook(): void {
+    const ctx = this.showHomeContext();
+    if (isEstateMansionHome(ctx)) return;
+    const klass = showHomeClassFor(ctx);
+    if (!klass) return;
+    const palette = SHOW_HOME_PALETTES[klass];
+    this.floorStyle = palette.floorStyle;
+    this.wallPaint.color.setHex(palette.wallHex);
+    this.dressFloor();
+    this.dressWalls();
+    // Force shell walls off the shared ochre even if paint material was cloned
+    this.group.traverse((n) => {
+      const m = n as THREE.Mesh;
+      if (!m.isMesh) return;
+      let underMansion = false;
+      for (let p: THREE.Object3D | null = m; p; p = p.parent) {
+        if (p.name === 'mansion-parlour' || p.name === 'mansion-wing') {
+          underMansion = true;
+          break;
+        }
+      }
+      if (underMansion) return;
+      if (!/shell_wall|home_partition|upper_wall|parapet|home_front_wall/i.test(m.name || '')) return;
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mat of mats) {
+        const std = mat as THREE.MeshStandardMaterial;
+        if (std?.color) {
+          std.color.setHex(palette.wallHex);
+          std.roughness = 0.82;
+        }
+      }
+    });
+    applyShowHomePalette(this.group, palette);
+    this.floorMat.roughness = palette.floorRoughness;
   }
 
   /** Public so evidence capture can re-strip after settle / re-furnish. */
@@ -565,6 +617,8 @@ export class ResidentialInterior {
     this.life.reblock();
     // The player's own furniture keeps its floor
     HouseDecorationSystem.getInstance().attach(this.room);
+    // Non-mansion show homes: distinct wall / floor / ceiling / curtain palette
+    this.applyShowHomeLook();
     this.furnitureChanged();
     // A first home: the sofa is old cloth, the table plastic, the television small on a table
     const basic = standard === 'basic';
