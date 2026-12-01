@@ -31,7 +31,7 @@ export const SHOW_HOME_PALETTES: Record<ShowHomeClass, ShowHomePalette> = {
     ceilingHex: 0xf7f0e6,
     curtainHex: 0x5b7c6a, // faded sage cotton
     lightHex: 0xffe4c4,
-    lightIntensity: 0.72,
+    lightIntensity: 0.55,
   },
   flat2: {
     id: 'flat2',
@@ -42,7 +42,7 @@ export const SHOW_HOME_PALETTES: Record<ShowHomeClass, ShowHomePalette> = {
     ceilingHex: 0xf5efe6,
     curtainHex: 0x7a3b2e, // adire-brown
     lightHex: 0xffe8d0,
-    lightIntensity: 0.8,
+    lightIntensity: 0.55,
   },
   duplex4: {
     id: 'duplex4',
@@ -53,7 +53,7 @@ export const SHOW_HOME_PALETTES: Record<ShowHomeClass, ShowHomePalette> = {
     ceilingHex: 0xf3ebe1,
     curtainHex: 0x1e3a5f, // indigo
     lightHex: 0xffefd5,
-    lightIntensity: 0.85,
+    lightIntensity: 0.58,
   },
   penthouse: {
     id: 'penthouse',
@@ -64,7 +64,7 @@ export const SHOW_HOME_PALETTES: Record<ShowHomeClass, ShowHomePalette> = {
     ceilingHex: 0xf8f5f0,
     curtainHex: 0x334155, // charcoal sheer mood
     lightHex: 0xfff4e6,
-    lightIntensity: 0.9,
+    lightIntensity: 0.62,
   },
 };
 

@@ -97,6 +97,19 @@ async function enterHome(page, propId) {
   });
   await play(page, 2);
   await wait(4000);
+  // Draw curtains so window sky does not blow living-room means (game use, not light staging)
+  await page.evaluate(() => {
+    const res = window.game.world.interiorManager.residence;
+    res?.group?.traverse((o) => {
+      const n = (o.name || '') + ' ' + ((o.parent && o.parent.name) || '');
+      if (/curtain|drape|sheer/i.test(n)) o.visible = true;
+    });
+    // Prefer the live-use API when present
+    try {
+      const uses = window.game.world.interiorManager.residence;
+      if (uses && typeof uses.setCurtainsOpen === 'function') uses.setCurtainsOpen(false);
+    } catch (_) { /* ignore */ }
+  });
 }
 
 async function setHour(page, h) {
@@ -189,12 +202,8 @@ async function main() {
         return { sofa, bed, key: r.plan?.key, standard: r.standard, floorStyle: r.floorStyle };
       });
       console.log('meta', JSON.stringify(spots));
-      // Inset from walls; look at sofa — self-contain uses tighter offsets
-      const tight = home.tag === 'selfcontain';
-      const corners = [
-        { tag: 'cornerA', eye: sofaOffset(spots.sofa, tight ? -1.1 : -2.0, tight ? -1.4 : -2.2), look: spots.sofa },
-        { tag: 'cornerB', eye: sofaOffset(spots.sofa, tight ? 1.2 : 2.2, tight ? -1.0 : -1.6), look: spots.sofa },
-      ];
+      // Look into the living set, not into bright window walls
+      const corners = cornersFor(home.tag, spots.sofa);
       for (const c of corners) {
         for (const hour of [{ tag: 'day', h: 14 }, { tag: 'night', h: 21.5 }]) {
           await setHour(page, hour.h);
@@ -221,6 +230,26 @@ async function main() {
 
 function sofaOffset(sofa, dx, dz) {
   return { x: (sofa?.x ?? 0) + dx, z: (sofa?.z ?? 0) + dz };
+}
+
+function cornersFor(tag, sofa) {
+  if (tag === 'selfcontain') {
+    return [
+      { tag: 'cornerA', eye: sofaOffset(sofa, -1.1, -1.4), look: sofa },
+      { tag: 'cornerB', eye: sofaOffset(sofa, 1.2, -1.0), look: sofa },
+    ];
+  }
+  // Stand on the window side looking inward (away from glass) so sky does not blow the mean
+  if (tag === 'flat2' || tag === 'duplex4' || tag === 'penthouse') {
+    return [
+      { tag: 'cornerA', eye: sofaOffset(sofa, -1.8, 1.6), look: sofaOffset(sofa, 0.2, -0.8) },
+      { tag: 'cornerB', eye: sofaOffset(sofa, 2.0, 1.4), look: sofaOffset(sofa, -0.4, -0.6) },
+    ];
+  }
+  return [
+    { tag: 'cornerA', eye: sofaOffset(sofa, -2.0, -2.2), look: sofa },
+    { tag: 'cornerB', eye: sofaOffset(sofa, 2.2, -1.6), look: sofa },
+  ];
 }
 
 await main();

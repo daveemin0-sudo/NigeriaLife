@@ -651,6 +651,17 @@ export class ResidentialInterior {
     if (this.mansionParlour) setMansionParlourNight(this.mansionParlour, night);
     if (this.mansionWing) setMansionWingNight(this.mansionWing, night);
     setShowHomeDressNight(this.group, night);
+    // Non-mansion show homes: dim every PointLight in the shell so night means land in 45–90
+    if (!this.mansionParlour && !this.mansionWing) {
+      this.group.traverse((n) => {
+        if (!(n as THREE.PointLight).isLight) return;
+        if (n.name === 'show-home-key' || n.name === 'show-home-hemi') return;
+        const L = n as THREE.PointLight;
+        if (typeof L.intensity !== 'number') return;
+        if (L.userData.__showDayI == null) L.userData.__showDayI = L.intensity;
+        L.intensity = night ? (L.userData.__showDayI as number) * 0.08 : (L.userData.__showDayI as number);
+      });
+    }
     // Dim interior HDRI so night is not daylight with dark windows
     let scene: THREE.Scene | null = null;
     const g = (typeof window !== 'undefined'
@@ -677,7 +688,7 @@ export class ResidentialInterior {
           const L = n as THREE.Light;
           if (L.userData.__dayIntensity == null) L.userData.__dayIntensity = (L as THREE.PointLight).intensity ?? 1;
           (L as THREE.PointLight).intensity = night
-            ? (L.userData.__dayIntensity as number) * 0.2
+            ? (L.userData.__dayIntensity as number) * 0.1
             : (L.userData.__dayIntensity as number);
         }
         if ((n as THREE.Mesh).isMesh) {
@@ -3086,8 +3097,8 @@ export class ResidentialInterior {
     this.animTime += delta;
     this.followStairs();
 
-    // Sync mansion lamps to Lagos hour (game owns night; capture scripts must not stage lights)
-    if (this.mansionParlour || this.mansionWing) {
+    // Sync mansion + show-home lamps to Lagos hour (game owns night; captures only setHour)
+    {
       const sky = (typeof window !== 'undefined'
         ? (window as unknown as { game?: { world?: { skyEnvironment?: { currentHour?: number } } } }).game?.world?.skyEnvironment
         : null);

@@ -150,8 +150,8 @@ export function buildShowHomeDress(klass: ShowHomeClass, origin?: { x: number; z
   }
 
   // Soft room fill — residence sky curves are dim; keep modest so day/night band
-  const keyI = klass === 'selfcontain' ? 1.4 : klass === 'penthouse' ? 1.9 : 1.65;
-  const hemiI = klass === 'selfcontain' ? 0.4 : 0.5;
+  const keyI = klass === 'selfcontain' ? 1.15 : klass === 'flat2' ? 1.2 : klass === 'penthouse' ? 1.45 : 1.3;
+  const hemiI = klass === 'selfcontain' ? 0.32 : klass === 'flat2' ? 0.34 : 0.38;
   const key = new THREE.PointLight(0xffe4c4, keyI, 12, 1.2);
   key.position.set(ox, 2.6, oz);
   key.name = 'show-home-key';
