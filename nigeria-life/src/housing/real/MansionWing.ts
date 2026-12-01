@@ -279,7 +279,7 @@ function roomShell(def: WingRoomDef): THREE.Group {
   const t = 0.1;
 
   // Floor — thick MeshStandard box with herringbone / marble / tile maps
-  const floorCol = def.floor === 'wood' ? 0xc4a574 : def.floor === 'tile' ? 0xc4b8a8 : 0xe4ddd2;
+  const floorCol = def.floor === 'wood' ? 0xd2b48c : def.floor === 'tile' ? 0xc4b8a8 : 0xe4ddd2;
   const floorMat = new THREE.MeshStandardMaterial({
     color: floorCol,
     roughness: def.floor === 'marble' ? 0.18 : def.floor === 'wood' ? 0.55 : 0.7,
@@ -352,7 +352,7 @@ function roomShell(def: WingRoomDef): THREE.Group {
     [-def.w * 0.28, def.d * 0.22],
     [def.w * 0.28, def.d * 0.22],
   ] as const) {
-    const spot = new THREE.SpotLight(0xffe8c8, 0.85, 10, Math.PI / 4, 0.4, 1.1);
+    const spot = new THREE.SpotLight(0xffe8c8, 0.55, 10, Math.PI / 3.0, 0.65, 1.4);
     spot.position.set(sx, H - 0.3, sz);
     spot.target.position.set(sx, 0, sz);
     spot.name = 'mansion-wing-spot';
@@ -360,26 +360,28 @@ function roomShell(def: WingRoomDef): THREE.Group {
     g.add(spot.target);
   }
 
-  const key = new THREE.PointLight(0xffe4c4, 1.35, 14, 1.4);
+  // Room lamps — sky residence curves are soft; tune for day ~110–160 / night ~45–90
+  const key = new THREE.PointLight(0xffe4c4, 2.1, 14, 1.15);
   key.position.set(0, H - 0.45, 0);
   key.name = 'mansion-wing-key';
   g.add(key);
 
-  // Fill so walls read greige, not charcoal
-  const fill = new THREE.HemisphereLight(0xfff1de, 0x4a4038, 0.55);
+  const fill = new THREE.HemisphereLight(0xfff1de, 0x4a4038, 0.62);
   fill.name = 'mansion-wing-hemi';
   fill.position.set(0, H * 0.6, 0);
   g.add(fill);
+  const amb = new THREE.AmbientLight(0xe8dcc8, 0.72);
+  amb.name = 'mansion-wing-ambient';
+  g.add(amb);
 
-  // Soft pools for wall sconces and bedside / table lamps
   for (const place of def.pieces) {
     if (place.kind === 'wall_sconce') {
-      const pool = new THREE.PointLight(0xffe0b0, 0.45, 3.2, 1.8);
+      const pool = new THREE.PointLight(0xffe0b0, 0.5, 3.2, 1.8);
       pool.position.set(place.x, place.y ?? 1.9, place.z);
       pool.name = 'mansion-wing-sconce-pool';
       g.add(pool);
     } else if (place.kind === 'table_lamp') {
-      const pool = new THREE.PointLight(0xffd59a, 0.55, 2.8, 1.9);
+      const pool = new THREE.PointLight(0xffd59a, 0.65, 2.8, 1.9);
       pool.position.set(place.x, (place.y ?? 0.55) + 0.2, place.z);
       pool.name = 'mansion-wing-lamp-pool';
       g.add(pool);
@@ -411,6 +413,44 @@ function roomShell(def: WingRoomDef): THREE.Group {
     });
     stripContactDiscs(piece);
     g.add(piece);
+  }
+
+  // Master: duvet + six pillows at true bed size (GLB bed is frame-only)
+  if (def.id === 'master') {
+    const bedding = new THREE.Group();
+    bedding.name = 'mansion-wing-master-bedding';
+    bedding.position.set(-1.5, 0, -1.6);
+    bedding.rotation.y = Math.PI;
+    const duvet = new THREE.Mesh(
+      new THREE.BoxGeometry(2.35, 0.12, 2.05),
+      mat(0xe8e0d4, 0.82, 0.02),
+    );
+    duvet.position.set(0, 0.72, 0.05);
+    duvet.name = 'mansion-wing-duvet';
+    bedding.add(duvet);
+    const fold = new THREE.Mesh(
+      new THREE.BoxGeometry(2.35, 0.06, 0.45),
+      mat(0xd8cfc2, 0.78, 0.02),
+    );
+    fold.position.set(0, 0.8, -0.85);
+    bedding.add(fold);
+    const accents = [0xc45c26, 0xd8cfc2, 0xe8e0d4, 0xb45309, 0xf5f0e8, 0xd4c4b0];
+    const pillowPos: Array<[number, number, number, number, number, number]> = [
+      [-0.55, 0.92, -0.85, 0.55, 0.18, 0.38],
+      [0.55, 0.92, -0.85, 0.55, 0.18, 0.38],
+      [-0.55, 1.05, -0.7, 0.42, 0.14, 0.3],
+      [0.55, 1.05, -0.7, 0.42, 0.14, 0.3],
+      [-0.15, 1.0, -0.55, 0.38, 0.12, 0.28],
+      [0.2, 1.0, -0.5, 0.36, 0.12, 0.26],
+    ];
+    pillowPos.forEach(([x, y, z, w, h, d], i) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(accents[i], 0.78, 0.02));
+      p.position.set(x, y, z);
+      p.rotation.y = (i % 3 - 1) * 0.08;
+      p.name = 'mansion-wing-pillow';
+      bedding.add(p);
+    });
+    g.add(bedding);
   }
 
   // Kitchen: code marble-top island (avoids purple kitchen_island GLB)
@@ -751,23 +791,26 @@ export function buildMansionWing(): THREE.Group {
 export function setMansionWingNight(root: THREE.Object3D, night: boolean): void {
   root.traverse((n) => {
     if (n.name === 'mansion-wing-key' && (n as THREE.PointLight).isLight) {
-      (n as THREE.PointLight).intensity = night ? 0.4 : 1.35;
+      (n as THREE.PointLight).intensity = night ? 0.5 : 2.1;
     }
     if ((n as THREE.SpotLight).isSpotLight && n.name === 'mansion-wing-spot') {
-      (n as THREE.SpotLight).intensity = night ? 0.28 : 0.85;
+      (n as THREE.SpotLight).intensity = night ? 0.22 : 0.55;
     }
     if (n.name === 'mansion-wing-hemi' && (n as THREE.HemisphereLight).isLight) {
-      (n as THREE.HemisphereLight).intensity = night ? 0.12 : 0.55;
+      (n as THREE.HemisphereLight).intensity = night ? 0.2 : 0.62;
+    }
+    if (n.name === 'mansion-wing-ambient' && (n as THREE.AmbientLight).isLight) {
+      (n as THREE.AmbientLight).intensity = night ? 0.12 : 0.72;
     }
     if (n.name === 'mansion-wing-sconce-pool' && (n as THREE.PointLight).isLight) {
-      (n as THREE.PointLight).intensity = night ? 0.55 : 0.45;
+      (n as THREE.PointLight).intensity = night ? 0.65 : 0.5;
     }
     if (n.name === 'mansion-wing-lamp-pool' && (n as THREE.PointLight).isLight) {
-      (n as THREE.PointLight).intensity = night ? 0.85 : 0.55;
+      (n as THREE.PointLight).intensity = night ? 0.8 : 0.65;
     }
     if (n.name === 'mansion-wing-cove' && (n as THREE.Mesh).isMesh) {
       const m = (n as THREE.Mesh).material as THREE.MeshStandardMaterial;
-      if (m.emissive) m.emissiveIntensity = night ? 1.15 : 0.55;
+      if (m.emissive) m.emissiveIntensity = night ? 0.85 : 0.45;
     }
     if (n.name === 'mansion-wing-hdri-day') n.visible = !night;
     if (n.name === 'mansion-wing-hdri-night') n.visible = night;

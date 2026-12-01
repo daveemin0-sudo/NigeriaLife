@@ -60,6 +60,19 @@ Captures: walk in → setHour → hide UI → place camera → `game.advance` ~3
 
 Not Done: chandelier GLB, curtain fold fidelity, plants framing, fireplace unlit in these shots.
 
+## Master bedroom (honest)
+
+`master | pieces 21+duvet/6 pillows | day 110/109 | night 54/51 | hot% 0`
+
+| Shot | Mean | Hot % | Pass? |
+| --- | ---: | ---: | --- |
+| cornerA-day | 110 | 0 | day ✓ |
+| cornerA-night | 54 | 0 | night ✓ |
+| cornerB-day | 109 | 0 | day **1 under** |
+| cornerB-night | 51 | 0 | night ✓ |
+
+Photo shows king bed + duvet, herringbone wood, curtains, armchairs, plant, sconces, wardrobe wall. Pillow count still reads light in frame (code six + throw set). Not Done to parlour standard.
+
 ### Checklist vs photographs
 
 | # | Ask | Photo says |

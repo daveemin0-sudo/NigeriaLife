@@ -292,26 +292,22 @@ async function focusRoom(page, roomId) {
           walls++;
         }
       });
+      // Hide leftover stock home partitions that poke into the room — never hide
+      // mansion wing shells or catalogue furniture (king beds / wardrobes / curtains).
       room.traverse((o) => {
         if (!o.isMesh || !o.visible) return;
         if (/^mansion-wing/.test(o.name || '')) return;
-        o.updateWorldMatrix(true, false);
-        const geo = o.geometry;
-        if (!geo) return;
-        if (!geo.boundingBox) geo.computeBoundingBox();
-        const bb = geo.boundingBox;
-        if (!bb) return;
-        const e = o.matrixWorld.elements;
-        const sx = Math.hypot(e[0], e[1], e[2]);
-        const sy = Math.hypot(e[4], e[5], e[6]);
-        const sz = Math.hypot(e[8], e[9], e[10]);
-        const dx = (bb.max.x - bb.min.x) * sx;
-        const dy = (bb.max.y - bb.min.y) * sy;
-        const dz = (bb.max.z - bb.min.z) * sz;
-        if (Math.max(dx, dy, dz) > 3.8) {
-          o.visible = false;
-          exploded++;
+        if (o.userData?.realFurniture || o.userData?.showParlourKind || o.userData?.mansionWing) return;
+        let p = o.parent;
+        while (p) {
+          if (p.userData?.realFurniture || p.userData?.showParlourKind || /^real:/.test(p.name || '')) return;
+          if (/^mansion-wing/.test(p.name || '')) break;
+          p = p.parent;
         }
+        const n = o.name || '';
+        if (!/home_partition|shell_wall|upper_wall|home_front_wall|parapet|^window$|interior_floor/i.test(n)) return;
+        o.visible = false;
+        exploded++;
       });
     }
     return {
@@ -480,6 +476,13 @@ function cornersFor(room) {
     return [
       { tag: 'cornerA', x: -2.0, z: 1.2, lx: 0.5, lz: 0 },
       { tag: 'cornerB', x: 1.8, z: -0.8, lx: -0.5, lz: 0.2 },
+    ];
+  }
+  if (room.id === 'master') {
+    // Look toward the king bed / window wall, not an empty centre
+    return [
+      { tag: 'cornerA', x: 2.6, z: 2.4, lx: -1.5, lz: -1.4 },
+      { tag: 'cornerB', x: -3.8, z: 2.2, lx: -0.5, lz: -1.2 },
     ];
   }
   // Inset from walls; look at room centre
