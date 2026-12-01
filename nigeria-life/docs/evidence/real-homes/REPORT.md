@@ -225,7 +225,13 @@ Date: 1 December 2026 (Africa/Lagos). Photos: `{selfcontain|flat2|duplex4|pentho
 
 ### Verdict
 
-**C pushed with photographs. Palettes distinct in metadata. Not Done. Not merged.**
+**C reworked with ShowHomeDress (≥12 real pieces) + honest setHour/advance captures. Not Done. Not merged.**
+
+### Self-contain (honest)
+
+`selfcontain | pieces 14 (dress) + starters | day 153/149 | night 69/76 | hot% 0 | wall cream | floor terrazzo`
+
+Dress + palette applied. Shell still reads oversized vs a tight one-room; curtains sage. Not Done to parlour polish.
 
 Each non-mansion class now paints its own wall / floor / ceiling / curtain mood. Estate mansion modules gated to villa only (penthouse no longer inherits greige parlour). Camera framing for small homes still weak: some shots clip into walls; larger shared shell often fills the frame.
 

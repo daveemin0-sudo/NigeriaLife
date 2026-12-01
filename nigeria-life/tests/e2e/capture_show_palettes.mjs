@@ -100,9 +100,9 @@ async function enterHome(page, propId) {
 }
 
 async function setHour(page, h) {
+  // Honest only: set hour. Residence update syncs show-home / mansion night lamps.
   await page.evaluate((hour) => {
-    const sky = window.game.world.skyEnvironment;
-    sky.setHour(hour);
+    window.game.world.skyEnvironment.setHour(hour);
   }, h);
 }
 
@@ -189,15 +189,19 @@ async function main() {
         return { sofa, bed, key: r.plan?.key, standard: r.standard, floorStyle: r.floorStyle };
       });
       console.log('meta', JSON.stringify(spots));
+      // Inset from walls; look at sofa — self-contain uses tighter offsets
+      const tight = home.tag === 'selfcontain';
       const corners = [
-        { tag: 'cornerA', eye: sofaOffset(spots.sofa, -1.6, -2.0), look: spots.sofa },
-        { tag: 'cornerB', eye: sofaOffset(spots.sofa, 1.8, -1.2), look: spots.sofa },
+        { tag: 'cornerA', eye: sofaOffset(spots.sofa, tight ? -1.1 : -2.0, tight ? -1.4 : -2.2), look: spots.sofa },
+        { tag: 'cornerB', eye: sofaOffset(spots.sofa, tight ? 1.2 : 2.2, tight ? -1.0 : -1.6), look: spots.sofa },
       ];
       for (const c of corners) {
         for (const hour of [{ tag: 'day', h: 14 }, { tag: 'night', h: 21.5 }]) {
           await setHour(page, hour.h);
+          await play(page, 3);
           await lockEye(page, c.eye.x, c.eye.z, c.look.x, c.look.z);
           await hideUi(page);
+          await lockEye(page, c.eye.x, c.eye.z, c.look.x, c.look.z);
           const name = `${home.tag}-${c.tag}-${hour.tag}.png`;
           const r = await shot(page, name);
           exposures[path.basename(name, '.png')] = r.exposure;

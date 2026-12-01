@@ -34,6 +34,7 @@ import {
   isEstateMansionHome,
   showHomeClassFor,
 } from '../../housing/real/ShowHomePalettes';
+import { buildShowHomeDress, setShowHomeDressNight } from '../../housing/real/ShowHomeDress';
 import { Builder } from '../../world/kit/ArchKit';
 import { PlaceActions, type PlaceAction, type PlaceHost } from '../../destinations/PlaceActions';
 import type { NavGrid } from '../../interactions/NavGrid';
@@ -484,7 +485,7 @@ export class ResidentialInterior {
     }
   }
 
-  /** Phase C: each non-mansion show home gets its own wall/floor/ceiling/curtain mood. */
+  /** Phase C: each non-mansion show home gets its own wall/floor/ceiling/curtain mood + dressed living. */
   private applyShowHomeLook(): void {
     const ctx = this.showHomeContext();
     if (isEstateMansionHome(ctx)) return;
@@ -519,6 +520,14 @@ export class ResidentialInterior {
     });
     applyShowHomePalette(this.group, palette);
     this.floorMat.roughness = palette.floorRoughness;
+
+    // Replace any prior dress; centre on sofa spot so living reads full (≥12 real pieces)
+    const old = this.group.getObjectByName(`show-home-dress-${klass}`)
+      ?? this.group.children.find((c) => /^show-home-dress-/.test(c.name || ''));
+    if (old) old.parent?.remove(old);
+    const sofa = this.plan?.spots?.sofa ?? { x: 0, z: 0 };
+    const dress = buildShowHomeDress(klass, { x: sofa.x, z: sofa.z });
+    this.group.add(dress);
   }
 
   /** Public so evidence capture can re-strip after settle / re-furnish. */
@@ -641,6 +650,7 @@ export class ResidentialInterior {
   public setMansionNight(night: boolean): void {
     if (this.mansionParlour) setMansionParlourNight(this.mansionParlour, night);
     if (this.mansionWing) setMansionWingNight(this.mansionWing, night);
+    setShowHomeDressNight(this.group, night);
     // Dim interior HDRI so night is not daylight with dark windows
     let scene: THREE.Scene | null = null;
     const g = (typeof window !== 'undefined'
