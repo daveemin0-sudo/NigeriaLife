@@ -312,10 +312,6 @@ async function focusRoom(page, roomId) {
           o.visible = false;
           exploded++;
         }
-        const mats = Array.isArray(o.material) ? o.material : [o.material];
-        for (const m of mats) {
-          if (m && typeof m.metalness === 'number' && m.metalness > 0.35) m.metalness = 0.08;
-        }
       });
     }
     return {
@@ -384,32 +380,10 @@ async function lockEye(page, roomId, localX, localZ, lookX, lookZ) {
   return info;
 }
 
+/** Mean luminance + hot% from the honest canvas — no light/material restaging. */
 async function measureExposure(page) {
   return page.evaluate(() => {
     const g = window.game;
-    const res = g.world.interiorManager.residence;
-    const parlour = res?.group?.getObjectByName('mansion-parlour');
-    if (parlour) parlour.visible = false;
-    res?.group?.getObjectByName('mansion-wing')?.traverse((o) => {
-      if (/mansion-wing-hdri/.test(o.name || '')) o.visible = false;
-    });
-    const sky = g.world?.skyEnvironment;
-    const hour = sky?.currentHour ?? 14;
-    const night = hour < 6 || hour >= 19;
-    if (sky) {
-      sky.indoors = false;
-      if (sky.hemiLight) sky.hemiLight.intensity = night ? 0.08 : 0.28;
-      if (sky.sunLight) {
-        sky.sunLight.intensity = night ? 0.02 : 0.1;
-        sky.sunLight.visible = !night;
-      }
-    }
-    // Day IBL was painting Standard mats neon-purple under SwiftShader — disable for wing evidence
-    if (g.scene) {
-      g.scene.environmentIntensity = 0;
-      g.scene.environment = null;
-    }
-    if (g.renderer) g.renderer.toneMappingExposure = night ? 0.65 : 0.9;
     g.renderer.render(g.scene, g.cameraManager.camera);
     const canvas = g.renderer.domElement || document.querySelector('canvas');
     const w = Math.min(canvas.width, 640);
@@ -432,8 +406,9 @@ async function measureExposure(page) {
 async function shot(page, name) {
   await hideUi(page);
   const file = path.join(OUT, name);
-  const night = /night/i.test(name);
-  const result = await page.evaluate((isNight) => {
+  // Framing only: hide parlour / garden HDRI / stock floors that fight the wing room frame.
+  // Do not stage lights, materials, exposure, or tone mapping.
+  const dataUrl = await page.evaluate(() => {
     const g = window.game;
     const res = g.world.interiorManager.residence;
     const parlour = res && res.group && res.group.getObjectByName('mansion-parlour');
@@ -441,47 +416,9 @@ async function shot(page, name) {
     const garden = res && res.group && res.group.getObjectByName('mansion-garden-view');
     if (garden) garden.visible = false;
     const root = res && res.group && res.group.getObjectByName('mansion-wing');
-    g.scene.environment = null;
-    g.scene.environmentIntensity = 0;
-    g.scene.background = null;
-    g.renderer.setClearColor(isNight ? 0x1a1612 : 0xb8a99a, 1);
-    // LinearToneMapping so toneMappingExposure actually darkens MeshBasic shells
-    g.renderer.toneMapping = 1; // THREE.LinearToneMapping
-    g.renderer.toneMappingExposure = isNight ? 0.38 : 0.82;
-    const sky = g.world && g.world.skyEnvironment;
-    if (sky && sky.sunLight) { sky.sunLight.visible = false; sky.sunLight.intensity = 0; }
-    if (sky && sky.hemiLight) sky.hemiLight.intensity = isNight ? 0.04 : 0.14;
     if (root) {
       root.traverse((o) => {
-        if (o.isLight) {
-          if (o.userData.__shotDay == null) o.userData.__shotDay = o.intensity;
-          o.intensity = isNight ? o.userData.__shotDay * 0.22 : o.userData.__shotDay;
-        }
         if (/mansion-wing-hdri/.test(o.name || '')) o.visible = false;
-        if (!o.isMesh) return;
-        const mats = Array.isArray(o.material) ? o.material : [o.material];
-        for (const m of mats) {
-          if (!m) continue;
-          if (typeof m.metalness === 'number' && m.metalness > 0.35) m.metalness = 0.08;
-          if (typeof m.envMapIntensity === 'number') m.envMapIntensity = 0;
-          if (m.emissive && typeof m.emissiveIntensity === 'number') {
-            if (m.userData.__shotEmissive == null) m.userData.__shotEmissive = m.emissiveIntensity;
-            m.emissiveIntensity = isNight ? m.userData.__shotEmissive * 1.1 : m.userData.__shotEmissive * 0.4;
-          }
-          // MeshBasic ignores lights — bake a night dim onto albedo for evidence
-          if (m.isMeshBasicMaterial && m.color) {
-            if (m.userData.__dayHex == null) m.userData.__dayHex = m.color.getHex();
-            const day = m.userData.__dayHex;
-            if (isNight) {
-              const r = ((day >> 16) & 255) * 0.42;
-              const gch = ((day >> 8) & 255) * 0.42;
-              const b = (day & 255) * 0.45;
-              m.color.setRGB(r / 255, gch / 255, b / 255);
-            } else {
-              m.color.setHex(day);
-            }
-          }
-        }
       });
     }
     if (res && res.group) {
@@ -504,62 +441,29 @@ async function shot(page, name) {
     }
     g.renderer.render(g.scene, g.cameraManager.camera);
     const canvas = g.renderer.domElement || document.querySelector('canvas');
-    const w = Math.min(canvas.width, 640);
-    const h = Math.min(canvas.height, 380);
-    const off = document.createElement('canvas');
-    off.width = w; off.height = h;
-    const ctx = off.getContext('2d');
-    ctx.drawImage(canvas, 0, 0, w, h);
-    const { data } = ctx.getImageData(0, 0, w, h);
-    let sum = 0; let hot = 0; const n = w * h;
-    for (let i = 0; i < data.length; i += 4) {
-      const y = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-      sum += y;
-      if (y > 245) hot++;
-    }
-    return {
-      dataUrl: canvas.toDataURL('image/png'),
-      exposure: { mean: Math.round(sum / n), hotPct: Math.round((hot / n) * 1000) / 10, samples: n },
-    };
-  }, night);
-  fs.writeFileSync(file, Buffer.from(result.dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64'));
-  console.log('wrote', path.basename(file), JSON.stringify(result.exposure));
-  return { file, exposure: result.exposure };
+    return canvas.toDataURL('image/png');
+  });
+  const exposure = await measureExposure(page);
+  fs.writeFileSync(file, Buffer.from(dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64'));
+  console.log('wrote', path.basename(file), JSON.stringify(exposure));
+  return { file, exposure };
 }
 
 async function setHour(page, h) {
   await page.evaluate((hour) => {
     const g = window.game;
-    const sky = g.world.skyEnvironment;
-    sky.indoors = false;
-    if (!sky.__evidenceFrozen) {
-      sky.__evidenceFrozen = true;
-      sky.update = () => {};
-    }
-    sky.setHour(hour);
-    const night = hour < 6 || hour >= 19;
-    g.world.interiorManager.residence?.setMansionNight?.(night);
-    if (sky.hemiLight) sky.hemiLight.intensity = night ? 0.08 : 0.28;
-    if (sky.sunLight) {
-      sky.sunLight.intensity = night ? 0.02 : 0.1;
-      sky.sunLight.visible = !night;
-    }
-    if (g.scene) {
-      g.scene.environmentIntensity = 0;
-      g.scene.environment = null;
-    }
-    if (g.renderer) g.renderer.toneMappingExposure = night ? 0.65 : 0.9;
+    // Honest only: set hour. Game residence update syncs mansion night lamps.
+    g.world.skyEnvironment.setHour(hour);
+    // Framing only — hide parlour / HDRI that would otherwise bleed into wing room shots.
+    // Do not touch lights, materials, exposure, or tone mapping.
     const res = g.world.interiorManager.residence;
     const parlour = res?.group?.getObjectByName('mansion-parlour');
     if (parlour) parlour.visible = false;
-    // setMansionNight re-shows HDRI domes — keep them off for wing evidence
     res?.group?.getObjectByName('mansion-wing')?.traverse((o) => {
       if (/mansion-wing-hdri/.test(o.name || '')) o.visible = false;
     });
     const garden = res?.group?.getObjectByName('mansion-garden-view');
     if (garden) garden.visible = false;
-    const floor = res?.group?.getObjectByName('interior_floor_mesh');
-    if (floor) floor.visible = false;
   }, h);
 }
 
@@ -621,6 +525,7 @@ async function captureStorey(browser, rooms) {
     for (const corner of cornersFor(room)) {
       for (const hour of hours) {
         await setHour(page, hour.h);
+        await play(page, 3);
         const info = await lockEye(page, room.id, corner.x, corner.z, corner.lx, corner.lz);
         console.log('cam', room.id, corner.tag, hour.tag, JSON.stringify(info));
         await hideUi(page);

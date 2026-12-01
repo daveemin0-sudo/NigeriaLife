@@ -1,27 +1,64 @@
 # Real homes — progress report
 
-Date: 1 December 2026 (Africa/Lagos). Branch: `cursor/real-homes`.
+Date: 1 December 2026 (Africa/Lagos). Branch: `cursor/honest-homes-bf8b` (from `cursor/real-homes` @ 544c258 review).
 
 ## Verdict
 
-**A + B + C + D pushed with photographs. Method kept. Not Done. Not merged.**
+**Honest lighting + parlour push in progress. Not Done. Not merged. Not deployed.**
 
-Kept: sectional, rug, lounge chairs, dining chairs, layout, honesty.
+Kept: sectional, rug, lounge chairs, dining chairs, layout. Captures no longer stage lights.
 
-## A — Mansion parlour (this push)
+## 0 / 1 — Honest sky (residence vs bank / airport / school)
 
-### Exposure (measured on canvas)
+`indoor-sky-proof.json` (no light staging — enter, setHour, advance 3s, sample):
 
-Target: &lt;2% pixels above 245; day mean 110–160; night mean 45–90.
+| Place | Day hemi | Day exposure | indoorResidence |
+| --- | ---: | ---: | --- |
+| bank | 1.55 | 1.08 | false |
+| airport | 1.55 | 1.08 | false |
+| university (school) | 1.55 | 1.08 | false |
+| residence | 0.22 | 0.56 | true |
+| residence night | 0.05 | 0.34 | true |
+
+Non-residence interiors keep the old ≥1.55 / ≥1.08 floors. Residences use their own day/night hemi/sun/exposure.
+
+## Parlour (honest photographs)
+
+Pieces **44** · shell meshes ~350 · parlour tris ~219k · frame draw calls ~2574 (full scene).
+
+Target: hot% &lt;2; day mean 110–160; night mean 45–90.
 
 | Shot | Mean | Hot % | Pass? |
 | --- | ---: | ---: | --- |
-| cornerA-day | 116 | 0.0 | day mean ✓ hot ✓ |
-| cornerA-night | 80 | 0.0 | night mean ✓ hot ✓ |
-| cornerB-day | 120 | 0.3 | day mean ✓ hot ✓ |
-| cornerB-night | 77 | 0.0 | night mean ✓ hot ✓ |
+| cornerA-day | 157 | 0.4 | day ✓ hot ✓ |
+| cornerA-night | 85 | 0.0 | night ✓ hot ✓ |
+| cornerB-day | 152 | 1.2 | day ✓ hot ✓ |
+| cornerB-night | 82 | 0.0 | night ✓ hot ✓ |
 
-Root cause of prior blowout: `SkyEnvironmentManager` with `indoors=true` forced hemi ≥ 1.55 and exposure ≥ 1.08 every frame. Evidence capture now freezes sky update and keeps modest hemi/sun/ACES.
+Captures: walk in → setHour → hide UI → place camera → `game.advance` ~3s → shoot. No hemi/sun/exposure/toneMapping/sky.indoors edits in the script.
+
+### Room line (parlour)
+
+`parlour | pieces 44 | tris ~219k (shell) | draws ~2574 (full frame) | day 157/152 | night 85/82`
+
+### Checklist vs honest photographs (not Done)
+
+| Ask | Photo says |
+| --- | --- |
+| No staged capture lights | Scripts only setHour + advance; sky proof bank/airport/school unchanged |
+| Residence own hemi/sun/exposure | Day hemi 0.22 / exp 0.56; night 0.05 / 0.34 |
+| MeshStandard walls/floors/furniture | Shells Standard; MeshBasic only fire FX + sky dome |
+| Grey contact discs gone | No MeshBasic floor discs in scene graph; Spot pools may still read as soft circles |
+| TV gold veins | Visible amber veins on dark slab (corner A) |
+| Dining chairs / media lifted | Dark brown leather/wood — not pure black |
+| Coffee marble + brass, level | Visible in corner B; brass legs |
+| Curtains with folds | Emerald + sheer in corner B; folds still coarse |
+| Right wall art / mirror / console | Three landscapes + console in corner A |
+| Plants 1.6 m | Placement present; often out of frame |
+| Crystal/ring chandelier | Still reads traditional dark multi-tier GLB — weak |
+| No hanging panel / black bars | Partition frame remains; skirting greige |
+
+Not Done: chandelier GLB, curtain fold fidelity, plants framing, fireplace unlit in these shots.
 
 ### Checklist vs photographs
 

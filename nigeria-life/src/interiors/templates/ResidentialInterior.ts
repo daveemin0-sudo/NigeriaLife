@@ -145,6 +145,8 @@ export class ResidentialInterior {
   /** Luxury mansion parlour: architecture + 25+ real GLBs — kept after hand-over. */
   private mansionParlour: THREE.Group | null = null;
   private mansionParlourBlocksList: Array<{ x: number; z: number; halfWidth: number; halfLength: number }> = [];
+  /** Last applied mansion day/night from sky hour (so captures only need setHour). */
+  private mansionNightApplied: boolean | null = null;
   /** Luxury mansion wing: kitchen / beds / baths / study / landing. */
   private mansionWing: THREE.Group | null = null;
   private fixedSolids: Array<{ x: number; z: number; halfWidth: number; halfLength: number }> = [];
@@ -3073,6 +3075,21 @@ export class ResidentialInterior {
   public update(delta: number, _time: number): void {
     this.animTime += delta;
     this.followStairs();
+
+    // Sync mansion lamps to Lagos hour (game owns night; capture scripts must not stage lights)
+    if (this.mansionParlour || this.mansionWing) {
+      const sky = (typeof window !== 'undefined'
+        ? (window as unknown as { game?: { world?: { skyEnvironment?: { currentHour?: number } } } }).game?.world?.skyEnvironment
+        : null);
+      const hour = sky?.currentHour;
+      if (typeof hour === 'number') {
+        const night = hour < 6 || hour >= 19;
+        if (this.mansionNightApplied !== night) {
+          this.mansionNightApplied = night;
+          this.setMansionNight(night);
+        }
+      }
+    }
 
     for (const blade of this.fanBlades) {
       blade.rotation.z += delta * 24;
