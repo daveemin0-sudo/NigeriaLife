@@ -119,6 +119,19 @@ Desk, chair, bookshelves, 0.35 m mantel clock on shelf, lamp, rug, two lounges.
 
 Full-height plaster walls + ceiling (no sky/void), marble-mapped treads, red runner pads, wood handrail + balusters, pendant, wall art, sconces, sideboard + vases + plant + rug at foot. Art still reads dark in frame; runner is per-tread pads not a continuous carpet. Not Done to parlour polish.
 
+## Landing (honest)
+
+`landing | pieces 23 | draws ~603 (sample) | day 153/150 | night 83/81 | hot% 0`
+
+| Shot | Mean | Hot % | Pass? |
+| --- | ---: | ---: | --- |
+| cornerA-day | 153 | 0 | ✓ |
+| cornerA-night | 83 | 0 | ✓ |
+| cornerB-day | 150 | 0 | ✓ |
+| cornerB-night | 81 | 0 | ✓ |
+
+Marble floor, chandelier + pendants, 3 sideboards with vases, 2 armchairs, ottoman, rug, mirror, 3 arts, 4 sconces, 2 potted plants. Stair rail visible into enclosed well. Wall art/panels still weak. Not Done to parlour polish.
+
 ### Checklist vs photographs
 
 | # | Ask | Photo says |

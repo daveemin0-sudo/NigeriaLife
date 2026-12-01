@@ -481,8 +481,8 @@ function cornersFor(room) {
   }
   if (room.id === 'landing') {
     return [
-      { tag: 'cornerA', x: 2.4, z: -2.4, lx: -0.5, lz: 1.5 },
-      { tag: 'cornerB', x: -2.4, z: 2.2, lx: 0.4, lz: -0.8 },
+      { tag: 'cornerA', x: 2.6, z: -2.6, lx: -0.8, lz: 1.2 },
+      { tag: 'cornerB', x: -2.6, z: -2.4, lx: 0.8, lz: 1.4 },
     ];
   }
   if (room.id === 'master') {
