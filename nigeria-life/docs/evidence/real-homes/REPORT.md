@@ -239,6 +239,12 @@ Dress + palette applied. Shell still reads oversized vs a tight one-room; curtai
 
 Day B and both nights **over** target (window sky + light sofa). Living dress present. Not Done.
 
+### 4-bed duplex (honest)
+
+`duplex4 | pieces 18 (dress) + starters | day 156/167 | night 82/90 | hot% ≤0.5 | wall clay | floor chevron`
+
+Night in band; day B 7 over. Indigo curtains, dress present. Not Done.
+
 Each non-mansion class now paints its own wall / floor / ceiling / curtain mood. Estate mansion modules gated to villa only (penthouse no longer inherits greige parlour). Camera framing for small homes still weak: some shots clip into walls; larger shared shell often fills the frame.
 
 ### Palette applied (from capture meta)

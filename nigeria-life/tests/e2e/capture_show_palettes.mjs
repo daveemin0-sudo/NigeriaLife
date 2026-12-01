@@ -97,19 +97,6 @@ async function enterHome(page, propId) {
   });
   await play(page, 2);
   await wait(4000);
-  // Draw curtains so window sky does not blow living-room means (game use, not light staging)
-  await page.evaluate(() => {
-    const res = window.game.world.interiorManager.residence;
-    res?.group?.traverse((o) => {
-      const n = (o.name || '') + ' ' + ((o.parent && o.parent.name) || '');
-      if (/curtain|drape|sheer/i.test(n)) o.visible = true;
-    });
-    // Prefer the live-use API when present
-    try {
-      const uses = window.game.world.interiorManager.residence;
-      if (uses && typeof uses.setCurtainsOpen === 'function') uses.setCurtainsOpen(false);
-    } catch (_) { /* ignore */ }
-  });
 }
 
 async function setHour(page, h) {
