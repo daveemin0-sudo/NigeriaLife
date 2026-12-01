@@ -576,61 +576,131 @@ function roomShell(def: WingRoomDef): THREE.Group {
       m.name = 'mansion-wing-bath-tile';
       bath.add(m);
     }
-    // Glass shower screen + chrome frame (clear, not a dark slab)
-    const glass = new THREE.Mesh(
-      new THREE.BoxGeometry(0.04, 2.1, 1.15),
-      new THREE.MeshPhysicalMaterial({
-        color: 0xe8f4ff,
-        roughness: 0.05,
-        metalness: 0,
-        transmission: 0.88,
-        transparent: true,
-        opacity: 0.28,
-        thickness: 0.02,
-      }),
-    );
-    glass.position.set(0.55, 1.05, 2.0);
+    // Glass shower — sized to the room (ensuite is only ~3.7 m); chrome head, not a dark slab
+    const sx = def.id === 'ensuite' ? 0.7 : 0.95;
+    const sz = def.id === 'ensuite' ? 0.85 : Math.min(2.0, def.d / 2 - 0.6);
+    // Standard + opacity — MeshPhysical transmission often vanishes under SwiftShader
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xc8e0f0,
+      roughness: 0.08,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+    });
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.05, 1.05), glassMat);
+    glass.position.set(sx, 1.05, sz);
     glass.name = 'mansion-wing-shower-glass';
     bath.add(glass);
-    const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(0.05, 2.15, 0.04),
-      new THREE.MeshStandardMaterial({ color: 0xc0c0c0, metalness: 0.85, roughness: 0.25 }),
-    );
-    frame.position.set(0.55, 1.05, 2.55);
-    bath.add(frame);
-    // Double basin slab + mirror strip light (code)
+    const glass2 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.05, 0.04), glassMat.clone());
+    glass2.position.set(sx + 0.5, 1.05, sz - 0.52);
+    glass2.name = 'mansion-wing-shower-glass';
+    bath.add(glass2);
+    const chrome = new THREE.MeshStandardMaterial({ color: 0xc0c0c0, metalness: 0.85, roughness: 0.25 });
+    for (const [fx, fz] of [
+      [sx, sz + 0.52],
+      [sx, sz - 0.52],
+      [sx + 1.0, sz - 0.52],
+    ] as const) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.1, 0.04), chrome);
+      post.position.set(fx, 1.05, fz);
+      bath.add(post);
+    }
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.45, 8), chrome);
+    arm.rotation.z = Math.PI / 2;
+    arm.position.set(sx + 0.55, 2.15, sz - 0.15);
+    bath.add(arm);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 16), chrome);
+    head.position.set(sx + 0.35, 2.05, sz - 0.15);
+    bath.add(head);
+    // Hide dark rain_shower GLBs once placed
+    queueMicrotask(() => {
+      g.traverse((n) => {
+        if (n.userData?.showParlourKind === 'rain_shower' || /rain_shower/i.test(n.name || '')) {
+          n.visible = false;
+        }
+      });
+    });
+    // Double basin — centred on the south wall of this room
+    const vx = def.id === 'ensuite' ? -0.35 : -1.4;
+    const vz = -def.d / 2 + 0.5;
+    const vw = def.id === 'ensuite' ? 1.35 : 1.6;
     const vanityTop = new THREE.Mesh(
-      new THREE.BoxGeometry(1.6, 0.05, 0.5),
+      new THREE.BoxGeometry(vw, 0.05, 0.48),
       new THREE.MeshStandardMaterial({ color: 0xe8e2d8, roughness: 0.2, metalness: 0.08 }),
     );
-    vanityTop.position.set(-1.4, 0.92, -def.d / 2 + 0.55);
+    vanityTop.position.set(vx, 0.92, vz);
     bath.add(vanityTop);
-    for (const bx of [-0.35, 0.35]) {
+    for (const bx of [-0.32, 0.32]) {
       const basin = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18, 0.16, 0.12, 16),
+        new THREE.CylinderGeometry(0.16, 0.14, 0.1, 16),
         new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.05 }),
       );
-      basin.position.set(-1.4 + bx, 0.98, -def.d / 2 + 0.55);
+      basin.position.set(vx + bx, 0.98, vz);
       bath.add(basin);
     }
     const mirror = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.5, 0.85),
+      new THREE.PlaneGeometry(vw - 0.1, 0.8),
       new THREE.MeshStandardMaterial({ color: 0xdbeafe, metalness: 0.7, roughness: 0.12 }),
     );
-    mirror.position.set(-1.4, 1.75, -def.d / 2 + 0.2);
+    mirror.position.set(vx, 1.7, -def.d / 2 + 0.18);
     bath.add(mirror);
     const strip = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 0.04, 0.04),
+      new THREE.BoxGeometry(vw - 0.1, 0.04, 0.04),
       new THREE.MeshStandardMaterial({
         color: 0xffe8c8,
         emissive: 0xffd59a,
-        emissiveIntensity: 1.1,
+        emissiveIntensity: def.id === 'ensuite' ? 0.65 : 0.85,
         roughness: 0.9,
       }),
     );
-    strip.position.set(-1.4, 2.25, -def.d / 2 + 0.22);
+    strip.position.set(vx, 2.15, -def.d / 2 + 0.2);
     strip.name = 'mansion-wing-vanity-light';
     bath.add(strip);
+    if (def.id === 'ensuite') {
+      const ek = g.getObjectByName('mansion-wing-key') as THREE.PointLight | null;
+      if (ek?.isLight) {
+        ek.intensity = 1.35;
+        ek.userData.dayIntensity = 1.35;
+        ek.userData.nightIntensity = 0.32;
+      }
+      const eh = g.getObjectByName('mansion-wing-hemi') as THREE.HemisphereLight | null;
+      if (eh?.isLight) {
+        eh.intensity = 0.4;
+        eh.userData.dayIntensity = 0.4;
+        eh.userData.nightIntensity = 0.09;
+      }
+      const ea = g.getObjectByName('mansion-wing-ambient') as THREE.AmbientLight | null;
+      if (ea?.isLight) {
+        ea.intensity = 0.45;
+        ea.userData.dayIntensity = 0.45;
+        ea.userData.nightIntensity = 0.07;
+      }
+      // Dim vanity strip + sconce pools in this small room
+      g.traverse((n) => {
+        if (n.name === 'mansion-wing-vanity-light' && (n as THREE.Mesh).isMesh) {
+          const m = (n as THREE.Mesh).material as THREE.MeshStandardMaterial;
+          if (m?.emissive) {
+            m.emissiveIntensity = 0.4;
+            m.userData.dayEmissive = 0.4;
+            m.userData.nightEmissive = 0.55;
+          }
+        }
+        if (n.name === 'mansion-wing-sconce-pool' && (n as THREE.PointLight).isLight) {
+          (n as THREE.PointLight).intensity = 0.28;
+          (n as THREE.PointLight).userData.dayIntensity = 0.28;
+          (n as THREE.PointLight).userData.nightIntensity = 0.16;
+        }
+      });
+    } else if (def.id === 'bathroom') {
+      // Soften so corner B day stays ≤160
+      const bk = g.getObjectByName('mansion-wing-key') as THREE.PointLight | null;
+      if (bk?.isLight) {
+        bk.intensity = 1.85;
+        bk.userData.dayIntensity = 1.85;
+        bk.userData.nightIntensity = 0.45;
+      }
+    }
     g.add(bath);
   }
 
@@ -874,19 +944,19 @@ export const MANSION_WING_ROOMS: WingRoomDef[] = [
     floor: 'marble',
     wall: 0xe8e0d4,
     pieces: [
-      { kind: 'bathtub', x: -0.9, z: 0.9, yaw: Math.PI / 2 },
-      { kind: 'rain_shower', x: 1.0, z: 1.0 },
-      { kind: 'toilet_wc', x: 1.0, z: -1.1, yaw: Math.PI },
-      { kind: 'bathroom_vanity', x: -1.0, z: -1.2 },
-      { kind: 'bathroom_vanity', x: 0.1, z: -1.2 },
-      { kind: 'full_length_mirror', x: -0.5, z: -1.7, yaw: Math.PI },
-      { kind: 'towel_rack', x: -1.55, z: 0.1, yaw: Math.PI / 2 },
-      { kind: 'towel_rack', x: 1.55, z: 0.2, yaw: -Math.PI / 2 },
-      { kind: 'wall_sconce', x: -1.6, z: -1.2, yaw: Math.PI / 2 },
-      { kind: 'wall_sconce', x: 0.2, z: -1.2, yaw: Math.PI / 2 },
-      { kind: 'pendant_lamp', x: 0, z: 0, y: 2.4 },
-      { kind: 'pachira_aquatica', x: -1.4, z: 1.4 },
-      { kind: 'ceramic_vase', x: 1.0, z: -1.1, y: 0.95 },
+      // Glass shower is code-built; no dark rain_shower slab
+      { kind: 'bathtub', x: -1.0, z: 0.85, yaw: Math.PI / 2 },
+      { kind: 'toilet_wc', x: 1.15, z: -1.15, yaw: Math.PI },
+      { kind: 'towel_rack', x: -1.65, z: 0.2, yaw: Math.PI / 2 },
+      { kind: 'towel_rack', x: 1.65, z: 0.35, yaw: -Math.PI / 2 },
+      { kind: 'wall_sconce', x: -1.65, z: -0.9, yaw: Math.PI / 2 },
+      { kind: 'wall_sconce', x: 0.4, z: -1.55, yaw: Math.PI },
+      { kind: 'pendant_lamp', x: 0, z: 0, y: 2.35 },
+      { kind: 'potted_plant', x: -1.4, z: 1.2 },
+      { kind: 'ceramic_vase', x: -0.35, z: -1.35, y: 0.95 },
+      { kind: 'wall_art', x: 1.7, z: 0.6, yaw: -Math.PI / 2 },
+      { kind: 'full_length_mirror', x: -0.35, z: -1.7, yaw: Math.PI },
+      { kind: 'ottoman', x: 0.2, z: -0.15 },
     ],
   },
   {
@@ -1265,19 +1335,39 @@ export function buildMansionWing(): THREE.Group {
 export function setMansionWingNight(root: THREE.Object3D, night: boolean): void {
   root.traverse((n) => {
     if (n.name === 'mansion-wing-key' && (n as THREE.PointLight).isLight) {
-      (n as THREE.PointLight).intensity = night ? 0.5 : 2.1;
+      const L = n as THREE.PointLight;
+      const day = (L.userData.dayIntensity as number) ?? 2.1;
+      const nit = (L.userData.nightIntensity as number) ?? 0.5;
+      L.intensity = night ? nit : day;
     }
     if ((n as THREE.SpotLight).isSpotLight && n.name === 'mansion-wing-spot') {
       (n as THREE.SpotLight).intensity = night ? 0.22 : 0.55;
     }
     if (n.name === 'mansion-wing-hemi' && (n as THREE.HemisphereLight).isLight) {
-      (n as THREE.HemisphereLight).intensity = night ? 0.2 : 0.62;
+      const L = n as THREE.HemisphereLight;
+      const day = (L.userData.dayIntensity as number) ?? 0.62;
+      const nit = (L.userData.nightIntensity as number) ?? 0.2;
+      L.intensity = night ? nit : day;
     }
     if (n.name === 'mansion-wing-ambient' && (n as THREE.AmbientLight).isLight) {
-      (n as THREE.AmbientLight).intensity = night ? 0.12 : 0.72;
+      const L = n as THREE.AmbientLight;
+      const day = (L.userData.dayIntensity as number) ?? 0.72;
+      const nit = (L.userData.nightIntensity as number) ?? 0.12;
+      L.intensity = night ? nit : day;
     }
     if (n.name === 'mansion-wing-sconce-pool' && (n as THREE.PointLight).isLight) {
-      (n as THREE.PointLight).intensity = night ? 0.65 : 0.5;
+      const L = n as THREE.PointLight;
+      const day = (L.userData.dayIntensity as number) ?? 0.5;
+      const nit = (L.userData.nightIntensity as number) ?? 0.65;
+      L.intensity = night ? nit : day;
+    }
+    if (n.name === 'mansion-wing-vanity-light' && (n as THREE.Mesh).isMesh) {
+      const m = (n as THREE.Mesh).material as THREE.MeshStandardMaterial;
+      if (m?.emissive && m.userData.dayEmissive != null) {
+        m.emissiveIntensity = night
+          ? (m.userData.nightEmissive as number)
+          : (m.userData.dayEmissive as number);
+      }
     }
     if (n.name === 'mansion-wing-lamp-pool' && (n as THREE.PointLight).isLight) {
       (n as THREE.PointLight).intensity = night ? 0.8 : 0.65;

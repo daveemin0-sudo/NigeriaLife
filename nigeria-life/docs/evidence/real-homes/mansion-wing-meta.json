@@ -6,23 +6,23 @@
     "standard": "luxury"
   },
   "exposures": {
-    "mansion-bedroom2-cornerA-day": {
-      "mean": 119,
+    "mansion-ensuite-cornerA-day": {
+      "mean": 159,
       "hotPct": 0,
       "samples": 243200
     },
-    "mansion-bedroom2-cornerA-night": {
-      "mean": 57,
+    "mansion-ensuite-cornerA-night": {
+      "mean": 89,
       "hotPct": 0,
       "samples": 243200
     },
-    "mansion-bedroom2-cornerB-day": {
-      "mean": 117,
+    "mansion-ensuite-cornerB-day": {
+      "mean": 158,
       "hotPct": 0,
       "samples": 243200
     },
-    "mansion-bedroom2-cornerB-night": {
-      "mean": 55,
+    "mansion-ensuite-cornerB-night": {
+      "mean": 86,
       "hotPct": 0,
       "samples": 243200
     }
@@ -38,5 +38,5 @@
       90
     ]
   },
-  "capturedAt": "2026-12-01T19:40:37.825Z"
+  "capturedAt": "2026-12-01T23:25:54.159Z"
 }

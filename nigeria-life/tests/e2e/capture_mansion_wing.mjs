@@ -467,9 +467,10 @@ function cornersFor(room) {
   const hx = Math.max(0.95, room.w * 0.28);
   const hz = Math.max(0.95, room.d * 0.28);
   if (room.id === 'ensuite') {
+    // A: vanity wall → shower; B: shower corner → tub + vanity
     return [
-      { tag: 'cornerA', x: -1.0, z: -1.0, lx: 0.3, lz: 0.4 },
-      { tag: 'cornerB', x: 1.0, z: 1.0, lx: -0.3, lz: -0.3 },
+      { tag: 'cornerA', x: 1.4, z: -1.4, lx: -0.5, lz: 0.6 },
+      { tag: 'cornerB', x: -1.4, z: 1.3, lx: 0.5, lz: -0.7 },
     ];
   }
   if (room.id === 'stairs') {
