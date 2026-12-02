@@ -247,9 +247,9 @@ Means in band (shared wing-light + night-sky fix). Indigo curtains, dress presen
 
 ### Penthouse (honest)
 
-`penthouse | pieces 22 (dress) + starters | day 163/172 | night 86/96 | hot% ≤0.6 | wall cool stone | floor calacatta`
+`penthouse | pieces 22 (dress) + starters | day 140/152 | night 66/74 | hot% ≤0.2 | wall cool stone | floor calacatta`
 
-Day over; night B 6 over. Luxury dress + ring chandelier. Not Done.
+Means in band (shared wing-light + night-sky fix). Luxury dress + ring chandelier. Not Done to parlour polish.
 
 ## Room lines (honest photographs — point 6)
 
@@ -269,7 +269,7 @@ Day over; night B 6 over. Luxury dress + ring chandelier. Not Done.
 | selfcontain | 14+starters | — | 153/149 | 69/76 |
 | flat2 | 16+starters | — | 145/152 | 66/67 |
 | duplex4 | 18+starters | — | 144/155 | 64/66 |
-| penthouse | 22+starters | — | 163/172 | 86/96 |
+| penthouse | 22+starters | — | 140/152 | 66/74 |
 
 **Not accepted. Not merged. Not deployed.** Parlour kept. Several rooms still miss day/night bands or read weak in photographs.
 
