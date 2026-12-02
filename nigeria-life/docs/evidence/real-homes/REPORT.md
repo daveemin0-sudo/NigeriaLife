@@ -286,7 +286,7 @@ Each non-mansion class now paints its own wall / floor / ceiling / curtain mood.
 
 ### Exposure (honest)
 
-Hot% all ≤ 0.7. Means often outside 110–160 / 45–90 (shared shell + day sky still bright; selfcontain A day mean 47 = camera in wall).
+Hot% all ≤ 0.7. Show-home means now in 110–160 / 45–90 after wing-light + night-sky fixes (selfcontain / flat2 / duplex4 / penthouse).
 
 ### Photograph honesty
 
