@@ -241,9 +241,9 @@ Means in band after zeroing invisible mansion-wing lights + night-over-blackout 
 
 ### 4-bed duplex (honest)
 
-`duplex4 | pieces 18 (dress) + starters | day 156/167 | night 82/90 | hot% ≤0.5 | wall clay | floor chevron`
+`duplex4 | pieces 18 (dress) + starters | day 144/155 | night 64/66 | hot% ≤0.6 | wall clay | floor chevron`
 
-Night in band; day B 7 over. Indigo curtains, dress present. Not Done.
+Means in band (shared wing-light + night-sky fix). Indigo curtains, dress present. Not Done to parlour polish.
 
 ### Penthouse (honest)
 
@@ -268,7 +268,7 @@ Day over; night B 6 over. Luxury dress + ring chandelier. Not Done.
 | bedroom2 | 24+duvet/6pillows | — | 119/117 | 57/55 |
 | selfcontain | 14+starters | — | 153/149 | 69/76 |
 | flat2 | 16+starters | — | 145/152 | 66/67 |
-| duplex4 | 18+starters | — | 156/167 | 82/90 |
+| duplex4 | 18+starters | — | 144/155 | 64/66 |
 | penthouse | 22+starters | — | 163/172 | 86/96 |
 
 **Not accepted. Not merged. Not deployed.** Parlour kept. Several rooms still miss day/night bands or read weak in photographs.
