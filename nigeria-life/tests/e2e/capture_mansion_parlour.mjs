@@ -273,24 +273,10 @@ async function lockEye(page, localX, localZ, lookX, lookZ) {
   await wait(100);
 }
 
-/** Mean luminance + % of near-white pixels (target: <2% above 245; day 110–160, night 45–90). */
+/** Mean luminance + % of near-white pixels from the already-honest canvas (no light restaging). */
 async function measureExposure(page) {
   return page.evaluate(() => {
     const g = window.game;
-    // Re-assert indoor dim right before the sample (sky update may have ticked)
-    const sky = g.world?.skyEnvironment;
-    const hour = sky?.currentHour ?? 14;
-    const night = hour < 6 || hour >= 19;
-    if (sky) {
-      sky.indoors = false;
-      if (sky.hemiLight) sky.hemiLight.intensity = night ? 0.04 : 0.14;
-      if (sky.sunLight) {
-        sky.sunLight.intensity = night ? 0.01 : 0.06;
-        sky.sunLight.visible = !night;
-      }
-    }
-    if (g.scene) g.scene.environmentIntensity = night ? 0.04 : 0.16;
-    if (g.renderer) g.renderer.toneMappingExposure = night ? 0.4 : 0.6;
     if (g?.renderer) g.renderer.render(g.scene, g.cameraManager.camera);
     const canvas = g?.renderer?.domElement || document.querySelector('canvas');
     const w = Math.min(canvas.width, 640);
@@ -320,13 +306,13 @@ async function measureExposure(page) {
 async function shot(page, name) {
   await hideUi(page);
   const file = path.join(OUT, name);
-  const exposure = await measureExposure(page);
   const dataUrl = await page.evaluate(() => {
     const g = window.game;
     if (g?.renderer) g.renderer.render(g.scene, g.cameraManager.camera);
     const canvas = g?.renderer?.domElement || document.querySelector('canvas');
     return canvas.toDataURL('image/png');
   });
+  const exposure = await measureExposure(page);
   fs.writeFileSync(file, Buffer.from(dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64'));
   console.log('wrote', file, 'exposure', JSON.stringify(exposure));
   return { file, exposure };
@@ -374,32 +360,10 @@ async function captureCorner(browser, corner, hours) {
   const written = [];
   for (const hour of hours) {
     await page.evaluate((h) => {
-      const g = window.game;
-      const sky = g.world.skyEnvironment;
-      // CRITICAL: sky.indoors=true forces hemi≥1.55 and exposure≥1.08 every frame —
-      // that is what blew the parlour white. Keep outdoors=false and freeze update.
-      sky.indoors = false;
-      if (!sky.__evidenceFrozen) {
-        sky.__evidenceFrozen = true;
-        sky.update = () => {};
-      }
-      sky.setHour(h);
-      const night = h < 6 || h >= 19;
-      g.world.interiorManager.residence?.setMansionNight?.(night);
-      if (sky.hemiLight) sky.hemiLight.intensity = night ? 0.04 : 0.14;
-      if (sky.sunLight) {
-        sky.sunLight.intensity = night ? 0.01 : 0.06;
-        sky.sunLight.visible = !night;
-      }
-      if (g.scene) g.scene.environmentIntensity = night ? 0.04 : 0.16;
-      if (g.renderer) g.renderer.toneMappingExposure = night ? 0.4 : 0.6;
-      g.world.interiorManager.residence?.group?.traverse((o) => {
-        if (o.isLight && !/^mansion-/.test(o.name || '')) {
-          if (o.userData.__dayInt == null) o.userData.__dayInt = o.intensity;
-          o.intensity = night ? o.userData.__dayInt * 0.06 : o.userData.__dayInt * 0.3;
-        }
-      });
+      // Honest only: set hour. Game residence update syncs mansion night lamps.
+      window.game.world.skyEnvironment.setHour(h);
     }, hour.h);
+    await play(page, 3);
     await hideClutter(page);
     await lockEye(page, corner.x, corner.z, corner.lx, corner.lz);
     await hideUi(page);

@@ -292,30 +292,22 @@ async function focusRoom(page, roomId) {
           walls++;
         }
       });
+      // Hide leftover stock home partitions that poke into the room — never hide
+      // mansion wing shells or catalogue furniture (king beds / wardrobes / curtains).
       room.traverse((o) => {
         if (!o.isMesh || !o.visible) return;
         if (/^mansion-wing/.test(o.name || '')) return;
-        o.updateWorldMatrix(true, false);
-        const geo = o.geometry;
-        if (!geo) return;
-        if (!geo.boundingBox) geo.computeBoundingBox();
-        const bb = geo.boundingBox;
-        if (!bb) return;
-        const e = o.matrixWorld.elements;
-        const sx = Math.hypot(e[0], e[1], e[2]);
-        const sy = Math.hypot(e[4], e[5], e[6]);
-        const sz = Math.hypot(e[8], e[9], e[10]);
-        const dx = (bb.max.x - bb.min.x) * sx;
-        const dy = (bb.max.y - bb.min.y) * sy;
-        const dz = (bb.max.z - bb.min.z) * sz;
-        if (Math.max(dx, dy, dz) > 3.8) {
-          o.visible = false;
-          exploded++;
+        if (o.userData?.realFurniture || o.userData?.showParlourKind || o.userData?.mansionWing) return;
+        let p = o.parent;
+        while (p) {
+          if (p.userData?.realFurniture || p.userData?.showParlourKind || /^real:/.test(p.name || '')) return;
+          if (/^mansion-wing/.test(p.name || '')) break;
+          p = p.parent;
         }
-        const mats = Array.isArray(o.material) ? o.material : [o.material];
-        for (const m of mats) {
-          if (m && typeof m.metalness === 'number' && m.metalness > 0.35) m.metalness = 0.08;
-        }
+        const n = o.name || '';
+        if (!/home_partition|shell_wall|upper_wall|home_front_wall|parapet|^window$|interior_floor/i.test(n)) return;
+        o.visible = false;
+        exploded++;
       });
     }
     return {
@@ -331,8 +323,8 @@ async function focusRoom(page, roomId) {
   return result;
 }
 
-async function lockEye(page, roomId, localX, localZ, lookX, lookZ) {
-  const info = await page.evaluate(({ roomId, localX, localZ, lookX, lookZ }) => {
+async function lockEye(page, roomId, localX, localZ, lookX, lookZ, eyeY = 1.6, lookY = 1.35) {
+  const info = await page.evaluate(({ roomId, localX, localZ, lookX, lookZ, eyeY, lookY }) => {
     const g = window.game;
     const res = g.world.interiorManager.residence;
     const wing = res.group.getObjectByName('mansion-wing');
@@ -354,17 +346,17 @@ async function lockEye(page, roomId, localX, localZ, lookX, lookZ) {
     room.getWorldPosition(origin);
 
     const eyeX = origin.x + localX;
-    const eyeY = origin.y + 1.6;
+    const eyeYw = origin.y + eyeY;
     const eyeZ = origin.z + localZ;
     const lookXw = origin.x + lookX;
-    const lookYw = origin.y + 1.35;
+    const lookYw = origin.y + lookY;
     const lookZw = origin.z + lookZ;
 
     g.player.mesh.position.set(eyeX, origin.y + 0.05, eyeZ);
     g.player.position.copy(g.player.mesh.position);
 
     const cam = cm.camera;
-    cam.position.set(eyeX, eyeY, eyeZ);
+    cam.position.set(eyeX, eyeYw, eyeZ);
     cam.lookAt(lookXw, lookYw, lookZw);
     cam.near = 0.08;
     cam.fov = 68;
@@ -377,39 +369,17 @@ async function lockEye(page, roomId, localX, localZ, lookX, lookZ) {
       ox: +origin.x.toFixed(2),
       oy: +origin.y.toFixed(2),
       oz: +origin.z.toFixed(2),
-      eye: [+eyeX.toFixed(2), +eyeY.toFixed(2), +eyeZ.toFixed(2)],
+      eye: [+eyeX.toFixed(2), +eyeYw.toFixed(2), +eyeZ.toFixed(2)],
     };
-  }, { roomId, localX, localZ, lookX, lookZ });
+  }, { roomId, localX, localZ, lookX, lookZ, eyeY, lookY });
   await wait(60);
   return info;
 }
 
+/** Mean luminance + hot% from the honest canvas — no light/material restaging. */
 async function measureExposure(page) {
   return page.evaluate(() => {
     const g = window.game;
-    const res = g.world.interiorManager.residence;
-    const parlour = res?.group?.getObjectByName('mansion-parlour');
-    if (parlour) parlour.visible = false;
-    res?.group?.getObjectByName('mansion-wing')?.traverse((o) => {
-      if (/mansion-wing-hdri/.test(o.name || '')) o.visible = false;
-    });
-    const sky = g.world?.skyEnvironment;
-    const hour = sky?.currentHour ?? 14;
-    const night = hour < 6 || hour >= 19;
-    if (sky) {
-      sky.indoors = false;
-      if (sky.hemiLight) sky.hemiLight.intensity = night ? 0.08 : 0.28;
-      if (sky.sunLight) {
-        sky.sunLight.intensity = night ? 0.02 : 0.1;
-        sky.sunLight.visible = !night;
-      }
-    }
-    // Day IBL was painting Standard mats neon-purple under SwiftShader — disable for wing evidence
-    if (g.scene) {
-      g.scene.environmentIntensity = 0;
-      g.scene.environment = null;
-    }
-    if (g.renderer) g.renderer.toneMappingExposure = night ? 0.65 : 0.9;
     g.renderer.render(g.scene, g.cameraManager.camera);
     const canvas = g.renderer.domElement || document.querySelector('canvas');
     const w = Math.min(canvas.width, 640);
@@ -432,8 +402,9 @@ async function measureExposure(page) {
 async function shot(page, name) {
   await hideUi(page);
   const file = path.join(OUT, name);
-  const night = /night/i.test(name);
-  const result = await page.evaluate((isNight) => {
+  // Framing only: hide parlour / garden HDRI / stock floors that fight the wing room frame.
+  // Do not stage lights, materials, exposure, or tone mapping.
+  const dataUrl = await page.evaluate(() => {
     const g = window.game;
     const res = g.world.interiorManager.residence;
     const parlour = res && res.group && res.group.getObjectByName('mansion-parlour');
@@ -441,47 +412,9 @@ async function shot(page, name) {
     const garden = res && res.group && res.group.getObjectByName('mansion-garden-view');
     if (garden) garden.visible = false;
     const root = res && res.group && res.group.getObjectByName('mansion-wing');
-    g.scene.environment = null;
-    g.scene.environmentIntensity = 0;
-    g.scene.background = null;
-    g.renderer.setClearColor(isNight ? 0x1a1612 : 0xb8a99a, 1);
-    // LinearToneMapping so toneMappingExposure actually darkens MeshBasic shells
-    g.renderer.toneMapping = 1; // THREE.LinearToneMapping
-    g.renderer.toneMappingExposure = isNight ? 0.38 : 0.82;
-    const sky = g.world && g.world.skyEnvironment;
-    if (sky && sky.sunLight) { sky.sunLight.visible = false; sky.sunLight.intensity = 0; }
-    if (sky && sky.hemiLight) sky.hemiLight.intensity = isNight ? 0.04 : 0.14;
     if (root) {
       root.traverse((o) => {
-        if (o.isLight) {
-          if (o.userData.__shotDay == null) o.userData.__shotDay = o.intensity;
-          o.intensity = isNight ? o.userData.__shotDay * 0.22 : o.userData.__shotDay;
-        }
         if (/mansion-wing-hdri/.test(o.name || '')) o.visible = false;
-        if (!o.isMesh) return;
-        const mats = Array.isArray(o.material) ? o.material : [o.material];
-        for (const m of mats) {
-          if (!m) continue;
-          if (typeof m.metalness === 'number' && m.metalness > 0.35) m.metalness = 0.08;
-          if (typeof m.envMapIntensity === 'number') m.envMapIntensity = 0;
-          if (m.emissive && typeof m.emissiveIntensity === 'number') {
-            if (m.userData.__shotEmissive == null) m.userData.__shotEmissive = m.emissiveIntensity;
-            m.emissiveIntensity = isNight ? m.userData.__shotEmissive * 1.1 : m.userData.__shotEmissive * 0.4;
-          }
-          // MeshBasic ignores lights — bake a night dim onto albedo for evidence
-          if (m.isMeshBasicMaterial && m.color) {
-            if (m.userData.__dayHex == null) m.userData.__dayHex = m.color.getHex();
-            const day = m.userData.__dayHex;
-            if (isNight) {
-              const r = ((day >> 16) & 255) * 0.42;
-              const gch = ((day >> 8) & 255) * 0.42;
-              const b = (day & 255) * 0.45;
-              m.color.setRGB(r / 255, gch / 255, b / 255);
-            } else {
-              m.color.setHex(day);
-            }
-          }
-        }
       });
     }
     if (res && res.group) {
@@ -504,62 +437,29 @@ async function shot(page, name) {
     }
     g.renderer.render(g.scene, g.cameraManager.camera);
     const canvas = g.renderer.domElement || document.querySelector('canvas');
-    const w = Math.min(canvas.width, 640);
-    const h = Math.min(canvas.height, 380);
-    const off = document.createElement('canvas');
-    off.width = w; off.height = h;
-    const ctx = off.getContext('2d');
-    ctx.drawImage(canvas, 0, 0, w, h);
-    const { data } = ctx.getImageData(0, 0, w, h);
-    let sum = 0; let hot = 0; const n = w * h;
-    for (let i = 0; i < data.length; i += 4) {
-      const y = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-      sum += y;
-      if (y > 245) hot++;
-    }
-    return {
-      dataUrl: canvas.toDataURL('image/png'),
-      exposure: { mean: Math.round(sum / n), hotPct: Math.round((hot / n) * 1000) / 10, samples: n },
-    };
-  }, night);
-  fs.writeFileSync(file, Buffer.from(result.dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64'));
-  console.log('wrote', path.basename(file), JSON.stringify(result.exposure));
-  return { file, exposure: result.exposure };
+    return canvas.toDataURL('image/png');
+  });
+  const exposure = await measureExposure(page);
+  fs.writeFileSync(file, Buffer.from(dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64'));
+  console.log('wrote', path.basename(file), JSON.stringify(exposure));
+  return { file, exposure };
 }
 
 async function setHour(page, h) {
   await page.evaluate((hour) => {
     const g = window.game;
-    const sky = g.world.skyEnvironment;
-    sky.indoors = false;
-    if (!sky.__evidenceFrozen) {
-      sky.__evidenceFrozen = true;
-      sky.update = () => {};
-    }
-    sky.setHour(hour);
-    const night = hour < 6 || hour >= 19;
-    g.world.interiorManager.residence?.setMansionNight?.(night);
-    if (sky.hemiLight) sky.hemiLight.intensity = night ? 0.08 : 0.28;
-    if (sky.sunLight) {
-      sky.sunLight.intensity = night ? 0.02 : 0.1;
-      sky.sunLight.visible = !night;
-    }
-    if (g.scene) {
-      g.scene.environmentIntensity = 0;
-      g.scene.environment = null;
-    }
-    if (g.renderer) g.renderer.toneMappingExposure = night ? 0.65 : 0.9;
+    // Honest only: set hour. Game residence update syncs mansion night lamps.
+    g.world.skyEnvironment.setHour(hour);
+    // Framing only — hide parlour / HDRI that would otherwise bleed into wing room shots.
+    // Do not touch lights, materials, exposure, or tone mapping.
     const res = g.world.interiorManager.residence;
     const parlour = res?.group?.getObjectByName('mansion-parlour');
     if (parlour) parlour.visible = false;
-    // setMansionNight re-shows HDRI domes — keep them off for wing evidence
     res?.group?.getObjectByName('mansion-wing')?.traverse((o) => {
       if (/mansion-wing-hdri/.test(o.name || '')) o.visible = false;
     });
     const garden = res?.group?.getObjectByName('mansion-garden-view');
     if (garden) garden.visible = false;
-    const floor = res?.group?.getObjectByName('interior_floor_mesh');
-    if (floor) floor.visible = false;
   }, h);
 }
 
@@ -567,15 +467,60 @@ function cornersFor(room) {
   const hx = Math.max(0.95, room.w * 0.28);
   const hz = Math.max(0.95, room.d * 0.28);
   if (room.id === 'ensuite') {
+    // A: vanity wall → shower; B: shower corner → tub + vanity
     return [
-      { tag: 'cornerA', x: -1.0, z: -1.0, lx: 0.3, lz: 0.4 },
-      { tag: 'cornerB', x: 1.0, z: 1.0, lx: -0.3, lz: -0.3 },
+      { tag: 'cornerA', x: 1.4, z: -1.4, lx: -0.5, lz: 0.6 },
+      { tag: 'cornerB', x: -1.4, z: 1.3, lx: 0.5, lz: -0.7 },
+    ];
+  }
+  if (room.id === 'bathroom') {
+    return [
+      { tag: 'cornerA', x: 2.0, z: 2.8, lx: -0.3, lz: -1.5 },
+      { tag: 'cornerB', x: -2.0, z: 2.6, lx: 0.4, lz: -1.6 },
     ];
   }
   if (room.id === 'stairs') {
+    // A: foot looking up; B: top landing looking down the flight (eye above final tread)
     return [
-      { tag: 'cornerA', x: -2.0, z: 1.2, lx: 0.5, lz: 0 },
-      { tag: 'cornerB', x: 1.8, z: -0.8, lx: -0.5, lz: 0.2 },
+      { tag: 'cornerA', x: -2.05, z: 0.15, lx: 1.6, lz: 0, ey: 1.55, ly: 2.9 },
+      { tag: 'cornerB', x: 1.65, z: -0.25, lx: -1.7, lz: 0.05, ey: STOREY_H + 0.55, ly: 1.2 },
+    ];
+  }
+  if (room.id === 'landing') {
+    return [
+      { tag: 'cornerA', x: 2.6, z: -2.6, lx: -0.8, lz: 1.2 },
+      { tag: 'cornerB', x: -2.6, z: -2.4, lx: 0.8, lz: 1.4 },
+    ];
+  }
+  if (room.id === 'master') {
+    // Look toward the king bed / window wall, not an empty centre
+    return [
+      { tag: 'cornerA', x: 2.6, z: 2.4, lx: -1.5, lz: -1.4 },
+      { tag: 'cornerB', x: -3.8, z: 2.2, lx: -0.5, lz: -1.2 },
+    ];
+  }
+  if (room.id === 'kitchen') {
+    return [
+      { tag: 'cornerA', x: 2.0, z: 2.6, lx: -0.2, lz: -1.5 },
+      { tag: 'cornerB', x: -2.2, z: 2.4, lx: 0.5, lz: -2.0 },
+    ];
+  }
+  if (room.id === 'boutique') {
+    return [
+      { tag: 'cornerA', x: 2.4, z: 2.8, lx: 0, lz: -1.5 },
+      { tag: 'cornerB', x: -2.4, z: 2.6, lx: 0.4, lz: -1.8 },
+    ];
+  }
+  if (room.id === 'study') {
+    return [
+      { tag: 'cornerA', x: 3.0, z: 2.6, lx: -0.5, lz: -1.5 },
+      { tag: 'cornerB', x: -3.0, z: 2.4, lx: 0.5, lz: -1.6 },
+    ];
+  }
+  if (room.id === 'bedroom2') {
+    return [
+      { tag: 'cornerA', x: 3.2, z: 2.5, lx: -0.8, lz: -1.5 },
+      { tag: 'cornerB', x: -3.6, z: 2.3, lx: 0.6, lz: -1.4 },
     ];
   }
   // Inset from walls; look at room centre
@@ -621,10 +566,29 @@ async function captureStorey(browser, rooms) {
     for (const corner of cornersFor(room)) {
       for (const hour of hours) {
         await setHour(page, hour.h);
-        const info = await lockEye(page, room.id, corner.x, corner.z, corner.lx, corner.lz);
+        await play(page, 3);
+        const info = await lockEye(
+          page,
+          room.id,
+          corner.x,
+          corner.z,
+          corner.lx,
+          corner.lz,
+          corner.ey ?? 1.6,
+          corner.ly ?? 1.35,
+        );
         console.log('cam', room.id, corner.tag, hour.tag, JSON.stringify(info));
         await hideUi(page);
-        await lockEye(page, room.id, corner.x, corner.z, corner.lx, corner.lz);
+        await lockEye(
+          page,
+          room.id,
+          corner.x,
+          corner.z,
+          corner.lx,
+          corner.lz,
+          corner.ey ?? 1.6,
+          corner.ly ?? 1.35,
+        );
         const shotResult = await shot(page, `mansion-${room.id}-${corner.tag}-${hour.tag}.png`);
         written.push(shotResult);
       }

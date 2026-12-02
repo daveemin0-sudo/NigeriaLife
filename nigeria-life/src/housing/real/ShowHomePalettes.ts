@@ -31,40 +31,40 @@ export const SHOW_HOME_PALETTES: Record<ShowHomeClass, ShowHomePalette> = {
     ceilingHex: 0xf7f0e6,
     curtainHex: 0x5b7c6a, // faded sage cotton
     lightHex: 0xffe4c4,
-    lightIntensity: 0.95,
+    lightIntensity: 0.42,
   },
   flat2: {
     id: 'flat2',
     label: '2-bed flat',
-    wallHex: 0xe8dcc8, // warm sand
+    wallHex: 0xd4c4a8, // warm sand (dimmer for day band)
     floorStyle: 'parquet_wood',
-    floorRoughness: 0.45,
-    ceilingHex: 0xf5efe6,
+    floorRoughness: 0.55,
+    ceilingHex: 0xe8dfd2,
     curtainHex: 0x7a3b2e, // adire-brown
     lightHex: 0xffe8d0,
-    lightIntensity: 1.05,
+    lightIntensity: 0.28,
   },
   duplex4: {
     id: 'duplex4',
     label: '4-bed duplex',
-    wallHex: 0xe5d5c5, // soft clay cream
+    wallHex: 0xd8c8b4, // soft clay cream
     floorStyle: 'chevron_oak',
-    floorRoughness: 0.38,
-    ceilingHex: 0xf3ebe1,
+    floorRoughness: 0.48,
+    ceilingHex: 0xe6ddd2,
     curtainHex: 0x1e3a5f, // indigo
     lightHex: 0xffefd5,
-    lightIntensity: 1.15,
+    lightIntensity: 0.32,
   },
   penthouse: {
     id: 'penthouse',
     label: 'Penthouse',
-    wallHex: 0xe7e2db, // cool stone
+    wallHex: 0xd8d2c8, // cool stone
     floorStyle: 'calacatta_gold',
-    floorRoughness: 0.14,
-    ceilingHex: 0xf8f5f0,
+    floorRoughness: 0.22,
+    ceilingHex: 0xeae4dc,
     curtainHex: 0x334155, // charcoal sheer mood
     lightHex: 0xfff4e6,
-    lightIntensity: 1.25,
+    lightIntensity: 0.34,
   },
 };
 

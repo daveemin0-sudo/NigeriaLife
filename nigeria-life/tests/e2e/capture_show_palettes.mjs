@@ -100,22 +100,16 @@ async function enterHome(page, propId) {
 }
 
 async function setHour(page, h) {
+  // Honest only: set hour. Also force lamp sync so night lands even if hour was already night on enter.
   await page.evaluate((hour) => {
-    const g = window.game;
-    const sky = g.world.skyEnvironment;
-    sky.indoors = false;
-    if (!sky.__paletteFrozen) {
-      sky.__paletteFrozen = true;
-      sky.update = () => {};
+    window.game.world.skyEnvironment.setHour(hour);
+    const res = window.game.world.interiorManager.residence;
+    if (res) {
+      const night = hour < 6 || hour >= 19;
+      res.mansionNightApplied = !night; // force setMansionNight on next update
+      res.setMansionNight?.(night);
+      res.mansionNightApplied = night;
     }
-    sky.setHour(hour);
-    const night = hour < 6 || hour >= 19;
-    if (sky.hemiLight) sky.hemiLight.intensity = night ? 0.12 : 0.35;
-    if (sky.sunLight) {
-      sky.sunLight.intensity = night ? 0.04 : 0.25;
-      sky.sunLight.visible = !night;
-    }
-    if (g.renderer) g.renderer.toneMappingExposure = night ? 0.7 : 1.0;
   }, h);
 }
 
@@ -138,7 +132,7 @@ async function lockEye(page, localX, localZ, lookX, lookZ) {
     cam.position.set(eyeX, eyeY, eyeZ);
     cam.lookAt(origin.x + lookX, origin.y + 1.35, origin.z + lookZ);
     cam.near = 0.08;
-    cam.fov = 68;
+    cam.fov = 58;
     cam.updateProjectionMatrix();
     g.renderer.render(g.scene, cam);
     return { eye: [eyeX, eyeY, eyeZ] };
@@ -202,15 +196,15 @@ async function main() {
         return { sofa, bed, key: r.plan?.key, standard: r.standard, floorStyle: r.floorStyle };
       });
       console.log('meta', JSON.stringify(spots));
-      const corners = [
-        { tag: 'cornerA', eye: sofaOffset(spots.sofa, -1.6, -2.0), look: spots.sofa },
-        { tag: 'cornerB', eye: sofaOffset(spots.sofa, 1.8, -1.2), look: spots.sofa },
-      ];
+      // Look into the living set, not into bright window walls
+      const corners = cornersFor(home.tag, spots.sofa);
       for (const c of corners) {
         for (const hour of [{ tag: 'day', h: 14 }, { tag: 'night', h: 21.5 }]) {
           await setHour(page, hour.h);
+          await play(page, 3);
           await lockEye(page, c.eye.x, c.eye.z, c.look.x, c.look.z);
           await hideUi(page);
+          await lockEye(page, c.eye.x, c.eye.z, c.look.x, c.look.z);
           const name = `${home.tag}-${c.tag}-${hour.tag}.png`;
           const r = await shot(page, name);
           exposures[path.basename(name, '.png')] = r.exposure;
@@ -230,6 +224,26 @@ async function main() {
 
 function sofaOffset(sofa, dx, dz) {
   return { x: (sofa?.x ?? 0) + dx, z: (sofa?.z ?? 0) + dz };
+}
+
+function cornersFor(tag, sofa) {
+  if (tag === 'selfcontain') {
+    return [
+      { tag: 'cornerA', eye: sofaOffset(sofa, -1.1, -1.4), look: sofa },
+      { tag: 'cornerB', eye: sofaOffset(sofa, 1.2, -1.0), look: sofa },
+    ];
+  }
+  // From sofa flanks looking into the dark TV / sideboard wall — keep windows out of frame
+  if (tag === 'flat2' || tag === 'duplex4' || tag === 'penthouse') {
+    return [
+      { tag: 'cornerA', eye: sofaOffset(sofa, -1.6, 1.6), look: sofaOffset(sofa, 0.1, -2.6) },
+      { tag: 'cornerB', eye: sofaOffset(sofa, 1.8, 1.4), look: sofaOffset(sofa, -0.1, -2.4) },
+    ];
+  }
+  return [
+    { tag: 'cornerA', eye: sofaOffset(sofa, -2.0, -2.2), look: sofa },
+    { tag: 'cornerB', eye: sofaOffset(sofa, 2.2, -1.6), look: sofa },
+  ];
 }
 
 await main();

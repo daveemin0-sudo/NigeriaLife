@@ -11,7 +11,7 @@ import { assetUrl } from '../../assets/assetUrl';
 import { RENDER_LAYERS } from '../../interiors/InteriorTypes';
 import { buildFurniture } from '../FurnitureModels';
 import { hasRealFurniture, REAL_SPECS, resolveRealSpec } from './RealFurniture';
-import { applyDecorMaps, loadDecorSurface } from './RoomMaterials';
+import { applyDecorMaps, dressWallPbr, loadDecorSurface } from './RoomMaterials';
 
 export const PARLOUR_W = 11;
 export const PARLOUR_D = 9;
@@ -89,13 +89,18 @@ export const MANSION_PARLOUR_PIECES: MansionPiece[] = [
   { kind: 'pachira_aquatica', x: 4.55, z: 3.0 },
   { kind: 'wall_art', x: -5.15, z: -0.35, yaw: Math.PI / 2 },
   { kind: 'wall_art', x: -5.15, z: 0.75, yaw: Math.PI / 2 },
-  { kind: 'hanging_frame', x: 5.15, z: 1.0, yaw: -Math.PI / 2 },
+  // Right wall (+X): three artworks, 1.2×2 mirror, console (no lone hanging panel)
+  { kind: 'wall_art', x: 5.15, z: -1.55, yaw: -Math.PI / 2 },
+  { kind: 'wall_art', x: 5.15, z: -0.15, yaw: -Math.PI / 2 },
+  { kind: 'wall_art', x: 5.15, z: 1.25, yaw: -Math.PI / 2 },
+  { kind: 'full_length_mirror', x: 5.15, z: 3.05, yaw: -Math.PI / 2 },
+  { kind: 'wooden_sideboard', x: 4.45, z: 3.05, yaw: -Math.PI / 2 },
+  // Bar console on east wall (south bay) — not a floating hanging panel
   { kind: 'wooden_sideboard', x: 4.45, z: -2.85, yaw: -Math.PI / 2 },
   { kind: 'wine_cabinet', x: 4.45, z: -2.85, y: 0.95 },
   { kind: 'ceramic_vase', x: 4.45, z: -2.5, y: 0.95 },
-  // Fireplace proud of the solid SW west-wall panel (never in the doorway bay)
-  { kind: 'fireplace_mantel', x: -4.15, z: -3.05, yaw: Math.PI / 2 },
-  { kind: 'mantel_clock', x: -4.15, z: -3.05, y: 1.45 },
+  // Mantel clock on the code stone surround (no second GLB mantel / hanging panel)
+  { kind: 'mantel_clock', x: -3.55, z: -3.05, y: 1.45 },
   // Grand piano — playable (music use) for §6 / phase D proof
   { kind: 'grand_piano', x: 1.1, z: 2.55, yaw: -Math.PI / 2 },
 ];
@@ -157,25 +162,70 @@ function canvasTex(draw: (g: CanvasRenderingContext2D, n: number) => void, n = 5
   return tex;
 }
 
-/** Dark marble with strong gold / white veins for the 4 m TV slab. */
+/** Charcoal stone with irregular gold / cream mineral veins (not sine-wave strokes). */
 function darkGoldVeinMap(): THREE.CanvasTexture {
   return canvasTex((g, n) => {
-    g.fillStyle = '#1a1614';
+    g.fillStyle = '#4a4038';
     g.fillRect(0, 0, n, n);
-    for (let i = 0; i < 12; i++) {
-      g.strokeStyle = i % 2 === 0
-        ? `rgba(212,175,100,${0.55 + (i % 4) * 0.1})`
-        : `rgba(235,230,220,${0.4 + (i % 3) * 0.12})`;
-      g.lineWidth = 5 + (i % 5) * 3;
+    // Soft mineral patches
+    for (let i = 0; i < 14; i++) {
+      g.fillStyle = `rgba(${55 + (i % 4) * 8},${48 + (i % 3) * 6},${40 + (i % 5) * 4},0.55)`;
       g.beginPath();
-      const x0 = (i * 79) % n;
-      g.moveTo(x0, 0);
-      for (let y = 0; y <= n; y += 20) {
-        g.lineTo(x0 + Math.sin(y * 0.02 + i) * 50 + (i % 3) * 14, y);
+      g.ellipse((i * 97 + 40) % n, (i * 61 + 20) % n, 80 + (i % 3) * 40, 40 + (i % 4) * 25, i * 0.5, 0, Math.PI * 2);
+      g.fill();
+    }
+    // Irregular branching veins — random-walk polylines, not periodic waves
+    const seed = (s: number) => {
+      let x = (s * 1103515245 + 12345) & 0x7fffffff;
+      return () => {
+        x = (x * 1103515245 + 12345) & 0x7fffffff;
+        return x / 0x7fffffff;
+      };
+    };
+    for (let i = 0; i < 16; i++) {
+      const rnd = seed(i * 97 + 13);
+      const gold = i % 3 !== 2;
+      const thick = 4 + (i % 5) * 3;
+      g.strokeStyle = gold
+        ? `rgba(242,205,120,${0.75 + rnd() * 0.2})`
+        : `rgba(255,248,230,${0.55 + rnd() * 0.25})`;
+      g.lineWidth = thick;
+      g.lineJoin = 'round';
+      g.beginPath();
+      let x = rnd() * n;
+      let y = rnd() * n * 0.15;
+      g.moveTo(x, y);
+      while (y < n + 20) {
+        x += (rnd() - 0.48) * 48;
+        y += 10 + rnd() * 22;
+        g.lineTo(x, y);
+        // Occasional fork stub
+        if (rnd() > 0.82) {
+          g.moveTo(x, y);
+          g.lineTo(x + (rnd() - 0.5) * 70, y + rnd() * 40);
+          g.moveTo(x, y);
+        }
+      }
+      g.stroke();
+      // Bright hairline core so gold reads at 5 m
+      g.strokeStyle = gold
+        ? `rgba(255,230,160,${0.5 + rnd() * 0.3})`
+        : `rgba(255,255,255,${0.35 + rnd() * 0.25})`;
+      g.lineWidth = 1.2 + (i % 3);
+      g.beginPath();
+      x = (x % n + n) % n;
+      y = 0;
+      const rnd2 = seed(i * 41 + 7);
+      x = rnd2() * n;
+      g.moveTo(x, 0);
+      while (y < n) {
+        x += (rnd2() - 0.5) * 28;
+        y += 12 + rnd2() * 16;
+        g.lineTo(x, y);
       }
       g.stroke();
     }
-  });
+  }, 768);
 }
 
 /** Floor marble — grey veins readable at 5 m + 1.2 m joint grid. */
@@ -201,15 +251,21 @@ function floorVeinMap(): THREE.CanvasTexture {
   });
 }
 
+/** High-contrast fold normals — vertical ridges so velvet reads folds, not a flat panel. */
 function fabricNormalMap(): THREE.CanvasTexture {
   return canvasTex((g, n) => {
     g.fillStyle = '#8080ff';
     g.fillRect(0, 0, n, n);
-    for (let x = 0; x < n; x += 8) {
-      g.fillStyle = x % 16 === 0 ? '#9090ff' : '#7070f0';
-      g.fillRect(x, 0, 4, n);
+    for (let x = 0; x < n; x += 6) {
+      const crest = x % 12 === 0;
+      g.fillStyle = crest ? '#c8c8ff' : '#4848d8';
+      g.fillRect(x, 0, crest ? 3 : 3, n);
+      if (crest) {
+        g.fillStyle = '#e0e0ff';
+        g.fillRect(x + 1, 0, 1, n);
+      }
     }
-  }, 256);
+  }, 512);
 }
 
 /**
@@ -277,27 +333,80 @@ function buildStoneFireplace(parent: THREE.Object3D, x: number, z: number): void
   coals.position.set(0.22, 0.22, 0);
   coals.visible = false;
   g.add(coals);
-  contactShadow(g, 1.6, 0.7, 0.1, 0, 0.3);
   g.traverse((n) => n.layers.set(RENDER_LAYERS.INTERIOR));
   parent.add(g);
 }
 
-/** Soft oval contact shadow under a footprint. */
-function contactShadow(parent: THREE.Object3D, w: number, d: number, x: number, z: number, opacity = 0.32): void {
-  const mesh = new THREE.Mesh(
-    new THREE.CircleGeometry(Math.max(w, d) * 0.48, 24),
-    new THREE.MeshBasicMaterial({
-      color: 0x1c1917,
-      transparent: true,
-      opacity,
-      depthWrite: false,
-    }),
-  );
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(x, 0.012, z);
-  mesh.scale.set(w / Math.max(w, d), d / Math.max(w, d), 1);
-  mesh.name = 'mansion-contact-shadow';
-  parent.add(mesh);
+/** Drop grey contact discs under seating / furniture — soft scene shadows only. */
+function stripContactDiscs(root: THREE.Object3D): void {
+  const kill: THREE.Object3D[] = [];
+  root.traverse((n) => {
+    if (n.name === 'real-furniture-shadow' || n.name === 'mansion-contact-shadow') {
+      kill.push(n);
+      return;
+    }
+    // Any flat MeshBasic circle near the floor (legacy contact discs baked into GLBs / helpers)
+    const mesh = n as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const geo = mesh.geometry as THREE.BufferGeometry & { type?: string; parameters?: { radius?: number } };
+    const isCircle = geo?.type === 'CircleGeometry' || /circle/i.test(geo?.type || '');
+    const mat = mesh.material as THREE.MeshBasicMaterial;
+    const basic = !!mat && (mat as THREE.MeshBasicMaterial).isMeshBasicMaterial;
+    const nearFloor = Math.abs(mesh.position.y) < 0.05 || Math.abs(mesh.getWorldPosition(new THREE.Vector3()).y) < 0.06;
+    if (isCircle && basic && nearFloor && (mat.opacity ?? 1) < 0.6) kill.push(n);
+  });
+  for (const n of kill) n.parent?.remove(n);
+}
+
+/** Raise near-black GLB albedo to readable dark brown / charcoal stone (leather, media). */
+function liftNearBlackAlbedo(root: THREE.Object3D, target = 0x4a3428): void {
+  root.traverse((n) => {
+    if (!(n as THREE.Mesh).isMesh) return;
+    if (n.name === 'tv_screen' || n.name === 'real-furniture-shadow') return;
+    const mats = Array.isArray((n as THREE.Mesh).material)
+      ? ((n as THREE.Mesh).material as THREE.Material[])
+      : [(n as THREE.Mesh).material as THREE.Material];
+    for (const raw of mats) {
+      if (!raw || (raw as THREE.MeshBasicMaterial).isMeshBasicMaterial) continue;
+      const m = raw as THREE.MeshStandardMaterial;
+      if (!m?.color) continue;
+      const c = m.color;
+      const sum = c.r + c.g + c.b;
+      const lum = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+      // Pure / near-black chassis — lift tint; drop crushing albedo maps so leather/stone read
+      if (sum < 0.32 || lum < 0.1) {
+        m.color.setHex(target);
+        if (m.map) {
+          m.map = null;
+          m.needsUpdate = true;
+        }
+      }
+      if (typeof m.metalness === 'number' && m.metalness > 0.45) m.metalness = 0.1;
+      if (typeof m.roughness === 'number' && m.roughness < 0.3) m.roughness = 0.48;
+    }
+  });
+}
+
+/** Re-apply albedo lift + disc strip after async GLB swap (no grey contact discs). */
+function afterRealMeshReady(piece: THREE.Object3D, kind: string): void {
+  stripContactDiscs(piece);
+  const dark =
+    kind === 'dining_chair'
+    || kind === 'home_cinema'
+    || kind === 'tv_75'
+    || kind === 'modern_lounge'
+    || kind === 'ottoman'
+    || kind === 'throw_pillows_set';
+  const target = kind === 'home_cinema' ? 0x5a4030 : 0x4a3428;
+  if (dark) liftNearBlackAlbedo(piece, target);
+  // Poll while GLB swaps in — keep discs gone; re-lift dark leather/media
+  let n = 0;
+  const tick = () => {
+    stripContactDiscs(piece);
+    if (dark) liftNearBlackAlbedo(piece, target);
+    if (++n < 48) setTimeout(tick, 100);
+  };
+  tick();
 }
 
 /** 1.4 m marble top + brass legs — middle of the rug, in front of the sofa. */
@@ -305,56 +414,64 @@ function buildMarbleBrassCoffee(parent: THREE.Object3D, x: number, z: number): v
   const g = new THREE.Group();
   g.name = 'mansion-coffee-marble-brass';
   g.position.set(x, 0, z);
-  const brass = new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.88, roughness: 0.28 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.92, roughness: 0.22 });
+  // Legs sit on the floor (y=0) — height 0.38 → centre at 0.19
   for (const [lx, lz] of [[-0.55, -0.28], [0.55, -0.28], [-0.55, 0.28], [0.55, 0.28]] as const) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.38, 10), brass);
     leg.position.set(lx, 0.19, lz);
+    leg.name = 'mansion-coffee-brass-leg';
     g.add(leg);
   }
   // Cross stretcher
   const stretch = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.02, 0.02), brass);
   stretch.position.set(0, 0.12, 0);
   g.add(stretch);
-  const top = new THREE.Mesh(
-    new THREE.BoxGeometry(1.4, 0.04, 0.72),
-    new THREE.MeshStandardMaterial({
-      color: 0xe8e4dc,
-      roughness: 0.16,
-      metalness: 0.08,
-      map: floorVeinMap(),
-    }),
-  );
+  const topMat = new THREE.MeshStandardMaterial({
+    color: 0xe8e4dc,
+    roughness: 0.16,
+    metalness: 0.08,
+  });
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.04, 0.72), topMat);
   top.position.y = 0.4;
+  top.name = 'mansion-coffee-marble-top';
   g.add(top);
-  contactShadow(g, 1.45, 0.8, 0, 0, 0.34);
+  void loadDecorSurface('marble_vein').then((maps) => {
+    if (!maps) return;
+    applyDecorMaps(topMat, maps, 1.4 / 1.2, 0.72 / 1.2);
+    topMat.color.setHex(0xe8e4dc);
+    topMat.roughness = 0.16;
+    topMat.metalness = 0.08;
+  });
   parent.add(g);
 }
 
 function buildMarbleBrassSideTable(parent: THREE.Object3D, x: number, z: number): void {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
-  // Brass legs
+  // Brass legs level on floor
   for (const [lx, lz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]] as const) {
     const leg = new THREE.Mesh(
       new THREE.CylinderGeometry(0.018, 0.022, 0.52, 10),
-      new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.85, roughness: 0.28 }),
+      new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.9, roughness: 0.22 }),
     );
     leg.position.set(lx, 0.26, lz);
     g.add(leg);
   }
-  // Marble top
-  const top = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.28, 0.28, 0.04, 28),
-    new THREE.MeshStandardMaterial({
-      color: 0xe8e4dc,
-      roughness: 0.18,
-      metalness: 0.08,
-      map: floorVeinMap(),
-    }),
-  );
+  const topMat = new THREE.MeshStandardMaterial({
+    color: 0xe8e4dc,
+    roughness: 0.18,
+    metalness: 0.08,
+  });
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 28), topMat);
   top.position.y = 0.54;
   g.add(top);
-  contactShadow(g, 0.55, 0.55, 0, 0, 0.28);
+  void loadDecorSurface('marble_vein').then((maps) => {
+    if (!maps) return;
+    applyDecorMaps(topMat, maps, 0.56 / 1.2, 0.56 / 1.2);
+    topMat.color.setHex(0xe8e4dc);
+    topMat.roughness = 0.18;
+    topMat.metalness = 0.08;
+  });
   parent.add(g);
 }
 
@@ -390,13 +507,14 @@ function buildTvWall(shell: THREE.Group): void {
   const z = -PARLOUR_D / 2 + 0.08;
 
   const slabMat = new THREE.MeshStandardMaterial({
-    color: 0x2a2420,
-    roughness: 0.22,
-    metalness: 0.12,
+    // Tint multiplies the vein map — keep mid so gold/white veins stay bright
+    color: 0x6a5c50,
+    roughness: 0.32,
+    metalness: 0.08,
     map: darkGoldVeinMap(),
-    envMapIntensity: 0.7,
+    envMapIntensity: 0.5,
   });
-  slabMat.map!.repeat.set(1.2, 1.1);
+  slabMat.map!.repeat.set(1.4, 1.25);
   const slab = new THREE.Mesh(new THREE.BoxGeometry(4.0, PARLOUR_H, 0.14), slabMat);
   slab.position.set(0, PARLOUR_H / 2, z);
   slab.name = 'mansion-tv-marble';
@@ -428,9 +546,20 @@ function buildTvWall(shell: THREE.Group): void {
     fillShelfBooks(wall, sx, z + 0.42);
   }
 
-  // 3 m media plinth (architecture under home_cinema GLB — no carved mini table)
-  box(wall, 0x2a2118, 3.0, 0.55, 0.55, 0, 0.28, z + 0.4, { roughness: 0.4, metalness: 0.12 });
-  contactShadow(wall, 3.0, 0.6, 0, z + 0.42, 0.35);
+  // 3 m media plinth — dark walnut charcoal (not pure black) + subtle wood maps
+  const plinth = box(wall, 0x3d2e22, 3.0, 0.55, 0.55, 0, 0.28, z + 0.4, {
+    roughness: 0.45,
+    metalness: 0.08,
+    name: 'mansion-media-plinth',
+  });
+  void loadDecorSurface('wood_floor').then((maps) => {
+    if (!maps) return;
+    const m = plinth.material as THREE.MeshStandardMaterial;
+    applyDecorMaps(m, maps, 3.0, 0.55);
+    m.color.setHex(0x4a3728);
+    m.roughness = 0.5;
+    m.metalness = 0.06;
+  });
   shell.add(wall);
 }
 
@@ -472,12 +601,13 @@ function buildDiningSetting(shell: THREE.Group): void {
 function buildFloorCurtains(shell: THREE.Group): void {
   const curtains = new THREE.Group();
   curtains.name = 'mansion-floor-curtains';
+  const foldNormal = fabricNormalMap();
   const velvet = new THREE.MeshStandardMaterial({
     color: PARLOUR_EMERALD,
-    roughness: 0.88,
+    roughness: 0.82,
     metalness: 0,
-    normalMap: fabricNormalMap(),
-    normalScale: new THREE.Vector2(0.6, 0.6),
+    normalMap: foldNormal,
+    normalScale: new THREE.Vector2(1.35, 1.1),
   });
   const sheerMat = new THREE.MeshStandardMaterial({
     color: 0xf5f0e8,
@@ -492,16 +622,25 @@ function buildFloorCurtains(shell: THREE.Group): void {
   for (const wx of [-2.2, 2.2]) {
     for (const side of [-1, 1]) {
       const baseX = wx + side * 1.15;
-      // 12 vertical folds
-      for (let i = 0; i < 12; i++) {
-        const fold = new THREE.Mesh(new THREE.BoxGeometry(0.08, H, 0.1), velvet.clone());
-        fold.position.set(baseX + side * (i * 0.07 - 0.35), H / 2, z + (i % 2) * 0.03);
+      // 16 vertical folds — width/depth stagger so folds read in eye-height shots
+      for (let i = 0; i < 16; i++) {
+        const sw = 0.05 + (i % 3) * 0.022;
+        const sd = 0.07 + (i % 5) * 0.022;
+        const foldMat = velvet.clone();
+        foldMat.normalScale = new THREE.Vector2(1.2 + (i % 3) * 0.15, 1.0);
+        const fold = new THREE.Mesh(new THREE.BoxGeometry(sw, H * (0.98 + (i % 4) * 0.005), sd), foldMat);
+        fold.position.set(
+          baseX + side * (i * 0.058 - 0.42),
+          H / 2,
+          z + ((i % 3) - 1) * 0.028,
+        );
+        fold.rotation.y = side * ((i % 5) - 2) * 0.03;
         fold.name = 'mansion-curtain-fold';
         curtains.add(fold);
       }
-      // Outer weight panel
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.35, H, 0.12), velvet.clone());
-      panel.position.set(baseX + side * 0.55, H / 2, z);
+      // Outer weight panel with shared fold normal
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.3, H, 0.16), velvet.clone());
+      panel.position.set(baseX + side * 0.6, H / 2, z + 0.02);
       panel.name = 'mansion-curtain-panel';
       curtains.add(panel);
     }
@@ -581,7 +720,8 @@ function buildTrayCeiling(shell: THREE.Group): void {
     d.position.set(x, H - drop - 0.06, z);
     d.name = 'mansion-downlight';
     ceiling.add(d);
-    const spot = new THREE.SpotLight(0xffe8c8, 0.12, 7, Math.PI / 5.5, 0.55, 1.6);
+    // Wide soft pool (not a hard grey disc under furniture)
+    const spot = new THREE.SpotLight(0xffe8c8, 0.055, 8, Math.PI / 3.2, 0.85, 1.8);
     spot.position.set(x, H - drop - 0.1, z);
     spot.target.position.set(x, 0, z);
     spot.castShadow = false;
@@ -772,6 +912,21 @@ function buildShell(root: THREE.Group): void {
   }
 
   buildRaisedPanels(walls, PARLOUR_WALL);
+  // Plaster maps on greige / walnut wall slabs only (skip metal frames & emissives)
+  walls.traverse((n) => {
+    if (!(n as THREE.Mesh).isMesh) return;
+    const mesh = n as THREE.Mesh;
+    const m = mesh.material as THREE.MeshStandardMaterial;
+    if (!m?.color || m.map) return;
+    if ((m.emissiveIntensity ?? 0) > 0) return;
+    if ((m.metalness ?? 0) > 0.2) return;
+    const hex = m.color.getHex();
+    if (hex !== PARLOUR_WALL && hex !== PARLOUR_WALNUT && hex !== 0xc9bdb0) return;
+    const geo = mesh.geometry as THREE.BoxGeometry;
+    const w = geo?.parameters?.width ?? 4;
+    const h = geo?.parameters?.height ?? PARLOUR_H;
+    dressWallPbr(m, Math.max(w, 1), Math.max(h, 1));
+  });
   shell.add(walls);
   buildTvWall(shell);
   buildFloorCurtains(shell);
@@ -791,9 +946,10 @@ function buildShell(root: THREE.Group): void {
   const divider = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.5, 3.4), glassMat);
   divider.position.set(2.15, 1.3, -0.1);
   glass.add(divider);
-  box(glass, 0x57534e, 0.06, 2.55, 0.06, 2.15, 1.3, -1.75, { metalness: 0.55, roughness: 0.35 });
-  box(glass, 0x57534e, 0.06, 2.55, 0.06, 2.15, 1.3, 1.55, { metalness: 0.55, roughness: 0.35 });
-  box(glass, 0x57534e, 0.06, 0.06, 3.4, 2.15, 2.55, -0.1, { metalness: 0.55, roughness: 0.35 });
+  // Warm metal muntins (not black bars)
+  box(glass, 0x8a8074, 0.05, 2.55, 0.05, 2.15, 1.3, -1.75, { metalness: 0.45, roughness: 0.4 });
+  box(glass, 0x8a8074, 0.05, 2.55, 0.05, 2.15, 1.3, 1.55, { metalness: 0.45, roughness: 0.4 });
+  box(glass, 0x8a8074, 0.05, 0.05, 3.4, 2.15, 2.55, -0.1, { metalness: 0.45, roughness: 0.4 });
   shell.add(glass);
 
   // Columns — greige
@@ -814,29 +970,20 @@ function buildShell(root: THREE.Group): void {
   // Code stone surround well proud of the west wall so the lit hearth always reads in evidence
   buildStoneFireplace(shell, -3.6, -3.05);
 
-  // Contact shadows under major seating footprints
-  contactShadow(shell, 3.0, 3.0, -0.2, -1.2, 0.3);
-  contactShadow(shell, 1.0, 1.0, -2.65, 0.2, 0.28);
-  contactShadow(shell, 1.0, 1.0, 2.25, 0.2, 0.28);
-  contactShadow(shell, 1.5, 0.85, 0, -2.15, 0.32);
-  contactShadow(shell, 1.3, 3.2, 3.55, -0.15, 0.28);
-  contactShadow(shell, 0.9, 0.9, -4.55, -2.55, 0.25);
-  contactShadow(shell, 0.9, 0.9, 4.55, 3.0, 0.25);
-
-  // Day fill — deliberately low so greige / marble / mouldings survive
-  const key = new THREE.PointLight(0xffe4c4, 0.22, 12, 2);
+  // Day fill — low so honest photos land ~110–160 mean (sky residence curves + lamps)
+  const key = new THREE.PointLight(0xffe4c4, 0.1, 12, 2);
   key.position.set(0, 2.4, -0.3);
   key.name = 'mansion-key-light';
   shell.add(key);
-  const fill = new THREE.PointLight(0xf5efe6, 0.08, 10, 2);
+  const fill = new THREE.PointLight(0xf5efe6, 0.035, 10, 2);
   fill.position.set(3.0, 2.2, 0.4);
   fill.name = 'mansion-fill-light';
   shell.add(fill);
-  const lampPool = new THREE.PointLight(0xffc978, 0.22, 4.2, 2);
+  const lampPool = new THREE.PointLight(0xffc978, 0.12, 4.2, 2);
   lampPool.position.set(0, 1.15, -0.55);
   lampPool.name = 'mansion-lamp-pool';
   shell.add(lampPool);
-  const amb = new THREE.AmbientLight(0xe8dcc8, 0.08);
+  const amb = new THREE.AmbientLight(0xe8dcc8, 0.035);
   amb.name = 'mansion-ambient';
   shell.add(amb);
 
@@ -856,6 +1003,7 @@ function placePiece(root: THREE.Group, place: MansionPiece): void {
   if (place.yaw != null) piece.rotation.y = place.yaw;
   piece.userData.showParlourKind = place.kind;
   piece.userData.mansionParlour = true;
+  afterRealMeshReady(piece, place.kind);
   root.add(piece);
 }
 
@@ -878,16 +1026,17 @@ export function mansionParlourBlocks(ox: number, oz: number): Array<[number, num
 export function setMansionParlourNight(root: THREE.Object3D, night: boolean): void {
   root.traverse((n) => {
     if (n.name === 'mansion-key-light' && (n as THREE.PointLight).isLight) {
-      (n as THREE.PointLight).intensity = night ? 0.04 : 0.22;
+      (n as THREE.PointLight).intensity = night ? 0.015 : 0.1;
     }
     if (n.name === 'mansion-fill-light' && (n as THREE.PointLight).isLight) {
-      (n as THREE.PointLight).intensity = night ? 0.015 : 0.08;
+      (n as THREE.PointLight).intensity = night ? 0.006 : 0.035;
     }
     if (n.name === 'mansion-ambient' && (n as THREE.AmbientLight).isLight) {
-      (n as THREE.AmbientLight).intensity = night ? 0.02 : 0.08;
+      (n as THREE.AmbientLight).intensity = night ? 0.008 : 0.035;
     }
     if (n.name === 'mansion-lamp-pool' && (n as THREE.PointLight).isLight) {
-      (n as THREE.PointLight).intensity = night ? 1.1 : 0.22;
+      // Warm pools at night — keep mean in 45–90
+      (n as THREE.PointLight).intensity = night ? 0.22 : 0.12;
       (n as THREE.PointLight).color.setHex(night ? 0xffb347 : 0xffc978);
     }
     if (n.name === 'mansion-sky-dome' && (n as THREE.Mesh).isMesh) {
@@ -922,7 +1071,7 @@ export function setMansionParlourNight(root: THREE.Object3D, night: boolean): vo
       }
     }
     if ((n as THREE.SpotLight).isSpotLight) {
-      (n as THREE.SpotLight).intensity = night ? 0.03 : 0.14;
+      (n as THREE.SpotLight).intensity = night ? 0.01 : 0.04;
     }
   });
 }
@@ -932,6 +1081,7 @@ export function buildMansionParlour(): THREE.Group {
   root.name = 'mansion-parlour';
   buildShell(root);
   for (const place of MANSION_PARLOUR_PIECES) placePiece(root, place);
+  stripContactDiscs(root);
   root.userData.pieceCount = MANSION_PARLOUR_PIECES.length;
   return root;
 }

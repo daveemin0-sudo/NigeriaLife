@@ -141,7 +141,7 @@ export const REAL_SPECS: Record<string, RealFurnitureSpec> = {
   pachira_aquatica: {
     glb: 'models/decor/pachira_aquatica_01.glb',
     /** Whole plant in a pot on the floor — 1.6 m tall (not a few floating leaves). */
-    size: { x: 1.1, y: 1.65, z: 1.1 },
+    size: { x: 1.05, y: 1.6, z: 1.05 },
     uniform: false,
   },
   velvet_looveseat: {
@@ -445,21 +445,12 @@ export function resolveRealSpec(modelType: string): RealFurnitureSpec | null {
 const sharedScenes = new Map<string, THREE.Object3D>();
 const pending = new Map<string, Promise<THREE.Object3D | null>>();
 
-function softShadow(width: number, depth: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(
-    new THREE.CircleGeometry(Math.max(width, depth) * 0.45, 24),
-    new THREE.MeshBasicMaterial({
-      color: 0x1c1917,
-      transparent: true,
-      opacity: 0.3,
-      depthWrite: false,
-    }),
-  );
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = 0.011;
-  mesh.scale.set(1, Math.min(1.15, depth / Math.max(width, 1e-4)), 1);
-  mesh.name = 'real-furniture-shadow';
-  return mesh;
+/** Grey contact discs removed — rooms use real cast/receive soft shadows only. */
+function softShadow(_width: number, _depth: number): THREE.Object3D {
+  const empty = new THREE.Group();
+  empty.name = 'real-furniture-shadow';
+  empty.visible = false;
+  return empty;
 }
 
 /** AABB from mesh geometry only — Sketchfab scenes often include huge empty helpers. */
@@ -532,10 +523,12 @@ function fitModel(root: THREE.Object3D, spec: RealFurnitureSpec): THREE.Group {
   clone.position.y += spec.floorOffset ?? 0;
   if (spec.yaw) clone.rotation.y += spec.yaw;
 
-  // Ensure TV screens can still receive the Television picture
+  // Ensure TV screens can still receive the Television picture; cast real soft shadows
   clone.traverse((node) => {
     if (!(node as THREE.Mesh).isMesh) return;
     const mesh = node as THREE.Mesh;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     const name = (mesh.name || '').toLowerCase();
     if (name.includes('screen') || name.includes('display') || name.includes('monitor')) {
       mesh.name = 'tv_screen';

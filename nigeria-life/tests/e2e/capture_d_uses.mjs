@@ -102,21 +102,8 @@ async function setHour(page, h) {
   await page.evaluate((hour) => {
     const g = window.game;
     const sky = g.world.skyEnvironment;
-    sky.indoors = false;
-    if (!sky.__dFrozen) {
-      sky.__dFrozen = true;
-      sky.update = () => {};
-    }
+    // Honest only: set hour. Residence update owns night lamp sync.
     sky.setHour(hour);
-    const night = hour < 6 || hour >= 19;
-    if (sky.hemiLight) sky.hemiLight.intensity = night ? 0.12 : 0.35;
-    if (sky.sunLight) {
-      sky.sunLight.intensity = night ? 0.04 : 0.25;
-      sky.sunLight.visible = !night;
-    }
-    if (g.renderer) g.renderer.toneMappingExposure = night ? 0.7 : 1.0;
-    const res = g.world.interiorManager.residence;
-    res?.setNight?.(night);
   }, h);
 }
 

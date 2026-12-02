@@ -68,7 +68,12 @@ export const REAL_NEW_SPECS: Record<string, RealFurnitureSpec> = {
     seats: [{ x: 0, z: 0.55, top: 0.5 }],
   },
   boutique_shelves: { glb: 'models/decor/shelf_01.glb', size: { x: 1.2, y: 1.8, z: 0.4 } },
-  full_length_mirror: { glb: 'models/decor/floor_mirror.glb', size: { x: 0.75, y: 1.9, z: 0.4 } },
+  /** 1.2 × 2.0 m dressing mirror for mansion walls. */
+  full_length_mirror: {
+    glb: 'models/decor/floor_mirror.glb',
+    size: { x: 1.2, y: 2.0, z: 0.18 },
+    uniform: false,
+  },
   brass_palm_vase: { glb: 'models/decor/brass_vase.glb', size: { x: 0.35, y: 0.85, z: 0.35 } },
   throw_pillows_set: {
     glb: 'models/decor/throw_pillows.glb',
@@ -144,7 +149,8 @@ export const REAL_NEW_SPECS: Record<string, RealFurnitureSpec> = {
   tea_set: { glb: 'models/decor/tea_set.glb', size: { x: 0.55, y: 0.25, z: 0.4 } },
   planter_box_wood: { glb: 'models/decor/planter_box_ph.glb', size: { x: 1.0, y: 0.55, z: 0.45 } },
   chess_set: { glb: 'models/decor/chess_set.glb', size: { x: 0.55, y: 0.2, z: 0.55 } },
-  mantel_clock: { glb: 'models/decor/mantel_clock.glb', size: { x: 0.35, y: 0.55, z: 0.2 } },
+  /** 0.35 m mantel clock — must sit on a shelf, not rival the desk. */
+  mantel_clock: { glb: 'models/decor/mantel_clock.glb', size: { x: 0.28, y: 0.35, z: 0.16 }, uniform: false },
   lantern_chandelier: { glb: 'models/decor/lantern_chandelier.glb', size: { x: 0.7, y: 1.0, z: 0.7 }, wall: true, elevation: 2.8 },
   caged_pendant: { glb: 'models/decor/caged_light.glb', size: { x: 0.35, y: 0.7, z: 0.35 }, wall: true, elevation: 2.6 },
   coffee_table_low: { glb: 'models/decor/coffee_table_02.glb', size: { x: 1.15, y: 0.4, z: 0.65 } },
