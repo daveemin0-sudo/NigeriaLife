@@ -33,9 +33,9 @@ const SELFCONTAIN: DressPiece[] = [
   { kind: 'parlour_rug', x: 0, z: 0.9 },
 ];
 
-/** 2-bed flat — warm sand parlour. */
+/** 2-bed flat — warm sand parlour (darker fabrics so day mean stays ≤160). */
 const FLAT2: DressPiece[] = [
-  { kind: 'sofa3_leather', x: 0, z: 2.2, yaw: Math.PI },
+  { kind: 'sofa2_brown', x: 0, z: 2.2, yaw: Math.PI },
   { kind: 'armchair', x: -2.2, z: 0.8, yaw: Math.PI / 2 },
   { kind: 'armchair', x: 2.2, z: 0.8, yaw: -Math.PI / 2 },
   { kind: 'coffee_table', x: 0, z: 0.7 },
@@ -46,11 +46,11 @@ const FLAT2: DressPiece[] = [
   { kind: 'floor_lamp', x: -2.6, z: 2.0 },
   { kind: 'potted_plant', x: 2.6, z: 2.0 },
   { kind: 'wall_art', x: -3.1, z: 0.4, yaw: Math.PI / 2 },
-  { kind: 'wall_mirror', x: 3.1, z: 0.6, yaw: -Math.PI / 2 },
-  { kind: 'pendant_lamp', x: 0, z: 0.5, y: 2.45 },
+  { kind: 'wall_art', x: 3.1, z: 0.6, yaw: -Math.PI / 2 },
+  { kind: 'table_lamp', x: -2.0, z: 2.0, y: 0.55 },
   { kind: 'parlour_rug', x: 0, z: 1.0 },
   { kind: 'side_table', x: -2.0, z: 2.0 },
-  { kind: 'ceramic_vase', x: -2.0, z: 2.0, y: 0.55 },
+  { kind: 'ceramic_vase', x: 2.0, z: 2.0, y: 0.55 },
 ];
 
 /** 4-bed duplex — clay cream + indigo mood, fuller living. */
@@ -142,7 +142,16 @@ export function buildShowHomeDress(klass: ShowHomeClass, origin?: { x: number; z
       for (const raw of mats) {
         const m = raw as THREE.MeshStandardMaterial;
         if (m && typeof m.metalness === 'number' && m.metalness > 0.35) m.metalness = 0.08;
-        if (m && typeof m.envMapIntensity === 'number') m.envMapIntensity = 0.15;
+        if (m && typeof m.envMapIntensity === 'number') m.envMapIntensity = 0.1;
+        // Pull bright cream / white fabric albedo down so day means stay in band
+        if (m?.color) {
+          const lum = 0.2126 * m.color.r + 0.7152 * m.color.g + 0.0722 * m.color.b;
+          if (lum > 0.55) m.color.multiplyScalar(klass === 'flat2' ? 0.62 : 0.72);
+          else if (lum > 0.4) m.color.multiplyScalar(klass === 'flat2' ? 0.78 : 0.85);
+        }
+        if (m?.emissiveIntensity && m.emissiveIntensity > 0) {
+          m.emissiveIntensity *= 0.35;
+        }
       }
     });
     stripContactDiscs(piece);
@@ -150,19 +159,27 @@ export function buildShowHomeDress(klass: ShowHomeClass, origin?: { x: number; z
   }
 
   // Soft room fill — residence sky curves are dim; keep modest so day/night band
-  const keyI = klass === 'selfcontain' ? 1.15 : klass === 'flat2' ? 1.2 : klass === 'penthouse' ? 1.45 : 1.3;
-  const hemiI = klass === 'selfcontain' ? 0.32 : klass === 'flat2' ? 0.34 : 0.38;
+  const keyI =
+    klass === 'selfcontain' ? 1.05
+      : klass === 'flat2' ? 0.85
+        : klass === 'duplex4' ? 1.05
+          : 1.15; // penthouse
+  const hemiI =
+    klass === 'selfcontain' ? 0.28
+      : klass === 'flat2' ? 0.22
+        : klass === 'duplex4' ? 0.28
+          : 0.3;
   const key = new THREE.PointLight(0xffe4c4, keyI, 12, 1.2);
   key.position.set(ox, 2.6, oz);
   key.name = 'show-home-key';
   key.userData.dayIntensity = keyI;
-  key.userData.nightIntensity = keyI * 0.28;
+  key.userData.nightIntensity = keyI * 0.14;
   root.add(key);
   const hemi = new THREE.HemisphereLight(0xfff1de, 0x4a4038, hemiI);
   hemi.name = 'show-home-hemi';
   hemi.position.set(ox, 2.0, oz);
   hemi.userData.dayIntensity = hemiI;
-  hemi.userData.nightIntensity = hemiI * 0.25;
+  hemi.userData.nightIntensity = hemiI * 0.12;
   root.add(hemi);
 
   return root;

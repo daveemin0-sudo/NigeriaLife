@@ -554,29 +554,32 @@ export class SkyEnvironmentManager {
         // Room lamps carry the room; sky only provides a soft ambient so day≈110–160, night≈45–90.
         const hour = this.currentHour;
         const night = hour < 6 || hour >= 19;
-        if (this.indoorBlackout) {
+        if (night) {
+          // Night always wins over blackout fill — blackout used to keep hemi≈0.22 / exposure≈0.55
+          // which blew show-home night means past 90.
+          this.hemiLight.color.setHex(0xffe2bd);
+          this.hemiLight.groundColor.setHex(0x6a5a4a);
+          this.hemiLight.intensity = this.indoorBlackout ? 0.028 : 0.035;
+          this.sunLight.intensity = 0.002;
+          this.sunLight.color.setHex(0xffd9a8);
+          this.sunLight.visible = false;
+          this.renderer.toneMappingExposure = this.indoorBlackout ? 0.26 : 0.28;
+        } else if (this.indoorBlackout) {
           this.hemiLight.color.setHex(0xffe2bd);
           this.hemiLight.groundColor.setHex(0xb8a58c);
           this.hemiLight.intensity = 0.22;
           this.sunLight.intensity = 0.04;
           this.sunLight.color.setHex(0xffd9a8);
+          this.sunLight.visible = true;
           this.renderer.toneMappingExposure = 0.55;
-        } else if (night) {
-          this.hemiLight.color.setHex(0xffe2bd);
-          this.hemiLight.groundColor.setHex(0x6a5a4a);
-          this.hemiLight.intensity = 0.05;
-          this.sunLight.intensity = 0.005;
-          this.sunLight.color.setHex(0xffd9a8);
-          this.sunLight.visible = false;
-          this.renderer.toneMappingExposure = 0.34;
         } else {
           this.hemiLight.color.setHex(0xfff6ea);
           this.hemiLight.groundColor.setHex(0xd6d0c8);
-          this.hemiLight.intensity = 0.22;
-          this.sunLight.intensity = Math.min(baseSunInt * this.weatherSunMultiplier, 0.16);
+          this.hemiLight.intensity = 0.18;
+          this.sunLight.intensity = Math.min(baseSunInt * this.weatherSunMultiplier, 0.12);
           this.sunLight.color.setHex(0xfff1dc);
           this.sunLight.visible = true;
-          this.renderer.toneMappingExposure = 0.56;
+          this.renderer.toneMappingExposure = 0.5;
         }
       } else {
         const cut = this.indoorBlackout;

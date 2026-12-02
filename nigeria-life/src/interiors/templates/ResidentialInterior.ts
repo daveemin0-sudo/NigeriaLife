@@ -304,7 +304,13 @@ export class ResidentialInterior {
     root.visible = on;
     for (const b of this.mansionParlourBlocksList) this.life.unblock(b);
     this.mansionParlourBlocksList = [];
-    if (!on) return;
+    if (!on) {
+      // Parked parlour must not light the flat / duplex / penthouse
+      root.traverse((n) => {
+        if ((n as THREE.Light).isLight) (n as THREE.PointLight).intensity = 0;
+      });
+      return;
+    }
 
     // Park the parlour on the plan sofa so it sits in the living room.
     const sofa = this.plan?.spots?.sofa;
@@ -384,6 +390,12 @@ export class ResidentialInterior {
   private syncMansionWing(standard: HomeStandard): void {
     if (!this.mansionWing) return;
     this.mansionWing.visible = standard === 'luxury' && isEstateMansionHome(this.showHomeContext());
+    // Lights ignore Object3D.visible — zero them when the wing is parked off for show homes
+    if (!this.mansionWing.visible) {
+      this.mansionWing.traverse((n) => {
+        if ((n as THREE.Light).isLight) (n as THREE.PointLight).intensity = 0;
+      });
+    }
   }
 
   /**
@@ -520,6 +532,14 @@ export class ResidentialInterior {
     });
     applyShowHomePalette(this.group, palette);
     this.floorMat.roughness = palette.floorRoughness;
+    // Dim glossy floor albedo a touch so white tile / light parquet do not blow day means
+    if (this.floorMat.color) this.floorMat.color.multiplyScalar(0.88);
+
+    // Dress owns the living set — put away starter sofa/TV so we do not double-stack bright whites
+    const decor = HouseDecorationSystem.getInstance();
+    for (const uid of ['home_sofa', CORE_TV]) {
+      decor.putAway(uid);
+    }
 
     // Replace any prior dress; centre on sofa spot so living reads full (≥12 real pieces)
     const old = this.group.getObjectByName(`show-home-dress-${klass}`)
@@ -651,15 +671,49 @@ export class ResidentialInterior {
     if (this.mansionParlour) setMansionParlourNight(this.mansionParlour, night);
     if (this.mansionWing) setMansionWingNight(this.mansionWing, night);
     setShowHomeDressNight(this.group, night);
+    // Modules exist on every residence; only the estate villa shows them. Use visibility / context.
+    const showHome = !(this.mansionParlour?.visible) && !(this.mansionWing?.visible);
+    // Invisible wing/parlour still emit SpotLights into the shared scene (~11+ intensity) — kill them
+    for (const mod of [this.mansionParlour, this.mansionWing]) {
+      if (!mod || mod.visible) continue;
+      mod.traverse((n) => {
+        if (!(n as THREE.Light).isLight) return;
+        (n as THREE.PointLight).intensity = 0;
+      });
+    }
     // Non-mansion show homes: dim every PointLight in the shell so night means land in 45–90
-    if (!this.mansionParlour && !this.mansionWing) {
+    if (showHome) {
       this.group.traverse((n) => {
-        if (!(n as THREE.PointLight).isLight) return;
-        if (n.name === 'show-home-key' || n.name === 'show-home-hemi') return;
-        const L = n as THREE.PointLight;
-        if (typeof L.intensity !== 'number') return;
-        if (L.userData.__showDayI == null) L.userData.__showDayI = L.intensity;
-        L.intensity = night ? (L.userData.__showDayI as number) * 0.08 : (L.userData.__showDayI as number);
+        if ((n as THREE.PointLight).isLight && (n as THREE.PointLight).type === 'PointLight') {
+          if (n.name === 'show-home-key' || n.name === 'show-home-hemi') return;
+          const L = n as THREE.PointLight;
+          if (typeof L.intensity !== 'number') return;
+          if (L.userData.__showDayI == null) L.userData.__showDayI = L.intensity;
+          L.intensity = night ? (L.userData.__showDayI as number) * 0.035 : (L.userData.__showDayI as number);
+          return;
+        }
+        if ((n as THREE.AmbientLight).isLight && (n as THREE.AmbientLight).type === 'AmbientLight') {
+          const L = n as THREE.AmbientLight;
+          if (L.userData.__showDayI == null) L.userData.__showDayI = L.intensity;
+          L.intensity = night ? (L.userData.__showDayI as number) * 0.06 : (L.userData.__showDayI as number);
+          return;
+        }
+        if (!(n as THREE.Mesh).isMesh) return;
+        // Ceiling fixtures use MeshBasic (always-lit) — dim the box / glow so night is night
+        let underCeiling = n.name === 'ceiling_light';
+        for (let p: THREE.Object3D | null = n; p && !underCeiling; p = p.parent) {
+          if (p.name === 'ceiling_light' || p.name === 'pop ceiling') underCeiling = true;
+        }
+        if (!underCeiling && !n.userData.powerGlow) return;
+        const mats = Array.isArray((n as THREE.Mesh).material)
+          ? ((n as THREE.Mesh).material as THREE.Material[])
+          : [(n as THREE.Mesh).material as THREE.Material];
+        for (const mat of mats) {
+          const basic = mat as THREE.MeshBasicMaterial;
+          if (!basic?.isMeshBasicMaterial || !basic.color) continue;
+          if (basic.userData.__dayBasicHex == null) basic.userData.__dayBasicHex = basic.color.getHex();
+          basic.color.setHex(night ? 0x1c1c22 : (basic.userData.__dayBasicHex as number));
+        }
       });
     }
     // Dim interior HDRI so night is not daylight with dark windows
@@ -678,17 +732,19 @@ export class ResidentialInterior {
         scene.userData.__dayEnvIntensity = scene.environmentIntensity ?? 0.55;
       }
       scene.environmentIntensity = night
-        ? 0.06
-        : Math.min(0.28, (scene.userData.__dayEnvIntensity as number) || 0.28);
+        ? 0.02
+        : Math.min(0.22, (scene.userData.__dayEnvIntensity as number) || 0.22);
     }
     // Dim house POP / storey lights so night is actually night
+    const storeyNightMul = showHome ? 0.03 : 0.1;
+    const emissiveNightMul = showHome ? 0.08 : 0.25;
     for (const light of this.storeyLights ?? []) {
       light.traverse((n) => {
         if ((n as THREE.Light).isLight) {
           const L = n as THREE.Light;
           if (L.userData.__dayIntensity == null) L.userData.__dayIntensity = (L as THREE.PointLight).intensity ?? 1;
           (L as THREE.PointLight).intensity = night
-            ? (L.userData.__dayIntensity as number) * 0.1
+            ? (L.userData.__dayIntensity as number) * storeyNightMul
             : (L.userData.__dayIntensity as number);
         }
         if ((n as THREE.Mesh).isMesh) {
@@ -700,7 +756,7 @@ export class ResidentialInterior {
             if (std?.emissive) {
               if (std.userData.__dayEmissive == null) std.userData.__dayEmissive = std.emissiveIntensity;
               std.emissiveIntensity = night
-                ? (std.userData.__dayEmissive as number) * 0.25
+                ? (std.userData.__dayEmissive as number) * emissiveNightMul
                 : (std.userData.__dayEmissive as number);
             }
           }
@@ -716,13 +772,13 @@ export class ResidentialInterior {
       for (const mat of mats) {
         const basic = mat as THREE.MeshBasicMaterial;
         if (basic?.color && n.userData.powerGlow) {
-          basic.color.setHex(night ? 0x3f3f46 : 0xfff1c8);
+          basic.color.setHex(night ? (showHome ? 0x1a1a1e : 0x3f3f46) : 0xfff1c8);
         }
         const std = mat as THREE.MeshStandardMaterial;
         if (std?.emissive) {
           if (std.userData.__dayEmissive == null) std.userData.__dayEmissive = std.emissiveIntensity;
           std.emissiveIntensity = night
-            ? (std.userData.__dayEmissive as number) * 0.2
+            ? (std.userData.__dayEmissive as number) * (showHome ? 0.06 : 0.2)
             : (std.userData.__dayEmissive as number);
         }
       }

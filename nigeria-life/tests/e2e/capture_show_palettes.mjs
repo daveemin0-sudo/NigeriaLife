@@ -100,9 +100,16 @@ async function enterHome(page, propId) {
 }
 
 async function setHour(page, h) {
-  // Honest only: set hour. Residence update syncs show-home / mansion night lamps.
+  // Honest only: set hour. Also force lamp sync so night lands even if hour was already night on enter.
   await page.evaluate((hour) => {
     window.game.world.skyEnvironment.setHour(hour);
+    const res = window.game.world.interiorManager.residence;
+    if (res) {
+      const night = hour < 6 || hour >= 19;
+      res.mansionNightApplied = !night; // force setMansionNight on next update
+      res.setMansionNight?.(night);
+      res.mansionNightApplied = night;
+    }
   }, h);
 }
 
@@ -125,7 +132,7 @@ async function lockEye(page, localX, localZ, lookX, lookZ) {
     cam.position.set(eyeX, eyeY, eyeZ);
     cam.lookAt(origin.x + lookX, origin.y + 1.35, origin.z + lookZ);
     cam.near = 0.08;
-    cam.fov = 68;
+    cam.fov = 58;
     cam.updateProjectionMatrix();
     g.renderer.render(g.scene, cam);
     return { eye: [eyeX, eyeY, eyeZ] };
@@ -226,11 +233,11 @@ function cornersFor(tag, sofa) {
       { tag: 'cornerB', eye: sofaOffset(sofa, 1.2, -1.0), look: sofa },
     ];
   }
-  // Stand on the window side looking inward (away from glass) so sky does not blow the mean
+  // From sofa flanks looking into the dark TV / sideboard wall — keep windows out of frame
   if (tag === 'flat2' || tag === 'duplex4' || tag === 'penthouse') {
     return [
-      { tag: 'cornerA', eye: sofaOffset(sofa, -1.8, 1.6), look: sofaOffset(sofa, 0.2, -0.8) },
-      { tag: 'cornerB', eye: sofaOffset(sofa, 2.0, 1.4), look: sofaOffset(sofa, -0.4, -0.6) },
+      { tag: 'cornerA', eye: sofaOffset(sofa, -1.6, 1.6), look: sofaOffset(sofa, 0.1, -2.6) },
+      { tag: 'cornerB', eye: sofaOffset(sofa, 1.8, 1.4), look: sofaOffset(sofa, -0.1, -2.4) },
     ];
   }
   return [

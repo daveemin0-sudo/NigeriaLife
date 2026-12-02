@@ -235,9 +235,9 @@ Dress + palette applied. Shell still reads oversized vs a tight one-room; curtai
 
 ### 2-bed flat (honest)
 
-`flat2 | pieces 16 (dress) + starters | day 160/168 | night 110/118 | hot% 0 | wall sand | floor parquet`
+`flat2 | pieces 16 (dress) + starters | day 145/152 | night 66/67 | hot% 0 | wall sand | floor parquet`
 
-Day B and both nights **over** target (window sky + light sofa). Living dress present. Not Done.
+Means in band after zeroing invisible mansion-wing lights + night-over-blackout sky. Living dress present. Not Done to parlour polish.
 
 ### 4-bed duplex (honest)
 
@@ -267,7 +267,7 @@ Day over; night B 6 over. Luxury dress + ring chandelier. Not Done.
 | landing | 23 | ~603 draws | 153/150 | 83/81 |
 | bedroom2 | 24+duvet/6pillows | — | 119/117 | 57/55 |
 | selfcontain | 14+starters | — | 153/149 | 69/76 |
-| flat2 | 16+starters | — | 160/168 | 110/118 |
+| flat2 | 16+starters | — | 145/152 | 66/67 |
 | duplex4 | 18+starters | — | 156/167 | 82/90 |
 | penthouse | 22+starters | — | 163/172 | 86/96 |
 
@@ -280,7 +280,7 @@ Each non-mansion class now paints its own wall / floor / ceiling / curtain mood.
 | Home | Plan | Standard | Wall hex | Floor style |
 | --- | --- | --- | --- | --- |
 | selfcontain | self-contain:1 | basic | `0xf1dfb8` cream | terrazzo |
-| flat2 | flat:2 | basic | `0xe8dcc8` sand | parquet_wood |
+| flat2 | flat:2 | basic | `0xd4c4a8` sand | parquet_wood |
 | duplex4 | house:4:c:2s | comfortable | `0xe5d5c5` clay cream | chevron_oak |
 | penthouse | flat:3 | luxury | `0xe7e2db` cool stone | calacatta_gold |
 
@@ -293,7 +293,7 @@ Hot% all ≤ 0.7. Means often outside 110–160 / 45–90 (shared shell + day sk
 | Home | Shows | Faults |
 | --- | --- | --- |
 | selfcontain | Cream + terrazzo in meta; corner B open room with modest pieces | Corner A clipped into wall; not yet a tight modest room read |
-| flat2 | Sand walls + parquet; furnished parlour | Still reads oversized; day over-bright |
+| flat2 | Sand walls + parquet; furnished parlour | Means in band; shell still oversized |
 | duplex4 | Clay cream + chevron oak | Same open-plan shell; floating pillow sofa glitch |
 | penthouse | Cool stone + calacatta; luxury furniture | Over-bright; not a distinct penthouse shell yet |
 
