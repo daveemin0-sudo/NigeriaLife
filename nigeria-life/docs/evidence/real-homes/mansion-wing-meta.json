@@ -1,0 +1,42 @@
+{
+  "meta": {
+    "inside": "residence",
+    "visible": true,
+    "roomCount": 9,
+    "standard": "luxury"
+  },
+  "exposures": {
+    "mansion-bathroom-cornerA-day": {
+      "mean": 151,
+      "hotPct": 0,
+      "samples": 243200
+    },
+    "mansion-bathroom-cornerA-night": {
+      "mean": 80,
+      "hotPct": 0,
+      "samples": 243200
+    },
+    "mansion-bathroom-cornerB-day": {
+      "mean": 149,
+      "hotPct": 0,
+      "samples": 243200
+    },
+    "mansion-bathroom-cornerB-night": {
+      "mean": 80,
+      "hotPct": 0,
+      "samples": 243200
+    }
+  },
+  "targets": {
+    "hotPctMax": 2,
+    "dayMean": [
+      110,
+      160
+    ],
+    "nightMean": [
+      45,
+      90
+    ]
+  },
+  "capturedAt": "2026-12-01T23:32:02.351Z"
+}

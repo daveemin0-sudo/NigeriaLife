@@ -1,0 +1,123 @@
+{
+  "at": "2026-12-01T16:11:33.082Z",
+  "expect": {
+    "nonResidenceDay": "hemi≥1.55 and exposure≥1.08",
+    "residenceDay": "indoorResidence true; hemi < 1.55 OR exposure < 1.08 (hour-based, no floors)"
+  },
+  "pass": {
+    "nonResidenceKeptFloors": true,
+    "residenceSkippedFloors": true
+  },
+  "rows": [
+    {
+      "tag": "street-day",
+      "hour": 14.119999999999987,
+      "indoors": false,
+      "indoorResidence": false,
+      "interiorType": null,
+      "interiorId": null,
+      "hemi": 0.748,
+      "sun": 2.599,
+      "exposure": 1.052
+    },
+    {
+      "tag": "street-night",
+      "hour": 21.122860000000742,
+      "indoors": false,
+      "indoorResidence": false,
+      "interiorType": null,
+      "interiorId": null,
+      "hemi": 1.347,
+      "sun": 0.98,
+      "exposure": 1.164
+    },
+    {
+      "tag": "bank-day",
+      "hour": 14.119999999999987,
+      "indoors": true,
+      "indoorResidence": false,
+      "interiorType": "bank",
+      "interiorId": "interior_bank",
+      "hemi": 1.55,
+      "sun": 2.599,
+      "exposure": 1.08
+    },
+    {
+      "tag": "bank-night",
+      "hour": 21.120000000000147,
+      "indoors": true,
+      "indoorResidence": false,
+      "interiorType": "bank",
+      "interiorId": "interior_bank",
+      "hemi": 1.55,
+      "sun": 0.98,
+      "exposure": 1.164
+    },
+    {
+      "tag": "airport-day",
+      "hour": 14.119999999999987,
+      "indoors": true,
+      "indoorResidence": false,
+      "interiorType": "airport",
+      "interiorId": "interior_airport",
+      "hemi": 1.55,
+      "sun": 2.599,
+      "exposure": 1.08
+    },
+    {
+      "tag": "airport-night",
+      "hour": 21.120052000000623,
+      "indoors": true,
+      "indoorResidence": false,
+      "interiorType": "airport",
+      "interiorId": "interior_airport",
+      "hemi": 1.55,
+      "sun": 0.98,
+      "exposure": 1.164
+    },
+    {
+      "tag": "university-day",
+      "hour": 14.119999999999987,
+      "indoors": true,
+      "indoorResidence": false,
+      "interiorType": "university",
+      "interiorId": "interior_unilag",
+      "hemi": 1.55,
+      "sun": 2.599,
+      "exposure": 1.08
+    },
+    {
+      "tag": "university-night",
+      "hour": 21.120012000000624,
+      "indoors": true,
+      "indoorResidence": false,
+      "interiorType": "university",
+      "interiorId": "interior_unilag",
+      "hemi": 1.55,
+      "sun": 0.98,
+      "exposure": 1.164
+    },
+    {
+      "tag": "residence-day",
+      "hour": 14.119999999999987,
+      "indoors": true,
+      "indoorResidence": true,
+      "interiorType": "residence",
+      "interiorId": "interior_residence",
+      "hemi": 0.22,
+      "sun": 0.16,
+      "exposure": 0.56
+    },
+    {
+      "tag": "residence-night",
+      "hour": 21.120000000000147,
+      "indoors": true,
+      "indoorResidence": true,
+      "interiorType": "residence",
+      "interiorId": "interior_residence",
+      "hemi": 0.05,
+      "sun": 0.005,
+      "exposure": 0.34
+    }
+  ]
+}

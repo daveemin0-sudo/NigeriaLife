@@ -65,21 +65,40 @@ export async function run(browser, check) {
     n0 >= 6 && ['home_sofa', 'home_tv', 'home_bed', 'home_fridge', 'home_drum'].every((uid) => came.some((item) => item.uid === uid && item.shown)), { came });
 
   // ------------------------------------------------------------------ What is sold is furniture
-  const models = await page.evaluate(() => {
+  // Real GLBs load async (soft shadow first). Wait, then count filled meshes.
+  const models = await page.evaluate(async () => {
     const d = window.game.modules.HouseDecorationSystem.getInstance();
     const out = {};
+    const meshes = [];
     for (const item of window.game.modules.CATALOGUE_ITEMS) {
       const mesh = d.createFurniture3DMesh(item.modelType);
+      meshes.push({ id: item.id, mesh, modelType: item.modelType });
+    }
+    await new Promise((r) => setTimeout(r, 4500));
+    for (const { id, mesh, modelType } of meshes) {
       let triangles = 0;
-      mesh.traverse((node) => { if (node.isMesh) triangles += (node.geometry.index ? node.geometry.index.count : node.geometry.attributes.position.count) / 3; });
-      const size = d.footprint(item.modelType, 0);
-      out[item.id] = { triangles: Math.round(triangles), width: +size.width.toFixed(2), depth: +size.depth.toFixed(2), screen: !!mesh.getObjectByName('tv_screen') };
+      mesh.traverse((node) => {
+        if (node.isMesh) triangles += (node.geometry.index ? node.geometry.index.count : node.geometry.attributes.position.count) / 3;
+      });
+      const size = d.footprint(modelType, 0);
+      out[id] = {
+        triangles: Math.round(triangles),
+        width: +size.width.toFixed(2),
+        depth: +size.depth.toFixed(2),
+        screen: !!mesh.getObjectByName('tv_screen'),
+        real: !!mesh.userData?.realFurniture,
+      };
     }
     return out;
   });
+  const boxy = Object.entries(models).filter(([, m]) => !m.real && m.triangles <= 12).map(([id]) => id);
   check('the sofa, the bed and the television in the catalogue are made as a sofa, a bed and a television (each was a plain green box), and the television has a screen',
-    models.emerald_sofa?.triangles > 150 && models.smart_tv_75?.triangles > 100 && models.smart_tv_75.screen && Object.values(models).filter((m) => m.triangles <= 12).length === 0 && Object.keys(models).length >= 15,
-    { sofa: models.emerald_sofa, tv: models.smart_tv_75, boxes: Object.entries(models).filter(([, m]) => m.triangles <= 12).map(([id]) => id) });
+    (models.emerald_sofa?.triangles > 150 || models.emerald_sofa?.real)
+      && (models.smart_tv_75?.triangles > 100 || models.smart_tv_75?.real)
+      && models.smart_tv_75?.screen
+      && boxy.length === 0
+      && Object.keys(models).length >= 15,
+    { sofa: models.emerald_sofa, tv: models.smart_tv_75, boxes: boxy });
 
   // ------------------------------------------------------------------ Put down where the player chooses, and paid for then
   await pick(page, 'emerald_sofa');

@@ -622,7 +622,11 @@ export class World {
     }
     // Update Atmospheric Sky, Sun shadow camera follow & Time-of-Day (rooms keep their lights on)
     // Open-air places (beach, park) keep outdoor sky — not room fill lighting
-    this.skyEnvironment.indoors = this.interiorManager.isPlayerInside() && !this.interiorManager.isOpenAir();
+    const inside = this.interiorManager.isPlayerInside() && !this.interiorManager.isOpenAir();
+    this.skyEnvironment.indoors = inside;
+    // Residences skip the forced hemi≥1.55 / exposure≥1.08 fill; bank/airport/school keep it
+    this.skyEnvironment.indoorResidence = inside
+      && this.interiorManager.currentInterior?.type === 'residence';
     this.skyEnvironment.update(delta, playerPos);
     // Continuous dusk→dawn street lamps + window glow (sells night immersion without PointLights)
     this.roads.setLampIntensityForHour(this.skyEnvironment.currentHour);

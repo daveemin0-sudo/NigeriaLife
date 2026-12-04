@@ -1,0 +1,45 @@
+{
+  "inside": "residence",
+  "visible": true,
+  "models": 179,
+  "pieces": 45,
+  "shell": true,
+  "pieceCount": 44,
+  "ox": -9.45,
+  "oz": 2.5499999999999994,
+  "standard": "luxury",
+  "tvGlb": "models/decor/television_02.glb",
+  "exposures": {
+    "mansion-parlour-cornerA-day": {
+      "mean": 157,
+      "hotPct": 0.4,
+      "samples": 243200
+    },
+    "mansion-parlour-cornerA-night": {
+      "mean": 85,
+      "hotPct": 0,
+      "samples": 243200
+    },
+    "mansion-parlour-cornerB-day": {
+      "mean": 152,
+      "hotPct": 1.2,
+      "samples": 243200
+    },
+    "mansion-parlour-cornerB-night": {
+      "mean": 82,
+      "hotPct": 0,
+      "samples": 243200
+    }
+  },
+  "targets": {
+    "hotPctMax": 2,
+    "dayMean": [
+      110,
+      160
+    ],
+    "nightMean": [
+      45,
+      90
+    ]
+  }
+}

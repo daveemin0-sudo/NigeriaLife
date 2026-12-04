@@ -1,0 +1,249 @@
+{
+  "at": "2026-12-01T06:24:08.506Z",
+  "rows": [
+    {
+      "suite": "furnish",
+      "exit": 0,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "20/20",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "home",
+      "exit": 0,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "22/22",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "homedetail",
+      "exit": 0,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "10/10",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "homelayout",
+      "exit": 1,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "2/4",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "homeplans",
+      "exit": 0,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "9/9",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "insideview",
+      "exit": 0,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "6/6",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "ownhomes",
+      "exit": 0,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "8/8",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "home_seats",
+      "exit": 0,
+      "passed": 7,
+      "total": 7,
+      "retest": "home_seats7 after strip gate + settle fix"
+    },
+    {
+      "suite": "4/7",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "sitfit",
+      "exit": 0,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "3/3",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "seats",
+      "exit": 0,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "5/5",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "fridge",
+      "exit": 0,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "4/4",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "cookhome",
+      "exit": 0,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "4/4",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "duplex",
+      "exit": 0,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "13/13",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "compound",
+      "exit": 1,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "2/3",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "enterhere",
+      "exit": 0,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "7/7",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "perfbudget",
+      "exit": 1,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "1/2",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "phonefit",
+      "exit": 1,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "30/35",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "laptopperf",
+      "exit": 1,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "0/1",
+      "exit": null,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "realhomes",
+      "exit": 1,
+      "passed": null,
+      "total": null
+    },
+    {
+      "suite": "346/348",
+      "exit": null,
+      "passed": null,
+      "total": null
+    }
+  ],
+  "home_seats_retest": [
+    "7",
+    "7"
+  ],
+  "realhomes": {
+    "passed": 346,
+    "total": 348
+  },
+  "notes": [
+    "homelayout: aerial cutaway assertion + EIO flake",
+    "compound: screenshot path ENOENT (Windows path in suite)",
+    "perfbudget/laptopperf: navigation/EIO flakes after first PASS",
+    "phonefit: pre-existing phone nav overflow (not homes files)",
+    "realhomes: parlour_rug.glb + sectional_hoffman.glb over 250KB phone piece budget"
+  ]
+}

@@ -148,6 +148,16 @@ export function floorSurface(style: string): { map: THREE.CanvasTexture | null; 
         veins(g, n, 'rgba(235,235,240,ALPHA)', 26, 7, 1.6);
         grout(g, n, 2, 'rgba(0,0,0,0.6)', 2);
       }) };
+    case 'marble_vein':
+    case 'marble_01':
+      // Polished white marble, 1.2 m tiles, large grey veins (not beige yard tiles)
+      return { metres: 1.2, map: texture('floor vein marble', 512, (g, n) => {
+        g.fillStyle = '#f7f5f2'; g.fillRect(0, 0, n, n);
+        tileShades(g, n, 2, 11, 0.03);
+        veins(g, n, 'rgba(100,105,115,ALPHA)', 18, 7, 2.4);
+        veins(g, n, 'rgba(70,75,85,ALPHA)', 10, 19, 1.8);
+        grout(g, n, 2, 'rgba(160,160,168,0.55)', 2.5);
+      }) };
     case 'calacatta_gold':
       return { metres: 1.2, map: texture('floor calacatta', 512, (g, n) => {
         g.fillStyle = '#f6f4ef'; g.fillRect(0, 0, n, n);

@@ -4,6 +4,8 @@ import { planterBox, flowerPots } from './Garden';
 import { Builder } from '../world/kit/ArchKit';
 import { MORE_KINDS, MORE_MAKERS } from './MoreFurniture';
 import { fineBathtub, fineBed, fineDining, fineFan, fineFridge, fineLamp, fineSofa, fineToilet, fineWardrobe } from './FineFurniture';
+import { buildRealFurniture } from './real/RealFurniture';
+import { REAL_NEW_KINDS } from './real/RealCatalogue';
 
 /**
  * Furniture that reads as furniture, made with the building kit: a sofa has a seat, a back,
@@ -32,6 +34,10 @@ export type FurnitureUse =
   | 'garden'
   /** A pet's home: the pet is adopted, fed and played with there */
   | 'pet'
+  /** Fireplace / fire pit: lit and put out */
+  | 'fire'
+  /** Curtains: drawn open or closed */
+  | 'curtain'
   | 'none';
 
 /** Where a piece is attached in a room: standing on the floor or mounted on a wall */
@@ -90,11 +96,11 @@ export function sitSpots(kind: FurnitureKind): Array<Required<SitSpot>> {
 
 export const FURNITURE: Record<string, FurnitureKind> = {
   // Comfort & Seating — hips on cushion top (≈0.55), back against the backrest
-  sofa_emerald: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.55 }, seats: sofaSitLocals(3) },
-  sectional_sofa: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.55 }, seats: sofaSitLocals(3) },
-  armchair: { solid: true, use: 'seat', seat: { x: 0, z: 0.12, top: 0.55 }, seats: sofaSitLocals(1) },
+  sofa_emerald: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.48 }, seats: sofaSitLocals(3).map((s) => ({ ...s, top: 0.48 })) },
+  sectional_sofa: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.48 }, seats: sofaSitLocals(3).map((s) => ({ ...s, top: 0.48 })) },
+  armchair: { solid: true, use: 'seat', seat: { x: 0, z: 0.08, top: 0.46 }, seats: [{ x: 0, z: 0.08, top: 0.46 }] },
   chaise_longue: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.55 } },
-  ottoman: { solid: true, use: 'seat', seat: { x: 0, z: 0, top: 0.42 } },
+  ottoman: { solid: true, use: 'seat', seat: { x: 0, z: 0, top: 0.4 } },
   velvet_looveseat: { solid: true, use: 'seat', seat: { x: 0, z: 0.18, top: 0.55 }, seats: sofaSitLocals(2) },
 
   // Bedroom & Sleep
@@ -158,7 +164,7 @@ export const FURNITURE: Record<string, FurnitureKind> = {
   wall_mirror: { solid: false, use: 'none', mount: 'wall', elevation: 1.8 },
   wall_clock: { solid: false, use: 'none', mount: 'wall', elevation: 2.1 },
   potted_plant: { solid: true, use: 'none' },
-  curtains_velvet: { solid: false, use: 'none', mount: 'wall', elevation: 2.4 },
+  curtains_velvet: { solid: false, use: 'curtain', mount: 'wall', elevation: 2.4 },
 
   // Nigerian Power & Household Essentials
   generator_small: { solid: true, use: 'power' },
@@ -676,8 +682,12 @@ const MAKERS: Record<string, () => THREE.Group> = {
 
 /** A piece of furniture of this kind, or null if the kit has no design for it. */
 export function buildFurniture(modelType: string): THREE.Group | null {
+  // Real licensed GLBs first (CURSOR_PROMPT_HOMES.md). Soft shadow until loaded — never a box stand-in.
+  const real = buildRealFurniture(modelType);
+  if (real) return real;
   return (MORE_MAKERS[modelType] ?? MAKERS[modelType])?.() ?? null;
 }
 
 // The pieces in more sizes and colours, and the ones that had borrowed another's shape
 Object.assign(FURNITURE, MORE_KINDS);
+Object.assign(FURNITURE, REAL_NEW_KINDS);

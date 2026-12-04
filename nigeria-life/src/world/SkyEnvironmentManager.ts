@@ -512,6 +512,8 @@ export class SkyEnvironmentManager {
     this.sunLight.color.copy(this.tempColorResult);
     const baseSunInt = THREE.MathUtils.lerp(k0.sunIntensity, k1.sunIntensity, t);
     this.sunLight.intensity = baseSunInt * this.weatherSunMultiplier;
+    // Default visible; residence night may hide it below (restored every frame for other places)
+    this.sunLight.visible = this.sunLight.intensity > 0.001;
 
     // 3. Hemisphere Ambient Light
     this.tempColorA.setHex(k0.hemiSky);
@@ -542,19 +544,52 @@ export class SkyEnvironmentManager {
     const baseExposure = THREE.MathUtils.lerp(k0.exposure, k1.exposure, t);
     this.renderer.toneMappingExposure = baseExposure;
 
-    // 6. Indoors the lights are on: whatever the hour, a room is lit bright and clear, so it can be
-    // seen by anyone, including players whose eyes are not strong
-    // In a home with no power (NEPA gone and nothing to fall back on) it is the lantern's warm
-    // light, dimmer but still clear; by day the windows let more in.
+    // 6. Indoors: non-residence places keep the old bright fill so banks / airport / schools
+    // stay readable. Residences keep hour-based hemi / sun / exposure — room lamps do the work.
+    // Forced floors (hemi ≥ 1.55, exposure ≥ 1.08) blew mansion parlours white.
     if (this.indoors) {
-      const cut = this.indoorBlackout;
-      this.hemiLight.color.setHex(cut ? 0xffe2bd : 0xfffaf0);
-      this.hemiLight.groundColor.setHex(cut ? 0xb8a58c : 0xd6d3d1);
-      this.hemiLight.intensity = Math.max(this.hemiLight.intensity, cut ? 0.95 : 1.55);
-      this.sunLight.intensity = Math.max(this.sunLight.intensity, cut ? 0.45 : 0.9);
-      this.sunLight.color.setHex(cut ? 0xffd9a8 : 0xfff4e0);
       if (this.scene.fog instanceof THREE.FogExp2) this.scene.fog.density *= 0.12;
-      this.renderer.toneMappingExposure = Math.max(baseExposure, cut ? 0.9 : 1.08);
+      if (this.indoorResidence) {
+        // Residence has its own day/night fill — not street hour keys, not the ≥1.55/≥1.08 floors.
+        // Room lamps carry the room; sky only provides a soft ambient so day≈110–160, night≈45–90.
+        const hour = this.currentHour;
+        const night = hour < 6 || hour >= 19;
+        if (night) {
+          // Night always wins over blackout fill — blackout used to keep hemi≈0.22 / exposure≈0.55
+          // which blew show-home night means past 90.
+          this.hemiLight.color.setHex(0xffe2bd);
+          this.hemiLight.groundColor.setHex(0x6a5a4a);
+          this.hemiLight.intensity = this.indoorBlackout ? 0.028 : 0.035;
+          this.sunLight.intensity = 0.002;
+          this.sunLight.color.setHex(0xffd9a8);
+          this.sunLight.visible = false;
+          this.renderer.toneMappingExposure = this.indoorBlackout ? 0.26 : 0.28;
+        } else if (this.indoorBlackout) {
+          this.hemiLight.color.setHex(0xffe2bd);
+          this.hemiLight.groundColor.setHex(0xb8a58c);
+          this.hemiLight.intensity = 0.22;
+          this.sunLight.intensity = 0.04;
+          this.sunLight.color.setHex(0xffd9a8);
+          this.sunLight.visible = true;
+          this.renderer.toneMappingExposure = 0.55;
+        } else {
+          this.hemiLight.color.setHex(0xfff6ea);
+          this.hemiLight.groundColor.setHex(0xd6d0c8);
+          this.hemiLight.intensity = 0.18;
+          this.sunLight.intensity = Math.min(baseSunInt * this.weatherSunMultiplier, 0.12);
+          this.sunLight.color.setHex(0xfff1dc);
+          this.sunLight.visible = true;
+          this.renderer.toneMappingExposure = 0.5;
+        }
+      } else {
+        const cut = this.indoorBlackout;
+        this.hemiLight.color.setHex(cut ? 0xffe2bd : 0xfffaf0);
+        this.hemiLight.groundColor.setHex(cut ? 0xb8a58c : 0xd6d3d1);
+        this.hemiLight.intensity = Math.max(this.hemiLight.intensity, cut ? 0.95 : 1.55);
+        this.sunLight.intensity = Math.max(this.sunLight.intensity, cut ? 0.45 : 0.9);
+        this.sunLight.color.setHex(cut ? 0xffd9a8 : 0xfff4e0);
+        this.renderer.toneMappingExposure = Math.max(baseExposure, cut ? 0.9 : 1.08);
+      }
     }
     if (this.mapView && this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.density = 0;
@@ -563,6 +598,11 @@ export class SkyEnvironmentManager {
 
   /** The player is inside a building: lit as rooms are, not as the street is at that hour */
   public indoors = false;
+  /**
+   * Inside a player residence (not bank / airport / school). When true with `indoors`,
+   * the forced bright fill is skipped so room lamps + hour sky drive exposure.
+   */
+  public indoorResidence = false;
   /** The world map is open: fog density is zeroed without removing the fog object (avoiding shader recompiles) */
   public mapView = false;
   /** The player is in their home and it has no power (src/housing/HomePower.ts): lit dimmer and warmer */

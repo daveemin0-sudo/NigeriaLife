@@ -1,0 +1,9 @@
+Models in this folder are either:
+
+1. Poly Haven (https://polyhaven.com) — CC0 1.0 Universal
+2. Sketchfab models mirrored via Objaverse — CC BY / CC Attribution only
+   (see nigeria-life/src/data/decorCredits.json for author, UID, and source link)
+
+All files were processed with @gltf-transform/cli@4.5.1 (meshopt + webp).
+Do not redistribute without the credits file. CC BY works must keep attribution.
+See nigeria-life/docs/ASSETS_DECOR.md.
