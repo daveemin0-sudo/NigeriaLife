@@ -21,6 +21,8 @@ import { niconStay, NiconState } from '../interiors/places/NiconRooms';
 import { Garden } from '../housing/Garden';
 import { Pets } from '../housing/Pets';
 import { Cases } from '../life/Cases';
+import { Stories } from '../life/Stories';
+import { showStoryCall, showStoryEnd } from '../ui/StoryCall';
 import { Nollywood } from '../film/Nollywood';
 import { HomeStaff } from '../housing/HomeStaff';
 import { HomePower } from '../housing/HomePower';
@@ -353,7 +355,7 @@ export class Game {
   /** Scripted interactions, exposed for the browser tests and for debugging in the console */
   public interactions = InteractionDirector.get();
   /** Game data the browser tests read, reachable the same way from a dev server and from a built game */
-  public readonly modules = { groundAt, Billboards, SkinnedCharacterApi: { applyStreetLook, loadSkinnedCharacter, playerGarments, garmentMaterialsKept, fabricUniforms, printsHeld, LookPreview }, NpcWardrobeApi: { ...NpcWardrobe, ...FashionDistricts, CrowdWardrobe, NpcWardrobeStore }, ClothingStyleApi, WorldDataManager, HouseDecorationSystem, CATALOGUE_ITEMS, SoundEngine, DestinationRegistry, zonesFor, ServerLink, OnlineAccount, CloudSyncService, Fleet, Qualifications, THREE, Activity, Hustles, Album, Ladder, GistTimes, Cases, Nollywood, HomeStaff, Spark, Owambe, Studio, Marriage, Chieftaincy, Motors, CAR_SPECS, buildCarBody, Garden, Pets, ShiftSkill, InteractionDirector, Worship, HotelStay, HotelState, niconStay, NiconState, TownStay, Fridge, Bodies, HumanMeshBuilder, Bets, League: LeagueRules, Adverts, RichList, Dues, QuitNotice, Tax, Employment, HomePower, Grid, LagosStreetLifeSystem, Hours: HoursRules, Police, BuildBar, TradeDesk, Shifts, Racing, RaceRules, Games: { Ayo: AyoRules, Whot: WhotRules, Ludo: LudoRules, session: gameSession }, showGameToast, abujaIdentity, phIdentity };
+  public readonly modules = { groundAt, Billboards, SkinnedCharacterApi: { applyStreetLook, loadSkinnedCharacter, playerGarments, garmentMaterialsKept, fabricUniforms, printsHeld, LookPreview }, NpcWardrobeApi: { ...NpcWardrobe, ...FashionDistricts, CrowdWardrobe, NpcWardrobeStore }, ClothingStyleApi, WorldDataManager, HouseDecorationSystem, CATALOGUE_ITEMS, SoundEngine, DestinationRegistry, zonesFor, ServerLink, OnlineAccount, CloudSyncService, Fleet, Qualifications, THREE, Activity, Hustles, Album, Ladder, GistTimes, Cases, Stories, Nollywood, HomeStaff, Spark, Owambe, Studio, Marriage, Chieftaincy, Motors, CAR_SPECS, buildCarBody, Garden, Pets, ShiftSkill, InteractionDirector, Worship, HotelStay, HotelState, niconStay, NiconState, TownStay, Fridge, Bodies, HumanMeshBuilder, Bets, League: LeagueRules, Adverts, RichList, Dues, QuitNotice, Tax, Employment, HomePower, Grid, LagosStreetLifeSystem, Hours: HoursRules, Police, BuildBar, TradeDesk, Shifts, Racing, RaceRules, Games: { Ayo: AyoRules, Whot: WhotRules, Ludo: LudoRules, session: gameSession }, showGameToast, abujaIdentity, phIdentity };
   private lastStepDelta: number = 0;
   /** How much is drawn on this device (Phone › Life › Settings) */
   public graphics!: GraphicsQuality;
@@ -3104,6 +3106,48 @@ export class Game {
     return this.player.config.name || BackendService.getInstance().getData().username || 'my child';
   }
 
+  /**
+   * Stories (src/life/Stories.ts): the caller rings, the player goes by car, cab or on foot behind
+   * the marker, the person waits inside the place, and the talk is close up. Under the browser tests
+   * the calls do not ring by themselves (a suite that tests them turns that on).
+   */
+  private connectStories(pay: (amount: number, why: string) => void, quiet: boolean): void {
+    const html = (t: string) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!).replace(/\n\n/g, '<br><br>');
+    const door = (key: string) => this.placeById(`roadside-${key}`);
+    const stories = Stories.get();
+    stories.autoRing = !quiet;
+    stories.hooks = {
+      pay,
+      tell: (text) => showGameToast(text, 'info', 4200),
+      today: () => Hustles.today(),
+      ring: (line, _ep, n, accept, decline) => showStoryCall({ name: line.caller.name, avatar: line.caller.avatar, sub: `${line.title} · Episode ${n + 1}`, accept, decline }),
+      ask: (q) => {
+        let chosen = false;
+        this.hud.showDialogueModal({
+          speakerName: q.who, speakerRole: q.role, speakerAvatar: q.avatar, dialogueText: html(q.text), scene: q.scene,
+          choices: q.choices.map((c, i) => ({ id: 'story-' + i, label: c.label, badge: c.note, onSelect: () => { chosen = true; c.pick(); } })),
+          // Walked away from the talk: the view goes back out (the person still waits)
+          onConfirm: () => window.setTimeout(() => { if (!chosen) Stories.talking = false; }, 0),
+        });
+      },
+      endCard: (line, ep, n, text, amount, next) => showStoryEnd({ icon: line.icon, kind: `${line.kind} · Episode ${n + 1}`, title: ep.title, line: text, pay: amount, next }),
+      drive: (key, name) => {
+        const d = door(key);
+        return !!d && this.driveTo(name, new THREE.Vector3(d.interactionPoint.x, 0, d.interactionPoint.z));
+      },
+      cab: (key) => PlaceOpeners.open(`ride:roadside-${key}`),
+      mark: (key) => {
+        if (!this.guideMarker) this.guideMarker = new GuideMarker(this.world.scene);
+        const d = key ? door(key) : null;
+        this.guideMarker.point(d ? () => new THREE.Vector3(d.interactionPoint.x, 0, d.interactionPoint.z) : null);
+      },
+      free: () => !this.player.isDriving && !this.hud.phoneModal.isOpen && !this.world.interiorManager.busy
+        && !document.getElementById('game-dialogue-overlay') && !document.getElementById('nl-story-end') && !this.player.actor?.busy,
+      warm: (id, name, by) => Ties.get().grow(id, name, by),
+      placeName: (key) => this.world.interiorManager.places.find((p) => p.spec.key === key)?.spec.name ?? key,
+    };
+  }
+
   /** Chief Alabi: the card says what he remembers of the player */
   private remindElder(): void {
     const elder = this.placeById(GUIDE_TARGETS.elder);
@@ -4171,6 +4215,7 @@ export class Game {
     // Naija Detective: cases solved round the city
     if (!quiet) Cases.get().hooks = { pay, tell, today: () => Hustles.today() };
     else Cases.get().hooks = { pay: () => undefined, tell: () => undefined, today: () => Hustles.today() };
+    this.connectStories(quiet ? () => undefined : pay, quiet);
     this.today = new TodayPanel();
     // A planter or a pet home sold: what grew there, or lived there, goes with it
     HouseDecorationSystem.onSold = (uid) => { Garden.get().forget(uid); Pets.get().forget(uid); };
@@ -4845,7 +4890,7 @@ export class Game {
 
     // Update Camera Follow (moved in closer while the player is seated)
     const playerActor = this.player.actor;
-    this.cameraManager.setCloseUp(playerActor.hold !== null || (playerActor.busy && playerActor.sequence?.closeUp === true));
+    this.cameraManager.setCloseUp(playerActor.hold !== null || (playerActor.busy && playerActor.sequence?.closeUp === true) || Stories.talking);
     // At the wheel the view is placed after the car has moved this frame (below). Placed here it sat where
     // the car was a frame ago: at speed, on a phone's uneven frames, the car jumped back and forth in the view.
     const viewAfterTheCar = this.player.isDriving && !!this.player.currentVehicle;

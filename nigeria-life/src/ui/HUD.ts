@@ -2250,6 +2250,8 @@ export class HUD {
     }>;
     /** Under the speech: a text field for the player to type a name (Chief Alabi's first meeting) */
     nameField?: { onType: (value: string) => void };
+    /** A scene in the world (a story talk): the world stays clear, the sheet sits at the bottom */
+    scene?: boolean;
     onConfirm?: () => void;
   }): void {
     // Play Web Audio chime for video game feedback
@@ -2261,7 +2263,7 @@ export class HUD {
 
     const overlay = document.createElement('div');
     overlay.id = 'game-dialogue-overlay';
-    overlay.className = 'game-dialogue-overlay';
+    overlay.className = options.scene ? 'game-dialogue-overlay dialogue-scene' : 'game-dialogue-overlay';
 
     let rewardsHtml = '';
     if (options.rewards) {

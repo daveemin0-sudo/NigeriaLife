@@ -1,3 +1,52 @@
+# Lagos Life chase: where we stand (5 December 2026)
+
+Checked from four fan update trackers (lagoslife.org, lagoslifehub.com, lagoslife.net, lagoslife.cc).
+These are not official, and their dates are when players saw a change in the game.
+Kept current every work round, as a standing rule from the owner.
+
+## What they added since mid-October
+- **Story mode** (announced 25 Nov): Phone > Adventures > Stories, with five storylines (Career, Love, Wealth, Fame, Adventure). Episodes start with a phone call, then you drive to meet people and pick answers in close-up talks.
+- **Events with hunts:** Pink Ribbon Hunt (10 puzzles, a crew of 5 friends, concert tickets as prizes), a ZUKO prize hunt across 3 cities, a Food Trail, a Gist Times stop hunt, and the CCO charity concert at Onikan.
+- **Year in review:** "Wrapped 2026", pages with share cards.
+- **Escrow:** hire another player by username; the money is held until the work is accepted.
+- **Shortlets:** four Lagos short stays.
+- **Trip planner abroad:** Accra, Kumasi and Tema, with a passport first; cabin, hotel or house stay, nights.
+- **Illness:** food poisoning stops work; the Health panel has three treatments.
+- **Pictures:** Vgram feed (Feed, Reels, Capture, Profile) and a Gist feed.
+- **City notices:** Fuel Scarcity (fares up 50% for a day), Apapa Gridlock.
+- **Display:** Sim look HD/Classic and Lite graphics Auto/On/Off.
+- **From early November:**
+  - House games with guests: Whot, Ludo, Ayo.
+  - Garage: pick which car you drive.
+  - Pets walking in the house.
+  - Moving house with your furniture.
+  - Shop security: gateman, dog, CCTV.
+  - Chef and house help serving food.
+- **Earlier:** Live Court (sue a player, hire a player lawyer), Eko Casino, Dangote IPO, test drive at a dealer, presidential election.
+
+## Where we are ahead
+- Walkable 3D homes with real models, including upstairs, the villa wing and real furniture uses.
+- A hand-flown flight and the real MMIA airport with two levels.
+- A living city: people with daily routines, stalls that open and close, crossings, traffic lights.
+- Our own driving, auto drive and seated drivers.
+- The Ikeja City Mall, the hospital and the bank, all walked inside.
+
+## Where we are behind (biggest first)
+| # | Gap | Ours today | Plan |
+|---|-----|-----------|------|
+| 1 | **Story episodes** acted out in the world, 5 storylines | Story quests are checklists | **Building now**: an episodes engine with a phone call, a drive to a place, a close-up talk with real choices, and an end card |
+| 2 | City hunts and events with a crew and prizes | Live events and the detective app, no hunts | Next: a weekly city hunt with stops in real places |
+| 3 | Illness and treatment | None | A hospital visit, already walkable, as the cure |
+| 4 | Abroad trips (Accra) with a passport | Domestic flights only | Accra as a flight destination after the passport |
+| 5 | Year in review / share cards | None | Small; later |
+| 6 | Escrow / hire a player | None | Needs the server; later |
+| 7 | Shortlets | Hotel stays | Small: short stays in our hotel and apartments |
+| 8 | Casino, Live Court | Casino place data only | Later |
+| 9 | Garage pick-a-car, test drive | Garage app, no test drive | Small; with the cars work |
+| 10 | Sim look / Lite graphics | Graphics levels exist | Done in our own way |
+
+---
+
 # What NigeriaLife needs next (10 November 2026)
 
 A brief for Cursor, from the owner's own play of the live build (`a665d0e`) and of Lagos Life.

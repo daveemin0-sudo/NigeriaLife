@@ -14,6 +14,7 @@ import { eventsApp } from '../phone/apps/events';
 import { gamesApp } from '../phone/apps/games';
 import { gistApp } from '../phone/apps/gist';
 import { casesApp } from '../phone/apps/cases';
+import { storiesApp } from '../phone/apps/stories';
 import { oddsApp } from '../phone/apps/odds';
 import { tradeApp } from '../phone/apps/trade';
 import { adsApp } from '../phone/apps/ads';
@@ -43,7 +44,7 @@ const APPS: PhoneApp[] = [
   peopleApp, bankApp, jobsApp, hustleApp, rideApp,
   shoppingApp, propertyApp, landApp, garageApp,
   businessApp, investApp, healthApp, settingsApp,
-  eventsApp, gamesApp, gistApp, casesApp,
+  eventsApp, gamesApp, gistApp, storiesApp, casesApp,
   oddsApp, adsApp, richApp, yarnApp, ideasApp, nollywoodApp,
   staffApp, sparkApp, owambeApp, studioApp,
   marriageApp, titlesApp, motorsApp, tradeApp, racingApp,
