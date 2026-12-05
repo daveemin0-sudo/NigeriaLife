@@ -116,7 +116,20 @@ function stripContactDiscs(root: THREE.Object3D): void {
   for (const n of kill) n.parent?.remove(n);
 }
 
-export function buildShowHomeDress(klass: ShowHomeClass, origin?: { x: number; z: number }): THREE.Group {
+/** Which kind of thing a piece is, for those a home has one of: its bed, wardrobe, fan, fridge, cooker, sofa, television */
+export function pieceFamily(kind: string): string | null {
+  if (/bed(?!side)/i.test(kind)) return 'bed';
+  if (/wardrobe|closet/i.test(kind)) return 'wardrobe';
+  if (/fan|_fan/i.test(kind)) return 'fan';
+  if (/fridge/i.test(kind)) return 'fridge';
+  if (/cooker|stove/i.test(kind)) return 'cooker';
+  if (/sofa|sectional|couch/i.test(kind)) return 'sofa';
+  if (/^tv_|television/i.test(kind)) return 'tv';
+  return null;
+}
+
+/** `has`: a kind of piece the home already has, so it is not put in twice (two beds in one room) */
+export function buildShowHomeDress(klass: ShowHomeClass, origin?: { x: number; z: number }, has?: (kind: string) => boolean): THREE.Group {
   const root = new THREE.Group();
   root.name = `show-home-dress-${klass}`;
   root.userData.showHomeDress = klass;
@@ -125,7 +138,7 @@ export function buildShowHomeDress(klass: ShowHomeClass, origin?: { x: number; z
   const layout = LAYOUTS[klass];
 
   for (const place of layout) {
-    if (!hasRealFurniture(place.kind)) continue;
+    if (!hasRealFurniture(place.kind) || has?.(place.kind)) continue;
     const piece = buildFurniture(place.kind);
     if (!piece) continue;
     const spec = resolveRealSpec(place.kind) ?? REAL_SPECS[place.kind];

@@ -4,6 +4,7 @@
  * Room centres match `planFor` of Banana Island 6-bed villa (house:6:c:2s:v3).
  */
 import * as THREE from 'three';
+import { mergeStatic } from '../../graphics/MergeStatic';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { assetUrl } from '../../assets/assetUrl';
 import { STOREY_H } from '../HomePlan';
@@ -198,14 +199,14 @@ function roomWindow(
 ): void {
   const glass = new THREE.Mesh(
     new THREE.PlaneGeometry(paneW, paneH),
-    new THREE.MeshPhysicalMaterial({
+    // Plain see-through glass: "transmission" makes the renderer draw the whole house again each frame
+    new THREE.MeshStandardMaterial({
       color: 0xdce8f0,
       roughness: 0.05,
       metalness: 0,
-      transmission: 0.65,
-      thickness: 0.02,
       transparent: true,
-      opacity: 0.7,
+      opacity: 0.3,
+      depthWrite: false,
       side: THREE.DoubleSide,
     }),
   );
@@ -1343,6 +1344,8 @@ export function buildMansionWing(): THREE.Group {
   stairs.add(stairAmb);
   root.add(stairs);
 
+  // Each room's hundreds of boxes drawn as a few (src/graphics/MergeStatic.ts); what lights up or moves stays apart
+  for (const room of root.children) mergeStatic(room, /cove|pane|hdri|sky-dome|tv-led|tv_screen|glow|floor-curtains|fire|coal|flare|bath|water|door|screen|piano|mirror|ceiling|tray/i);
   attachWingHdri(root);
   root.userData.roomCount = MANSION_WING_ROOMS.length;
   return root;

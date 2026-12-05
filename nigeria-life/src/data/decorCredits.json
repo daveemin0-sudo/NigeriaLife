@@ -15,7 +15,7 @@
     "author": "Amazon.com (ABO)",
     "source": "https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/index.html",
     "licence": "CC BY 4.0",
-    "changed": "via codepawl/abo-glb (webp + meshopt pack); B071FMSYNH"
+    "changed": "via codepawl/abo-glb (webp + meshopt pack); B071FMSYNH; simplified 85,632 to 8,562 triangles for phones"
   },
   {
     "kind": "parlour_rug",
@@ -33,7 +33,7 @@
     "author": "Amazon.com (ABO)",
     "source": "https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/index.html",
     "licence": "CC BY 4.0",
-    "changed": "via codepawl/abo-glb; B0825F3GC7"
+    "changed": "via codepawl/abo-glb; B0825F3GC7; simplified 19,146 to 2,871 triangles for phones"
   },
   {
     "kind": "coffee_table_marble",
@@ -223,6 +223,15 @@
     "source": "https://polyhaven.com/a/painted_plaster_wall",
     "licence": "CC0 1.0",
     "changed": "diff/nor/rough 512 webp"
+  },
+  {
+    "kind": "floor_tiles",
+    "file": "textures/decor/tiles_*.webp",
+    "name": "Interior Tiles",
+    "author": "Charlotte Baglioni (Poly Haven)",
+    "source": "https://polyhaven.com/a/interior_tiles",
+    "licence": "CC0 1.0",
+    "changed": "diff/nor_gl/rough 512 webp"
   },
   {
     "kind": "interior_hdri",

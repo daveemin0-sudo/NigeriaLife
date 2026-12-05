@@ -45,6 +45,10 @@ interface InteriorTemplate {
   nav?: NavGrid;
   /** Called as the player comes in, before the room is shown (to make it ready) */
   onPlayerArriving?: () => void;
+  /** Resolves when what the room is furnished with has arrived, so its shaders are made before play, not in it */
+  ready?: () => Promise<void>;
+  /** True when the room holds other things than when its shaders were last made (a home is many homes) */
+  rewarm?: () => boolean;
   /** Called once the player is inside, and when they have left */
   onPlayerEntered?: () => void;
   onPlayerLeft?: () => void;
@@ -388,7 +392,9 @@ export class InteriorManager {
     }
 
     // 7b. If the idle queue has not warmed this room yet, compile its shaders now (after camera layers & cutaway are set)
-    if (!this.warmed.has(target.id) && InteriorManager.warm) {
+    const template = this.getActiveTemplate();
+    if (template?.ready) await template.ready();
+    if ((!this.warmed.has(target.id) || template?.rewarm?.()) && InteriorManager.warm) {
       this.warmed.add(target.id);
       const shown = this.getActiveInteriorGroup();
       if (shown) await InteriorManager.warm(shown);

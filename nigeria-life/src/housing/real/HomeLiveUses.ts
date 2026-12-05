@@ -3,6 +3,7 @@
  * bath water when soaking, piano play cue. Pure Three.js helpers — no save shape change.
  */
 import * as THREE from 'three';
+import { parkLamp } from '../../graphics/LightBudget';
 
 const FIRE_LIGHT = 'nl_fireplace_light';
 const FIRE_GLOW = 'nl_fireplace_glow';
@@ -22,10 +23,11 @@ export function toggleFireplace(root: THREE.Object3D, want?: boolean): boolean {
       light = new THREE.PointLight(0xff6a2a, 2.0, 6.5, 2);
       light.name = FIRE_LIGHT;
       light.position.set(0, 0.45, 0.35);
+      // One of the home's lamps: lit by its real lights, never drawn itself (src/graphics/LightBudget.ts)
+      parkLamp(light);
       root.add(light);
     }
     light.intensity = 2.0;
-    light.visible = true;
     if (!glow) {
       glow = new THREE.Mesh(
         new THREE.PlaneGeometry(0.85, 0.65),
@@ -43,7 +45,7 @@ export function toggleFireplace(root: THREE.Object3D, want?: boolean): boolean {
     }
     glow.visible = true;
   } else {
-    if (light) light.visible = false;
+    if (light) light.intensity = 0;
     if (glow) glow.visible = false;
   }
   const coals = root.getObjectByName('nl_fireplace_coals');
@@ -63,7 +65,7 @@ export function setCurtainsOpen(root: THREE.Object3D, open: boolean): void {
   if (folds.length >= 2) {
     const mid = folds.length / 2;
     folds.forEach((fold, i) => {
-      const side = i < mid ? -1 : 1;
+      const side = (fold.userData.curtainSide as number | undefined) ?? (i < mid ? -1 : 1);
       const base = fold.userData.nlCurtainBaseX as number | undefined;
       if (base === undefined) fold.userData.nlCurtainBaseX = fold.position.x;
       const x0 = fold.userData.nlCurtainBaseX as number;

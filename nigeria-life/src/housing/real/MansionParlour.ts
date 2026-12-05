@@ -6,6 +6,8 @@
  * Exposure rule: no overblown whites — day mean luminance ~110–160, night ~45–90.
  */
 import * as THREE from 'three';
+import { mergeStatic } from '../../graphics/MergeStatic';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { assetUrl } from '../../assets/assetUrl';
 import { RENDER_LAYERS } from '../../interiors/InteriorTypes';
@@ -579,12 +581,11 @@ function buildDiningSetting(shell: THREE.Group): void {
     set.add(p);
     const glass = new THREE.Mesh(
       new THREE.CylinderGeometry(0.03, 0.028, 0.11, 10),
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: 0xdbeafe,
         roughness: 0.08,
-        transmission: 0.65,
         transparent: true,
-        opacity: 0.5,
+        opacity: 0.4,
       }),
     );
     glass.position.set(tx + x + 0.14, top + 0.055, tz + z);
@@ -622,27 +623,26 @@ function buildFloorCurtains(shell: THREE.Group): void {
   for (const wx of [-2.2, 2.2]) {
     for (const side of [-1, 1]) {
       const baseX = wx + side * 1.15;
-      // 16 vertical folds — width/depth stagger so folds read in eye-height shots
+      // 16 vertical folds — width/depth stagger so folds read in eye-height shots — and the outer
+      // weight panel: one shape for the whole side, drawn at once, gathered to its side when opened
+      const parts: THREE.BufferGeometry[] = [];
+      const place = new THREE.Matrix4();
+      const turn = new THREE.Quaternion();
+      const one = new THREE.Vector3(1, 1, 1);
       for (let i = 0; i < 16; i++) {
         const sw = 0.05 + (i % 3) * 0.022;
         const sd = 0.07 + (i % 5) * 0.022;
-        const foldMat = velvet.clone();
-        foldMat.normalScale = new THREE.Vector2(1.2 + (i % 3) * 0.15, 1.0);
-        const fold = new THREE.Mesh(new THREE.BoxGeometry(sw, H * (0.98 + (i % 4) * 0.005), sd), foldMat);
-        fold.position.set(
-          baseX + side * (i * 0.058 - 0.42),
-          H / 2,
-          z + ((i % 3) - 1) * 0.028,
-        );
-        fold.rotation.y = side * ((i % 5) - 2) * 0.03;
-        fold.name = 'mansion-curtain-fold';
-        curtains.add(fold);
+        turn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), side * ((i % 5) - 2) * 0.03);
+        place.compose(new THREE.Vector3(side * (i * 0.058 - 0.42), H / 2, ((i % 3) - 1) * 0.028), turn, one);
+        parts.push(new THREE.BoxGeometry(sw, H * (0.98 + (i % 4) * 0.005), sd).applyMatrix4(place));
       }
-      // Outer weight panel with shared fold normal
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.3, H, 0.16), velvet.clone());
-      panel.position.set(baseX + side * 0.6, H / 2, z + 0.02);
-      panel.name = 'mansion-curtain-panel';
-      curtains.add(panel);
+      parts.push(new THREE.BoxGeometry(0.3, H, 0.16).translate(side * 0.6, H / 2, 0.02));
+      const folds = new THREE.Mesh(mergeGeometries(parts, false)!, velvet);
+      for (const p of parts) p.dispose();
+      folds.position.set(baseX, 0, z);
+      folds.name = 'mansion-curtain-fold';
+      folds.userData.curtainSide = side;
+      curtains.add(folds);
     }
     // Sheer across the opening
     const sheer = new THREE.Mesh(new THREE.PlaneGeometry(2.2, H - 0.1), sheerMat);
@@ -874,14 +874,14 @@ function buildShell(root: THREE.Group): void {
     });
     const pane = new THREE.Mesh(
       new THREE.PlaneGeometry(2.35, PARLOUR_H - 0.18),
-      new THREE.MeshPhysicalMaterial({
+      // Plain see-through glass: "transmission" makes the renderer draw the whole house again each frame
+      new THREE.MeshStandardMaterial({
         color: 0xc8d8e8,
         roughness: 0.08,
         metalness: 0,
-        transmission: 0.85,
         transparent: true,
         opacity: 0.22,
-        thickness: 0.02,
+        depthWrite: false,
       }),
     );
     pane.position.set(wx, PARLOUR_H / 2, PARLOUR_D / 2 - 0.05);
@@ -934,14 +934,13 @@ function buildShell(root: THREE.Group): void {
   // Glass partition
   const glass = new THREE.Group();
   glass.name = 'mansion-glass-partition';
-  const glassMat = new THREE.MeshPhysicalMaterial({
+  const glassMat = new THREE.MeshStandardMaterial({
     color: 0xd6dde6,
     roughness: 0.06,
     metalness: 0,
-    transmission: 0.8,
     transparent: true,
-    opacity: 0.4,
-    thickness: 0.05,
+    opacity: 0.28,
+    depthWrite: false,
   });
   const divider = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.5, 3.4), glassMat);
   divider.position.set(2.15, 1.3, -0.1);
@@ -1056,10 +1055,9 @@ export function setMansionParlourNight(root: THREE.Object3D, night: boolean): vo
       mat.needsUpdate = true;
     }
     if (n.name === 'mansion-window-pane' && (n as THREE.Mesh).isMesh) {
-      const mat = (n as THREE.Mesh).material as THREE.MeshPhysicalMaterial;
+      const mat = (n as THREE.Mesh).material as THREE.MeshStandardMaterial;
       mat.color.setHex(night ? 0x0f172a : 0xc8d8e8);
       mat.opacity = night ? 0.65 : 0.22;
-      mat.transmission = night ? 0.2 : 0.85;
     }
     if ((n.name === 'mansion-tv-led' || n.name === 'mansion-shelf-glow' || /^mansion-cove-/.test(n.name))
       && (n as THREE.Mesh).isMesh) {
@@ -1082,6 +1080,9 @@ export function buildMansionParlour(): THREE.Group {
   buildShell(root);
   for (const place of MANSION_PARLOUR_PIECES) placePiece(root, place);
   stripContactDiscs(root);
+  // The shell's hundreds of boxes drawn as a few (src/graphics/MergeStatic.ts); what lights up, opens or moves stays apart
+  const shell = root.getObjectByName('mansion-parlour-shell');
+  if (shell) mergeStatic(shell, /cove|pane|hdri|sky-dome|tv-led|tv_screen|glow|floor-curtains|fire|coal|flare|bath|water|door|screen|piano|mirror|ceiling|tray/i);
   root.userData.pieceCount = MANSION_PARLOUR_PIECES.length;
   return root;
 }

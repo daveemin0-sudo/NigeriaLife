@@ -4,6 +4,7 @@
  * then the real mesh. Never a code-box stand-in.
  */
 import * as THREE from 'three';
+import { mergeStatic } from '../../graphics/MergeStatic';
 import { AssetManager } from '../../assets/AssetManager';
 import { assetUrl } from '../../assets/assetUrl';
 import { RENDER_LAYERS } from '../../interiors/InteriorTypes';
@@ -547,11 +548,32 @@ async function loadShared(glbPath: string): Promise<THREE.Object3D | null> {
     .then((gltf) => {
       pending.delete(glbPath);
       if (!gltf?.scene) return null;
+      // One draw for each look in the model, not one for each of its parts (src/graphics/MergeStatic.ts):
+      // every copy placed shares the joined shape. Screens, doors, blades and the like stay apart
+      // Glass made "transmissive" in a model draws the whole room a second time every frame: plain see-through glass
+      gltf.scene.traverse((o: THREE.Object3D) => {
+        for (const m of [(o as THREE.Mesh).material].flat() as THREE.MeshPhysicalMaterial[]) {
+          if (!m || !(m.transmission > 0)) continue;
+          m.transmission = 0;
+          m.transparent = true;
+          m.opacity = Math.min(m.opacity, 0.35);
+          m.depthWrite = false;
+        }
+      });
+      mergeStatic(gltf.scene, /screen|display|monitor|blade|door|drawer|lid|water|glass/i);
       sharedScenes.set(glbPath, gltf.scene);
       return gltf.scene;
     });
   pending.set(glbPath, p);
   return p;
+}
+
+/** Resolves once every model asked for so far has arrived, or `ms` have passed */
+export async function furnitureSettled(ms: number): Promise<void> {
+  const end = performance.now() + ms;
+  while (pending.size && performance.now() < end) {
+    await Promise.race([Promise.all([...pending.values()]), new Promise((done) => setTimeout(done, Math.max(0, end - performance.now())))]);
+  }
 }
 
 /**

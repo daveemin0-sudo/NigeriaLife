@@ -31,7 +31,7 @@ Use `--texture-size 512` (or 256) for small pieces. Do not commit Draco or KTX2.
 
 | Surface | Files | Source | Licence |
 | --- | --- | --- | --- |
-| Wood / herringbone / marble / plaster | `textures/decor/*` | Poly Haven | CC0 |
+| Wood / herringbone / marble / plaster / floor tiles (interior_tiles, Charlotte Baglioni) | `textures/decor/*` | Poly Haven | CC0 |
 | Interior HDRI | `anniversary_lounge_1k.hdr` | [anniversary_lounge](https://polyhaven.com/a/anniversary_lounge) | CC0 |
 
 ## Step 3 — catalogue (B) must-own unique GLBs

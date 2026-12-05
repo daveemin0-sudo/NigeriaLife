@@ -1,6 +1,8 @@
-import { floorSurface, lightPool, repeated, smallTiles } from '../../graphics/Surfaces';
+import { floorSurface, lightPool, repeated } from '../../graphics/Surfaces';
 import { dressFloorPbr, dressWallPbr } from '../../housing/real/RoomMaterials';
 import * as THREE from 'three';
+import { LightBudget, parkLamp } from '../../graphics/LightBudget';
+import { furnitureSettled } from '../../housing/real/RealFurniture';
 import { Fridge } from '../../housing/Fridge';
 import { HomeStaff } from '../../housing/HomeStaff';
 import { HomeRepairs } from '../../housing/HomeRepairs';
@@ -34,7 +36,7 @@ import {
   isEstateMansionHome,
   showHomeClassFor,
 } from '../../housing/real/ShowHomePalettes';
-import { buildShowHomeDress, setShowHomeDressNight } from '../../housing/real/ShowHomeDress';
+import { buildShowHomeDress, pieceFamily, setShowHomeDressNight } from '../../housing/real/ShowHomeDress';
 import { Builder } from '../../world/kit/ArchKit';
 import { PlaceActions, type PlaceAction, type PlaceHost } from '../../destinations/PlaceActions';
 import type { NavGrid } from '../../interactions/NavGrid';
@@ -239,6 +241,8 @@ export class ResidentialInterior {
     // In through the front door: on the ground floor
     this.setStorey(0);
     this.tryApplyInteriorHdri();
+    // Before the first picture of it: whatever lamps came with the furniture are kept, not drawn
+    this.lights?.adopt();
   }
 
   /** In: their own vehicles stand in the carport */
@@ -535,18 +539,18 @@ export class ResidentialInterior {
     // Dim glossy floor albedo a touch so white tile / light parquet do not blow day means
     if (this.floorMat.color) this.floorMat.color.multiplyScalar(0.88);
 
-    // Dress owns the living set — put away starter sofa/TV so we do not double-stack bright whites
+    // The home keeps its own sofa and television: they are the ones sat on and watched. The dress
+    // brings no second set (see `owned` below)
     const decor = HouseDecorationSystem.getInstance();
-    for (const uid of ['home_sofa', CORE_TV]) {
-      decor.putAway(uid);
-    }
 
     // Replace any prior dress; centre on sofa spot so living reads full (≥12 real pieces)
     const old = this.group.getObjectByName(`show-home-dress-${klass}`)
       ?? this.group.children.find((c) => /^show-home-dress-/.test(c.name || ''));
     if (old) old.parent?.remove(old);
     const sofa = this.plan?.spots?.sofa ?? { x: 0, z: 0 };
-    const dress = buildShowHomeDress(klass, { x: sofa.x, z: sofa.z });
+    // What the home has already (the bed slept in, its fan, its wardrobe) is not put in again beside it
+    const owned = new Set(decor.placed.map((p) => pieceFamily(p.modelType)).filter((f): f is string => f !== null));
+    const dress = buildShowHomeDress(klass, { x: sofa.x, z: sofa.z }, (kind) => owned.has(pieceFamily(kind) ?? ''));
     this.group.add(dress);
   }
 
@@ -869,12 +873,32 @@ export class ResidentialInterior {
     };
 
     this.build3DInterior();
+    // Every lamp of the house kept, four real lights drawn (src/graphics/LightBudget.ts)
+    this.lights = new LightBudget(this.group);
     HomePower.get().subscribe(() => this.applyPower());
   }
 
   // --- Light at home (src/housing/HomePower.ts) -------------------------------------------------
 
   private lamp: THREE.Group | null = null;
+  private lights: LightBudget | null = null;
+  /** The villa's ceilings: hidden while the camera looks down into the house from above, as the plan's are */
+  private lids: THREE.Object3D[] = [];
+  private lidsShown = true;
+  /** The home whose shaders were last made: a different one (the villa after a flat) has them made again */
+  private warmedFor = '';
+
+  /** Behind the fade: the furniture models come in before the room is shown (within twelve seconds) */
+  public ready(): Promise<void> {
+    return furnitureSettled(12_000);
+  }
+
+  public rewarm(): boolean {
+    const home = `${ResidentialInterior.homeId?.() ?? 'main'}:${ResidentialInterior.standardNow?.() ?? this.standard}`;
+    if (home === this.warmedFor) return false;
+    this.warmedFor = home;
+    return true;
+  }
 
   /**
    * With power, the ceiling lights are on. Without it they go out, every television goes off, and
@@ -904,6 +928,7 @@ export class ResidentialInterior {
       const light = new THREE.PointLight(0xffb45c, 0, 16, 1.4);
       light.name = 'rechargeable_lamp_light';
       light.position.y = 1.4;
+      parkLamp(light);
       lamp.add(light);
       this.group.add(lamp);
       this.lamp = lamp;
@@ -1759,6 +1784,14 @@ export class ResidentialInterior {
     mansionWing.visible = this.standard === 'luxury';
     this.group.add(mansionWing);
     this.mansionWing = mansionWing;
+    for (const root of [mansionParlour, mansionWing]) {
+      root.traverse((o) => {
+        if (!(o as THREE.Mesh).isMesh) return;
+        for (let p: THREE.Object3D | null = o; p && p !== root; p = p.parent) {
+          if (/ceiling|tray|downlight/i.test(p.name)) { this.lids.push(o); break; }
+        }
+      });
+    }
 
     // TV: real console + screen (named tv_screen inside GLB)
     const tvUnit = placeKit('home_cinema', -15.4, 4, 'basic', 'comfortable');
@@ -2420,16 +2453,21 @@ export class ResidentialInterior {
   private burglarProofWindow(): THREE.Group {
     const win = new THREE.Group();
     win.name = 'window';
+    // As Lagos windows are: a white aluminium sliding frame, two panes of tinted glass, the burglar-proof
+    // bars in front, and cream curtains gathered in folds to either side
     const b = new Builder()
-      .box(0xf8fafc, 2.4, 1.8, 0.16, 0, -0.9, 0)
-      .box(0x9cc9e0, 2.1, 1.5, 0.04, 0, -0.75, 0.04);
-    for (let bx = -0.95; bx <= 0.96; bx += 0.32) b.box(0x18181b, 0.04, 1.6, 0.04, bx, -0.8, 0.12);
-    // Curtain rod + teal fabric panels (Nigerian parlour accent — not a Lagos Life colour copy)
-    b.box(0x44403c, 2.25, 0.05, 0.05, 0, 0.02, 0.14);
-    b.box(0x0f766e, 0.42, 1.55, 0.05, -0.95, -0.78, 0.18);
-    b.box(0x0f766e, 0.42, 1.55, 0.05, 0.95, -0.78, 0.18);
-    b.box(0x115e59, 0.18, 1.55, 0.04, -0.72, -0.78, 0.2);
-    b.box(0x115e59, 0.18, 1.55, 0.04, 0.72, -0.78, 0.2);
+      .box(0xe5e7eb, 2.3, 1.65, 0.12, 0, -0.85, 0)
+      .box(0x7fa3b8, 1.04, 1.42, 0.02, -0.5, -0.83, 0.05)
+      .box(0x88abbf, 1.04, 1.42, 0.02, 0.5, -0.83, 0.08)
+      .box(0xd1d5db, 0.05, 1.46, 0.06, 0, -0.83, 0.09);
+    for (let bx = -1.0; bx <= 1.01; bx += 0.2) b.box(0x27272a, 0.022, 1.5, 0.022, bx, -0.83, 0.14);
+    for (const y of [-1.5, -0.16]) b.box(0x27272a, 2.1, 0.03, 0.03, 0, y, 0.14);
+    b.box(0x57534e, 2.5, 0.035, 0.035, 0, 0.05, 0.2);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 6; i++) {
+        b.box(i % 2 ? 0xd6c8b2 : 0xe7dccb, 0.085, 1.62, i % 2 ? 0.04 : 0.065, side * (1.2 - i * 0.075), -0.78, 0.22 + (i % 2) * 0.015);
+      }
+    }
     win.add(b.build('window'));
     return win;
   }
@@ -2676,46 +2714,14 @@ export class ResidentialInterior {
     if (room.kind !== 'ensuite' && room.kind !== 'bathroom' && room.kind !== 'kitchen') return null;
     const tw = room.maxX - room.minX;
     const td = room.maxZ - room.minZ;
-    // Kitchen: warm beige tiles. Bathroom/ensuite: black-and-white check so wet rooms read from the dollhouse view
-    const wet = room.kind === 'bathroom' || room.kind === 'ensuite';
-    const map = wet
-      ? repeated(this.checkeredTiles(), tw / 0.9, td / 0.9)
-      : repeated(smallTiles('#e2dccd'), tw / 1.2, td / 1.2);
-    const tiles = new THREE.Mesh(
-      new THREE.PlaneGeometry(tw, td),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: wet ? 0.35 : 0.25, map }),
-    );
+    // Real ceramic tiles (Poly Haven, src/housing/real/RoomMaterials.ts), plain tile colour until they load
+    const look = new THREE.MeshStandardMaterial({ color: 0xcdbba5, roughness: 0.35 });
+    dressFloorPbr(look, 'tiles', tw, td);
+    const tiles = new THREE.Mesh(new THREE.PlaneGeometry(tw, td), look);
     tiles.rotation.x = -Math.PI / 2;
     tiles.position.set((room.minX + room.maxX) / 2, 0.012, (room.minZ + room.maxZ) / 2);
     tiles.name = `floor ${room.id}`;
     return tiles;
-  }
-
-  /** Black / white bathroom check — readable from elevated cutaway without heavy geometry */
-  private checkeredTiles(): THREE.CanvasTexture {
-    const size = 128;
-    const c = document.createElement('canvas');
-    c.width = c.height = size;
-    const g = c.getContext('2d')!;
-    const cell = size / 4;
-    for (let y = 0; y < 4; y++) {
-      for (let x = 0; x < 4; x++) {
-        g.fillStyle = (x + y) % 2 === 0 ? '#f8fafc' : '#1e293b';
-        g.fillRect(x * cell, y * cell, cell, cell);
-      }
-    }
-    // Fine grout lines
-    g.strokeStyle = 'rgba(100,116,139,0.45)';
-    g.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) {
-      g.beginPath(); g.moveTo(i * cell, 0); g.lineTo(i * cell, size); g.stroke();
-      g.beginPath(); g.moveTo(0, i * cell); g.lineTo(size, i * cell); g.stroke();
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
   }
 
   /** The inner walls of a floor, as tall as the catalogue's partitions, with doorways in them */
@@ -2989,6 +2995,8 @@ export class ResidentialInterior {
     this.climbing = false;
     if (!keepHeight) this.group.position.y = up ? -STOREY_H : 0;
     if (this.upperGroup) this.upperGroup.visible = up;
+    // The villa's rooms upstairs too: drawn only while the player is up there, as the plan's upper floor is
+    if (this.mansionWing) for (const room of this.mansionWing.children) if (room.userData.storey === 1) room.visible = up;
     for (const s of up ? this.planSolids : this.upperSolids) this.life.unblock(s);
     for (const s of up ? this.upperSolids : this.planSolids) if (!this.life.solids.includes(s)) this.life.solids.push(s);
     this.room.storey = this.storey;
@@ -3151,6 +3159,15 @@ export class ResidentialInterior {
 
   public update(delta: number, _time: number): void {
     this.animTime += delta;
+    this.lights?.update(delta, InteractionDirector.get().player?.worldPosition() ?? null);
+    const eye = (window as unknown as { game?: { cameraManager?: { camera?: THREE.Camera } } }).game?.cameraManager?.camera;
+    if (eye && this.lids.length) {
+      const under = eye.position.y - (this.group.position.y + this.storey * STOREY_H) < 2.6;
+      if (under !== this.lidsShown) {
+        this.lidsShown = under;
+        for (const lid of this.lids) lid.visible = under;
+      }
+    }
     this.followStairs();
 
     // Sync mansion + show-home lamps to Lagos hour (game owns night; captures only setHour)

@@ -504,6 +504,17 @@ export class SkyEnvironmentManager {
     }
     this.sunLight.target.position.copy(targetPos);
     this.sunLight.target.updateMatrixWorld();
+    // In a home the sun only comes in at the windows: its shadows are cast by the rooms about the player,
+    // not every room of the house drawn again for them (a villa's shadows cost more than all it showed)
+    const shade = this.indoors && this.indoorResidence ? 8 : 35;
+    // and from high overhead: a low sun's shadows run through every room in its line
+    if (shade === 8) this.sunLight.position.set(targetPos.x + 10, targetPos.y + 40, targetPos.z + 6);
+    const sc = this.sunLight.shadow.camera;
+    if (sc.right !== shade) {
+      sc.left = sc.bottom = -shade;
+      sc.right = sc.top = shade;
+      sc.updateProjectionMatrix();
+    }
 
     // 2. Directional Sun/Moon Light Color & Intensity
     this.tempColorA.setHex(k0.sunColor);
@@ -512,8 +523,6 @@ export class SkyEnvironmentManager {
     this.sunLight.color.copy(this.tempColorResult);
     const baseSunInt = THREE.MathUtils.lerp(k0.sunIntensity, k1.sunIntensity, t);
     this.sunLight.intensity = baseSunInt * this.weatherSunMultiplier;
-    // Default visible; residence night may hide it below (restored every frame for other places)
-    this.sunLight.visible = this.sunLight.intensity > 0.001;
 
     // 3. Hemisphere Ambient Light
     this.tempColorA.setHex(k0.hemiSky);
@@ -547,6 +556,12 @@ export class SkyEnvironmentManager {
     // 6. Indoors: non-residence places keep the old bright fill so banks / airport / schools
     // stay readable. Residences keep hour-based hemi / sun / exposure — room lamps do the work.
     // Forced floors (hemi ≥ 1.55, exposure ≥ 1.08) blew mansion parlours white.
+    // A home lends its rooms its own reflections (src/housing/real/InteriorEnv.ts); out of it, the sky's are back
+    if (!(this.indoors && this.indoorResidence)) {
+      const own = this.envByPeriod.get(this.currentPeriod);
+      if (own !== undefined && this.scene.environment !== own) this.scene.environment = own;
+      this.scene.environmentIntensity = 1;
+    }
     if (this.indoors) {
       if (this.scene.fog instanceof THREE.FogExp2) this.scene.fog.density *= 0.12;
       if (this.indoorResidence) {
@@ -560,9 +575,9 @@ export class SkyEnvironmentManager {
           this.hemiLight.color.setHex(0xffe2bd);
           this.hemiLight.groundColor.setHex(0x6a5a4a);
           this.hemiLight.intensity = this.indoorBlackout ? 0.028 : 0.035;
-          this.sunLight.intensity = 0.002;
+          // Dimmed, never hidden: one light fewer would rebuild every shader in the house
+          this.sunLight.intensity = 0;
           this.sunLight.color.setHex(0xffd9a8);
-          this.sunLight.visible = false;
           this.renderer.toneMappingExposure = this.indoorBlackout ? 0.26 : 0.28;
         } else if (this.indoorBlackout) {
           this.hemiLight.color.setHex(0xffe2bd);
@@ -570,7 +585,6 @@ export class SkyEnvironmentManager {
           this.hemiLight.intensity = 0.22;
           this.sunLight.intensity = 0.04;
           this.sunLight.color.setHex(0xffd9a8);
-          this.sunLight.visible = true;
           this.renderer.toneMappingExposure = 0.55;
         } else {
           this.hemiLight.color.setHex(0xfff6ea);
@@ -578,7 +592,6 @@ export class SkyEnvironmentManager {
           this.hemiLight.intensity = 0.18;
           this.sunLight.intensity = Math.min(baseSunInt * this.weatherSunMultiplier, 0.12);
           this.sunLight.color.setHex(0xfff1dc);
-          this.sunLight.visible = true;
           this.renderer.toneMappingExposure = 0.5;
         }
       } else {
