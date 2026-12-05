@@ -10,6 +10,8 @@ export interface BakeOptions {
   space?: THREE.Object3D;
   /** One figure of a big congregation: its hanging garments (skirts, gowns, tunics, the agbada) use their light copies */
   congregation?: boolean;
+  /** Seen from across the room: the model's light copy (about a thousand triangles) */
+  far?: boolean;
 }
 
 /**
@@ -44,7 +46,7 @@ export function bakeToGeometry(root: THREE.Object3D, opts: BakeOptions = {}): TH
     // A person made the old way: baked as the character model (not when parts of it are baked apart)
     if (personBaker && excluded.size === 0) {
       // On its own: the whole bake, or the one thing in a holder made just for it
-      const person = personBaker(obj, obj === root || (obj.parent === root && root.children.length === 1), !!opts.congregation);
+      const person = personBaker(obj, !opts.far && (obj === root || (obj.parent === root && root.children.length === 1)), !!opts.congregation);
       if (person) {
         const part = person.clone();
         part.applyMatrix4(local.multiplyMatrices(inverse, obj.matrixWorld));

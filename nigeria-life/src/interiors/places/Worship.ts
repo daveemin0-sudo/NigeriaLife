@@ -140,6 +140,9 @@ interface PoseSet {
 
 const MOVED = new THREE.Matrix4();
 
+/** Those within this of the player's seat are drawn in full detail */
+const NEAR_RADIUS = 3.2;
+
 class Crowd {
   public readonly group = new THREE.Group();
   private built = false;
@@ -156,7 +159,11 @@ class Crowd {
   public readonly seats: Seat[];
   private readonly sets: Record<string, PoseSet>;
 
-  constructor(name: string, looks: HumanConfig[], seats: Seat[], sets: Record<string, PoseSet>) {
+  /** Where the player sits: those around it are drawn in full, the rest of the room in the model's light copy */
+  private readonly near: [number, number] | null;
+
+  constructor(name: string, looks: HumanConfig[], seats: Seat[], sets: Record<string, PoseSet>, near: [number, number] | null = null) {
+    this.near = near;
     this.looks = looks;
     this.seats = seats;
     this.sets = sets;
@@ -182,12 +189,17 @@ class Crowd {
       holder.add(rig.group);
       const torsoY = rig.torso.position.y;
       for (const [name, set] of Object.entries(this.sets)) {
-        const mine = this.seats.map((_, i) => i).filter((i) => this.seats[i].look === l && (set.who?.(i) ?? true));
-        if (!mine.length) continue;
+        const all = this.seats.map((_, i) => i).filter((i) => this.seats[i].look === l && (set.who?.(i) ?? true));
+        if (!all.length) continue;
         poseTargets(set.pose, set.time ?? 0.3, joints);
         joints.headY += set.headY ?? 0;
         writeJoints(rig, joints, torsoY);
-        const geo = bakeToGeometry(holder, { congregation: true });
+        const near = this.near;
+        const close = (i: number) => !near || Math.hypot(this.seats[i].x - near[0], this.seats[i].z - near[1]) < NEAR_RADIUS;
+        for (const far of [false, true]) {
+        const mine = all.filter((i) => close(i) !== far);
+        if (!mine.length) continue;
+        const geo = bakeToGeometry(holder, { congregation: true, far });
         if (!geo) continue;
         const mesh = new THREE.InstancedMesh(geo, PEOPLE, mine.length);
         mesh.name = `${this.group.name}: ${name}`;
@@ -201,6 +213,7 @@ class Crowd {
         const map = this.where.get(name) ?? new Map<number, { m: number; k: number }>();
         mine.forEach((i, k) => map.set(i, { m: list.length - 1, k }));
         this.where.set(name, map);
+        }
       }
     });
   }
@@ -787,7 +800,7 @@ class Church {
           hymn: { pose: { legs: 'stand', arms: 'palms' }, forward: stand },
           kneel: { pose: { legs: 'kneel', arms: 'palms' }, forward: 0.62 },
         };
-    this.crowd = new Crowd(`congregation ${key}`, CHURCH_LOOKS, seats, sets);
+    this.crowd = new Crowd(`congregation ${key}`, CHURCH_LOOKS, seats, sets, this.playerSeat);
     this.group.add(this.crowd.group);
 
     const choirSeats: Seat[] = plan.choir.seats.map(([x, z], i) => ({ x, z, yaw: 0, y: plan.stageY, look: i % 2 }));
@@ -1361,7 +1374,7 @@ class Mosque {
     });
     const sets: Record<string, PoseSet> = {};
     for (const [name, pose] of Object.entries(POSES)) sets[name] = { pose, headY: name === 'salamR' ? 0.95 : name === 'salamL' ? -0.95 : 0 };
-    this.crowd = new Crowd(`congregation ${key}`, MOSQUE_LOOKS, seats, sets);
+    this.crowd = new Crowd(`congregation ${key}`, MOSQUE_LOOKS, seats, sets, this.playerSpot);
     this.group.add(this.crowd.group);
     this.addCards();
   }
