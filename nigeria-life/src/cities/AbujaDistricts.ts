@@ -307,10 +307,10 @@ export function buildLandmarks(): Landmarks {
       key: 'banex-plaza',
       name: 'Banex Plaza',
       category: 'Market',
-      description: 'Phones, laptops and forex on Aminu Kano Crescent. The sheds are solid.',
+      description: 'Phones, laptops, repairs and forex on Aminu Kano Crescent.',
       door: { x: cx, z: cz + 12 },
       stand: { x: cx, z: cz + 20 },
-      inside: false,
+      inside: true,
     });
   }
 
@@ -335,10 +335,10 @@ export function buildLandmarks(): Landmarks {
         key: c.key,
         name: c.name,
         category: c.cat ?? 'Club',
-        description: `${c.name} on Ademola Crescent. The building is solid.`,
+        description: c.cat === 'Market' ? `${c.name} on Ademola Crescent: phones, gadgets and repairs.` : c.cat === 'Leisure' ? `${c.name} on Ademola Crescent: bowling lanes, an arcade, snacks.` : `${c.name} on Ademola Crescent: the DJ, the bar, the booths, till dawn.`,
         door: { x: c.cx, z: c.cz - 8 },
         stand: { x: c.cx, z: c.cz - 14 },
-        inside: false,
+        inside: true,
       });
     }
   }
@@ -359,7 +359,7 @@ export function buildLandmarks(): Landmarks {
       description: 'Garden dining and live bands in Wuse 2.',
       door: { x: cx, z: cz - 16 },
       stand: { x: cx, z: cz - 22 },
-      inside: false,
+      inside: true,
     });
   }
 

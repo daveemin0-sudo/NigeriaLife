@@ -1881,11 +1881,8 @@ export class HUD {
     } else if (obj.id === 'airport_security_gate') {
       btnEl.textContent = '🛂 Biometric Security & Metal Detector Screening';
       bizBtn.style.display = 'none';
-    } else if (obj.id === 'airport_flight_abuja') {
-      btnEl.textContent = '✈️ Gate 1 — tickets at the desk (Abuja ₦95,000 · Ibadan ₦220,000)';
-      bizBtn.style.display = 'none';
-    } else if (obj.id === 'airport_flight_ph') {
-      btnEl.textContent = '✈️ Gate 2 — tickets at the desk (Port Harcourt ₦85,000)';
+    } else if (obj.id === 'airport_flight_abuja' || obj.id === 'airport_flight_ph') {
+      btnEl.textContent = `✈️ ${obj.name} · tickets at the desk`;
       bizBtn.style.display = 'none';
     } else if (obj.id === 'airport_vip_lounge') {
       btnEl.textContent = '🥂 NigeriaLife Air Executive VIP Lounge Access (₦5,000)';
@@ -3072,9 +3069,7 @@ export class HUD {
         speakerName: 'NigeriaLife Air',
         speakerRole: id === 'airport_flight_abuja' ? 'Gate 1' : 'Gate 2',
         speakerAvatar: '✈️',
-        dialogueText: id === 'airport_flight_abuja'
-          ? 'Buy NL 204 to Abuja (₦95,000) or NL 118 to Ibadan (₦220,000) at the ticket desk, then check in and clear security. Coaches stay cheaper at the motor park (Abuja ₦42,000 · Port Harcourt ₦38,000).'
-          : 'Buy NL 310 to Port Harcourt (₦85,000) at the ticket desk, then check in and clear security. The coach from Jibowu is ₦38,000 if you are watching your purse.',
+        dialogueText: `${id === 'airport_flight_abuja' ? 'Gate 1' : 'Gate 2'}. Buy your ticket at the desk, then check in and clear security. The coach from the motor park is cheaper if you are watching your purse.`,
       });
       return;
     } else if (id === 'airport_vip_lounge') {

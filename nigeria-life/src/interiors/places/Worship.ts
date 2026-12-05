@@ -702,6 +702,17 @@ const PLANS: Record<string, ChurchPlan> = {
     },
   },
 };
+/** The National Christian Centre, Abuja: the cathedral's order of service under its own clergy */
+PLANS['abuja-ecumenical-centre'] = {
+  ...PLANS['redemption-cathedral'],
+  pastor: { ...PLANS['redemption-cathedral'].pastor, name: 'Reverend Danjuma', look: MEN(0x4c1d95, 'lecturer_suit', { skinTone: '#5e3a22' }) },
+  ushers: [
+    { name: 'Sister Ngozi', look: WOMEN(0xf8fafc, 'peplum_skirt'), post: [-8.6, 6], postYaw: Math.PI },
+    { name: 'Brother Ishaku', look: MEN(0x111827, 'lecturer_suit', { hasTie: true }), post: [8.6, 6], postYaw: Math.PI },
+  ],
+  sermon: ['The Lord be with you.', 'We are one nation under God: north, south, east and west.', 'Pray for the peace of Abuja and of all Nigeria.', 'Blessed are the peacemakers, for they shall be called children of God.', 'Love your neighbour as yourself.', 'Let your light so shine before men.'],
+};
+
 
 class Church {
   private readonly group = new THREE.Group();
@@ -1607,7 +1618,7 @@ export const Worship = new Map<string, Church | Mosque>();
 export function attachWorship(room: PlaceInterior, key: string): void {
   let site: Church | Mosque | null = null;
   if (PLANS[key]) site = new Church(room, key);
-  else if (key === 'central-mosque') site = new Mosque(room, key);
+  else if (key === 'central-mosque' || key === 'abuja-national-mosque') site = new Mosque(room, key);
   if (!site) return;
   Worship.set(key, site);
   const s = site;

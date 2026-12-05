@@ -120,7 +120,11 @@ export class AbujaCity implements CityInstance {
         { label: '📸 A picture under the eagle', note: 'Fun +10', arms: 'wave', seconds: 2.4, needs: { fun: 10 }, said: '📸 You, the eagle and the flags. Posted.' },
         { label: '🎖️ Watch the guards drill', note: 'Fun +8', arms: 'rest', seconds: 5, needs: { fun: 8 }, said: 'Left, right, halt! The guards drilled across the square in step.' },
       ] },
-      // millennium-park / jabi-lake-park: enterable open-air places (doors via inside:true)
+      'mogadishu-cantonment': { label: '🪖 Talk to the soldier at the gate', who: 'Corporal Danjuma', role: 'Mogadishu Cantonment, the gate', text: 'This is a barracks, my friend. No civilian goes past this gate without a pass.', choices: [
+        { label: '🫡 Greet him and move on', note: 'Social +4', arms: 'wave', seconds: 2, needs: { social: 4 }, said: '"Safe journey." He went back to watching the road.' },
+        { label: '💧 Give him a cold sachet of water', price: 100, note: 'Social +8', arms: 'reach', seconds: 2.4, needs: { social: 8 }, said: '"Thank you, my brother. This sun no be here." He smiled for the first time.' },
+      ] },
+      // millennium-park / jabi-lake-park and the Ademola Crescent clubs, Banex, Emab, City Park: rooms (inside:true)
     });
     // A cash machine in the wall of the bank on the boulevard
     const machine = createCashMachine({ id: 'savanna-bank-abuja', name: 'Savanna Bank', x: 16.9, z: -8.6, facing: -Math.PI / 2 });
@@ -258,91 +262,16 @@ export class AbujaCity implements CityInstance {
       },
     });
 
+    // The National Mosque and the National Christian Centre are gone into: a living service inside each
+    // (src/interiors/places/Worship.ts), and back out at their own steps
     PlaceActions.register('abuja-mosque', {
-      label: () => '🕌 Tour National Mosque Architecture',
-      run: (host) => {
-        host.ask({
-          who: 'Ustaz Ahmed',
-          role: 'National Mosque Hospitality',
-          text: 'Assalamu Alaikum! Welcome to the Abuja National Mosque with its four soaring 120-foot minarets and gleaming golden dome.',
-          choices: [
-            {
-              label: '🧃 Hospitality Welcome: Chilled Spiced Zobo & Dates',
-              note: '₦500 · +60 Energy · +15 Cred',
-              pick: () => {
-                if (host.backend.spendCash(500, 'Mosque Visit & Chilled Zobo')) {
-                  host.backend.restoreEnergy(60);
-                  host.backend.addStreetCred(15);
-                  host.backend.addItem({
-                    id: `abuja_zobo_${Date.now()}`,
-                    name: 'Abuja Spiced Zobo Drink',
-                    category: 'food',
-                    icon: '🧃',
-                    description: 'Chilled hibiscus tea with ginger, clove, and pineapple.',
-                    price: 500,
-                    usable: true,
-                    energyRestore: 35,
-                  });
-                  host.say('Visited the National Mosque! Chilled spiced Zobo drink acquired, energy refreshed, Street Cred +15!', 'success');
-                } else {
-                  host.say('Visitor Welcome Stall: "Need ₦500 for the visitor pack & zobo!"', 'warning');
-                }
-              },
-            },
-            {
-              label: '🏛️ Architectural Heritage Guided Tour',
-              note: '+30 Knowledge · +15 Cred',
-              pick: () => {
-                host.backend.addStreetCred(15);
-                host.say('Admired the intricate Islamic geometric calligraphy and central gilded dome! Knowledge +30!', 'info');
-              },
-            },
-          ],
-        });
-      },
+      label: () => '🕌 Go into the National Mosque',
+      run: (host) => host.enter('abuja-mosque', new THREE.Vector3(-16, 0, -25)),
     });
 
     PlaceActions.register('abuja-christian-centre', {
-      label: () => '⛪ Visit National Christian Centre Sanctuary',
-      run: (host) => {
-        host.ask({
-          who: 'Sanctuary Host',
-          role: 'National Christian Centre',
-          text: 'Welcome to the National Christian Centre (Ecumenical Centre), cathedral of national unity designed with soaring neo-gothic granite arches.',
-          choices: [
-            {
-              label: '📖 Ecumenical Offering & National Unity Medallion',
-              note: '₦500 Offering · +60 Energy · +15 Cred',
-              pick: () => {
-                if (host.backend.spendCash(500, 'Ecumenical Fellowship Offering')) {
-                  host.backend.restoreEnergy(60);
-                  host.backend.addStreetCred(15);
-                  host.backend.addItem({
-                    id: `unity_hymnal_${Date.now()}`,
-                    name: 'National Unity Hymnal & Medallion',
-                    category: 'document',
-                    icon: '📖',
-                    description: 'Commemorative unity hymnal from the National Christian Centre.',
-                    price: 1000,
-                    usable: false,
-                  });
-                  host.say('Admired the neo-gothic spire and pipe organ! Blessed with peace and Street Cred +15!', 'success');
-                } else {
-                  host.say('Sanctuary Desk: "Need ₦500 cash offering!"', 'warning');
-                }
-              },
-            },
-            {
-              label: '🎵 Pipe Organ Recital & Architectural Tour',
-              note: '+30 Knowledge · +15 Cred',
-              pick: () => {
-                host.backend.addStreetCred(15);
-                host.say('Listened to the majestic pipe organ beneath the grand vaulted nave! Knowledge +30!', 'info');
-              },
-            },
-          ],
-        });
-      },
+      label: () => '⛪ Go into the National Christian Centre',
+      run: (host) => host.enter('abuja-christian-centre', new THREE.Vector3(16, 0, -25)),
     });
 
     PlaceActions.register('abuja-cab', {

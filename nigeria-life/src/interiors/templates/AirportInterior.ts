@@ -286,8 +286,8 @@ export class AirportInterior {
         staff('npc_officer_dauda', 'Officer Dauda Garba', 'Security Officer', 'FAAN Aviation Security', { x: 4.7, z: 1.2 }, -Math.PI / 2, 0x1f2937, 'male', 'Laptop out of the bag, sir. Step through when the light is green.'),
         staff('npc_xray_ibe', 'Chinedu Ibe', 'X-ray Operator', 'FAAN Aviation Security', { x: -4.7, z: 2.3 }, Math.PI / 2, 0x1f2937, 'male', 'Your bag is clear. You can collect it on the other side.'),
         // Gates
-        staff('npc_gate1_zainab', 'Zainab Ali', 'Gate Agent', 'Gate 1', { x: GATES[0], z: -17.1 }, 0, 0x0f7a46, 'female', 'Gate 1 for Abuja. Boarding pass ready, please.'),
-        staff('npc_gate2_efe', 'Efe Omoregie', 'Gate Agent', 'Gate 2', { x: GATES[1], z: -17.1 }, 0, 0x0f7a46, 'female', 'Gate 2 for Port Harcourt. We start boarding shortly.'),
+        staff('npc_gate1_zainab', 'Zainab Ali', 'Gate Agent', 'Gate 1', { x: GATES[0], z: -17.1 }, 0, 0x0f7a46, 'female', 'Gate 1. Boarding pass ready, please.'),
+        staff('npc_gate2_efe', 'Efe Omoregie', 'Gate Agent', 'Gate 2', { x: GATES[1], z: -17.1 }, 0, 0x0f7a46, 'female', 'Gate 2. We start boarding shortly.'),
         staff('npc_captain_ibrahim', 'Capt. Ibrahim Lawal', 'Flight Captain', 'NigeriaLife Air', { x: 13.5, z: -16.6 }, Math.PI / 2, 0x111827, 'male', 'Good day! Clear skies to Abuja. We expect a smooth flight at 32,000 feet.', { hasTie: true }),
         traveller('npc_traveler_chuka', 'Chuka Emeka', { x: 4.5, z: -18.6 }, Math.PI, 0xb45309, 'male', 'I like to watch the planes before I board. That one is ours.'),
         traveller('npc_pax_ada', 'Ada', { x: 16.5, z: -18.5 }, Math.PI, 0xdb2777, 'female', 'Port Harcourt by lunchtime, God willing.'),
@@ -1379,6 +1379,15 @@ export class AirportInterior {
     if (!force && key === this.boardsFor) return;
     this.boardsFor = key;
     const routes = ROUTES.filter((r) => r.from === city);
+    // The gates are named for where their flights go from this airport, never for the city you are in
+    for (const [id, gate] of [['airport_flight_abuja', 1], ['airport_flight_ph', 2]] as const) {
+      const card = this.interactiveList.find((o) => o.id === id);
+      const out = routes.filter((r) => r.gate === gate).map((r) => AIRPORTS[r.to].city);
+      if (card) {
+        card.name = out.length ? `Gate ${gate}: to ${out.join(' and ')}` : `Gate ${gate}`;
+        card.description = out.length ? `Flights to ${out.join(' and ')} board here. Tickets at the desk, then check-in and security.` : 'No flights at this gate today.';
+      }
+    }
     const fmt = (h: number) => {
       const t = ((h % 24) + 24) % 24;
       return `${String(Math.floor(t)).padStart(2, '0')}:${String(Math.round((t % 1) * 60) % 60).padStart(2, '0')}`;

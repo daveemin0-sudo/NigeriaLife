@@ -37,13 +37,23 @@ Kept current every work round, as a standing rule from the owner.
 | 1 | **Story episodes** acted out in the world, 5 storylines | **Done (Stories)**: 5 storylines × 3 episodes, the call, the drive, the talk as a scene, choices that change the story | More episodes over time |
 | 2 | City hunts and events with prizes | **Done (Eko Brass Trail)**: six brass coins a week by real landmarks, our own riddles, a hot/cold signal on the phone, picked up on foot, a prize and card packs for the set | A crew of friends sharing a trail: later, with the server |
 | 3 | Illness and treatment | **Done (malaria and typhoid)**: caught by how you live (rain, unwashed, eating out), tiring and docked work, cured in person at the pharmacy or LASUTH, or rested off | More illnesses later |
-| 4 | Abroad trips (Accra) with a passport | Domestic flights only | Accra as a flight destination after the passport |
+| 4 | Abroad trips (Accra) with a passport | Domestic flights only | **Not chased: the owner decided (5 Dec) we build Nigeria only. Lagos, Abuja and Port Harcourt made perfect instead** |
 | 5 | Year in review / share cards | None | Small; later |
 | 6 | Escrow / hire a player | None | Needs the server; later |
 | 7 | Shortlets | Hotel stays | Small: short stays in our hotel and apartments |
 | 8 | Casino, Live Court | Casino place data only | Later |
 | 9 | Garage pick-a-car, test drive | Garage app, no test drive | Small; with the cars work |
 | 10 | Sim look / Lite graphics | Graphics levels exist | Done in our own way |
+
+## The owner's direction (5 December 2026)
+Nigeria only: no other countries. Make Lagos, Abuja and Port Harcourt perfect. Work rounds now pick from the three-city audit below, not from Lagos Life's foreign features.
+
+### Three-city audit, round 1 (5 December 2026)
+Every named place in Abuja and Port Harcourt was entered in the running game, with screenshots.
+- **Fixed: nine dead places in Abuja.** The five Ademola Crescent clubs, Trukadero, Banex, Emab and City Park had a "Have a look" button that did nothing. Each is now its own room: the clubs with a lit floor, DJ, bar, booths and spraying; bowling lanes and an arcade; phone plazas with repairs (Banex with a bureau); a garden with a band. Mogadishu Cantonment has a soldier at the gate.
+- **Fixed: airport gates named for the wrong city.** In Abuja, gate 1 said "Abuja Departure". Gates now name where their flights go from that airport.
+- **Added: Port Harcourt's Forces Avenue (GRA Phase 2).** Hotel Presidential with check-in, key card, room, buffet and pool bar; the Garden City Lounge; Mama Ibinabo's fisherman soup and bole; Isaac Boro Park.
+- **Still to do:** the mosque and the Christian centre in Abuja are talk-only (Lagos has living services); Aso Rock, Eagle Square, the refinery and Uniport are talk-only; most rooms are drawn from simple shapes, not real models.
 
 ---
 

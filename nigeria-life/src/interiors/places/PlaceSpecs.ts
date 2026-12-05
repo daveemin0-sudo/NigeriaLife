@@ -1923,6 +1923,188 @@ const ABUJA_SPECS: PlaceSpec[] = [
 ];
 
 
+// --- Abuja after dark and the plazas of Wuse 2 (src/cities/AbujaDistricts.ts): each its own room ---
+/** A night club off Ademola Crescent: a lit floor, the DJ at the back, the bar, booths, the bouncer at the door */
+const abujaClub = (o: {
+  key: string; name: string; sub: string; bg: string; accent: number; floor: number; wall: number;
+  tiles: number[]; dj: string; djSays: string; barman: string; drink: [string, number, string]; bottle: [string, number, string];
+  vibe: string; floorText: string; out: [number, number]; booths: 'left' | 'right'; district?: string;
+}): PlaceSpec => abuja(venue(o.key, o.name, o.district ?? 'Wuse 2 · Ademola Crescent · club', o.sub, o.bg, o.floor, o.wall, (b) => {
+  // The dance floor: lit tiles in a grid, a rail round it
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) {
+    b.box(o.tiles[(i + j) % o.tiles.length], 1.15, 0.04, 1.15, -3 + i * 1.2, 0.01, -3.6 + j * 1.2, { glow: (i + j) % 2 === 0, solid: false });
+  }
+  // The DJ booth at the back: the deck, the screens behind it, the speakers either side
+  serviceCounter(b, 0, -8, 3.4, 0x0a0a0a, o.accent, 1, 1.1);
+  b.box(0x18181b, 1.2, 0.08, 0.5, 0, 1.12, -8.1, { solid: false }).box(o.accent, 0.3, 0.02, 0.3, -0.35, 1.17, -8.1, { glow: true, solid: false }).box(o.accent, 0.3, 0.02, 0.3, 0.35, 1.17, -8.1, { glow: true, solid: false });
+  for (const x of [-4.2, 4.2]) b.box(0x0a0a0a, 1.1, 2.4, 0.9, x, 0, -8.6).cylinder(0x27272a, 0.34, 0.05, x, 1.6, -8.12, { sides: 18, solid: false }).cylinder(0x27272a, 0.2, 0.05, x, 0.6, -8.12, { sides: 14, solid: false });
+  screen(b, 0, -9.4, 6, 1.6, 2.6, o.accent);
+  // The light rig over the floor
+  for (let i = 0; i < 6; i++) b.box(o.tiles[i % o.tiles.length], 0.3, 0.3, 0.3, -5 + i * 2, 4.3, -2.4, { glow: true, solid: false });
+  b.box(0x27272a, 12, 0.08, 0.08, 0, 4.55, -2.4, { solid: false });
+  // The bar down one side, bottles lit behind it, stools in front
+  const barX = o.booths === 'right' ? -8.6 : 8.6;
+  const barYaw = o.booths === 'right' ? Math.PI / 2 : -Math.PI / 2;
+  b.box(0x0a0a0a, 0.9, 1.1, 7, barX, 0, -1);
+  b.box(o.accent, 1, 0.06, 7.1, barX, 1.1, -1, { glow: true, solid: false });
+  b.box(0x1c1917, 0.4, 2.6, 7, barX + (barX < 0 ? -1.4 : 1.4), 0, -1);
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 18; i++) b.cylinder([0xfacc15, 0x16a34a, 0xdc2626, 0xe0f2fe, 0x7c2d12][(i + r) % 5], 0.06, 0.3, barX + (barX < 0 ? -1.15 : 1.15), 0.6 + r * 0.65, -4.3 + i * 0.38, { glow: r === 1, sides: 8, solid: false });
+  for (let i = 0; i < 5; i++) b.cylinder(0x3f3f46, 0.03, 0.72, barX + (barX < 0 ? 0.9 : -0.9), 0, -3.6 + i * 1.3, { solid: false }).cylinder(0x18181b, 0.2, 0.08, barX + (barX < 0 ? 0.9 : -0.9), 0.72, -3.6 + i * 1.3, { sides: 14 });
+  void barYaw;
+  // The booths down the other side: sofas round a table, a bucket of ice on each
+  const boothX = o.booths === 'right' ? 8.4 : -8.4;
+  const boothYaw = o.booths === 'right' ? -Math.PI / 2 : Math.PI / 2;
+  for (const z of [-5.5, -1.5, 2.5]) {
+    loungeSofa(b, boothX, z, 3, boothYaw, o.accent, 0x18181b);
+    coffeeTable(b, boothX + (boothX > 0 ? -1.3 : 1.3), z, 0.7, 1.2, 0x0a0a0a);
+    b.cylinder(0xd4d4d8, 0.14, 0.26, boothX + (boothX > 0 ? -1.3 : 1.3), 0.44, z, { sides: 12, solid: false }).cylinder(0x14532d, 0.035, 0.34, boothX + (boothX > 0 ? -1.3 : 1.3), 0.6, z, { sides: 6, solid: false });
+  }
+  // The rope and the bouncer's post at the door
+  for (const x of [-2.2, 2.2]) b.cylinder(0xd4af37, 0.05, 1, x, 0, 7.6, { sides: 8, solid: false });
+  b.box(0x991b1b, 4.4, 0.06, 0.06, 0, 0.85, 7.6, { solid: false });
+}, [
+  { name: o.dj, title: 'DJ', at: [0, -8.9], facing: 0, outfit: 0x111827, gender: 'male', cap: true, says: o.djSays },
+  { name: o.barman, title: 'Barman', at: [o.booths === 'right' ? -9.6 : 9.6, -1], facing: o.booths === 'right' ? Math.PI / 2 : -Math.PI / 2, outfit: 0x0a0a0a, gender: 'male', tie: true, says: 'What are we drinking tonight?' },
+  { name: 'Bouncer Garba', title: 'Door', at: [3.2, 7.4], facing: Math.PI, outfit: 0x0a0a0a, gender: 'male', says: 'Gate fee inside. No wahala tonight.' },
+], [
+  { id: 'floor', name: '💃 The dance floor', at: [0, -2], stand: [0, -2], who: o.dj, role: 'DJ', text: o.floorText, choices: [
+    { label: 'Pay the gate and dance', price: 10000, note: 'Fun +35, Social +15', dance: true, seconds: 10, effect: need({ fun: 35, social: 15 }), said: o.vibe },
+  ] },
+  { id: 'bar', name: '🍸 The bar', at: [o.booths === 'right' ? -8.1 : 8.1, -1], stand: [o.booths === 'right' ? -7 : 7, -1], who: o.barman, role: 'Barman', text: 'Cocktail or a bottle?', choices: [
+    { label: o.drink[0], price: o.drink[1], note: 'Fun +15, Social +10', arms: 'reach', seconds: 3, effect: need({ fun: 15, social: 10 }), said: o.drink[2] },
+  ] },
+  { id: 'booth', name: '🍾 A booth and a bottle', at: [o.booths === 'right' ? 8.4 : -8.4, -1.5], stand: [o.booths === 'right' ? 6.6 : -6.6, -1.5], who: o.barman, role: 'Table service', text: 'A booth for you and your people?', choices: [
+    { label: o.bottle[0], price: o.bottle[1], note: 'Social +40, Fun +30', sit: true, seconds: 6, effect: need({ social: 40, fun: 30 }), said: o.bottle[2] },
+  ] },
+  { id: 'spray', name: '💸 Spray on the floor', at: [1.5, -3], stand: [1.5, -1.8], who: 'Hype man', role: o.name, text: 'Big boys spray dollars here.', choices: [...SPRAY_HARD.map(anySpray)] },
+], [
+  { at: [-1.8, -3.2], facing: 0, outfit: 0xec4899, gender: 'female' },
+  { at: [1.2, -4], facing: 0.4, outfit: 0x22d3ee },
+  { at: [-0.4, -1], facing: Math.PI, outfit: 0xfacc15, gender: 'female' },
+  { at: [o.booths === 'right' ? 8.4 : -8.4, 2.5], facing: o.booths === 'right' ? -Math.PI / 2 : Math.PI / 2, outfit: 0xf8fafc, sit: true, gender: 'female' },
+  { at: [o.booths === 'right' ? 8.4 : -8.4, -5.5], facing: o.booths === 'right' ? -Math.PI / 2 : Math.PI / 2, outfit: 0x7c3aed, sit: true },
+], [22, 20]), o.out);
+
+/** A plaza of gadget and phone shops: stalls of glass counters, a forex corner, repair benches */
+const abujaPlaza = (key: string, name: string, sub: string, out: [number, number], forex: boolean): PlaceSpec => abuja(venue(key, name, 'Wuse 2 · plaza', sub, '#0f172a', 0xe7e5e4, 0xf8fafc, (b) => {
+  // Glass counters in two rows, phones lit inside, a sign board over each
+  const signs = [0x2563eb, 0xdc2626, 0x16a34a, 0xf97316, 0x7c3aed, 0x0891b2];
+  for (let row = 0; row < 2; row++) for (let i = 0; i < 3; i++) {
+    const x = -6 + i * 6;
+    const z = row === 0 ? -6 : -0.5;
+    b.box(0x334155, 3.6, 0.9, 0.8, x, 0, z);
+    b.box(0xbfe3ff, 3.4, 0.25, 0.7, x, 0.9, z, { solid: false });
+    for (let k = 0; k < 6; k++) b.box(0x0a0a0a, 0.18, 0.02, 0.34, x - 1.4 + k * 0.55, 0.95, z, { solid: false }).box(0x7dd3fc, 0.14, 0.01, 0.28, x - 1.4 + k * 0.55, 0.965, z, { glow: true, solid: false });
+    b.box(signs[(row * 3 + i) % signs.length], 3.6, 0.6, 0.06, x, 2.8, z - 0.9, { glow: true, solid: false });
+    goodsShelf(b, x, z - 1.4, 3.2, [0x0a0a0a, 0xf8fafc, 0x2563eb]);
+  }
+  // The repair bench: a lamp, a phone opened up, a stool
+  officeDesk(b, -7.5, 5, 0x78350f);
+  b.cylinder(0x3f3f46, 0.03, 0.5, -7.1, 0.77, 4.8, { solid: false }).box(0xfef3c7, 0.2, 0.06, 0.12, -7.1, 1.27, 4.9, { glow: true, solid: false });
+  b.box(0x0a0a0a, 0.16, 0.02, 0.3, -7.6, 0.78, 5, { solid: false });
+  plasticChair(b, -7.5, 6, Math.PI);
+  if (forex) {
+    // The bureau's window, the rates board lit above it
+    serviceCounter(b, 7, 5, 2.6, 0x14532d, 0xd4af37);
+    screen(b, 7, 3.9, 2.4, 1, 2.6, 0x22c55e);
+  } else {
+    waitingRow(b, 6.4, 5.4, 4, Math.PI, 0x2563eb);
+  }
+  plant(b, -9, -8.5);
+  plant(b, 9, -8.5);
+}, [
+  { name: 'Musa', title: 'Phones', at: [-6, -6.9], facing: 0, outfit: 0x2563eb, gender: 'male', says: 'New and UK-used. Original, I swear.' },
+  { name: 'Chioma', title: 'Laptops', at: [0, -6.9], facing: 0, outfit: 0xdc2626, gender: 'female', says: 'Core i7, sixteen gig. Student price.' },
+  { name: 'Engr. Tunde', title: 'Repairs', at: [-7.5, 4.2], facing: 0, outfit: 0x78350f, gender: 'male', says: 'Screen, battery, charging port. One hour.' },
+  ...(forex ? [{ name: 'Mallam Idris', title: 'Bureau', at: [7, 4.1] as [number, number], facing: 0, outfit: 0x14532d, gender: 'male' as const, cap: true, says: 'Dollar, pound. Today\'s rate is on the board.' }] : []),
+], [
+  { id: 'phones', name: '📱 Phones and laptops', at: [-6, -6], stand: [-6, -4.6], who: 'Musa', role: 'Phones', text: 'What are you looking for?', choices: [
+    { label: 'See the phones and laptops', note: 'Opens Shopping', open: 'app:shopping' },
+    { label: 'Price a new phone case', price: 3500, note: 'Into your bag', item: { id: 'phone_case', name: 'Phone case', icon: '📱', price: 3500, category: 'luxury', usable: false, description: 'A hard case from Wuse 2.' }, arms: 'reach', seconds: 2, said: 'He fitted it on for you. "E fit you."' },
+  ] },
+  { id: 'repair', name: '🔧 Repair your phone', at: [-7.5, 5], stand: [-7.5, 3.7], who: 'Engr. Tunde', role: 'Repairs', text: 'Wetin happen to am?', choices: [
+    { label: 'A new screen protector and a clean', price: 4000, note: 'Fun +5', arms: 'reach', seconds: 4, effect: need({ fun: 5 }), said: 'He wiped it, fitted the glass with no bubbles, and charged you fair.' },
+  ] },
+  ...(forex ? [{ id: 'fx', name: '💱 The bureau', at: [7, 5] as [number, number], stand: [7, 3.6] as [number, number], who: 'Mallam Idris', role: 'Bureau', text: 'Buying or selling?', choices: [anyHard('buy', 'usd'), anyHard('sell', 'usd'), anyHard('buy', 'gbp'), anyHard('sell', 'gbp')] }] : []),
+], [
+  { at: [0, -4.4], facing: Math.PI, outfit: 0x16a34a },
+  { at: [6, 0.9], facing: 0, outfit: 0xf59e0b, gender: 'female' },
+], [22, 20]), out);
+
+/** Abuja's National Mosque and National Christian Centre: Lagos's living services, in their own halls */
+const abujaWorship = (lagosKey: string, key: string, name: string, district: string, streetId: string, out: [number, number]): PlaceSpec => {
+  const lagos = SPECS.find((s) => s.key === lagosKey)!;
+  return {
+    ...lagos,
+    key,
+    name,
+    district,
+    sign: undefined,
+    streetId,
+    comeOut: [out[0], 0, out[1]],
+    stations: lagos.stations.map((st) => ({ ...st, role: st.role.replace(/Lagos Central Mosque|Redemption Cathedral/, name) })),
+  };
+};
+
+const ABUJA_MORE: PlaceSpec[] = [
+  abujaWorship('central-mosque', 'abuja-national-mosque', 'Abuja National Mosque', 'Central Business District · mosque', 'abuja-mosque', [-16, -25]),
+  abujaWorship('redemption-cathedral', 'abuja-ecumenical-centre', 'National Christian Centre', 'Central Business District · church', 'abuja-christian-centre', [16, -25]),
+  abujaClub({ key: 'moscow-underground', name: 'Moscow Underground', sub: 'Down the stairs · Afrobeats till dawn', bg: '#111827', accent: 0xdc2626, floor: 0x18181b, wall: 0x0a0a0a, tiles: [0xdc2626, 0x7f1d1d, 0xf97316], dj: 'DJ Crowd Kontroller', djSays: 'Abuja, make some noise!', barman: 'Barman Sege', drink: ['A shot and a chaser', 8000, 'It went down hot. The bass came up through the floor.'], bottle: ['A bottle of champagne at a booth', 280000, 'The sparklers came down the stairs and the whole club turned to look.'], vibe: 'Underground, red lights, the bass in your chest. You danced till 3 am.', floorText: 'Amapiano tonight. Oya!', out: [-210, 318], booths: 'right' }),
+  abujaClub({ key: 'nightlife-345', name: '345 Nightlife', sub: 'Lounge · Bottle service · Live DJ', bg: '#1e1b4b', accent: 0x8b5cf6, floor: 0x1e1b4b, wall: 0x0f0a2e, tiles: [0x8b5cf6, 0x22d3ee, 0x312e81], dj: 'DJ Neptune Jnr', djSays: 'Wuse 2, are you with me?', barman: 'Barman Kunle', drink: ['A purple cocktail', 12000, 'Sweet, cold, and the glass glowed in the light.'], bottle: ['Bottle service, Hennessy VS', 220000, 'The bottle girl came with a sign with your name on it. Everybody filmed.'], vibe: 'Purple lights, Afrobeats back to back, and a crowd that knew every word.', floorText: 'The floor is yours!', out: [-230, 318], booths: 'left' }),
+  abujaClub({ key: 'hustle-bustle', name: 'Hustle & Bustle', sub: 'Bar · Grill · Weekend parties', bg: '#7c2d12', accent: 0xf97316, floor: 0x292524, wall: 0x1c1917, tiles: [0xf97316, 0xfacc15, 0x7c2d12], dj: 'DJ Tobi', djSays: 'Na weekend, no dulling!', barman: 'Barman Emeka', drink: ['A cold Star and a plate of asun', 9000, 'Peppered goat meat and a cold one. Perfect.'], bottle: ['A bucket of beers at a booth', 45000, 'Six cold bottles in the ice and your friends kept arriving.'], vibe: 'Highlife into Afrobeats, the grill smoking outside, everyone singing.', floorText: 'Oya, shake body!', out: [-190, 318], booths: 'right' }),
+  abujaClub({ key: 'cubana-lounge', name: 'Cubana Lounge', sub: 'VIP · Celebrity nights · Spray money', bg: '#831843', accent: 0xec4899, floor: 0x1c1917, wall: 0x2a0a1a, tiles: [0xec4899, 0xd4af37, 0x831843], dj: 'DJ Big N Jnr', djSays: 'Chief Priest is in the building!', barman: 'Barman Obi', drink: ['A glass of rosé', 15000, 'Pink, cold, and a senator\'s son at the next stool.'], bottle: ['Ace of Spades at a VIP booth', 950000, 'Gold bottle, gold sparklers, and the DJ called your name twice.'], vibe: 'Gold lights, the money rain, the whole of Abuja\'s big men on the floor.', floorText: 'VIP night. Show them!', out: [-250, 318], booths: 'left' }),
+  abujaClub({ key: 'play-imperial', name: 'Play Imperial', sub: 'Club · Hookah · Late nights', bg: '#1e3a8a', accent: 0x3b82f6, floor: 0x0f172a, wall: 0x0b1530, tiles: [0x3b82f6, 0x22d3ee, 0xf8fafc], dj: 'DJ Spinall Jnr', djSays: 'Imperial! Hands up!', barman: 'Barman Yusuf', drink: ['A mocktail and shisha', 14000, 'Mint smoke and a cold mocktail in the blue light.'], bottle: ['A bottle of Belaire at a booth', 160000, 'Rosé gold bottle, a sparkler, and a crowd at your table.'], vibe: 'Blue lights, hookah smoke, the DJ took it to amapiano and the floor exploded.', floorText: 'Imperial night. Dance!', out: [-310, 318], booths: 'right' }),
+  abuja(venue('trukadero', 'Trukadero Bowling', 'Wuse 2 · bowling and games', 'Bowling lanes · Arcade · Snacks', '#0f766e', 0x7c4a1e, 0xf8fafc, (b) => {
+    // Four lanes of polished wood down the room, the pins at the back, the ball return at the front
+    for (let i = 0; i < 4; i++) {
+      const x = -6 + i * 3;
+      b.box(0xd6a764, 2.2, 0.05, 13, x, 0.01, -2.5, { solid: false });
+      b.box(0x0a0a0a, 0.3, 0.12, 13, x - 1.25, 0, -2.5, { solid: false }).box(0x0a0a0a, 0.3, 0.12, 13, x + 1.25, 0, -2.5, { solid: false });
+      for (const [px, pz] of [[0, 0], [-0.2, -0.3], [0.2, -0.3], [-0.4, -0.6], [0, -0.6], [0.4, -0.6]]) b.cylinder(0xf8fafc, 0.06, 0.38, x + px, 0.05, -8.4 + pz, { topRadius: 0.04, sides: 10, solid: false });
+      b.box(0x0f766e, 2.6, 1.6, 0.3, x, 2.4, -9.4, { glow: true, solid: false });
+      b.box(0x334155, 0.5, 0.7, 1.2, x + 1.5, 0, 5.4);
+      for (let k = 0; k < 3; k++) b.dome([0x2563eb, 0xdc2626, 0x16a34a][k], 0.13, x + 1.5, 0.75, 5 + k * 0.3);
+    }
+    // Score screens over the seats, the seats behind each lane
+    for (let i = 0; i < 4; i++) screen(b, -6 + i * 3, 7.2, 1.6, 0.8, 2.8, 0x22d3ee);
+    waitingRow(b, -4.5, 6.6, 4, Math.PI, 0x0f766e);
+    waitingRow(b, 1.5, 6.6, 4, Math.PI, 0x0f766e);
+    // Arcade machines down the right wall, the snack counter on the left
+    for (let k = 0; k < 4; k++) b.box(0x1e1b4b, 0.9, 1.8, 0.8, 9.6, 0, -4 + k * 1.4).box([0xec4899, 0x22d3ee, 0xfacc15, 0x22c55e][k], 0.7, 0.5, 0.02, 9.18, 1.2, -4 + k * 1.4, { glow: true, solid: false, yaw: Math.PI / 2 });
+    serviceCounter(b, -9, 3, 2.4, 0x0f766e, 0xf8fafc);
+  }, [
+    { name: 'Lanes desk', title: 'Shoes and lanes', at: [-9.6, 3], facing: Math.PI / 2, outfit: 0x0f766e, gender: 'female', says: 'Shoe size? Lane two is free.' },
+  ], [
+    { id: 'bowl', name: '🎳 Bowl a game', at: [-3, 4], stand: [-3, 4.6], who: 'Lanes desk', role: 'Bowling', text: 'One game, ten frames.', choices: [{ label: 'A game of bowling', price: 7000, note: 'Fun +30, Social +10', arms: 'swing', seconds: 8, effect: need({ fun: 30, social: 10 }), said: 'Two strikes and a gutter ball. 134 on the screen. Not bad.' }] },
+    { id: 'arcade', name: '🕹️ The arcade', at: [9.2, -1.2], stand: [8, -1.2], who: 'Arcade', role: 'Trukadero', text: 'Tokens at the desk.', choices: [{ label: 'Ten tokens on the racing game', price: 3000, note: 'Fun +18', arms: 'reach', seconds: 6, effect: need({ fun: 18 }), said: 'First place on the last lap. Your name is on the high-score table.' }] },
+    { id: 'snacks', name: '🍿 Snacks', at: [-9, 3], stand: [-7.7, 3], who: 'Lanes desk', role: 'Snacks', text: 'Popcorn, shawarma, cold drinks.', choices: [{ label: 'Shawarma and a Fanta', price: 6500, note: 'Hunger +35', arms: 'reach', seconds: 3, effect: need({ hunger: 35 }), said: 'Double sausage shawarma, cold Fanta. Bowling food.' }] },
+  ], [{ at: [0, 4.2], facing: 0, outfit: 0xf97316 }, { at: [3, 4.4], facing: 0, outfit: 0xec4899, gender: 'female' }, { at: [-4.5, 6.6], facing: Math.PI, outfit: 0x2563eb, sit: true }], [22, 20]), [-170, 318]),
+  abujaPlaza('banex-plaza', 'Banex Plaza', 'Phones · Laptops · Forex', [-190, 220], true),
+  abujaPlaza('emab-plaza', 'Emab Plaza', 'Phones · Gadgets · Repairs', [-150, 318], false),
+  abuja(venue('city-park-wuse', 'City Park', 'Wuse 2 · garden dining', 'Garden tables · Live band · Grill', '#14532d', 0x5aa83f, 0x166534, (b, room) => {
+    if (room) attachOpenAirPark(room, 40, 40);
+    // A bandstand at the back, garden tables under umbrellas, a grill and a bar hut
+    stage(b, 0, -8, 8, 3, 0x78350f);
+    b.box(0x166534, 8.4, 0.2, 3.4, 0, 3.4, -8, { solid: false });
+    for (const x of [-3.9, 3.9]) b.cylinder(0x78350f, 0.08, 3.4, x, 0, -6.4, { solid: false });
+    for (const [x, z] of [[-6, -1], [-1, 0], [4, -1], [-4, 4], [2, 4.5]]) {
+      roundTable(b, x, z, 0xf8fafc, 4, 0x166534);
+      b.cylinder(0x57534e, 0.04, 2.3, x, 0.75, z, { solid: false }).cone([0xdc2626, 0xfacc15, 0x16a34a, 0x2563eb, 0xf97316][Math.abs(x + z) % 5], 1.5, 0.6, x, 2.9, z, 10);
+    }
+    b.box(0x78350f, 3, 1.1, 1.2, 8, 0, 3).box(0x166534, 3.4, 0.2, 1.8, 8, 2.6, 3, { solid: false });
+    b.box(0x27272a, 1.6, 0.9, 0.7, 8, 0, -3).box(0xf97316, 1.4, 0.05, 0.5, 8, 0.92, -3, { glow: true, solid: false });
+  }, [
+    { name: 'The band', title: 'Live highlife', at: [0, -8.5], facing: 0, outfit: 0xf59e0b, gender: 'male', says: 'This one is for the lovers!' },
+    { name: 'Mama Fati', title: 'Grill', at: [8, -3.9], facing: 0, outfit: 0xdc2626, gender: 'female', says: 'Fish or chicken? It\'s on the fire.' },
+  ], [
+    { id: 'dine', name: '🍽️ A garden table', at: [-1, 0], stand: [-1, 1.05], who: 'Waiter', role: 'City Park', text: 'Peppered fish, chips, a cold drink?', choices: [{ label: 'Grilled fish and chips', price: 14000, note: 'Hunger +55, Fun +10', sit: true, seconds: 7, effect: need({ hunger: 55, fun: 10 }), said: 'Catfish off the grill, the band playing, the evening breeze.' }] },
+    { id: 'band', name: '🎺 Dance to the band', at: [0, -5], stand: [0, -4.5], who: 'The band', role: 'Live highlife', text: 'Highlife, juju and a bit of Afrobeats.', choices: [{ label: 'Dance', note: 'Fun +25, Social +12', dance: true, seconds: 8, effect: need({ fun: 25, social: 12 }), said: 'Old and young on the grass, dancing to Osadebe.' }] },
+    { id: 'grill', name: '🔥 The grill', at: [8, -3], stand: [8, -1.8], who: 'Mama Fati', role: 'Grill', text: 'Suya, chicken, fish.', choices: [{ label: 'Chicken off the grill', price: 6000, note: 'Hunger +30', arms: 'reach', seconds: 3, effect: need({ hunger: 30 }), said: 'Smoky, peppery, wrapped in foil.' }] },
+  ], [{ at: [-6, -0.05], facing: Math.PI, outfit: 0x7c3aed, sit: true, gender: 'female' }, { at: [4, -0.05], facing: Math.PI, outfit: 0x0f766e, sit: true }, { at: [-2, -4.5], facing: 0, outfit: 0xfacc15, gender: 'female' }], [26, 22], true), [-250, 338]),
+];
+ABUJA_SPECS.push(...ABUJA_MORE);
+
+
 // --- Port Harcourt: the places along its roads, out at their own doors (src/cities/PortHarcourtDistricts.ts) ---
 const PH_SPECS: PlaceSpec[] = [
   abuja(venue('mile-one-market', 'Mile 1 Market', 'Diobu · market', 'Periwinkle · Crayfish · Plantain · Fabric', '#14532d', 0x8b8378, 0xc8b48a, (b) => {
@@ -2122,6 +2304,66 @@ const hotelLobby = (key: string, place: string, city: string, variant: number): 
   spec.room.finish = variant === 2 ? 'chevron_oak' : ph ? 'terrazzo' : 'calacatta_gold';
   return spec;
 };
+
+// --- Port Harcourt's Forces Avenue, GRA Phase 2 (src/cities/PortHarcourtDistricts.ts) ---
+const phPresidential = (() => {
+  const lobby = hotelLobby('ph-presidential-town-hotel', 'Port Harcourt', 'port_harcourt', 1);
+  lobby.name = 'Hotel Presidential';
+  lobby.district = 'GRA Phase 2 · Forces Avenue · hotel';
+  lobby.stations.push(
+    { id: 'buffet', name: '🍽️ The Rivers buffet', at: [-6, 3], stand: [-6, 4.4], who: 'Waiter', role: 'Hotel Presidential', text: 'Native soup, fisherman soup, jollof, plantain.', choices: [{ label: 'The lunch buffet', price: 22000, note: 'Hunger +65, Fun +8', sit: true, seconds: 7, effect: need({ hunger: 65, fun: 8 }), said: 'Fisherman soup with fresh fish and periwinkle, then jollof. You loosened your belt.' }] },
+    { id: 'pool', name: '🏊 The pool bar', at: [6.5, 4], stand: [5.2, 4], who: 'Pool attendant', role: 'Hotel Presidential', text: 'A swim, then a cold one?', choices: [{ label: 'A swim and a Chapman', price: 12000, note: 'Fun +22, Hygiene +15', arms: 'swing', seconds: 6, effect: need({ fun: 22, hygiene: 15 }), said: 'The water was cool. Oil men talking business at the next lounger.' }] },
+  );
+  return abuja(lobby, [-150, 24.8]);
+})();
+
+const PH_MORE: PlaceSpec[] = [
+  phPresidential,
+  { ...guestRoom('ph-presidential-town-hotel', 'Hotel Presidential', 'ph'), name: 'Your room, Hotel Presidential', district: 'Hotel Presidential · your room' },
+  abujaClub({ key: 'garden-city-lounge', name: 'Garden City Lounge', district: 'GRA Phase 2 · Forces Avenue · lounge', sub: 'Lounge · Booths · Shayo till morning', bg: '#0f172a', accent: 0x22d3ee, floor: 0x0f172a, wall: 0x081018, tiles: [0x22d3ee, 0x0f766e, 0xf8fafc], dj: 'DJ Ebi', djSays: 'Port Harcourt, where una dey?', barman: 'Barman Tonye', drink: ['A Gulder and a plate of point-and-kill', 11000, 'Peppered catfish and a cold Gulder. PH style.'], bottle: ['A bottle of Hennessy at a booth', 240000, 'The bottle came with a sparkler and the DJ shouted "Oga for the booth!"'], vibe: 'Teal lights, Rivers boys spraying, the floor shaking to Duncan Mighty.', floorText: 'Na Garden City, enjoy yourself!', out: [-112, 24.8], booths: 'right' }),
+  abuja(venue('mama-ibinabo', 'Mama Ibinabo\'s Kitchen', 'GRA Phase 2 · Forces Avenue · native soups', 'Fisherman soup · Native soup · Bole and fish', '#7c2d12', 0x8b5a2b, 0xfef3c7, (b) => {
+    // The pots on the fire at the back, the serving counter, tables with plastic chairs
+    serviceCounter(b, 0, -5.5, 6, 0x7c2d12, 0xfef3c7);
+    for (const x of [-2, 0, 2]) b.cylinder(0x9ca3af, 0.42, 0.5, x, 1.05, -5.6, { sides: 16, solid: false }).cylinder(0x7f1d1d, 0.38, 0.02, x, 1.53, -5.6, { sides: 16, glow: true, solid: false });
+    for (const x of [-4, 0, 4]) b.box(0x44403c, 1.4, 0.8, 1, x, 0, -7.6).cylinder(0xf97316, 0.35, 0.1, x, 0.8, -7.6, { sides: 12, glow: true, solid: false }).cylinder(0x27272a, 0.45, 0.6, x, 0.9, -7.6, { sides: 14 });
+    for (const [x, z] of [[-4.5, -1], [0, 0], [4.5, -1], [-3, 3.5], [3, 3.5]]) {
+      b.box(0xf8fafc, 1.3, 0.75, 0.9, x, 0, z);
+      plasticChair(b, x, z - 0.85, 0, 0xf8fafc);
+      plasticChair(b, x, z + 0.85, Math.PI, 0xf8fafc);
+    }
+    b.box(0x0f766e, 0.06, 1.2, 4, -7.9, 1.2, 0, { solid: false });
+    plant(b, 7.5, 5.5);
+  }, [
+    { name: 'Mama Ibinabo', title: 'The cook', at: [0, -6.5], facing: 0, outfit: 0x0f766e, gender: 'female', chef: true, says: 'My pikin, fisherman soup is fresh today. Sit down!' },
+    { name: 'Boma', title: 'Waitress', at: [3.5, -4.5], facing: Math.PI, outfit: 0xfacc15, gender: 'female', says: 'Swallow: eba, fufu or starch?' },
+  ], [
+    { id: 'fisherman', name: '🍲 Fisherman soup', at: [0, -5.5], stand: [0, -4.1], who: 'Mama Ibinabo', role: 'The cook', text: 'Fresh fish, prawns, periwinkle. With what swallow?', choices: [
+      { label: 'Fisherman soup and starch', price: 7500, note: 'Hunger +60', sit: true, seconds: 7, effect: need({ hunger: 60 }), said: 'Hot, peppery, the fish soft as butter. You licked your fingers.' },
+      { label: 'Native soup with periwinkle and fufu', price: 6000, note: 'Hunger +55', sit: true, seconds: 7, effect: need({ hunger: 55 }), said: 'The periwinkles took patience. Worth it.' },
+    ] },
+    { id: 'bole', name: '🐟 Bole and fish', at: [4, -7.6], stand: [4, -6.2], who: 'Boma', role: 'Grill', text: 'Roasted plantain, catfish, pepper sauce.', choices: [{ label: 'Bole and a whole fish', price: 5000, note: 'Hunger +45', arms: 'reach', seconds: 4, effect: need({ hunger: 45 }), said: 'Smoky plantain, peppered fish, a sachet of water. Garden City lunch.' }] },
+    { id: 'drink', name: '🥤 A cold drink', at: [-4, -7.6], stand: [-4, -6.2], who: 'Boma', role: 'Waitress', text: 'Malt, Coke or zobo?', choices: [{ label: 'A cold malt', price: 800, note: 'Energy +6', arms: 'reach', seconds: 2, effect: need({ energy: 6 }), said: 'Ice cold. The pepper calmed down.' }] },
+  ], [{ at: [-4.5, -1.85], facing: 0, outfit: 0x2563eb, sit: true }, { at: [3, 4.35], facing: Math.PI, outfit: 0xdc2626, sit: true, gender: 'female' }], [18, 16]), [-84, 24.8]),
+  abuja(venue('isaac-boro-park', 'Isaac Boro Park', 'Old GRA · park', 'Lawns · The statue · Evening walkers', '#14532d', 0x5aa83f, 0x166534, (b, room) => {
+    if (room) attachOpenAirPark(room, 40, 40);
+    b.box(0xe7e5e4, 4, 0.04, 36, 0, 0.02, 0, { solid: false });
+    b.box(0xe7e5e4, 36, 0.04, 4, 0, 0.02, 0, { solid: false });
+    // The hero's statue on its plinth in the middle, flowers round it
+    b.box(0xd6d3d1, 2.6, 1.4, 2.6, 0, 0, -7).box(0x57534e, 0.8, 1.9, 0.5, 0, 1.4, -7).dome(0x57534e, 0.3, 0, 3.3, -7);
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; b.dome([0xdc2626, 0xfacc15, 0xf8fafc][i % 3], 0.25, Math.cos(a) * 2.2, 0, -7 + Math.sin(a) * 2.2); }
+    for (const [x, z] of [[-8, -3], [-8, 3], [8, -3], [8, 3], [-4, 7], [4, 7]]) slatBench(b, x, z, 2.2, 0x78350f);
+    b.box(0xfacc15, 2.4, 2.2, 1.8, 9, 0, -9).box(0x0f766e, 2.8, 0.15, 2.2, 9, 2.2, -9, { solid: false });
+  }, [
+    { name: 'Park keeper', title: 'Keeper', at: [2, -5], facing: Math.PI, outfit: 0x166534, gender: 'male', cap: true, says: 'He fought for the creeks. Sit, enjoy the breeze.' },
+    { name: 'Gala boy', title: 'Snacks', at: [9, -7.8], facing: Math.PI, outfit: 0xf97316, gender: 'male', says: 'Gala and Lacasera! Cold!' },
+  ], [
+    { id: 'statue', name: '🗿 The statue', at: [0, -7], stand: [0, -5.4], who: 'Park keeper', role: 'Isaac Boro Park', text: 'Major Isaac Adaka Boro, son of the Niger Delta.', choices: [{ label: 'Read the plaque', note: 'Fun +8', arms: 'rest', seconds: 4, effect: need({ fun: 8 }), said: 'Born in Oloibiri, fought for the creeks, fell in 1968. A child laid flowers at his feet.' }] },
+    { id: 'walk', name: '🚶 The evening walk', at: [0, 6], stand: [0, 6], who: 'Isaac Boro Park', role: 'Walk', text: 'Round the lawns as the sun goes down.', choices: [{ label: 'Walk round the park', note: 'Energy -4, Fun +14', arms: 'swing', seconds: 7, effect: need({ fun: 14, energy: -4 }), said: 'Couples, joggers, a pastor rehearsing his sermon to the trees.' }] },
+    { id: 'snack', name: '🥤 Gala and Lacasera', at: [9, -8], stand: [9, -6.6], who: 'Gala boy', role: 'Snacks', text: 'Gala and a cold drink?', choices: [{ label: 'Gala and Lacasera', price: 900, note: 'Hunger +15', arms: 'reach', seconds: 2, effect: need({ hunger: 15 }), said: 'The Nigerian picnic. Perfect.' }] },
+    { id: 'bench', name: '🪑 Sit on a bench', at: [-8, 3], stand: [-8, 3], who: 'Isaac Boro Park', role: 'Bench', text: 'The breeze off the creek.', choices: [{ label: 'Sit a while', note: 'Energy +8, Fun +6', sit: true, seconds: 6, effect: need({ energy: 8, fun: 6 }), said: 'The breeze came up from the creek. Port Harcourt is beautiful in the evening.' }] },
+  ], [{ at: [-4, 7], facing: Math.PI, outfit: 0xec4899, sit: true, gender: 'female' }, { at: [6, 0], facing: -Math.PI / 2, outfit: 0x0f766e }], [26, 24], true), [-118, 15.2]),
+];
+PH_SPECS.push(...PH_MORE);
 
 const townRooms = (city: string, place: string): PlaceSpec[] => {
   const ph = city === 'port_harcourt';

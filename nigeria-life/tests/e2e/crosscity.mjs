@@ -408,6 +408,8 @@ export async function run(browser, check) {
 
   const airportDoor = await page.evaluate(async () => {
     const g = window.game;
+    // Domestic flights want a Nigerian passport in the bag (src/travel/Flights.ts missingPapers)
+    if (!g.hud.backend.getData().inventory.some((i) => i.id === 'ng_passport')) g.hud.backend.addItem({ id: 'ng_passport', name: 'Nigerian passport', icon: '🛂', price: 70000, category: 'document', usable: false, description: 'For the test flight.' });
     const o = (g.world.interactiveObjects ?? []).find((x) => x.id === 'abuja-airport');
     if (!o) return 'missing';
     g.player.stopMoving();

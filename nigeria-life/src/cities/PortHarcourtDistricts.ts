@@ -41,6 +41,8 @@ export const PH_KEEP_OUT: Rect[] = [
   { minX: 79, maxX: 116, minZ: 222, maxZ: 358 },
   { minX: 316, maxX: 414, minZ: 30, maxZ: 150 },
   { minX: 180, maxX: 260, minZ: 20, maxZ: 60 }, // Police command + Federal Passport Office
+  { minX: -172, maxX: -66, minZ: 26, maxZ: 54 }, // Forces Avenue: Hotel Presidential, the lounge, the soup house
+  { minX: -172, maxX: -64, minZ: -56, maxZ: 13 }, // Isaac Boro Park
 ];
 
 const D = (name: string, rect: Rect, kinds: District['kinds'], colours: number[], trims: number[], setback: [number, number], gap: [number, number]): District => ({ name, rect, kinds, colours, trims, setback, gap });
@@ -237,6 +239,60 @@ export function buildPhLandmarks(): PhLandmarks {
     lit.windows(0xbbf7d0, 5, 2, 20, 2, 5, cx, cz - 7.06, Math.PI, { glow: true });
     sign(group, ['FEDERAL PASSPORT OFFICE'], 15, 1.3, cx, 7.4, cz - 7.3, Math.PI, '#166534', '#ffffff');
     places.push({ key: 'ph-passport', name: 'Federal Passport Office, Port Harcourt', category: 'Immigration', description: 'Biometrics and Nigerian passport collection in Old GRA. Needed for domestic flights from PHC.', door: { x: cx, z: cz - 7 }, stand: { x: cx, z: cz - 11 }, inside: true });
+  }
+
+  // --- Forces Avenue, GRA Phase 2: the hotel, the lounge and the soup house on the north side,
+  // Isaac Boro Park across the street. Fronts face the avenue (z=20); stands on its pavement.
+  {
+    const front = 28;
+    // Hotel Presidential: a tall white block, a portico, the flags
+    {
+      const cx = -150;
+      b.box(WHITE, 30, 24, 20, cx, 0, front + 10, { solid: true });
+      b.box(0x0f766e, 31, 1.2, 21, cx, 24, front + 10);
+      lit.windows(0xfef3c7, 9, 6, 28, 3, 20, cx, front - 0.06, Math.PI, { glow: true });
+      b.box(WHITE, 12, 0.8, 5, cx, 4.2, front - 2.5);
+      for (const x of [-5, 5]) b.cylinder(WHITE, 0.35, 4.2, cx + x, 0, front - 4.6, { sides: 10, solid: true });
+      for (const x of [-10, -8.6, -7.2]) {
+        b.cylinder(0xe5e7eb, 0.08, 8, cx + x, 0, front - 5, { sides: 6, solid: true });
+        for (let i = 0; i < 3; i++) b.box(i === 1 ? WHITE : 0x0b7a43, 0.5, 0.9, 0.03, cx + x + 0.28 + i * 0.5 - 0.5, 7, front - 5);
+      }
+      sign(group, ['HOTEL PRESIDENTIAL'], 14, 1.6, cx, 5.6, front - 0.3, Math.PI, '#0f766e', '#fde68a');
+      places.push({ key: 'ph-presidential-town-hotel', name: 'Hotel Presidential', category: 'Hotel', description: 'The grand old hotel of the Garden City: rooms with key cards, the pool bar, the buffet.', door: { x: cx, z: front - 1 }, stand: { x: cx, z: 24.8 }, inside: true });
+    }
+    // The lounge: dark glass, a neon line, the rope at the door
+    {
+      const cx = -112;
+      b.box(0x111827, 18, 9, 14, cx, 0, front + 7, { solid: true });
+      b.box(0xf8fafc, 20, 0.8, 16, cx, 9, front + 7);
+      lit.box(0x22d3ee, 18.2, 0.25, 0.1, cx, 7.2, front - 0.08, { glow: true });
+      lit.windows(0x67e8f9, 5, 2, 16, 2, 6, cx, front - 0.06, Math.PI, { glow: true });
+      sign(group, ['GARDEN CITY LOUNGE'], 12, 1.3, cx, 5.4, front - 0.3, Math.PI, '#0f172a', '#67e8f9');
+      places.push({ key: 'garden-city-lounge', name: 'Garden City Lounge', category: 'Club', description: 'GRA\'s late-night lounge: the DJ, the booths, Rivers money on the floor.', door: { x: cx, z: front - 1 }, stand: { x: cx, z: 24.8 }, inside: true });
+    }
+    // The soup house: a low building, a striped awning, pots smoking at the side
+    {
+      const cx = -84;
+      b.box(TERRACOTTA, 16, 5, 12, cx, 0, front + 6, { solid: true });
+      b.box(0x7c2d12, 17, 0.5, 13, cx, 5, front + 6);
+      for (let i = 0; i < 8; i++) b.box(i % 2 ? 0xfacc15 : 0x0f766e, 2, 0.12, 2.4, cx - 7 + i * 2, 3.4, front - 1.1, { pitch: -0.3 });
+      lit.windows(0xfde68a, 3, 1, 14, 1.4, 2.6, cx, front - 0.06, Math.PI, { glow: true });
+      sign(group, ['MAMA IBINABO\'S', 'FISHERMAN SOUP'], 10, 1.4, cx, 4.1, front - 0.3, Math.PI, '#7c2d12', '#fde68a');
+      places.push({ key: 'mama-ibinabo', name: 'Mama Ibinabo\'s Kitchen', category: 'Restaurant', description: 'Fisherman soup, native soup with periwinkle, bole and fish. Port Harcourt on a plate.', door: { x: cx, z: front - 1 }, stand: { x: cx, z: 24.8 }, inside: true });
+    }
+    // Isaac Boro Park: lawns, a path, the hero's statue on its plinth, the gate on the avenue
+    {
+      const cx = -118;
+      const cz = -20;
+      b.ground(0x5aa83f, 100, 62, cx, 0.02, cz);
+      b.ground(0xe7e5e4, 5, 62, cx, 0.03, cz).ground(0xe7e5e4, 100, 5, cx, 0.03, cz);
+      b.box(STONE, 4, 1.6, 4, cx, 0, cz, { solid: true });
+      b.box(0x57534e, 1.1, 2.6, 0.7, cx, 1.6, cz).dome(0x57534e, 0.4, cx, 4.2, cz);
+      for (let i = 0; i < 8; i++) b.box(0x78350f, 2.2, 0.45, 0.6, cx - 40 + i * 11, 0, cz + (i % 2 ? 6 : -6));
+      b.box(0x16a34a, 1, 5, 1, cx - 7, 0, 11.5, { solid: true }).box(0x16a34a, 1, 5, 1, cx + 7, 0, 11.5, { solid: true }).box(0x16a34a, 15, 1.2, 1, cx, 4.2, 11.5);
+      sign(group, ['ISAAC BORO PARK'], 11, 1.2, cx, 4.3, 12.1, 0, '#14532d', '#fde68a');
+      places.push({ key: 'isaac-boro-park', name: 'Isaac Boro Park', category: 'Park', description: 'The Garden City\'s park, named for the hero of the creeks: lawns, his statue, the evening walkers.', door: { x: cx, z: 12 }, stand: { x: cx, z: 15.2 }, inside: true });
+    }
   }
 
   // --- The waterfront: a promenade on the creek's east bank, a jetty out over the water, boats at it
