@@ -2362,6 +2362,55 @@ const PH_MORE: PlaceSpec[] = [
     { id: 'snack', name: '🥤 Gala and Lacasera', at: [9, -8], stand: [9, -6.6], who: 'Gala boy', role: 'Snacks', text: 'Gala and a cold drink?', choices: [{ label: 'Gala and Lacasera', price: 900, note: 'Hunger +15', arms: 'reach', seconds: 2, effect: need({ hunger: 15 }), said: 'The Nigerian picnic. Perfect.' }] },
     { id: 'bench', name: '🪑 Sit on a bench', at: [-8, 3], stand: [-8, 3], who: 'Isaac Boro Park', role: 'Bench', text: 'The breeze off the creek.', choices: [{ label: 'Sit a while', note: 'Energy +8, Fun +6', sit: true, seconds: 6, effect: need({ energy: 8, fun: 6 }), said: 'The breeze came up from the creek. Port Harcourt is beautiful in the evening.' }] },
   ], [{ at: [-4, 7], facing: Math.PI, outfit: 0xec4899, sit: true, gender: 'female' }, { at: [6, 0], facing: -Math.PI / 2, outfit: 0x0f766e }], [26, 24], true), [-118, 15.2]),
+  {
+    ...venue('uniport', 'University of Port Harcourt', 'Choba · Uniport', 'Lecture theatre · Student union · Bookshop', '#14532d', 0xd6d3d1, 0xf5f5f4, (b) => {
+      // The lecture theatre: rows of desks rising to the back, the lecturer's table and the board at the front
+      for (let r = 0; r < 5; r++) {
+        const z = -2 + r * 1.5;
+        const y = r * 0.18;
+        b.box(0x9ca3af, 14, y + 0.01, 1.5, -2, 0, z + 0.2, { solid: false });
+        b.box(0x78350f, 13, 0.06, 0.45, -2, y + 0.72, z - 0.25, { solid: false });
+        for (let i = 0; i < 7; i++) b.box(0x1e3a8a, 0.45, 0.06, 0.4, -7.5 + i * 1.8, y + 0.44, z + 0.2, { solid: false });
+      }
+      b.box(0xf8fafc, 7, 2.4, 0.08, -2, 1.2, -8.8, { solid: false });
+      b.box(0x14532d, 7.2, 0.1, 0.12, -2, 1.15, -8.75, { solid: false });
+      officeDesk(b, -2, -6.5, 0x78350f);
+      b.box(0x0a0a0a, 0.5, 0.35, 0.05, -2, 0.95, -6.6, { solid: false });
+      // The student union corner: the canteen counter, the notice board crowded with flyers
+      serviceCounter(b, 8, -5.5, 3, 0x14532d, 0xfef3c7);
+      b.box(0x78350f, 2.6, 1.6, 0.08, 9.8, 1.3, -1, { solid: false, yaw: Math.PI / 2 });
+      for (let i = 0; i < 9; i++) b.box([0xfacc15, 0xf8fafc, 0xf472b6, 0x7dd3fc][i % 4], 0.02, 0.32, 0.24, 9.74, 1.0 + Math.floor(i / 3) * 0.45, -2 + (i % 3) * 0.8, { solid: false });
+      // The bookshop shelf by the door
+      goodsShelf(b, 8, 5, 3.2, [0x7f1d1d, 0x1e3a8a, 0x14532d, 0xa16207]);
+      for (const x of [6.5, 9.2]) plasticChair(b, x, -3.6, Math.PI);
+    }, [
+      { name: 'Dr. Amadi', title: 'Lecturer, Petroleum Engineering', at: [-2, -7.4], facing: 0, outfit: 0x1e3a8a, gender: 'male', tie: true, says: 'Sit down. Today: reservoir pressure. It will come out in the exam.' },
+      { name: 'Comrade Tonye', title: 'Student union', at: [8, -6.4], facing: 0, outfit: 0x14532d, gender: 'male', cap: true, says: 'Aluta continua! Uniport, unique!' },
+      { name: 'Sister Ebiere', title: 'Bookshop', at: [8, 6.1], facing: Math.PI, outfit: 0x7c2d12, gender: 'female', says: 'Handouts, past questions, textbooks.' },
+    ], [
+      { id: 'lecture', name: '📚 Sit in on the lecture', at: [-4, 1], stand: [-4, 1.4], who: 'Dr. Amadi', role: 'Petroleum Engineering', text: 'Visitors may sit at the back. No phones.', choices: [
+        { label: 'Sit in and take notes', note: 'Academics +1 · Energy -6', sit: true, seconds: 9, effect: (be) => { be.addSkillExp('academics', 1); be.modifyNeed('energy' as never, -6); }, said: 'Darcy\'s law, two diagrams, and a joke only the engineers laughed at. You understood most of it.' },
+      ] },
+      { id: 'union', name: '🍛 The union canteen', at: [8, -5.5], stand: [8, -4.1], who: 'Comrade Tonye', role: 'Student union', text: 'Rice and stew, student price.', choices: [
+        { label: 'Rice, stew and plantain', price: 1800, note: 'Hunger +40', sit: true, seconds: 5, effect: need({ hunger: 40 }), said: 'Cheap, filling, and the gist at the table was better than the food.' },
+        { label: 'Join the gist about the strike', note: 'Social +12', arms: 'talk', seconds: 4, effect: need({ social: 12 }), said: '"ASUU go call am off next week." Nobody believed it, everybody hoped.' },
+      ] },
+      { id: 'notices', name: '📌 The notice board', at: [9.7, -1], stand: [8.5, -1], who: 'Notice board', role: 'Student union', text: 'Courses, jobs, a lost ID card, a fellowship invite.', choices: [
+        { label: 'See the short courses', note: 'Opens Courses', open: 'app:courses' },
+        { label: 'See the jobs on the board', note: 'Opens Jobs', open: 'app:jobs' },
+      ] },
+      { id: 'books', name: '📖 The bookshop', at: [8, 5], stand: [8, 3.6], who: 'Sister Ebiere', role: 'Bookshop', text: 'Past questions sell fastest.', choices: [
+        buy('Past questions, Petroleum Engineering', 2500, { id: 'uniport_past_questions', name: 'Uniport past questions', icon: '📖', price: 2500, category: 'document', usable: false, description: 'Ten years of exam questions, photocopied and bound in Choba.' }, 'Bound with a green cover. Every student has one.'),
+      ] },
+    ], [
+      { at: [-6, 1.4], facing: Math.PI, outfit: 0xf97316, sit: true },
+      { at: [0.6, 2.9], facing: Math.PI, outfit: 0xec4899, sit: true, gender: 'female' },
+      { at: [-2.4, 4.4], facing: Math.PI, outfit: 0x2563eb, sit: true },
+      { at: [6.5, -3.6], facing: Math.PI, outfit: 0xfacc15, sit: true, gender: 'female' },
+    ], [22, 20]),
+    streetId: 'ph-uniport',
+    comeOut: [-35, 0, -40],
+  },
 ];
 PH_SPECS.push(...PH_MORE);
 

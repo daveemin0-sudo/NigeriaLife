@@ -141,5 +141,32 @@ export async function run(browser, check) {
   const back = await page.evaluate(() => { const p = window.game.player.mesh.position; return { x: p.x, z: p.z, city: window.game.world.cityManager.currentCityId }; });
   check('townnights: out of Isaac Boro Park the player is at its gate on Forces Avenue, still in Port Harcourt', back.city === 'port_harcourt' && Math.hypot(back.x + 118, back.z - 15.2) < 4, back);
 
+  // Uniport: gone into; sitting in on the lecture teaches something
+  const uLabel = await tapDoor(page, 'port_harcourt', 'ph-uniport');
+  await playUntil(page, () => (window.game.world.interiorManager.currentInterior && !window.game.world.interiorManager.busy && !window.game.world.interiorManager.isTransitioning ? true : null), 25);
+  await wait(500);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/ph-uniport.png` });
+  const a0 = await page.evaluate(() => window.game.hud.backend.getData().skills?.academics ?? 1);
+  const uni = await page.evaluate(() => {
+    const g = window.game; const im = g.world.interiorManager;
+    const acts = im.getActiveInteractiveObjects().map((o) => o.name);
+    const o = im.getActiveInteractiveObjects().find((x) => x.name.includes('lecture'));
+    g.player.stopMoving(); g.hud.showInteractionCard(o); document.getElementById('card-action-btn')?.click();
+    return { room: im.currentInterior?.name, acts };
+  });
+  await playUntil(page, () => document.getElementById('game-dialogue-overlay')?.innerText || null, 10);
+  await page.evaluate(() => [...document.querySelectorAll('#game-dialogue-overlay button')].find((b) => /take notes/.test(b.textContent))?.click());
+  await playUntil(page, () => ((window.game.hud.backend.getData().skills?.academics ?? 1) > 1 ? true : null), 25);
+  const a1 = await page.evaluate(() => window.game.hud.backend.getData().skills?.academics ?? 1);
+  check('townnights: Uniport is gone into (lecture, union canteen, notice board, bookshop) and sitting in on the lecture raises academics',
+    /Go into Uniport/.test(uLabel ?? '') && uni.room === 'University of Port Harcourt' && ['lecture', 'canteen', 'notice board', 'bookshop'].every((w) => uni.acts.some((a) => a.includes(w))) && a1 > a0, { uLabel, uni, a0, a1 });
+  await leave(page);
+
+  // The refinery gate: its own talk, with the valve-and-tanker game
+  const ref = await tapDoor(page, 'port_harcourt', 'ph-refinery-complex');
+  const refSaid = await playUntil(page, () => document.getElementById('game-dialogue-overlay')?.innerText || null, 10);
+  check('townnights: the refinery gate offers the shift and the valve-and-tanker game', /Enter Refinery/.test(ref ?? '') && /Calibrate Cracking Valves/.test(refSaid ?? ''), { ref, refSaid: refSaid?.slice(0, 300) });
+  await closeDialogs(page);
+
   check('townnights: no errors in the page', log.errors.length === 0, log.errors.slice(0, 5));
 }

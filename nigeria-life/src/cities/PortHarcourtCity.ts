@@ -10,7 +10,6 @@ import { createCashMachine } from '../world/kit/CashMachine';
 import { PORT_HARCOURT_BUILDINGS } from './Townscapes';
 import type { Obstruction } from '../world/plan/CityPlan';
 import { PlaceActions } from '../destinations/PlaceActions';
-import { settleGig } from '../online/checkedEarn';
 import { WorldMapPrefabs } from '../world/map/WorldMapPrefabs';
 import { CityLife } from './CityLife';
 import { buildGrid, type GridStyle } from './CityGrid';
@@ -226,96 +225,13 @@ export class PortHarcourtCity implements CityInstance {
       },
     });
 
-    PlaceActions.register('ph-refinery-complex', {
-      label: () => '⛽ Petrochemical Operations & Safety Briefing',
-      run: (host) => {
-        host.ask({
-          who: 'Engr. Briggs',
-          role: 'Trans-Amadi Operations Superintendent',
-          text: 'Welcome to the Trans-Amadi Petrochemical Complex. We coordinate refining, LNG fractionation, and offshore pipelines across Rivers State.',
-          choices: [
-            {
-              label: '🛠️ Complete Industrial Safety & Pipeline Shift',
-              note: '+₦12,000 · -25% Energy · +25 Cred',
-              pick: () => {
-                void (async () => {
-                  const paid = await settleGig('hud:transamadi', 25);
-                  const gig = paid ? null : host.backend.performGig(12000, 25, 'Trans-Amadi Petrochemical Shift');
-                  const ok = paid ? paid.ok : !!gig?.success;
-                  if (ok) {
-                    host.backend.addStreetCred(25);
-                    host.backend.addItem({
-                      id: `trans_amadi_pass_${Date.now()}`,
-                      name: 'Trans-Amadi Industrial Safety Card',
-                      category: 'document',
-                      icon: '🪪',
-                      description: 'Certified HSE Level 3 safety induction card for Port Harcourt industrial complexes.',
-                      price: 8000,
-                      usable: false,
-                    });
-                    const amount = paid && paid.ok ? paid.pay : 12000;
-                    host.say(`Shift completed! Earned ₦${amount.toLocaleString()} cash, +25 Cred, and HSE Safety Pass!`, 'success');
-                  } else {
-                    host.say((paid && !paid.ok ? paid.reason : gig?.message) ?? 'Not paid.', 'warning');
-                  }
-                })();
-              },
-            },
-            {
-              label: '💡 Inquire About Delta Energy Engineering',
-              note: '+20 Knowledge · Free Guidance',
-              pick: () => {
-                host.backend.addStreetCred(10);
-                host.say('Engr. Briggs: "In the petrochemical sector, safety protocol is law. Always verify pressure gauges before opening relief valves!"', 'info');
-              },
-            },
-          ],
-        });
-      },
-    });
+    // The refinery's gate talk (with the shift and the valve-and-tanker game) is the refinery's own:
+    // src/world/landmarks/Refinery.ts. A second copy here used to replace it and hide the game.
 
+    // Uniport is gone into: the lecture theatre and the student union (src/interiors/places/PlaceSpecs.ts)
     PlaceActions.register('ph-uniport', {
-      label: () => '🎓 Enter Uniport Academic Quad & Student Hub',
-      run: (host) => {
-        host.ask({
-          who: 'Comrade Tonye',
-          role: 'Uniport Student Union Representative (Choba)',
-          text: 'Unique Uniport! For Enlightenment and Self-Reliance. Students from Abuja Campus and Delta Park gather right here.',
-          choices: [
-            {
-              label: '📚 Attend Petroleum Geosciences Seminar',
-              note: '₦800 Fee · +35 Knowledge · +15 Cred',
-              pick: () => {
-                if (host.backend.spendCash(800, 'Uniport Academic Seminar Docket')) {
-                  host.backend.addStreetCred(15);
-                  host.backend.addItem({
-                    id: `uniport_docket_${Date.now()}`,
-                    name: 'Uniport Academic Lecture Docket',
-                    category: 'document',
-                    icon: '📄',
-                    description: 'Official faculty lecture docket from the University of Port Harcourt.',
-                    price: 1500,
-                    usable: false,
-                  });
-                  host.say('Attended Uniport Geosciences Seminar! Knowledge deepened & Cred +15!', 'success');
-                } else {
-                  host.say('Comrade Tonye: "₦800 needed for seminar docket printing and registration!"', 'warning');
-                }
-              },
-            },
-            {
-              label: '💬 Student Quad Social Gist & Delta Vibe',
-              note: '+25 Energy · +10 Cred',
-              pick: () => {
-                host.backend.restoreEnergy(25);
-                host.backend.addStreetCred(10);
-                host.emote('zanku', 3.5);
-                host.say('Shared jokes and campus gist at Uniport quad! Energy restored and high spirits!', 'success');
-              },
-            },
-          ],
-        });
-      },
+      label: () => '🎓 Go into Uniport',
+      run: (host) => host.enter('ph-uniport', new THREE.Vector3(-35, 0, -40)),
     });
   }
 
