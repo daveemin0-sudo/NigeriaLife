@@ -22,6 +22,7 @@ import { Garden } from '../housing/Garden';
 import { Pets } from '../housing/Pets';
 import { Cases } from '../life/Cases';
 import { Stories } from '../life/Stories';
+import { BrassTrail } from '../life/BrassTrail';
 import { showStoryCall, showStoryEnd } from '../ui/StoryCall';
 import { Nollywood } from '../film/Nollywood';
 import { HomeStaff } from '../housing/HomeStaff';
@@ -355,7 +356,7 @@ export class Game {
   /** Scripted interactions, exposed for the browser tests and for debugging in the console */
   public interactions = InteractionDirector.get();
   /** Game data the browser tests read, reachable the same way from a dev server and from a built game */
-  public readonly modules = { groundAt, Billboards, SkinnedCharacterApi: { applyStreetLook, loadSkinnedCharacter, playerGarments, garmentMaterialsKept, fabricUniforms, printsHeld, LookPreview }, NpcWardrobeApi: { ...NpcWardrobe, ...FashionDistricts, CrowdWardrobe, NpcWardrobeStore }, ClothingStyleApi, WorldDataManager, HouseDecorationSystem, CATALOGUE_ITEMS, SoundEngine, DestinationRegistry, zonesFor, ServerLink, OnlineAccount, CloudSyncService, Fleet, Qualifications, THREE, Activity, Hustles, Album, Ladder, GistTimes, Cases, Stories, Nollywood, HomeStaff, Spark, Owambe, Studio, Marriage, Chieftaincy, Motors, CAR_SPECS, buildCarBody, Garden, Pets, ShiftSkill, InteractionDirector, Worship, HotelStay, HotelState, niconStay, NiconState, TownStay, Fridge, Bodies, HumanMeshBuilder, Bets, League: LeagueRules, Adverts, RichList, Dues, QuitNotice, Tax, Employment, HomePower, Grid, LagosStreetLifeSystem, Hours: HoursRules, Police, BuildBar, TradeDesk, Shifts, Racing, RaceRules, Games: { Ayo: AyoRules, Whot: WhotRules, Ludo: LudoRules, session: gameSession }, showGameToast, abujaIdentity, phIdentity };
+  public readonly modules = { groundAt, Billboards, SkinnedCharacterApi: { applyStreetLook, loadSkinnedCharacter, playerGarments, garmentMaterialsKept, fabricUniforms, printsHeld, LookPreview }, NpcWardrobeApi: { ...NpcWardrobe, ...FashionDistricts, CrowdWardrobe, NpcWardrobeStore }, ClothingStyleApi, WorldDataManager, HouseDecorationSystem, CATALOGUE_ITEMS, SoundEngine, DestinationRegistry, zonesFor, ServerLink, OnlineAccount, CloudSyncService, Fleet, Qualifications, THREE, Activity, Hustles, Album, Ladder, GistTimes, Cases, Stories, BrassTrail, Nollywood, HomeStaff, Spark, Owambe, Studio, Marriage, Chieftaincy, Motors, CAR_SPECS, buildCarBody, Garden, Pets, ShiftSkill, InteractionDirector, Worship, HotelStay, HotelState, niconStay, NiconState, TownStay, Fridge, Bodies, HumanMeshBuilder, Bets, League: LeagueRules, Adverts, RichList, Dues, QuitNotice, Tax, Employment, HomePower, Grid, LagosStreetLifeSystem, Hours: HoursRules, Police, BuildBar, TradeDesk, Shifts, Racing, RaceRules, Games: { Ayo: AyoRules, Whot: WhotRules, Ludo: LudoRules, session: gameSession }, showGameToast, abujaIdentity, phIdentity };
   private lastStepDelta: number = 0;
   /** How much is drawn on this device (Phone › Life › Settings) */
   public graphics!: GraphicsQuality;
@@ -3148,6 +3149,43 @@ export class Game {
     };
   }
 
+  /** The Eko Brass Trail (src/life/BrassTrail.ts): coins by the landmarks, picked up on foot */
+  private connectTrail(pay: (amount: number, why: string) => void): void {
+    const door = (key: string) => (this.world.cityManager.currentCityId === 'lagos' ? this.placeById(`roadside-${key}`) : null);
+    BrassTrail.get().hooks = {
+      today: () => Hustles.today(),
+      where: (key) => {
+        const d = door(key);
+        if (!d) return null;
+        // Out from the building: from its middle to where one stands at its door
+        const mid = d.mesh.getWorldPosition(new THREE.Vector3());
+        const ox = d.interactionPoint.x - mid.x;
+        const oz = d.interactionPoint.z - mid.z;
+        const len = Math.hypot(ox, oz) || 1;
+        return { x: d.interactionPoint.x, z: d.interactionPoint.z, ox: ox / len, oz: oz / len };
+      },
+      name: (key) => this.world.interiorManager.places.find((p) => p.spec.key === key)?.spec.name ?? key,
+      player: () => ({ x: this.player.position.x, z: this.player.position.z }),
+      onFoot: () => this.whereabouts() === 'street' && this.world.cityManager.currentCityId === 'lagos',
+      scene: () => this.world.scene,
+      pickUp: (at, done) => {
+        const actor = this.player.actor;
+        const took = actor ? InteractionDirector.get().perform({
+          id: 'pick up a brass coin', actor, point: new THREE.Vector3(at.x - 0.6, 0, at.z), target: new THREE.Vector3(at.x, 0, at.z),
+          animation: { arms: 'reach' }, seconds: 1.1, effectAt: 0.7, ifStuck: 'snap', effect: done,
+        }) : null;
+        if (!took?.ok) done();
+      },
+      pay,
+      packs: (n, why) => Album.get().addPacks(n, why),
+      tell: (text) => showGameToast(text, 'success', 4200),
+      mark: (at) => {
+        if (!this.guideMarker) this.guideMarker = new GuideMarker(this.world.scene);
+        this.guideMarker.point(at ? () => new THREE.Vector3(at.x, 0, at.z) : null);
+      },
+    };
+  }
+
   /** Chief Alabi: the card says what he remembers of the player */
   private remindElder(): void {
     const elder = this.placeById(GUIDE_TARGETS.elder);
@@ -4216,6 +4254,7 @@ export class Game {
     if (!quiet) Cases.get().hooks = { pay, tell, today: () => Hustles.today() };
     else Cases.get().hooks = { pay: () => undefined, tell: () => undefined, today: () => Hustles.today() };
     this.connectStories(quiet ? () => undefined : pay, quiet);
+    this.connectTrail(quiet ? () => undefined : pay);
     this.today = new TodayPanel();
     // A planter or a pet home sold: what grew there, or lived there, goes with it
     HouseDecorationSystem.onSold = (uid) => { Garden.get().forget(uid); Pets.get().forget(uid); };

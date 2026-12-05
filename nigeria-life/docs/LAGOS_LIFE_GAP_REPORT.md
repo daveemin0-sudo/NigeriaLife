@@ -34,8 +34,8 @@ Kept current every work round, as a standing rule from the owner.
 ## Where we are behind (biggest first)
 | # | Gap | Ours today | Plan |
 |---|-----|-----------|------|
-| 1 | **Story episodes** acted out in the world, 5 storylines | Story quests are checklists | **Building now**: an episodes engine with a phone call, a drive to a place, a close-up talk with real choices, and an end card |
-| 2 | City hunts and events with a crew and prizes | Live events and the detective app, no hunts | Next: a weekly city hunt with stops in real places |
+| 1 | **Story episodes** acted out in the world, 5 storylines | **Done (Stories)**: 5 storylines × 3 episodes, the call, the drive, the talk as a scene, choices that change the story | More episodes over time |
+| 2 | City hunts and events with prizes | **Done (Eko Brass Trail)**: six brass coins a week by real landmarks, our own riddles, a hot/cold signal on the phone, picked up on foot, a prize and card packs for the set | A crew of friends sharing a trail: later, with the server |
 | 3 | Illness and treatment | None | A hospital visit, already walkable, as the cure |
 | 4 | Abroad trips (Accra) with a passport | Domestic flights only | Accra as a flight destination after the passport |
 | 5 | Year in review / share cards | None | Small; later |
