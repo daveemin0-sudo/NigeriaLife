@@ -1779,30 +1779,10 @@ export class Game {
 
   private idleShaderTasks: Array<() => Promise<void> | void> = [];
   private idleQueueRunning = false;
-  private idleRoomLightScenes = new Map<number, THREE.Scene>();
 
   /** True while background idle shader/asset preparation is still running. */
   public get idleWarming(): boolean {
     return this.idleQueueRunning || this.idleShaderTasks.length > 0;
-  }
-
-  private getRoomWarmTargetScene(pointLightCount: number): THREE.Scene {
-    let target = this.idleRoomLightScenes.get(pointLightCount);
-    if (!target) {
-      target = new THREE.Scene();
-      const sun = this.world.sunLight.clone();
-      sun.castShadow = this.world.sunLight.castShadow;
-      const hemi = this.world.hemiLight.clone();
-      const amb = new THREE.AmbientLight(0xffffff, 0.5);
-      target.add(sun, hemi, amb);
-      for (let i = 0; i < pointLightCount; i++) {
-        target.add(new THREE.PointLight(0xfbbf24, 1.5, 12, 1.2));
-      }
-      this.idleRoomLightScenes.set(pointLightCount, target);
-    }
-    target.fog = this.scene.fog;
-    target.environment = this.scene.environment;
-    return target;
   }
 
   private enqueueShaderBatches(
@@ -1855,28 +1835,9 @@ export class Game {
     this.enqueueShaderBatches(baseRideStandIns, this.roadRideExperience.rideCamera, this.scene, 8);
     this.enqueueCityRideWarm(this.world.cityManager.currentCityId);
 
-    // 3. Interior room templates (starting with Mama Put / restaurant and core rooms)
-    const rooms = this.world.interiorManager.getIdleWarmTargets();
-    rooms.sort((a, b) => (a.id === 'interior_restaurant' ? -1 : b.id === 'interior_restaurant' ? 1 : 0));
-    const roomSeenByLights = new Map<number, Set<string>>();
-    for (const room of rooms) {
-      this.idleShaderTasks.push(() => {
-        let pointLights = 0;
-        room.group.traverse((o) => {
-          if ((o as THREE.PointLight).isPointLight) pointLights++;
-        });
-        let seen = roomSeenByLights.get(pointLights);
-        if (!seen) {
-          seen = new Set<string>();
-          roomSeenByLights.set(pointLights, seen);
-        }
-        const standIns = this.extractShaderStandIns([room.group, this.player.mesh], seen);
-        const targetScene = this.getRoomWarmTargetScene(pointLights);
-        this.enqueueShaderBatches(standIns, this.cameraManager.camera, targetScene, 8, () => {
-          this.world.interiorManager.markWarmed(room.id);
-        });
-      });
-    }
+    // 3. Rooms are not warmed here: on a slow graphics chip a batch of them held the street still for seconds
+    // at a time, and against stand-in lights the work was often not even used. Each room is warmed at its
+    // own door, behind the fade and with its real lights (InteriorManager, step 7b).
 
     // 4. Flight experience assets & shaders
     const flightSeen = new Set<string>();
