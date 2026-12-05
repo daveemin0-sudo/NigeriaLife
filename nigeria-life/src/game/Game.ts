@@ -23,6 +23,7 @@ import { Pets } from '../housing/Pets';
 import { Cases } from '../life/Cases';
 import { Stories } from '../life/Stories';
 import { BrassTrail } from '../life/BrassTrail';
+import { Sickness } from '../life/Sickness';
 import { showStoryCall, showStoryEnd } from '../ui/StoryCall';
 import { Nollywood } from '../film/Nollywood';
 import { HomeStaff } from '../housing/HomeStaff';
@@ -356,7 +357,7 @@ export class Game {
   /** Scripted interactions, exposed for the browser tests and for debugging in the console */
   public interactions = InteractionDirector.get();
   /** Game data the browser tests read, reachable the same way from a dev server and from a built game */
-  public readonly modules = { groundAt, Billboards, SkinnedCharacterApi: { applyStreetLook, loadSkinnedCharacter, playerGarments, garmentMaterialsKept, fabricUniforms, printsHeld, LookPreview }, NpcWardrobeApi: { ...NpcWardrobe, ...FashionDistricts, CrowdWardrobe, NpcWardrobeStore }, ClothingStyleApi, WorldDataManager, HouseDecorationSystem, CATALOGUE_ITEMS, SoundEngine, DestinationRegistry, zonesFor, ServerLink, OnlineAccount, CloudSyncService, Fleet, Qualifications, THREE, Activity, Hustles, Album, Ladder, GistTimes, Cases, Stories, BrassTrail, Nollywood, HomeStaff, Spark, Owambe, Studio, Marriage, Chieftaincy, Motors, CAR_SPECS, buildCarBody, Garden, Pets, ShiftSkill, InteractionDirector, Worship, HotelStay, HotelState, niconStay, NiconState, TownStay, Fridge, Bodies, HumanMeshBuilder, Bets, League: LeagueRules, Adverts, RichList, Dues, QuitNotice, Tax, Employment, HomePower, Grid, LagosStreetLifeSystem, Hours: HoursRules, Police, BuildBar, TradeDesk, Shifts, Racing, RaceRules, Games: { Ayo: AyoRules, Whot: WhotRules, Ludo: LudoRules, session: gameSession }, showGameToast, abujaIdentity, phIdentity };
+  public readonly modules = { groundAt, Billboards, SkinnedCharacterApi: { applyStreetLook, loadSkinnedCharacter, playerGarments, garmentMaterialsKept, fabricUniforms, printsHeld, LookPreview }, NpcWardrobeApi: { ...NpcWardrobe, ...FashionDistricts, CrowdWardrobe, NpcWardrobeStore }, ClothingStyleApi, WorldDataManager, HouseDecorationSystem, CATALOGUE_ITEMS, SoundEngine, DestinationRegistry, zonesFor, ServerLink, OnlineAccount, CloudSyncService, Fleet, Qualifications, THREE, Activity, Hustles, Album, Ladder, GistTimes, Cases, Stories, BrassTrail, Sickness, Nollywood, HomeStaff, Spark, Owambe, Studio, Marriage, Chieftaincy, Motors, CAR_SPECS, buildCarBody, Garden, Pets, ShiftSkill, InteractionDirector, Worship, HotelStay, HotelState, niconStay, NiconState, TownStay, Fridge, Bodies, HumanMeshBuilder, Bets, League: LeagueRules, Adverts, RichList, Dues, QuitNotice, Tax, Employment, HomePower, Grid, LagosStreetLifeSystem, Hours: HoursRules, Police, BuildBar, TradeDesk, Shifts, Racing, RaceRules, Games: { Ayo: AyoRules, Whot: WhotRules, Ludo: LudoRules, session: gameSession }, showGameToast, abujaIdentity, phIdentity };
   private lastStepDelta: number = 0;
   /** How much is drawn on this device (Phone › Life › Settings) */
   public graphics!: GraphicsQuality;
@@ -3149,6 +3150,31 @@ export class Game {
     };
   }
 
+  /** Malaria and typhoid (src/life/Sickness.ts): caught by how the player lives, mended in person */
+  private connectSickness(quiet: boolean): void {
+    const be = BackendService.getInstance();
+    const sick = Sickness.get();
+    sick.catching = !quiet;
+    be.sickNote = () => sick.workNote;
+    sick.hooks = {
+      today: () => Hustles.today(),
+      hour: () => this.world.skyEnvironment.currentHour,
+      raining: () => this.world.weather.currentWeather === 'rainy',
+      stats: () => { const s = be.getData().stats; return { health: s.health, energy: s.energy, hygiene: s.hygiene ?? 100 }; },
+      awayFromHome: () => this.world.interiorManager.currentInterior?.type !== 'residence',
+      asleep: () => this.world.interiorManager.isPlayerInside(),
+      drain: (need, by) => be.modifyNeed(need, -by),
+      restore: (need, by) => be.modifyNeed(need, by),
+      charge: (amount, why) => be.pay(amount, why, 'MEDICAL_BILL'),
+      tell: (text, tone = 'info') => showGameToast(text, tone, 4200),
+      ask: (q) => this.hud.showDialogueModal({
+        speakerName: q.who, speakerRole: q.role, speakerAvatar: q.avatar, dialogueText: q.text,
+        choices: q.choices.map((c, i) => ({ id: 'sick-' + i, label: c.label, badge: c.note, onSelect: c.pick })),
+      }),
+      roll: () => Math.random(),
+    };
+  }
+
   /** The Eko Brass Trail (src/life/BrassTrail.ts): coins by the landmarks, picked up on foot */
   private connectTrail(pay: (amount: number, why: string) => void): void {
     const door = (key: string) => (this.world.cityManager.currentCityId === 'lagos' ? this.placeById(`roadside-${key}`) : null);
@@ -4255,6 +4281,7 @@ export class Game {
     else Cases.get().hooks = { pay: () => undefined, tell: () => undefined, today: () => Hustles.today() };
     this.connectStories(quiet ? () => undefined : pay, quiet);
     this.connectTrail(quiet ? () => undefined : pay);
+    this.connectSickness(quiet);
     this.today = new TodayPanel();
     // A planter or a pet home sold: what grew there, or lived there, goes with it
     HouseDecorationSystem.onSold = (uid) => { Garden.get().forget(uid); Pets.get().forget(uid); };

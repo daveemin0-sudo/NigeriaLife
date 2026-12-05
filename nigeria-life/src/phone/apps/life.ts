@@ -11,6 +11,7 @@ import { WORKPLACE } from '../../interiors/places/PlaceJobs';
 import { Shifts } from '../../jobs/HandWork';
 import { CareerShift } from '../../jobs/CareerShift';
 import { PlaceOpeners } from '../../interiors/places/PlaceInterior';
+import { Sickness, ILLNESS, DOCTOR_FEE } from '../../life/Sickness';
 import { Deeds } from '../../realestate/Deeds';
 import { ServerLink, SERVER_URL, rememberServer } from '../../realestate/ServerLink';
 import { AssetMarket } from '../../realestate/AssetMarket';
@@ -582,6 +583,26 @@ export const propertyApp: PhoneApp = {
 
 const tone = (value: number) => (value < 25 ? 'bad' : value < 50 ? 'warn' : 'good');
 
+/** Ill: what it is, how it feels, and the three ways back (src/life/Sickness.ts) */
+function sickCard(): string {
+  const sick = Sickness.get();
+  const ill = sick.ill;
+  if (!ill) return '';
+  const i = ILLNESS[ill];
+  return `
+    <div class="nl-card nl-card--warn" id="health-sick">
+      <div class="nl-card-title">${i.icon} You have ${i.name.toLowerCase()}${sick.severity >= 2 ? ' (bad)' : ''}</div>
+      <div class="nl-card-line">${i.signs} You tire fast${sick.treated ? '' : ', your health is slipping'}, and work done ill is docked.</div>
+      ${sick.treated ? '<div class="nl-card-line"><strong>Drugs taken.</strong> Sleep tonight and it will be gone.</div>' : ''}
+    </div>
+    <div class="nl-section">Getting better</div>
+    <div class="nl-list" id="health-cures">
+      ${row({ icon: '💊', title: `Pharmacist: ${i.drugName}`, sub: `₦${i.drugs.toLocaleString('en-NG')} at Awolowo Way Pharmacy. Well after a night's sleep.`, attrs: 'data-act="sick-go" data-arg="awolowo-pharmacy"' })}
+      ${row({ icon: '🏥', title: 'See a doctor at LASUTH', sub: `₦${DOCTOR_FEE.toLocaleString('en-NG')}. Tested and treated there and then.`, attrs: 'data-act="sick-go" data-arg="lasuth"' })}
+      ${row({ icon: '🛏️', title: 'Rest it off at home', sub: ill === 'malaria' && sick.severity <= 1 ? `Two good sleeps mend a mild malaria (${sick.rested}/2).` : 'Rest alone will not mend this one.', attrs: 'data-act="home"' })}
+    </div>`;
+}
+
 export const healthApp: PhoneApp = {
   id: 'health',
   aliases: ['help'],
@@ -592,7 +613,7 @@ export const healthApp: PhoneApp = {
 
   badge(host) {
     const stats = host.backend.getData().stats;
-    return stats.health < 30 || stats.hunger < 15 ? 1 : 0;
+    return stats.health < 30 || stats.hunger < 15 || Sickness.get().ill ? 1 : 0;
   },
 
   render(host) {
@@ -609,6 +630,7 @@ export const healthApp: PhoneApp = {
     return {
       title: 'Health',
       body: `
+        ${sickCard()}
         <div class="nl-card" id="health-needs">
           ${need('❤️', 'Health', stats.health, stats.health < 40 ? 'Low. See a doctor, or call an ambulance below.' : stats.hunger < 50 || stats.energy < 40 ? 'Comes back slowly once you have eaten and rested.' : 'You are well.')}
           ${need('🍲', 'Hunger', stats.hunger, stats.hunger < 25 ? 'You need to eat. Order something, or sit down at Mama Put.' : 'You have eaten enough for now.')}
@@ -653,10 +675,13 @@ export const healthApp: PhoneApp = {
     };
   },
 
-  act(host, action) {
+  act(host, action, el) {
     if (action === 'home') {
       host.close();
       host.world.goHome();
+    } else if (action === 'sick-go') {
+      host.close();
+      PlaceOpeners.open(`ride:roadside-${el.dataset.arg ?? ''}`);
     } else if (action === 'ambulance') {
       const stats = host.backend.getData().stats;
       if (stats.health >= 40 && stats.hunger > 0) return host.say('You are well enough to get there yourself.', 'info');

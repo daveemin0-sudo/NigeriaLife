@@ -236,8 +236,11 @@ export class BackendService {
     if (s.hunger < 15) return 'You worked hungry';
     if (s.energy < 15) return 'You worked exhausted';
     if ((s.hygiene ?? 100) < 10) return 'You came to work unwashed';
-    return null;
+    return this.sickNote?.() ?? null;
   }
+
+  /** Ill (src/life/Sickness.ts): work done sick is docked like work done worn out */
+  public sickNote: (() => string | null) | null = null;
 
   /** The game day now (the sky's), once the world is up: leases and loans are scheduled from it (src/life/Dues.ts) */
   public dayNow: (() => number) | null = null;
