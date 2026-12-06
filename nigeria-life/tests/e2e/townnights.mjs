@@ -121,6 +121,7 @@ export async function run(browser, check) {
   // Port Harcourt's Forces Avenue: Hotel Presidential (check-in and a key card), the lounge,
   // Mama Ibinabo's soups, Isaac Boro Park
   const ph = [];
+  let real = [];
   for (const key of ['ph-presidential-town-hotel', 'garden-city-lounge', 'mama-ibinabo', 'isaac-boro-park']) {
     const label = await tapDoor(page, 'port_harcourt', `roadside-${key}`);
     await playUntil(page, () => (window.game.world.interiorManager.currentInterior && !window.game.world.interiorManager.busy && !window.game.world.interiorManager.isTransitioning ? true : null), 25);
@@ -130,12 +131,14 @@ export async function run(browser, check) {
       return { room: im.currentInterior?.name ?? null, city: g.world.cityManager.currentCityId, acts: im.getActiveInteractiveObjects().map((o) => o.name) };
     });
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/ph-${key}.png` });
-    ph.push({ key, label, ...r, acts: r.acts.slice(0, 12) });
+    if (key === 'ph-presidential-town-hotel') { await wait(3000); real = await page.evaluate(() => { const names = new Set(); window.game.scene.traverseVisible((x) => { if (x.name?.startsWith('real:') && x.children.length > 1) names.add(x.name.slice(5)); }); return [...names]; }); }
+    ph.push({ key, label, ...r, acts: r.acts.slice(0, 30) });
     await leave(page);
   }
   const has = (key, words) => words.every((w) => ph.find((p) => p.key === key)?.acts.some((a) => a.includes(w)));
   check('townnights: Port Harcourt\'s Hotel Presidential has its reception, your room, the buffet and the pool bar',
     ph[0].room === 'Hotel Presidential' && has('ph-presidential-town-hotel', ['Reception', 'Your room', 'buffet', 'pool bar']), ph[0]);
+  check('townnights: Hotel Presidential lobby is furnished with real models: chandeliers, the emerald sofa, armchairs, a loveseat, palms', ['crystal_chandelier', 'sofa_emerald', 'armchair', 'velvet_looveseat', 'pachira_aquatica', 'bar_stool'].every((n) => real.includes(n)), real);
   check('townnights: the Garden City Lounge, Mama Ibinabo\'s and Isaac Boro Park are each gone into, in Port Harcourt, with their own things to do',
     ph.every((p) => p.room && p.city === 'port_harcourt') && has('garden-city-lounge', ['dance floor', 'booth']) && has('mama-ibinabo', ['Fisherman soup', 'Bole']) && has('isaac-boro-park', ['statue', 'evening walk']), ph.slice(1));
   const back = await page.evaluate(() => { const p = window.game.player.mesh.position; return { x: p.x, z: p.z, city: window.game.world.cityManager.currentCityId }; });

@@ -20,6 +20,8 @@ import type { Builder } from '../../world/kit/ArchKit';
 import { fineFridge, fineSofa } from '../../housing/FineFurniture';
 import { furnishLobby, furnishOffice, layFine, type CityLook } from './CityDress';
 import { HOTEL_SPECS } from './Hotel';
+import { addSeats } from './PlaceSeats';
+import { buildRealFurniture } from '../../housing/real/RealFurniture';
 import { chair as fineChair, coffeeTable, goodsShelf, loungeSofa, officeDesk, plasticChair, pottedPlant, roundTable, serviceCounter, slatBench, styleChair, waitingRow } from './RoomFurniture';
 import type { PlaceSpec, StationChoice } from './PlaceInterior';
 import type { Item } from '../../backend/types';
@@ -2310,10 +2312,82 @@ const phPresidential = (() => {
   const lobby = hotelLobby('ph-presidential-town-hotel', 'Port Harcourt', 'port_harcourt', 1);
   lobby.name = 'Hotel Presidential';
   lobby.district = 'GRA Phase 2 · Forces Avenue · hotel';
+  // The lobby laid out afresh: real furniture models (src/housing/real/RealFurniture.ts) round a
+  // reception, a bar and the lifts drawn here. Door at +z; the desk and the room card are TownLobby's.
+  lobby.build = (b) => {
+    // Reception: a long teal desk with a cream top, the key wall behind it, a bell
+    serviceCounter(b, -4, -5, 4.4, 0x0f766e, 0xfef3c7, 0.9, 1.1);
+    b.box(0x3f2a1d, 5, 2.6, 0.12, -4, 0.4, -8.85, { solid: false });
+    for (let i = 0; i < 12; i++) b.box(0xd4af37, 0.08, 0.14, 0.04, -5.9 + (i % 6) * 0.75, 1.6 + Math.floor(i / 6) * 0.5, -8.76, { solid: false });
+    b.cylinder(0xd4af37, 0.07, 0.06, -2.6, 1.1, -4.9, { sides: 12, solid: false }).dome(0xd4af37, 0.06, -2.6, 1.16, -4.9);
+    // The lifts at the back, brass doors, the floor light over them
+    for (const x of [-0.9, 0.9]) b.box(0xb08d57, 1.5, 2.4, 0.1, x, 0, -8.85, { solid: false });
+    b.box(0x27272a, 3.8, 0.4, 0.12, 0, 2.5, -8.85, { solid: false }).box(0xfacc15, 0.5, 0.18, 0.02, 0, 2.6, -8.78, { glow: true, solid: false });
+    // The bar on the right: dark wood, a brass rail, bottles lit on the back wall
+    serviceCounter(b, 5.5, -4.2, 4, 0x3f2a1d, 0xd4af37, 0.8, 1.1);
+    bottles(b, 5.5, -6.9, 4);
+    // The buffet along the right wall: a long table, the chafing dishes in a row
+    b.box(0xf8fafc, 0.9, 0.85, 3.6, 8.9, 0, 0.5);
+    for (let i = 0; i < 4; i++) b.cylinder(0xc0c0c0, 0.26, 0.16, 8.9, 0.86, -0.8 + i * 0.85, { sides: 14, solid: false }).dome(0xd4d4d8, 0.24, 8.9, 1.02, -0.8 + i * 0.85);
+    // Glass doors out to the pool, front right
+    b.box(0xbfe3ff, 0.06, 2.6, 2.6, 9.92, 0, 6, { glow: true, solid: false });
+    b.box(0x0f766e, 0.12, 0.12, 2.8, 9.9, 2.6, 6, { solid: false });
+    // A teal runner from the door to the lifts, brass edged, columns either side of it
+    b.ground(0xd4af37, 2, 16.4, 0, 0.012, 0.3).ground(0x0f766e, 1.8, 16.4, 0, 0.016, 0.3);
+    for (const z of [-3, 2, 6.5]) for (const x of [-2, 2]) b.cylinder(0xf5f0e6, 0.32, 5, x, 0, z, { sides: 18 }).cylinder(0xd4af37, 0.4, 0.2, x, 0, z, { sides: 18 }).cylinder(0xd4af37, 0.4, 0.2, x, 4.6, z, { sides: 18 });
+  };
+  lobby.room.finish = 'calacatta_gold';
+  lobby.stations = lobby.stations.filter((s) => s.id !== 'lounge');
   lobby.stations.push(
-    { id: 'buffet', name: '🍽️ The Rivers buffet', at: [-6, 3], stand: [-6, 4.4], who: 'Waiter', role: 'Hotel Presidential', text: 'Native soup, fisherman soup, jollof, plantain.', choices: [{ label: 'The lunch buffet', price: 22000, note: 'Hunger +65, Fun +8', sit: true, seconds: 7, effect: need({ hunger: 65, fun: 8 }), said: 'Fisherman soup with fresh fish and periwinkle, then jollof. You loosened your belt.' }] },
-    { id: 'pool', name: '🏊 The pool bar', at: [6.5, 4], stand: [5.2, 4], who: 'Pool attendant', role: 'Hotel Presidential', text: 'A swim, then a cold one?', choices: [{ label: 'A swim and a Chapman', price: 12000, note: 'Fun +22, Hygiene +15', arms: 'swing', seconds: 6, effect: need({ fun: 22, hygiene: 15 }), said: 'The water was cool. Oil men talking business at the next lounger.' }] },
+    { id: 'lounge', name: '🛋️ The lounge', at: [-3, 2.8], stand: [-3, 4.4], who: 'Lounge', role: 'Hotel Presidential', text: 'Soft chairs under the chandelier.', choices: [{ label: 'Rest on the sofa', note: 'Energy +12', sit: true, arms: 'rest', seconds: 6, effect: need({ energy: 12 }), said: 'The air conditioning, the soft sofa, the quiet. You nearly slept.' }] },
+    { id: 'buffet', name: '🍽️ The Rivers buffet', at: [8.9, 0.5], stand: [7.6, 0.5], who: 'Waiter', role: 'Hotel Presidential', text: 'Native soup, fisherman soup, jollof, plantain.', choices: [{ label: 'The lunch buffet', price: 22000, note: 'Hunger +65, Fun +8', arms: 'reach', seconds: 6, effect: need({ hunger: 65, fun: 8 }), said: 'Fisherman soup with fresh fish and periwinkle, then jollof. You loosened your belt.' }] },
+    { id: 'pool', name: '🏊 Out to the pool bar', at: [9.8, 6], stand: [8.6, 6], who: 'Pool attendant', role: 'Hotel Presidential', text: 'A swim, then a cold one?', choices: [{ label: 'A swim and a Chapman', price: 12000, note: 'Fun +22, Hygiene +15', arms: 'swing', seconds: 6, effect: need({ fun: 22, hygiene: 15 }), said: 'The water was cool. Oil men talking business at the next lounger.' }] },
   );
+  lobby.regulars = [
+    { at: [-5.1, 3.3], facing: Math.PI / 2, outfit: 0x7c2d12, sit: true },
+    { at: [7.2, 2.2], facing: -Math.PI / 2, outfit: 0xec4899, gender: 'female' },
+  ];
+  lobby.attach = (room) => {
+    const put = (type: string, x: number, z: number, yaw = 0, y = 0): void => {
+      const piece = buildRealFurniture(type);
+      if (piece) layFine(room.group, piece, x, y, z, yaw);
+    };
+    // The lounge: an emerald sofa and two armchairs on a rug, lamps either side, under the chandelier
+    put('persian_rug', -3, 3.4);
+    put('sofa_emerald', -3, 2.8);
+    room.block(-3, 2.8, 1.1, 0.45);
+    put('armchair', -5.1, 3.6, Math.PI / 2);
+    put('armchair', -0.9, 3.6, -Math.PI / 2);
+    room.block(-5.1, 3.6, 0.45, 0.45);
+    room.block(-0.9, 3.6, 0.45, 0.45);
+    for (const x of [-4.6, -1.4]) { put('side_table', x, 2.6); put('table_lamp', x, 2.6, 0, 0.55); room.block(x, 2.6, 0.28, 0.28); }
+    put('crystal_chandelier', -3, 3.2, 0, 3.6);
+    put('crystal_chandelier', 3.6, 1.4, 0, 3.6);
+    put('crystal_chandelier', 0, -5.5, 0, 3.6);
+    // A second group on the right: a loveseat and an armchair round a marble table with a vase
+    put('parlour_rug', 4, 1.3);
+    put('velvet_looveseat', 3.6, 0.4);
+    room.block(3.6, 0.4, 0.82, 0.45);
+    put('coffee_table_marble', 3.6, 1.6);
+    room.block(3.6, 1.6, 0.7, 0.4);
+    put('antique_vase', 3.6, 1.6, 0, 0.45);
+    put('armchair', 5.5, 1.6, -Math.PI / 2);
+    room.block(5.5, 1.6, 0.45, 0.45);
+    // Bar stools along the bar, either side of where the player stands to order
+    for (const x of [3.9, 7.1]) { put('bar_stool', x, -3.3); room.block(x, -3.3, 0.22, 0.22); }
+    // Palms in the corners, art on the walls
+    for (const [x, z] of [[-9, -8], [9, -8], [-9, 8], [2.6, 8]]) { put('pachira_aquatica', x, z); room.block(x, z, 0.45, 0.45); }
+    put('wall_art', -9.9, -1.5, Math.PI / 2, 1.6);
+    put('wall_art', -9.9, 4.5, Math.PI / 2, 1.6);
+    addSeats(room, [
+      { x: 5.5, z: 1.6, yaw: -Math.PI / 2, top: 0.46, group: 'pres-arm-2', forward: 0.08 },
+      { x: 3.25, z: 0.58, yaw: 0, top: 0.48, group: 'pres-loveseat' },
+      { x: 3.95, z: 0.58, yaw: 0, top: 0.48, group: 'pres-loveseat' },
+      { x: -0.9, z: 3.6, yaw: -Math.PI / 2, top: 0.46, group: 'pres-arm-r', forward: 0.08 },
+      { x: 3.9, z: -3.3, yaw: Math.PI, top: 0.75, group: 'pres-stool-l' },
+      { x: 7.1, z: -3.3, yaw: Math.PI, top: 0.75, group: 'pres-stool-r' },
+    ], { name: '🪑 Sit down', description: 'A seat in the lobby.' });
+  };
   return abuja(lobby, [-150, 24.8]);
 })();
 
