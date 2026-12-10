@@ -70,10 +70,11 @@ export async function run(browser, check) {
     g.hud.showInteractionCard(o);
     document.getElementById('card-action-btn')?.click();
   });
-  await playUntil(page, () => document.getElementById('game-dialogue-overlay')?.innerText || null, 10);
+  await playUntil(page, () => ([...document.querySelectorAll('#game-dialogue-overlay button')].some((b) => /Pay the gate/.test(b.textContent)) ? true : null), 30);
   await page.evaluate(() => [...document.querySelectorAll('#game-dialogue-overlay button')].find((b) => /Pay the gate/.test(b.textContent))?.click());
-  await playUntil(page, () => (window.game.hud.backend.getData().stats.fun > 0 && !window.game.player.isBusy?.() ? true : null), 25);
-  await wait(12000);
+  await playUntil(page, (total0) => { const d = window.game.hud.backend.getData(); return d.walletCash + d.bank.balance < total0 ? true : null; }, 20, m0.total);
+  await playUntil(page, () => (!window.game.player.isBusy?.() ? true : null), 40);
+  await wait(2000);
   const m1 = await money(page);
   const fun1 = await page.evaluate(() => window.game.hud.backend.getData().stats.fun);
   check('townnights: dancing at Cubana pays the ₦10,000 gate and lifts fun', m0.total - m1.total === 10_000 && fun1 > fun0, { paid: m0.total - m1.total, fun0, fun1 });
@@ -99,6 +100,18 @@ export async function run(browser, check) {
     /Go into the National Mosque/.test(worship[0].label ?? '') && worship[0].room === 'Abuja National Mosque' && !!worship[0].service
     && /Go into the National Christian Centre/.test(worship[1].label ?? '') && worship[1].room === 'National Christian Centre' && !!worship[1].service
     && worship.every((w) => w.out.city === 'abuja' && Math.abs(w.out.z + 25) < 3), worship);
+
+  // Transcorp Hilton's lobby: real models, the piano, the pool out through the glass doors
+  await tapDoor(page, 'abuja', 'roadside-transcorp-hilton');
+  await playUntil(page, () => (window.game.world.interiorManager.currentInterior && !window.game.world.interiorManager.busy && !window.game.world.interiorManager.isTransitioning ? true : null), 25);
+  await wait(3500);
+  const hilton = await page.evaluate(() => {
+    const names = new Set(); window.game.scene.traverseVisible((x) => { if (x.name?.startsWith('real:') && x.children.length > 1) names.add(x.name.slice(5)); });
+    return { real: [...names], acts: window.game.world.interiorManager.getActiveInteractiveObjects().map((o) => o.name) };
+  });
+  check('townnights: Transcorp Hilton lobby has real models (grand piano, chandeliers, sofa, loveseat, palms), the piano to request a song, the pool out through the doors, seats to sit on',
+    ['grand_piano', 'crystal_chandelier', 'sofa_emerald', 'velvet_looveseat', 'pachira_aquatica'].every((n) => hilton.real.includes(n)) && ['lobby piano', 'Out to the pool', 'Sit down'].every((w) => hilton.acts.some((a) => a.includes(w))), hilton);
+  await leave(page);
 
   // The barracks: a soldier at the gate, not a dead "have a look"
   const gate = await tapDoor(page, 'abuja', 'abuja-mogadishu-cantonment');

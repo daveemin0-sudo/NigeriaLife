@@ -1365,6 +1365,23 @@ export class AirportInterior {
     return mesh;
   }
 
+  /** The city the gates were last named for */
+  private gatesFor: FlightCity | null = null;
+
+  /** The gates are named for where their flights go from this airport, never for the city you are in */
+  private nameGates(city: FlightCity): void {
+    this.gatesFor = city;
+    const routes = ROUTES.filter((r) => r.from === city);
+    for (const [id, gate] of [['airport_flight_abuja', 1], ['airport_flight_ph', 2]] as const) {
+      const card = this.interactiveList.find((o) => o.id === id);
+      const out = routes.filter((r) => r.gate === gate).map((r) => AIRPORTS[r.to].city);
+      if (card) {
+        card.name = out.length ? `Gate ${gate}: to ${out.join(' and ')}` : `Gate ${gate}`;
+        card.description = out.length ? `Flights to ${out.join(' and ')} board here. Tickets at the desk, then check-in and security.` : 'No flights at this gate today.';
+      }
+    }
+  }
+
   /** Which airport this hall is today, from its name */
   private cityHere(): FlightCity {
     for (const [city, airport] of Object.entries(AIRPORTS)) if (this.def.name.includes(`(${airport.code})`)) return city as FlightCity;
@@ -1379,15 +1396,7 @@ export class AirportInterior {
     if (!force && key === this.boardsFor) return;
     this.boardsFor = key;
     const routes = ROUTES.filter((r) => r.from === city);
-    // The gates are named for where their flights go from this airport, never for the city you are in
-    for (const [id, gate] of [['airport_flight_abuja', 1], ['airport_flight_ph', 2]] as const) {
-      const card = this.interactiveList.find((o) => o.id === id);
-      const out = routes.filter((r) => r.gate === gate).map((r) => AIRPORTS[r.to].city);
-      if (card) {
-        card.name = out.length ? `Gate ${gate}: to ${out.join(' and ')}` : `Gate ${gate}`;
-        card.description = out.length ? `Flights to ${out.join(' and ')} board here. Tickets at the desk, then check-in and security.` : 'No flights at this gate today.';
-      }
-    }
+    this.nameGates(city);
     const fmt = (h: number) => {
       const t = ((h % 24) + 24) % 24;
       return `${String(Math.floor(t)).padStart(2, '0')}:${String(Math.round((t % 1) * 60) % 60).padStart(2, '0')}`;
@@ -1808,6 +1817,9 @@ export class AirportInterior {
     for (const e of this.escalators) e.tick(delta);
     this.lift.tick(delta);
     this.apron.update(delta);
+    // Named at once when the hall becomes another city's airport, not at the next board refresh
+    const here = this.cityHere();
+    if (here !== this.gatesFor) this.nameGates(here);
     this.sinceBoards += delta;
     if (this.sinceBoards > 2) {
       this.sinceBoards = 0;

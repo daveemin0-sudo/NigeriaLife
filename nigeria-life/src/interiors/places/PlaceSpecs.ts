@@ -20,10 +20,10 @@ import type { Builder } from '../../world/kit/ArchKit';
 import { fineFridge, fineSofa } from '../../housing/FineFurniture';
 import { furnishLobby, furnishOffice, layFine, type CityLook } from './CityDress';
 import { HOTEL_SPECS } from './Hotel';
-import { addSeats } from './PlaceSeats';
+import { addSeats, type Seat } from './PlaceSeats';
 import { buildRealFurniture } from '../../housing/real/RealFurniture';
 import { chair as fineChair, coffeeTable, goodsShelf, loungeSofa, officeDesk, plasticChair, pottedPlant, roundTable, serviceCounter, slatBench, styleChair, waitingRow } from './RoomFurniture';
-import type { PlaceSpec, StationChoice } from './PlaceInterior';
+import type { PlaceInterior, PlaceSpec, StationChoice } from './PlaceInterior';
 import type { Item } from '../../backend/types';
 import { SUPERMARKET_SPEC } from './SupermarketRoom';
 import { buildKitCar } from '../../world/vehicles/KitCar';
@@ -1681,6 +1681,22 @@ const LAGOS_BARBERS: PlaceSpec = {
 
 // --- Abuja: the places along its avenues, each out at its own door on the street (src/cities/AbujaDistricts.ts) ---
 const abuja = (spec: PlaceSpec, out: [number, number]): PlaceSpec => ({ ...spec, streetId: `roadside-${spec.key}`, comeOut: [out[0], 0, out[1]] });
+/**
+ * Lays real furniture models (src/housing/real/RealFurniture.ts) in a place's room: each piece by its
+ * catalogue type, where it stands (room space, door at +z), which way it faces and how high, and the
+ * floor it takes up so nobody walks through it. Seats given here get their "Sit down" cards.
+ */
+type RealPiece = { type: string; at: [number, number]; yaw?: number; y?: number; takes?: [number, number] };
+const furnishReal = (room: PlaceInterior, pieces: RealPiece[], seats: Seat[] = []): void => {
+  for (const p of pieces) {
+    const piece = buildRealFurniture(p.type);
+    if (!piece) continue;
+    layFine(room.group, piece, p.at[0], p.y ?? 0, p.at[1], p.yaw ?? 0);
+    if (p.takes) room.block(p.at[0], p.at[1], p.takes[0], p.takes[1]);
+  }
+  if (seats.length) addSeats(room, seats, { name: '🪑 Sit down', description: 'A seat here.' });
+};
+
 const ABUJA_SPECS: PlaceSpec[] = [
   abuja(venue('national-assembly', 'National Assembly', 'Three Arms Zone · the legislature', 'Senate · House of Representatives · Public gallery', '#14532d', 0xe7e5e4, 0xf8fafc, (b) => {
     // The chamber: rows of green benches facing the presiding officer's seat, the mace on its table
@@ -2105,6 +2121,72 @@ const ABUJA_MORE: PlaceSpec[] = [
   ], [{ at: [-6, -0.05], facing: Math.PI, outfit: 0x7c3aed, sit: true, gender: 'female' }, { at: [4, -0.05], facing: Math.PI, outfit: 0x0f766e, sit: true }, { at: [-2, -4.5], facing: 0, outfit: 0xfacc15, gender: 'female' }], [26, 22], true), [-250, 338]),
 ];
 ABUJA_SPECS.push(...ABUJA_MORE);
+// --- Transcorp Hilton's lobby: real models in the room the shared grand lobby leaves free ---
+{
+  const hilton = ABUJA_SPECS.find((s) => s.key === 'transcorp-hilton')!;
+  hilton.staff.push({ name: 'Pianist Kunle', title: 'Lobby piano', at: [-3, -0.9], facing: Math.PI, outfit: 0x111827, gender: 'male', tie: true, says: 'Any requests? Fela, Sade, or something from the old Hilton days?' });
+  hilton.stations.push({ id: 'piano', name: '🎹 The lobby piano', at: [-3, -2.2], stand: [-1.6, -1.2], who: 'Pianist Kunle', role: 'Lobby piano', text: 'He plays till midnight. A request costs a tip.', choices: [
+    { label: 'Request a song and listen', price: 5000, note: 'Fun +18', arms: 'rest', seconds: 6, effect: need({ fun: 18 }), said: 'He played "Smooth Operator" slow, and the whole lobby went quiet to listen.' },
+  ] });
+  // Its own room: reception, lifts, bar and the restaurant tables as before; the pool is out through
+  // glass doors (not a pool on the lobby floor); a navy runner from the door between cream columns
+  hilton.build = (b) => {
+    counter(b, -5, -6, 7, 0x0c4a6e, 0xf8fafc, 1.05);
+    for (const x of [-7, -5, -3]) b.box(0x0f172a, 0.4, 0.3, 0.05, x, 1.5, -6.3, { solid: false }).box(0x38bdf8, 0.34, 0.24, 0.02, x, 1.52, -6.25, { glow: true, solid: false });
+    b.box(0x3f2a1d, 7.5, 2.6, 0.12, -5, 0.4, -9.85, { solid: false });
+    for (const [x, z] of [[-6, 3], [-3, 3], [-6, 6]]) table(b, x, z, 0xf8fafc, 4, 0x0c4a6e);
+    b.box(0xb08d57, 1.6, 2.4, 0.12, 10.5, 0, -7.5);
+    b.box(0xd6c08f, 0.7, 2.2, 0.04, 10.15, 0.1, -7.42, { solid: false }).box(0xd6c08f, 0.7, 2.2, 0.04, 10.85, 0.1, -7.42, { solid: false });
+    b.box(0x64748b, 0.9, 0.9, 0.55, 2, 0, -7).box(0x1e3a8a, 0.7, 0.45, 0.4, 2, 0.9, -7, { solid: false });
+    bottles(b, 6.5, -8.6, 4);
+    counter(b, 6.5, -6.5, 4, 0x1c1917, 0xd4af37);
+    b.ground(0x0c4a6e, 2.5, 18, 0, 0.012, 0.6).ground(0xe8dcc0, 2.2, 18, 0, 0.016, 0.6);
+    for (const z of [-3.5, 1, 5.5]) for (const x of [-2.4, 2.4]) b.cylinder(0xf5f0e6, 0.34, 5, x, 0, z, { sides: 18 }).cylinder(0xd4af37, 0.42, 0.2, x, 0, z, { sides: 18 }).cylinder(0xd4af37, 0.42, 0.2, x, 4.6, z, { sides: 18 });
+    b.box(0xbfe3ff, 0.06, 2.8, 3.6, 11.92, 0, 5.5, { glow: true, solid: false });
+    b.box(0x0c4a6e, 0.14, 0.14, 3.8, 11.9, 2.8, 5.5, { solid: false });
+  };
+  const pool = hilton.stations.find((s) => s.id === 'pool');
+  if (pool) { pool.name = '🏊 Out to the pool'; pool.at = [11.6, 5.5]; pool.stand = [10.3, 5.5]; }
+  hilton.attach = (room) => furnishReal(room, [
+    // The lounge, middle right: an emerald sofa and two armchairs round a marble table, on a rug
+    { type: 'parlour_rug', at: [6, -0.6] },
+    { type: 'sofa_emerald', at: [6, -1.9], takes: [1.1, 0.45] },
+    { type: 'armchair', at: [3.9, -0.4], yaw: Math.PI / 2, takes: [0.45, 0.45] },
+    { type: 'armchair', at: [8.1, -0.4], yaw: -Math.PI / 2, takes: [0.45, 0.45] },
+    { type: 'coffee_table_marble', at: [6, -0.4], takes: [0.7, 0.4] },
+    { type: 'antique_vase', at: [6, -0.4], y: 0.45 },
+    // A quiet corner on the left wall: a loveseat, a low table, an armchair
+    { type: 'velvet_looveseat', at: [-10.9, -1.2], yaw: Math.PI / 2, takes: [0.45, 0.82] },
+    { type: 'coffee_table', at: [-9.6, -1.2], yaw: Math.PI / 2, takes: [0.35, 0.6] },
+    { type: 'armchair', at: [-8.2, -1.2], yaw: -Math.PI / 2, takes: [0.45, 0.45] },
+    // The grand piano, its bench to the room
+    { type: 'grand_piano', at: [-3, -2.4], takes: [0.8, 1] },
+    // Stools at the bar, palms by the door and in the corners, chandeliers, art
+    { type: 'bar_stool', at: [4.9, -5.4], takes: [0.22, 0.22] },
+    { type: 'bar_stool', at: [8.1, -5.4], takes: [0.22, 0.22] },
+    { type: 'pachira_aquatica', at: [-2.4, 8.8], takes: [0.45, 0.45] },
+    { type: 'pachira_aquatica', at: [2.4, 8.8], takes: [0.45, 0.45] },
+    { type: 'pachira_aquatica', at: [-11, 8.5], takes: [0.45, 0.45] },
+    { type: 'pachira_aquatica', at: [11, -1.6], takes: [0.45, 0.45] },
+    { type: 'crystal_chandelier', at: [6, -0.6], y: 3.6 },
+    { type: 'crystal_chandelier', at: [-5, 4.5], y: 3.6 },
+    { type: 'crystal_chandelier', at: [-5, -3.5], y: 3.6 },
+    { type: 'wall_art', at: [-11.9, 3.5], yaw: Math.PI / 2, y: 1.6 },
+    { type: 'wall_art', at: [-11.9, -4], yaw: Math.PI / 2, y: 1.6 },
+  ], [
+    { x: 5.26, z: -1.72, yaw: 0, top: 0.48, group: 'hilton-sofa' },
+    { x: 6, z: -1.72, yaw: 0, top: 0.48, group: 'hilton-sofa' },
+    { x: 6.74, z: -1.72, yaw: 0, top: 0.48, group: 'hilton-sofa' },
+    { x: 3.9, z: -0.4, yaw: Math.PI / 2, top: 0.46, group: 'hilton-arm-l', forward: 0.08 },
+    { x: 8.1, z: -0.4, yaw: -Math.PI / 2, top: 0.46, group: 'hilton-arm-r', forward: 0.08 },
+    { x: -10.72, z: -1.55, yaw: Math.PI / 2, top: 0.48, group: 'hilton-loveseat' },
+    { x: -10.72, z: -0.85, yaw: Math.PI / 2, top: 0.48, group: 'hilton-loveseat' },
+    { x: -8.2, z: -1.2, yaw: -Math.PI / 2, top: 0.46, group: 'hilton-arm-c', forward: 0.08 },
+    { x: 4.9, z: -5.4, yaw: Math.PI, top: 0.75, group: 'hilton-stool-l' },
+    { x: 8.1, z: -5.4, yaw: Math.PI, top: 0.75, group: 'hilton-stool-r' },
+  ]);
+}
+
 
 
 // --- Port Harcourt: the places along its roads, out at their own doors (src/cities/PortHarcourtDistricts.ts) ---
@@ -2333,7 +2415,7 @@ const phPresidential = (() => {
     b.box(0xbfe3ff, 0.06, 2.6, 2.6, 9.92, 0, 6, { glow: true, solid: false });
     b.box(0x0f766e, 0.12, 0.12, 2.8, 9.9, 2.6, 6, { solid: false });
     // A teal runner from the door to the lifts, brass edged, columns either side of it
-    b.ground(0xd4af37, 2, 16.4, 0, 0.012, 0.3).ground(0x0f766e, 1.8, 16.4, 0, 0.016, 0.3);
+    b.ground(0x0f766e, 2.1, 16.4, 0, 0.012, 0.3).ground(0xe8dcc0, 1.8, 16.4, 0, 0.016, 0.3);
     for (const z of [-3, 2, 6.5]) for (const x of [-2, 2]) b.cylinder(0xf5f0e6, 0.32, 5, x, 0, z, { sides: 18 }).cylinder(0xd4af37, 0.4, 0.2, x, 0, z, { sides: 18 }).cylinder(0xd4af37, 0.4, 0.2, x, 4.6, z, { sides: 18 });
   };
   lobby.room.finish = 'calacatta_gold';
