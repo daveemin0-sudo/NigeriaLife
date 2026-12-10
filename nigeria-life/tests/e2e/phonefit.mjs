@@ -117,6 +117,8 @@ async function phone(browser, W, H) {
     try {
       await open();
       await wait(settle);
+      // On a slow machine the phone (and any window opening) may still be sliding or growing in: measure them where they come to rest
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity), { timeout: 20000 }).catch(() => {});
       const m = await measure(page);
       m.off = m.off.filter((o) => !SCROLLERS.test(o));
       // And with every list scrolled to its end: the last thing in it must come clear of any bar over it
@@ -173,6 +175,8 @@ async function phone(browser, W, H) {
   await page.evaluate(() => { const g = window.game; return g.world.interiorManager.exitCurrentInterior(g.player, g.cameraManager, g.hud, g.world); });
   await playUntil(page, () => (!window.game.world.interiorManager.currentInterior && !window.game.world.interiorManager.busy ? true : null), 20);
   await surface('driving', async () => page.evaluate(() => { const g = window.game; const v = g.world.vehicles.drivableVehicles.find((x) => x.type === 'sedan'); g.player.mesh.position.copy(v.mesh.position); g.enterVehicle(v); }), 1500);
+  // Stopped in traffic, a hawker comes to the window: their strip must not cover the car's buttons
+  await surface('driving-hawker', async () => { await playUntil(page, () => (document.querySelector('.drive-controls [data-hawker]:not([hidden])') ? true : null), 6); }, 600);
   await ctx.close();
   return { report, searchOpen, errors, chips };
 }

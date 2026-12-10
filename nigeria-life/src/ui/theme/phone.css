@@ -1704,3 +1704,20 @@ body:has(.interaction-card:not([style*="display: none"])) .hud-enter-here { disp
 @media (max-width: 340px) {
   html body[data-ui-mode="interior"]:has(.place-card:not(.is-folded):not([style*="display: none"])) #view-fab { display: none !important; }
 }
+/* A room card open on a short phone: toasts sit just above it, never on its buttons.
+   On a tall phone the toast keeps its place under the top rows (the max() picks that). */
+@media (max-width: 700px) and (orientation: portrait) {
+  html body[data-ui-mode="interior"]:has(.place-card:not(.is-folded):not([style*="display: none"])) #game-toast-container {
+    top: auto !important;
+    bottom: max(var(--place-card-clear, 220px), calc(100dvh - var(--nl-inset-top, env(safe-area-inset-top, 0px)) - 322px)) !important;
+  }
+}
+/* The studio's four tabs: two by two on a narrow phone, so none is cut off at the edge */
+@media (max-width: 420px) {
+  html body .cc-tabs {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    padding: 10px 14px !important;
+  }
+  html body .cc-tabs > button { padding: 9px 8px !important; min-height: 40px !important; }
+}

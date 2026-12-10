@@ -255,7 +255,7 @@ export class CharacterCreatorModal {
         </label>
 
         <!-- Studio Mode Tabs -->
-        <div style="display: flex; gap: 8px; padding: 12px 24px; background: transparent; border-bottom: 1px solid rgba(15, 26, 20, 0.08);">
+        <div class="cc-tabs" style="display: flex; gap: 8px; padding: 12px 24px; background: transparent; border-bottom: 1px solid rgba(15, 26, 20, 0.08);">
           <button id="tab-btn-look" style="flex: 1; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; border: none; transition: all 0.2s; background: ${this.activeTab === 'look' ? '#0e7a4e' : '#ffffff'}; color: ${this.activeTab === 'look' ? '#ffffff' : '#66736c'};">
             💇 Look
           </button>

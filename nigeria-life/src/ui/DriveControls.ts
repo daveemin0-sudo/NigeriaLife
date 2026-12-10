@@ -168,7 +168,13 @@ export class DriveControls {
     const tick = () => {
       speed.textContent = String(Math.round(Math.abs(this.hooks.speed()) * 3.6));
       fuel.textContent = `⛽ ${Math.round(this.hooks.fuel())}%`;
-      if (hawker) hawker.hidden = !LagosStreetLifeSystem.getInstance().isHawkerAtWindow;
+      const atWindow = LagosStreetLifeSystem.getInstance().isHawkerAtWindow;
+      if (hawker && hawker.hidden === atWindow) {
+        hawker.hidden = !atWindow;
+        // On a narrow phone the buttons above wrap onto more rows: the strip goes under the last of them
+        const top = this.el.querySelector('.drive-top');
+        if (atWindow && top) hawker.style.setProperty('top', `${Math.round(top.getBoundingClientRect().bottom - this.el.getBoundingClientRect().top + 6)}px`, 'important');
+      }
       this.frame = requestAnimationFrame(tick);
     };
     tick();
