@@ -4,6 +4,7 @@ import { SignSheet, GADGET_SHOPS } from '../kit/SignSheet';
 import { lockups, tyreStack, bonnetUp, type Frame } from '../kit/AutoMarket';
 import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, tower, type Bay } from './Facades';
 import type { Card, PlaceShape } from './MorePlaces';
+import { sketch } from '../kit/Sketch';
 
 /**
  * The places along Ikorodu Road in Ikeja, past where the expressway used to end: Computer
@@ -312,7 +313,7 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       for (const z of [z0 + 20, z0 + 40, z0 + 60]) palm(b, at(16), z, 8, z * 0.7);
       // The sign: a dark slab, the name on both faces, and the airline's green along its edge
       b.box(0x0f172a, 1.2, 9, 8, at(3), 0, road - 7.5, { solid: true }).box(0x0b7a43, 1.3, 0.5, 8.1, at(3), 9, road - 7.5);
-      for (const turn of [Math.PI / 2, -Math.PI / 2]) {
+      for (const turn of sketch.on ? [] : [Math.PI / 2, -Math.PI / 2]) {
         const sign = signBoard(['MURTALA MUHAMMED', 'INTERNATIONAL AIRPORT', '✈  LOS  ·  Terminal ahead'], 7.4, 5.2, '#0f172a', '#facc15');
         sign.position.set(at(3) + Math.sin(turn) * 0.62, 5.6, road - 7.5);
         sign.rotation.y = turn;

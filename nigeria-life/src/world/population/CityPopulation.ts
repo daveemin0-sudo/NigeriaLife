@@ -331,6 +331,10 @@ export class CityPopulation {
   /** What each person wears, and when (made as they are first seen) */
   public readonly wardrobe = new CrowdWardrobe('lagos');
   private static shapes: Shape[] | null = null;
+  /** Whether the shared shapes were moulded (only the old figures need them) or are the looks alone */
+  private static shapesMoulded = false;
+  /** An empty shape: the looks of a crowd drawn as character models are never moulded into figures */
+  private static readonly NO_SHAPE = new THREE.BufferGeometry();
   private static material: THREE.MeshStandardMaterial | null = null;
   private static blobMaterial: THREE.MeshBasicMaterial | null = null;
   private agents: Agent[] = [];
@@ -385,11 +389,15 @@ export class CityPopulation {
     this.plan = plan;
     if (plan.seed) this.rand = seededRandom(plan.seed);
 
-    if (CityPopulation.shapes) {
+    // The crowd drawn as character models only needs each look; moulding every look into a figure
+    // (about 70 people built and baked) is for the old figures alone, and took seconds at startup
+    const mould = !CityPopulation.PEOPLE_AS_MODELS;
+    if (CityPopulation.shapes && (CityPopulation.shapesMoulded || !mould)) {
       this.variants = CityPopulation.shapes.map((shape) => ({ ...shape, count: 0, drawn: 0, limbs: [], drawnFar: 0, farLimbs: [] }));
     } else {
-      this.bakeVariants();
+      this.bakeVariants(mould);
       CityPopulation.shapes = this.variants.map(({ bodyGeo, limbGeos, farBodyGeo, farLimbGeos, pivots, footY, look }) => ({ bodyGeo, limbGeos, farBodyGeo, farLimbGeos, pivots, footY, look }));
+      CityPopulation.shapesMoulded = mould;
     }
     this.spawnMainStreetWalkers();
     this.spawnSideStreetWalkers(walkRuns);
@@ -414,7 +422,7 @@ export class CityPopulation {
     return list[Math.floor(this.rand() * list.length)];
   }
 
-  private bakeVariants(): void {
+  private bakeVariants(mould: boolean): void {
     // The street model, as the other walkers use: the detailed one (jointed fingers, sculpted face) cost
     // about 14,000 triangles a pedestrian, over a million for the crowd in view, which no one can see at street distance
     const looks: HumanConfig[] = [];
@@ -516,6 +524,11 @@ export class CityPopulation {
     female({ outfit: 'kaftan', outfitColor: 0xf8fafc, pattern: 'lace', hairstyle: 'gele', hasCoralBeads: true });
 
     for (const look of looks) {
+      if (!mould) {
+        const none = CityPopulation.NO_SHAPE;
+        this.variants.push({ bodyGeo: none, limbGeos: [none, none, none, none], farBodyGeo: none, farLimbGeos: [none, none, none, none], drawnFar: 0, farLimbs: [], pivots: [], footY: 0, count: 0, drawn: 0, limbs: [], look });
+        continue;
+      }
       const rig = HumanMeshBuilder.createHuman(look);
       rig.updateAnimation(0, 'walk'); // neutral limbs, phone hidden
       const limbs = [rig.leftArm, rig.rightArm, rig.leftLeg, rig.rightLeg];
@@ -748,7 +761,8 @@ export class CityPopulation {
   private createInstancedMeshes(): void {
     const material = (CityPopulation.material ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.03 }));
 
-    for (const variant of this.variants) {
+    // Drawn as character models, nobody is drawn as a figure: no figures to make
+    for (const variant of CityPopulation.PEOPLE_AS_MODELS ? [] : this.variants) {
       if (variant.count === 0) continue;
       variant.body = new THREE.InstancedMesh(variant.bodyGeo, material, variant.count);
       variant.body.frustumCulled = false;
@@ -1973,7 +1987,7 @@ export class CityPopulation {
     for (let i = 0; i < this.agents.length; i++) {
       const a = this.agents[i];
       const variant = this.variants[a.variant];
-      if (!variant.body) continue;
+      if (!variant.body && !CityPopulation.PEOPLE_AS_MODELS) continue;
 
       // Who can be seen this frame: out at this hour, within range, and in the camera's view
       // A resident keeps their day: setting out, going in, coming home, at the hour their plan says
@@ -2166,7 +2180,7 @@ export class CityPopulation {
       }
 
       const slot = far ? variant.drawnFar++ : variant.drawn++;
-      const bodyMesh = far ? variant.farBody! : variant.body;
+      const bodyMesh = far ? variant.farBody! : variant.body!;
       const limbMeshes = far ? variant.farLimbs : variant.limbs;
 
       pos.set(ax, ground - variant.footY * a.scale + bob, az);

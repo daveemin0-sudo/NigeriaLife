@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Builder } from '../kit/ArchKit';
+import { sketch } from '../kit/Sketch';
 import type { Obstruction } from '../plan/CityPlan';
 import type { InteractiveObject } from '../World';
 import { PlaceActions, type PlaceHost } from '../../destinations/PlaceActions';
@@ -70,12 +71,28 @@ function signBoard(text: string, sub: string, width: number, height: number, bg:
   return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
 }
 
+/**
+ * A builder that draws nothing: a place sketched with it works out its walls, door and card in a
+ * moment, and is drawn later (Roadside.finish) with a real one, by the same code.
+ */
+const SKETCH: Builder = new Proxy({ footprints: [] } as unknown as Builder, {
+  get: (target, key) => (key === 'footprints' ? (target as Builder).footprints : key === 'build' ? () => new THREE.Group() : () => SKETCH),
+});
+
+/** How far ahead of the player a place is drawn: beyond where it is first seen (340 m), with room to spare at speed */
+const DRAW_AHEAD = 700;
+
 export class Roadside {
   public readonly group = new THREE.Group();
-  public readonly obstructions: Obstruction[] = [];
+  public obstructions: Obstruction[] = [];
   public readonly interactive: InteractiveObject[] = [];
   /** Each place's own group, for drawing only the ones near */
   private readonly parts: Array<{ group: THREE.Group; z: number }> = [];
+  /** The places sketched (walls, door, card, name) but not yet drawn, and each one's group */
+  private readonly undrawn: Place[] = [];
+  private readonly groups = new Map<string, THREE.Group>();
+  /** Where the player last was along the road: the nearest undrawn place is drawn first */
+  private playerZ = 0;
   /** What each place is called on its card */
   private readonly names = new Map<string, string>();
 
@@ -87,7 +104,15 @@ export class Roadside {
 
   constructor() {
     this.group.name = 'Expressway places';
-    for (const place of ROADSIDE) this.build(place);
+    // Every place's walls, door, card and name now; what is drawn of it as the player comes near,
+    // or in the game's idle time (it was seconds of a cheap phone's startup: parked cars, lit signs)
+    sketch.on = true;
+    try {
+      for (const place of ROADSIDE) this.build(place, false);
+    } finally {
+      sketch.on = false;
+    }
+    this.undrawn.push(...ROADSIDE);
     // The filling stations along the road, where their forecourts are
     for (const place of ROADSIDE) {
       if (!place.id.startsWith('station-')) continue;
@@ -134,7 +159,42 @@ export class Roadside {
     });
   }
 
+  /** Draws one place not drawn yet, the nearest to the player first. False when all are drawn. */
+  public prepareIdleStep(): boolean {
+    if (!this.undrawn.length) return false;
+    let best = 0;
+    for (let i = 1; i < this.undrawn.length; i++) if (Math.abs(this.undrawn[i].z - this.playerZ) < Math.abs(this.undrawn[best].z - this.playerZ)) best = i;
+    this.finish(this.undrawn.splice(best, 1)[0]);
+    return true;
+  }
+
+  /** Draws every place not drawn yet (tests, and anything that must see them all) */
+  public drawAll(): void {
+    while (this.prepareIdleStep());
+  }
+
+  /** How many places are still only sketched */
+  public get undrawnCount(): number {
+    return this.undrawn.length;
+  }
+
+  private finish(place: Place): void {
+    // Its walls and door were kept when it was sketched: the same code run again only draws
+    const kept = this.obstructions;
+    this.obstructions = [];
+    try {
+      this.build(place, true);
+    } finally {
+      const drawn = this.obstructions.length;
+      this.obstructions = kept;
+      const sketched = kept.filter((o) => o.owner === place.id).length;
+      if (drawn !== sketched) console.error(`[Roadside] ${place.id}: drawn with ${drawn} solids, sketched with ${sketched}`);
+    }
+  }
+
   public update(playerZ: number): void {
+    this.playerZ = playerZ;
+    for (let i = this.undrawn.length - 1; i >= 0; i--) if (Math.abs(this.undrawn[i].z - playerZ) < DRAW_AHEAD) this.finish(this.undrawn.splice(i, 1)[0]);
     for (const part of this.parts) part.group.visible = Math.abs(part.z - playerZ) < 340;
     for (const mesh of this.craft.values()) mesh.visible = Math.abs(mesh.position.z - playerZ) < 420;
   }
@@ -145,10 +205,12 @@ export class Roadside {
     return { faceX, standX: place.side * (EXPRESS.half + EXPRESS.walk - 1) };
   }
 
-  private build(place: Place): void {
-    const group = new THREE.Group();
+  /** Sketches a place (`draw` false: walls, door, card) or draws it (`draw` true, once sketched) */
+  private build(place: Place, draw: boolean): void {
+    // Sketched, what would be drawn goes nowhere
+    const group = draw ? this.groups.get(place.id)! : new THREE.Group();
     group.name = place.id;
-    const b = new Builder();
+    const b = draw ? new Builder() : SKETCH;
     const { faceX, standX } = this.front(place);
     const s = place.side;
     const depthMid = faceX + (s * place.depth) / 2;
@@ -156,6 +218,7 @@ export class Roadside {
     const footprint = (height: number, structure = true) =>
       this.obstructions.push({ owner: place.id, minX: Math.min(faceX, faceX + s * place.depth), maxX: Math.max(faceX, faceX + s * place.depth), minZ: z0, maxZ: z0 + place.length, height, structure });
     const label = (text: string, sub: string, bg: string, y: number, width = Math.min(place.length - 4, 26)) => {
+      if (!draw) return;
       const board = signBoard(text, sub, width, width / 5.5, bg);
       board.position.set(faceX - s * 0.06, y, place.z);
       board.rotation.y = s < 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -171,7 +234,7 @@ export class Roadside {
         b.box(0xe5e7eb, place.depth, 0.15, place.length, depthMid, 0, place.z);
         for (const dz of [-place.length / 2, place.length / 2]) b.box(0x111827, place.depth, 7.6, 0.4, depthMid, 0, place.z + dz);
         const show: Array<[string, number]> = [['aventador', 0xf97316], ['ghost', 0x0f172a], ['gwagon', 0x0a0a0a], ['cullinan', 0x7f1d1d], ['porsche_911', 0xf8fafc]];
-        show.forEach(([body, paint], i) => {
+        if (draw) show.forEach(([body, paint], i) => {
           const car = buildKitCar(body, paint).group;
           car.position.set(faceX + s * (4 + (i % 2) * 7), 0.15, z0 + 6 + i * ((place.length - 12) / (show.length - 1)));
           car.rotation.y = s < 0 ? -Math.PI / 2 + 0.4 : Math.PI / 2 - 0.4;
@@ -856,9 +919,13 @@ export class Roadside {
         card = { name: 'Lagos State Government House', category: 'Government', description: 'The seat of the state government. Petitions, permits and long queues.' };
       }
     }
-    group.add(b.build(place.id));
+    if (draw) {
+      group.add(b.build(place.id));
+      return;
+    }
     group.visible = false;
     this.group.add(group);
+    this.groups.set(place.id, group);
     this.parts.push({ group, z: place.z });
 
     // The card: walk up to the front and see what can be done here

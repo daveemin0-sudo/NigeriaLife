@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sketch } from './Sketch';
 
 /**
  * Many small signs (a street of shop boards, the banners over a market) drawn on one shared
@@ -36,7 +37,7 @@ export class SignSheet {
 
   public build(name = 'signs'): THREE.Mesh | null {
     const n = this.signs.length;
-    if (!n) return null;
+    if (!n || sketch.on) return null;
     const rows = Math.ceil(n / COLS);
     const canvas = document.createElement('canvas');
     canvas.width = COLS * CELL_W;

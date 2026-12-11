@@ -1869,6 +1869,11 @@ export class Game {
     };
     scheduleDeferredExpressway();
 
+    // The airport's terminal: built once the game can be played, before anyone flies (or on the way in)
+    this.idleShaderTasks.push(() => {
+      this.world.interiorManager.prepareIdleStep();
+    });
+
     this.scheduleNextIdleShaderStep();
   }
 

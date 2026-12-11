@@ -4,6 +4,7 @@ import { signBoard, type Builder } from '../kit/ArchKit';
 import { buildKitCar } from '../vehicles/KitCar';
 import { bakeToGeometry } from '../../graphics/MeshBaker';
 import { palm } from '../landmarks/GrandTerminal';
+import { sketch } from '../kit/Sketch';
 
 /**
  * What the buildings along the road are made of from outside, the way the airport was made: real
@@ -62,6 +63,7 @@ const baked = new Map<string, THREE.BufferGeometry | null>();
 
 /** The cars standing in the bays: real models in their own paint, one mesh for them all */
 export function parkedCars(bays: Bay[], seed: number, models: string[] = MODELS, paints: number[] = PAINTS): THREE.Mesh | null {
+  if (sketch.on) return null;
   const r = rnd(seed);
   const parts: THREE.BufferGeometry[] = [];
   const q = new THREE.Quaternion();
@@ -154,6 +156,7 @@ export function tower(b: Builder, t: TowerSpec, seed = 1): number {
 export function pylon(b: Builder, group: THREE.Group, x: number, z: number, lines: [string, string], bg: string, height = 9, width = 4.4): void {
   for (const dz of [-width * 0.35, width * 0.35]) b.box(0x334155, 0.35, height - 3, 0.35, x, 0, z + dz, { solid: true });
   b.box(0x0f172a, 0.6, 3.2, width + 0.4, x, height - 3.2, z, { solid: false });
+  if (sketch.on) return;
   for (const flip of [0, Math.PI]) {
     const board = signBoard(lines, width, 2.8, bg);
     board.position.set(x + (flip ? -0.31 : 0.31), height - 1.6, z);
@@ -171,6 +174,7 @@ export function canopy(b: Builder, x: number, z: number, w: number, d: number, h
 
 /** Big lettering on a building, lit, facing the road */
 export function lettering(group: THREE.Group, x: number, y: number, z: number, faceRoad: -1 | 1, lines: string[], width: number, height: number, bg: string): void {
+  if (sketch.on) return;
   const board = signBoard(lines, width, height, bg);
   board.position.set(x, y, z);
   // (the same turn the road's own signs take: a place west of the road faces east)

@@ -83,6 +83,8 @@ export async function run(browser, check) {
     const g = window.game;
     const ids = ['dest_lagos_marina_towers', 'dest_lagos_freedom_park', 'dest_lagos_ivory_rooftop', 'dest_lagos_the_library', 'dest_lagos_ifitness', 'dest_lagos_lekki_conservation', 'dest_lagos_refinery', 'dest_lagos_radio', 'dest_lagos_balogun_market', 'dest_lagos_amala_shitta', 'dest_lagos_viewing_centre', 'dest_lagos_polling_unit', 'dest_lagos_afrika_shrine', 'dest_lagos_chapel', 'dest_lagos_central_mosque', 'dest_lagos_elegushi_beach', 'dest_lagos_palms_lekki'];
     const registry = g.modules.DestinationRegistry.getInstance();
+    // Places are drawn as the player comes near (roadsidedraw tests that): here, all of them
+    g.world.expressway.roadside.drawAll();
     const cards = g.world.interactiveObjects.filter((o) => o.id.startsWith('roadside-'));
     const bad = [];
     for (const id of ids) {

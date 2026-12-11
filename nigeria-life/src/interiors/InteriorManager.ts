@@ -191,6 +191,27 @@ export class InteriorManager {
     this.group.visible = false;
   }
 
+  /**
+   * A place built later than the rest (the roadside places, the airport) built now if it never was,
+   * and drawn with the rooms either way (built early, it may not be yet)
+   */
+  private ready(template: InteriorTemplate | null | undefined): void {
+    const lazy = template as { ensureBuilt?: () => boolean; group: THREE.Group; def: InteriorDefinition } | undefined;
+    if (!lazy?.ensureBuilt) return;
+    const fresh = lazy.ensureBuilt();
+    if (fresh || !this.layered.has(lazy.def.id)) {
+      lazy.group.traverse((child) => child.layers.set(RENDER_LAYERS.INTERIOR));
+      this.layered.add(lazy.def.id);
+    }
+  }
+
+  /** Builds the airport's terminal in the game's idle time, once it can be played. False when there is nothing left to build. */
+  public prepareIdleStep(): boolean {
+    if (this.layered.has(this.airport.def.id)) return false;
+    this.ready(this.airport);
+    return true;
+  }
+
   /** Built interior templates that have not yet had their shaders warmed, for the background idle queue. */
   public getIdleWarmTargets(): Array<{ id: string; group: THREE.Group }> {
     const out: Array<{ id: string; group: THREE.Group }> = [];
@@ -322,16 +343,8 @@ export class InteriorManager {
     // 2. Start cinematic fade to black
     await this.setFadeOverlay(1);
 
-    // 3. Update game location state. A roadside place is built the first time it is gone into (behind the fade)
-    const lazy = this.templates.find((t) => t.def.id === target.id) as { ensureBuilt?: () => boolean; group: THREE.Group } | undefined;
-    // Built now if it never was; drawn with the rooms either way (built early, it may not be yet)
-    if (lazy?.ensureBuilt) {
-      const fresh = lazy.ensureBuilt();
-      if (fresh || !this.layered.has(target.id)) {
-        lazy.group.traverse((child) => child.layers.set(RENDER_LAYERS.INTERIOR));
-        this.layered.add(target.id);
-      }
-    }
+    // 3. Update game location state. A place built later than the rest is built the first time it is gone into (behind the fade)
+    this.ready(this.templates.find((t) => t.def.id === target.id));
     this.locationMode = 'interior';
     this.currentInterior = target;
     Activity.emit({ kind: 'visited', place: target.id, name: target.name });
@@ -639,6 +652,8 @@ export class InteriorManager {
       }
 
       const template = this.templates.find((t) => t.def === target) ?? this.templateFor(target.type);
+      // Its door is part of what is built: built first if it never was
+      this.ready(template);
       const inner = this.doorOf(template);
       const doorway = inner ? inner.position.clone().addScaledVector(inner.outward, -0.4) : undefined;
       const facingIn = inner ? Math.atan2(-inner.outward.x, -inner.outward.z) : undefined;

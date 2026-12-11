@@ -181,7 +181,8 @@ export class Expressway {
       extra.build();
       return true;
     }
-    return false;
+    // Then the places along it, nearest first
+    return this.roadside.prepareIdleStep();
   }
 
   /** Draws only the pieces near the player */

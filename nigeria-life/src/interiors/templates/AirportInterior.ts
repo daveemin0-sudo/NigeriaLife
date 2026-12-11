@@ -305,7 +305,18 @@ export class AirportInterior {
     };
 
     this.nav = new NavGrid(origin, W, L);
+  }
+
+  private isBuilt = false;
+  /**
+   * Builds the terminal the first time it is needed: in the game's idle time once it can be played,
+   * or on the way in if the player gets there first (it was seconds of a cheap phone's startup)
+   */
+  public ensureBuilt(): boolean {
+    if (this.isBuilt) return false;
+    this.isBuilt = true;
     this.buildTerminal();
+    return true;
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -1559,6 +1570,7 @@ export class AirportInterior {
 
   /** The crowd as bodies the player cannot walk through (world coordinates in and out) */
   public peopleNear(x: number, z: number, range: number, out: Array<{ x: number; z: number; r: number }>): void {
+    if (!this.isBuilt) return;
     const o = this.group.position;
     const from = out.length;
     this.crowd.peopleNear(x - o.x, z - o.z, range, out);
@@ -1775,11 +1787,11 @@ export class AirportInterior {
   }
 
   public onPlayerEntered(): void {
-    this.sound.start();
+    this.sound?.start();
   }
 
   public onPlayerLeft(): void {
-    this.sound.stop();
+    this.sound?.stop();
   }
 
   /** What the public address says next: boarding calls for this airport's flights, arrivals on the belt, reminders */
@@ -1801,6 +1813,7 @@ export class AirportInterior {
   }
 
   public update(delta: number, animTime: number): void {
+    if (!this.isBuilt) return;
     this.clock += delta;
     this.npcs.forEach((npc) => npc.update(delta, animTime));
     const eye = !!this.group.getObjectByName('inside view ceiling')?.visible;
