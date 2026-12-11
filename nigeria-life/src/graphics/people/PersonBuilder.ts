@@ -724,7 +724,9 @@ export function buildPerson(config: HumanConfig, nameTag: (username: string) => 
     if (faceDetail) {
       const cornea = new THREE.Mesh(
         new THREE.SphereGeometry(0.016, 12, 10),
-        new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.18, transmission: 0.4 }),
+        // A faint gloss over the eye. A cornea that lets light through (transmission) made the whole
+        // scene be drawn twice every frame it was on screen, for a sparkle too small to see
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.18 }),
       );
       materials.push(cornea.material as THREE.Material);
       cornea.scale.set(1.28, 0.88, 0.55);

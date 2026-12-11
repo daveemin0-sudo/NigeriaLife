@@ -23,6 +23,8 @@ const look = (page) => page.evaluate(() => {
   const list = [...mats];
   people = list.length;
   const physical = list.filter((m) => m.isMeshPhysicalMaterial).length;
+  // Nothing on a person lets light through: that made the whole scene be drawn twice a frame
+  const seeThrough = list.filter((m) => m.transmission > 0).length;
   const textured = list.filter((m) => m.map).length;
   const colours = list.filter((m) => m.color).map((m) => m.color.getHexString()).sort();
   // The eyes' clear layer: still a faint gloss over the eye
@@ -30,7 +32,7 @@ const look = (page) => page.evaluate(() => {
   // Each person's own list is what is drawn, so disposing of it disposes of what is drawn
   const listed = rig.materials.every((m) => mats.has(m) || !m.isMeshPhysicalMaterial);
   rig.group.removeFromParent();
-  return { level: g.graphics.level, fancyInWorld: fancy, materials: people, physical, textured, colours, faint, listed };
+  return { level: g.graphics.level, fancyInWorld: fancy, materials: people, physical, seeThrough, textured, colours, faint, listed };
 });
 
 /** The player's own clothes: still drawn by the fabric shader */
@@ -67,6 +69,7 @@ export async function run(browser, check) {
   await closeDialogs(high);
   const full = await look(high);
   check('plainpeople: on High a built person keeps the sheen of skin and cloth, as before', full.level === 'high' && full.physical > 0, { physical: full.physical, fancyInWorld: full.fancyInWorld });
+  check('plainpeople: on High the eyes keep a faint gloss but nothing on a person lets light through (no second drawing of the scene)', full.seeThrough === 0 && full.faint > 0, { seeThrough: full.seeThrough, faint: full.faint });
   check('plainpeople: the same person has the same colours on Very Low as on High', JSON.stringify(full.colours) === JSON.stringify(plain.colours), { high: full.colours, veryLow: plain.colours });
   await ctxHigh.close();
 }

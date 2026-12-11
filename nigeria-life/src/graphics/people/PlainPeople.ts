@@ -5,9 +5,8 @@ import { startingLevel } from '../DeviceProfile';
  * The plain way of drawing a built person, for the Low and Very Low graphics levels.
  *
  * A built person's skin, lips, eyes and clothes are drawn with the physical material's sheen (a warm
- * glow standing in for light under the skin, the shine of satin) and each eye has a clear cornea that
- * light passes through. Those shaders took the graphics card of a cheap phone many seconds to prepare
- * while the game started, and any cornea on screen made the whole scene be drawn twice every frame.
+ * glow standing in for light under the skin, the shine of satin). Those shaders took the graphics card
+ * of a cheap phone many seconds to prepare while the game started.
  * Plain, the same person keeps every colour and every printed cloth (the patterns are painted on the
  * texture), drawn with the ordinary material the rest of the city already uses: no new shaders at all.
  *
@@ -38,11 +37,6 @@ function plainOf(m: THREE.Material): THREE.Material {
   THREE.MeshStandardMaterial.prototype.copy.call(out, physical);
   // The fine pore bump is lost at phone size and would be a shader of its own
   out.bumpMap = null;
-  // A clear cornea let light through it: plain, it is just as faint a gloss over the eye
-  if (physical.transmission > 0 && !out.transparent) {
-    out.transparent = true;
-    out.opacity = Math.min(out.opacity, 0.2);
-  }
   return out;
 }
 
