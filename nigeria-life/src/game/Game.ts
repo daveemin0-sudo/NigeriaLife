@@ -1704,6 +1704,7 @@ export class Game {
     // shader is compiled again the moment the sky first applies its part of the day
     const sky = this.world.skyEnvironment;
     const seen = new Set<string>();
+    let firstFrame = 0;
     this.warming = true;
     try {
       if (!this.scene.environment || !this.scene.fog) sky.applyMode(sky.getTimePeriodForHour(sky.currentHour));
@@ -1712,24 +1713,38 @@ export class Game {
         ? new Set<THREE.Object3D>([this.world.interiorManager.group, this.roadRideExperience.group])
         : undefined;
       const roots = root === this.scene ? [root] : [root, this.player.mesh];
-      const copies = this.extractShaderStandIns(roots, seen, skip);
-      const warmer = new THREE.Scene();
-      for (const copy of copies) warmer.add(copy);
-      await Promise.race([renderer.compileAsync(warmer, camera, this.scene), new Promise((done) => setTimeout(done, ms))]);
-      // The shadow map's own depth shaders are made by drawing one ordinary frame, shadows and all, to the
-      // screen. (Drawing it into a small target instead built a second set of every shader, for a target
-      // that is never used again: 6 seconds of loading, measured. Drawing the shadow map alone, outside a
-      // frame, left the graphics card pointed at it: every frame after was drawn into the shadow map.)
+      const shadowSeen = new Set<string>();
+      const deadline = performance.now() + ms;
+      // Twice: what finished loading while the first lot compiled (the street crowd's models) is compiled
+      // in the second, rather than by the first frame
+      for (let pass = 0; pass < 2 && performance.now() < deadline; pass++) {
+        const shadows = renderer.shadowMap.enabled ? [] as THREE.Object3D[] : undefined;
+        const copies = this.extractShaderStandIns(roots, seen, skip, shadows, shadowSeen);
+        if (copies.length === 0 && !shadows?.length) break;
+        const warmer = new THREE.Scene();
+        for (const copy of copies) warmer.add(copy);
+        const compiling: Promise<unknown>[] = [renderer.compileAsync(warmer, camera, this.scene)];
+        if (shadows && shadows.length > 0) compiling.push(this.compileShadowShaders(shadows, camera));
+        await Promise.race([Promise.all(compiling), new Promise((done) => setTimeout(done, Math.max(0, deadline - performance.now())))]);
+      }
+      // One ordinary frame, shadows and all, is drawn to the screen, so anything the stand-ins missed is made
+      // now and not on the street. Its shadow shaders were compiled ahead with the rest (compileShadowShaders):
+      // made here, by the frame itself, they held the splash still for 11 seconds on a slow phone. (Drawing the
+      // frame into a small target instead built a second set of every shader: 6 seconds, measured. Drawing the
+      // shadow map alone, outside a frame, left the graphics card pointed at it: every frame after was drawn
+      // into the shadow map.)
       if (root === this.scene && renderer.shadowMap.enabled) {
+        const ready = renderer.info.programs?.length ?? 0;
         renderer.shadowMap.needsUpdate = true;
         renderer.render(this.scene, camera);
+        firstFrame = (renderer.info.programs?.length ?? 0) - ready;
       }
     } catch (error) {
       console.warn('[shaders] could not be compiled ahead', error);
     } finally {
       this.warming = false;
     }
-    console.log(`[shaders] ${renderer.info.programs?.length ?? 0} programs ready, ${seen.size} materials warmed in ${Math.round(performance.now() - t0)} ms (parallel: ${parallel})`);
+    console.log(`[shaders] ${renderer.info.programs?.length ?? 0} programs ready, ${seen.size} materials warmed in ${Math.round(performance.now() - t0)} ms (parallel: ${parallel}; ${firstFrame} made by the first frame)`);
     if (root === this.scene) {
       this.idleQueueRunning = true;
       const waitPlayable = (): void => {
@@ -1744,41 +1759,115 @@ export class Game {
     }
   }
 
+  /**
+   * Stand-ins for everything under the roots, one per material and kind of object, for compileAsync. Moving
+   * people (skinned) are copied onto their own skeleton, so their shaders are made too. With `shadows`, a
+   * stand-in for each kind of shadow the casters draw is added there, dressed as the shadow map dresses its
+   * own depth material for them (WebGLShadowMap.getDepthMaterial), so the same shaders come out.
+   */
   private extractShaderStandIns(
     roots: THREE.Object3D[],
     seen: Set<string>,
-    skipGroups?: Set<THREE.Object3D>
+    skipGroups?: Set<THREE.Object3D>,
+    shadows?: THREE.Object3D[],
+    shadowSeen = new Set<string>()
   ): THREE.Object3D[] {
     const out: THREE.Object3D[] = [];
+    const flip: Record<number, THREE.Side> = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+    const vsm = this.renderer.shadowMap.type === THREE.VSMShadowMap;
     const visit = (o: THREE.Object3D): void => {
       if (skipGroups?.has(o)) return;
       const mesh = o as THREE.Mesh;
       const sprite = (o as THREE.Sprite).isSprite;
-      if ((mesh.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || sprite) && !(o as THREE.SkinnedMesh).isSkinnedMesh) {
+      const skinned = (o as THREE.SkinnedMesh).isSkinnedMesh === true;
+      const skeleton = skinned ? (o as THREE.SkinnedMesh).skeleton : undefined;
+      if ((mesh.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || sprite) && (!skinned || skeleton)) {
         const instanced = (o as THREE.InstancedMesh).isInstancedMesh;
         const coloured = instanced && !!(o as THREE.InstancedMesh).instanceColor;
-        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-          if (!material) continue;
-          const key = `${material.uuid}|${o.receiveShadow}|${instanced}|${coloured}|${o.type}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
+        const make = (material: THREE.Material): THREE.Object3D => {
           let copy: THREE.Object3D;
           if (sprite) copy = new THREE.Sprite(material as THREE.SpriteMaterial);
-          else if (instanced) {
+          else if (skinned) {
+            const body = new THREE.SkinnedMesh(mesh.geometry, material);
+            // Its bind matrix is given, so the shared skeleton is only read, never recalculated
+            body.bind(skeleton!, (o as THREE.SkinnedMesh).bindMatrix);
+            copy = body;
+          } else if (instanced) {
             const many = new THREE.InstancedMesh(mesh.geometry, material, 1);
             if (coloured) many.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
             copy = many;
           } else copy = new (o.constructor as new (g: THREE.BufferGeometry, m: THREE.Material) => THREE.Object3D)(mesh.geometry, material);
-          copy.receiveShadow = o.receiveShadow;
-          copy.castShadow = o.castShadow;
           copy.frustumCulled = false;
-          out.push(copy);
+          return copy;
+        };
+        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          if (!material) continue;
+          const key = `${material.uuid}|${o.receiveShadow}|${instanced}|${coloured}|${o.type}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            const copy = make(material);
+            copy.receiveShadow = o.receiveShadow;
+            copy.castShadow = o.castShadow;
+            out.push(copy);
+          }
+          if (shadows && o.castShadow && mesh.isMesh) {
+            const own = mesh.customDepthMaterial;
+            const m = material as THREE.MeshStandardMaterial;
+            const alphaTest = material.alphaToCoverage ? 0.5 : material.alphaTest;
+            const side = material.shadowSide ?? (vsm ? material.side : flip[material.side]);
+            const shadowKey = own
+              ? `own|${own.uuid}|${instanced}|${coloured}|${o.type}`
+              : `${side}|${!!m.map}|${!!m.alphaMap}|${alphaTest > 0}|${!!m.displacementMap && m.displacementScale !== 0}|${!!m.wireframe}|${instanced}|${coloured}|${o.type}`;
+            if (!shadowSeen.has(shadowKey)) {
+              shadowSeen.add(shadowKey);
+              let depth: THREE.Material;
+              if (own) depth = own;
+              else {
+                const d = new THREE.MeshDepthMaterial();
+                d.side = side;
+                d.map = m.map ?? null;
+                d.alphaMap = m.alphaMap ?? null;
+                d.alphaTest = alphaTest;
+                d.displacementMap = m.displacementMap ?? null;
+                d.displacementScale = m.displacementScale ?? 1;
+                d.wireframe = m.wireframe ?? false;
+                depth = d;
+              }
+              shadows.push(make(depth));
+            }
+          }
         }
       }
       for (const child of o.children) visit(child);
     };
     for (const r of roots) visit(r);
     return out;
+  }
+
+  /**
+   * Compiles the shadow map's depth shaders ahead, in parallel like the rest. They are compiled as the
+   * shadow map draws them, into a target rather than the screen (no tone mapping, linear colour) and with
+   * no fog (it is drawn without the scene), or different shaders come out and the real ones are still
+   * built in the first frame. The scene's lights stay: they are part of these shaders too.
+   */
+  private shadowTarget?: THREE.WebGLRenderTarget;
+  private compileShadowShaders(standIns: THREE.Object3D[], camera: THREE.Camera): Promise<unknown> {
+    const renderer = this.renderer;
+    const scene = new THREE.Scene();
+    for (const s of standIns) scene.add(s);
+    this.shadowTarget ??= new THREE.WebGLRenderTarget(1, 1);
+    const was = renderer.getRenderTarget();
+    const fog = this.scene.fog;
+    renderer.setRenderTarget(this.shadowTarget);
+    this.scene.fog = null;
+    try {
+      // compileAsync sets every shader going at once, before it returns: the target and the fogless sky are
+      // only needed until then
+      return renderer.compileAsync(scene, camera, this.scene);
+    } finally {
+      this.scene.fog = fog;
+      renderer.setRenderTarget(was);
+    }
   }
 
   private idleShaderTasks: Array<() => Promise<void> | void> = [];
