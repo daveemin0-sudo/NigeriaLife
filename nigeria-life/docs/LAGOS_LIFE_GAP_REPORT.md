@@ -1,4 +1,31 @@
-# Lagos Life chase: where we stand (5 December 2026)
+# Lagos Life chase: where we stand (11 December 2026)
+
+## Check of 11 December 2026
+From the fan trackers (lagoslife.org/updates, lagoslifehub.com/updates, lagoslife.net/updates,
+lagoslife.cc/updates, lagoslifegames.com/updates). These are not official. The dates are when players saw a change.
+Their main push this month is December events tied to real concerts, plus small daily-return features.
+
+**New since 5 December**
+- **Wheelbarrow challenge** (10 to 13 Dec, Yaba hub, with a real artist): three timed rounds.
+  - Load bundles of cash into a cart and bring them back to HQ.
+  - Push ₦1m through 6 gates. Every bump drops ₦25k.
+  - A final bank-to-vault run, with a cap on each trip.
+  - Leaderboards, with real concert tickets for the top 10.
+- **Pink Games** (5 to 8 Dec): team mini-games for a crew of 5, including an Okada relay, a Grand Prix relay, a cup and a torch relay, plus solo golf. Prizes are real tickets to their charity concert.
+- **Charity concert app** (CCO 2026): pick a cause, donate from ₦1,000, buy a ticket for the 17 Dec show at Onikan.
+- **Year in review** ("Wrapped 2026"): days, shifts, meals and games, with share cards and a link.
+- **Real ticket tie-ins:** a discount button for a real Detty December festival, and a free-ticket hunt for a real concert.
+- **Detective cases on a case board:** "Lost at the Owambe" (Ikeja), "Landlord Wahala" (Surulere, calm the crowd) and "The 419 Email" (a countdown). Each pays cash and XP.
+- **Daily return:** Today's Hustle (three small missions and a bonus), and a 7-day check-in ladder ending in a chest.
+- **Presidential election** results tallied live from player parties.
+- **Sim look HD/Classic** prompt at first run, and the Apapa Gridlock notice.
+- Their phone now shows 57 app buttons.
+
+**What this means for us (Nigeria only, three cities)**
+- We are still ahead in the world itself: walkable homes and places, the hand-flown flight, the living city, and our own driving.
+- Their lead is in reasons to come back every day: events with prizes, cases, daily hustles, check-in streaks, year in review. We have the Brass Trail and the Stories, and none of the rest.
+- New gaps, added below as 11 to 14. We will not copy the real-world sponsor and ticket tie-ins.
+
 
 Checked from four fan update trackers (lagoslife.org, lagoslifehub.com, lagoslife.net, lagoslife.cc).
 These are not official, and their dates are when players saw a change in the game.
@@ -44,6 +71,10 @@ Kept current every work round, as a standing rule from the owner.
 | 8 | Casino, Live Court | Casino place data only | Later |
 | 9 | Garage pick-a-car, test drive | Garage app, no test drive | Small; with the cars work |
 | 10 | Sim look / Lite graphics | Graphics levels exist | Done in our own way |
+| 11 | **Detective cases** (a case board, a mystery in a real area, cash + XP) | None | Our own Lagos/Abuja/PH cases, walked and questioned in the world: next after the startup work |
+| 12 | **Daily return**: daily missions + 7-day check-in | Jobs and Stories only | Small: daily errands acted out in the world, a weekly streak |
+| 13 | **Timed money-run challenge** (push a cart of cash through gates, bumps drop money) | None | Our own: a Balogun market wheelbarrow run, as a real job and a weekly challenge |
+| 14 | **Year in review** with share card (was #5) | None | Small; our stats are richer (places walked, flights flown) |
 
 ## The owner's direction (5 December 2026)
 Nigeria only: no other countries. Make Lagos, Abuja and Port Harcourt perfect. Work rounds now pick from the three-city audit below, not from Lagos Life's foreign features.
