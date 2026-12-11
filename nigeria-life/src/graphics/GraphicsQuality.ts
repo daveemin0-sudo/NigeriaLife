@@ -1,6 +1,6 @@
 import { SkinnedCrowd } from './people/SkinnedCrowd';
 import * as THREE from 'three';
-import { resolveDeviceProfile, type DeviceTier } from './DeviceProfile';
+import { GRAPHICS_KEY, parseQualityOverride, resolveDeviceProfile, type DeviceTier } from './DeviceProfile';
 
 /**
  * How much the game draws, chosen per device. Each level sets only the things measured to
@@ -124,7 +124,7 @@ export const QUALITY_LEVELS: Record<Quality, Level> = {
 
 /** Highest → lowest (step-down walks toward the end) */
 const ORDER: Quality[] = ['high', 'balanced', 'low', 'veryLow'];
-const STORAGE_KEY = 'nigerialife.graphics';
+const STORAGE_KEY = GRAPHICS_KEY;
 /** Below this many frames a second over a stretch of play, the game steps down a level by itself */
 const SLOW_FPS = 20;
 /** Above this for a full sample window, the game may step up one level (if not chosen by hand) */
@@ -220,26 +220,11 @@ export class GraphicsQuality {
     }
 
     // URL ?quality= wins for this visit's starting level (tests / probes), but does not mark chosen
-    // unless the player later presses Change. Existing automated suites keep High via webdriver tier.
-    try {
-      const q = new URLSearchParams(location.search).get('quality');
-      if (q) {
-        const aliases: Record<string, Quality> = {
-          high: 'high',
-          balanced: 'balanced',
-          medium: 'balanced',
-          low: 'low',
-          verylow: 'veryLow',
-          'very-low': 'veryLow',
-        };
-        const mapped = aliases[q.toLowerCase()];
-        if (mapped) {
-          this.level = mapped;
-          if (!this.storedLevel) desiredShadows = QUALITY_LEVELS[mapped].shadows;
-        }
-      }
-    } catch {
-      /* ignore */
+    // unless the player later presses Change. The same reading as startingLevel() (DeviceProfile).
+    const fromUrl = parseQualityOverride();
+    if (fromUrl) {
+      this.level = fromUrl;
+      if (!this.storedLevel) desiredShadows = QUALITY_LEVELS[fromUrl].shadows;
     }
 
     // Constructor opts (from Game, which may have already primed the renderer) win for this session

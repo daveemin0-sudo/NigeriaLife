@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { HumanConfig, HumanRig } from '../HumanMeshBuilder';
+import { drawPlain } from './PlainPeople';
 import { fabric, hairGrain, type Pattern } from './Fabrics';
 import {
   addFrontFolds,
@@ -1245,6 +1246,8 @@ export function buildPerson(config: HumanConfig, nameTag: (username: string) => 
   // Few draw calls: each joint's pieces of one material made into one mesh
   // Keep fold ridges out of merge so swayCloth can move them
   mergeParts(group, new Set<THREE.Object3D>([phoneMesh, shadow, tag, ...keepFromMerge]));
+  // Low and Very Low: the same person drawn with the plain material (PlainPeople)
+  drawPlain(group, materials);
   group.traverse((o) => {
     const m = o as THREE.Mesh;
     if (m.isMesh && m !== shadow) m.castShadow = detailed;

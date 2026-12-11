@@ -313,3 +313,27 @@ export function resolveDeviceProfile(signals = collectSignals()): DeviceDecision
 
   return { tier, quality, shadows, signals, reason: why };
 }
+
+/** Where the player's graphics level is kept (GraphicsQuality writes it) */
+export const GRAPHICS_KEY = 'nigerialife.graphics';
+const LEVELS: Quality[] = ['high', 'balanced', 'low', 'veryLow'];
+
+/** The level kept from an earlier visit, if any */
+export function savedLevel(): Quality | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GRAPHICS_KEY) || 'null');
+    if (saved && LEVELS.includes(saved.level)) return saved.level as Quality;
+  } catch {
+    // No storage (private window)
+  }
+  return null;
+}
+
+/**
+ * The level this visit starts at, by the same rules as GraphicsQuality (?quality= first, then the
+ * kept level, then the device's default). For what is decided before GraphicsQuality exists, such as
+ * how people are drawn while the world is built.
+ */
+export function startingLevel(): Quality {
+  return parseQualityOverride() ?? savedLevel() ?? resolveDeviceProfile().quality;
+}
