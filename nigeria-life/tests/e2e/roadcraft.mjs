@@ -101,6 +101,9 @@ export async function run(browser, check) {
       v.velocityDirection.set(Math.sin(setup.heading), Math.cos(setup.heading));
       const savedSolids = V.solids;
       if (setup.noSolids) V.solids = null;
+      // Handling alone: no walls, and no water's edge either (the bend is driven over Third Mainland Bridge)
+      const savedWater = V.water;
+      if (setup.noSolids) V.water = null;
       V.ignoreBodies = setup.bodies !== true;
       const out = [];
       let next = 0;
@@ -117,6 +120,7 @@ export async function run(browser, check) {
         v.update(dt, keysAt(t));
       }
       V.solids = savedSolids;
+      V.water = savedWater;
       V.ignoreBodies = false;
       return out;
     };

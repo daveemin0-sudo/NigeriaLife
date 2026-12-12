@@ -146,6 +146,35 @@ interface Car {
   hooted?: number;
   /** Too near the stop line to stop when the light last changed: it goes on over the junction */
   committed?: boolean;
+  /** Its brake lights are on: slowing down, or standing in the queue */
+  braking?: boolean;
+}
+
+/** How many brake lights at most are lit at once (two to a car), and how near they are drawn */
+const BRAKE_LAMPS = 240;
+const BRAKE_REACH = 90;
+
+/** The glow of a blinking indicator: amber */
+function amberGlowMaterial(): THREE.MeshBasicMaterial {
+  const m = brakeGlowMaterial();
+  m.color.setHex(0xffb020);
+  return m;
+}
+
+/** The glow of a lit brake light, seen from behind */
+function brakeGlowMaterial(): THREE.MeshBasicMaterial {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,120,110,1)');
+  grad.addColorStop(0.3, 'rgba(255,30,20,0.7)');
+  grad.addColorStop(1, 'rgba(255,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
 }
 
 interface Batch {
@@ -248,8 +277,28 @@ export class TrafficSpawner {
     return PAINTS.length;
   }
 
+  /** The traffic's lit brake lights: two glows behind each car that is slowing or standing in the queue */
+  private readonly brakeLamps: THREE.InstancedMesh;
+  private brakeLit = 0;
+  /** Blinking indicators: a car going round a U-turn signals into it, a bus pulling in signals to the kerb */
+  private readonly ambers: THREE.InstancedMesh;
+  private amberLit = 0;
+  private readonly lampDummy = new THREE.Object3D();
+
   constructor(vehicles: Vehicles | null, parkingSpots: StreetSpot[] = [], plan?: TrafficPlan) {
     this.group = new THREE.Group();
+    this.brakeLamps = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), brakeGlowMaterial(), BRAKE_LAMPS);
+    this.brakeLamps.name = 'traffic brake lights';
+    this.brakeLamps.frustumCulled = false;
+    this.brakeLamps.count = 0;
+    this.brakeLamps.renderOrder = 2;
+    this.group.add(this.brakeLamps);
+    this.ambers = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), amberGlowMaterial(), 120);
+    this.ambers.name = 'traffic indicators';
+    this.ambers.frustumCulled = false;
+    this.ambers.count = 0;
+    this.ambers.renderOrder = 2;
+    this.group.add(this.ambers);
     this.plan = plan ?? null;
     if (plan?.seed) this.rand = seededRandom(plan.seed);
     if (plan?.cycle) {
@@ -821,6 +870,10 @@ export class TrafficSpawner {
     this.signalTime += delta;
     this.updateLamps();
     for (const batch of this.batches) batch.drawn = 0;
+    this.brakeLit = 0;
+    this.amberLit = 0;
+    // The indicators blink together, on for a little more than half the beat
+    this.blinkOn = this.signalTime % 0.8 < 0.45;
 
     const open = this.signalOpen;
     open.main = this.signalState('main') === 'go';
@@ -912,6 +965,8 @@ export class TrafficSpawner {
           target = 0;
         }
 
+        // Brake lights: on while it slows for what is ahead, and while it stands in the queue or at the light
+        car.braking = target < car.v - 0.25 || (car.v < 0.3 && target < 0.5);
         const accelRate = target > car.v && (car.v < 5 || hooted) ? 5.2 : 3.2;
         car.v += THREE.MathUtils.clamp(target - car.v, -11 * delta, accelRate * delta);
         if (car.v < 0.02 && target === 0) car.v = 0;
@@ -972,6 +1027,9 @@ export class TrafficSpawner {
         this.dummy.position.set(x, 0, z);
         this.dummy.updateMatrix();
         this.draw(car.kind, this.dummy.matrix, car.paint, x, z, playerPos, frustum);
+        if (car.braking) this.lightBrakes(car, x, z, yaw, playerPos);
+        // Pulling in at a stop: signalling to the kerb side
+        if (car.dwell > 0 && this.blinkOn) this.blinkTo(car, x, z, yaw, Math.sign(lane.fixed) || 1, playerPos);
       }
     }
 
@@ -1003,6 +1061,63 @@ export class TrafficSpawner {
       }
     }
     this.drawnNow = drawn;
+    this.ambers.count = this.amberLit;
+    this.ambers.visible = this.amberLit > 0;
+    if (this.amberLit > 0) this.ambers.instanceMatrix.needsUpdate = true;
+    this.brakeLamps.count = this.brakeLit;
+    this.brakeLamps.visible = this.brakeLit > 0;
+    if (this.brakeLit > 0) this.brakeLamps.instanceMatrix.needsUpdate = true;
+  }
+
+  private blinkOn = false;
+
+  /**
+   * An indicator lit at the front and back corners on one side of a car. `toward` is the side across its road:
+   * +1 the +x side for a car running along z, the +z side for one running along x (as lanes are laid out).
+   */
+  private blinkTo(car: Car, x: number, z: number, yaw: number, toward: number, playerPos?: THREE.Vector3): void {
+    if (this.amberLit + 2 > 120) return;
+    if (playerPos && (x - playerPos.x) ** 2 + (z - playerPos.z) ** 2 > BRAKE_REACH * BRAKE_REACH) return;
+    const batch = this.batches[car.kind];
+    if (!batch || batch.width < 1.3) return;
+    const fx = Math.sin(yaw);
+    const fz = Math.cos(yaw);
+    // The car's own +x side in the world is (cos yaw, -sin yaw); pick the corner on the wanted side
+    const sideX = Math.cos(yaw);
+    const sideZ = -Math.sin(yaw);
+    const sign = Math.abs(sideX) > Math.abs(sideZ) ? Math.sign(sideX * toward) || 1 : Math.sign(sideZ * toward) || 1;
+    const across = batch.width * 0.47 * sign;
+    for (const end of [1, -1]) {
+      const d = this.lampDummy;
+      const along = (car.length / 2 + 0.05) * end;
+      d.position.set(x + fx * along + sideX * across, 0.75, z + fz * along + sideZ * across);
+      d.rotation.set(0, end > 0 ? yaw + Math.PI : yaw, 0);
+      d.scale.set(0.42, 0.32, 1);
+      d.updateMatrix();
+      this.ambers.setMatrixAt(this.amberLit++, d.matrix);
+    }
+  }
+
+  /** Two glowing brake lights on the back of a braking car, if it is near enough to see them */
+  private lightBrakes(car: Car, x: number, z: number, yaw: number, playerPos?: THREE.Vector3): void {
+    if (this.brakeLit + 2 > BRAKE_LAMPS) return;
+    if (playerPos && (x - playerPos.x) ** 2 + (z - playerPos.z) ** 2 > BRAKE_REACH * BRAKE_REACH) return;
+    const batch = this.batches[car.kind];
+    if (!batch || batch.width < 1.3) return;
+    const fx = Math.sin(yaw);
+    const fz = Math.cos(yaw);
+    const back = car.length / 2 + 0.05;
+    const across = batch.width * 0.36;
+    const tall = batch.spec.kind === 'brt' || batch.spec.kind === 'danfo' || batch.spec.kind === 'truck' || batch.spec.kind === 'tanker' ? 1.15 : 0.82;
+    const size = this.nightLights > 0.5 ? 0.75 : 0.55;
+    for (const side of [-1, 1]) {
+      const d = this.lampDummy;
+      d.position.set(x - fx * back + fz * across * side, tall, z - fz * back - fx * across * side);
+      d.rotation.set(0, yaw, 0);
+      d.scale.set(size, size * 0.7, 1);
+      d.updateMatrix();
+      this.brakeLamps.setMatrixAt(this.brakeLit++, d.matrix);
+    }
   }
 
   /**
@@ -1050,6 +1165,8 @@ export class TrafficSpawner {
       this.dummy.rotation.set(0, pyaw, 0);
       this.dummy.updateMatrix();
       this.draw(tc.car.kind, this.dummy.matrix, tc.car.paint, px, pz, playerPos, frustum);
+      // Round the U-turn: the indicator on the side it is turning to (toward the middle of the road)
+      if (this.blinkOn) this.blinkTo(tc.car, px, pz, pyaw, -(Math.sign(tc.lane.fixed) || 1), playerPos);
     }
   }
 

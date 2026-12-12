@@ -36,14 +36,26 @@ const POLE_HALF = 0.13;
 
 export class Solids {
   private readonly cells = new Map<string, Solid[]>();
-  public readonly count: number;
+  private counted = 0;
+  private readonly list: Solid[] = [];
+  /** How many there are */
+  public get count(): number {
+    return this.counted;
+  }
   /** Every one of them, for whoever needs to lay them out (the way-finder) */
-  public readonly all: ReadonlyArray<Readonly<Solid>>;
+  public get all(): ReadonlyArray<Readonly<Solid>> {
+    return this.list;
+  }
 
   constructor(obstructions: Standing[]) {
-    let count = 0;
-    const all: Solid[] = [];
-    this.all = all;
+    this.add(obstructions);
+  }
+
+  /**
+   * Adds what has been put up since: a stretch of the expressway is built as the player nears it, after the
+   * city's solids were first gathered, and its parapets, barrier and buildings must stop a car all the same.
+   */
+  public add(obstructions: Standing[]): void {
     for (const thing of obstructions) {
       // Kerb edges and ground stripes < 0.65m are stepped over; real physical props & structures block movement
       if (thing.height < MIN_SOLID_HEIGHT) continue;
@@ -57,8 +69,8 @@ export class Solids {
         const z = (thing.minZ + thing.maxZ) / 2;
         solid = { minX: x - POLE_HALF, maxX: x + POLE_HALF, minZ: z - POLE_HALF, maxZ: z + POLE_HALF };
       }
-      count += 1;
-      all.push(solid);
+      this.counted += 1;
+      this.list.push(solid);
       for (let cx = Math.floor(solid.minX / CELL); cx <= Math.floor(solid.maxX / CELL); cx++) {
         for (let cz = Math.floor(solid.minZ / CELL); cz <= Math.floor(solid.maxZ / CELL); cz++) {
           const key = `${cx},${cz}`;
@@ -68,7 +80,6 @@ export class Solids {
         }
       }
     }
-    this.count = count;
   }
 
   /** Everything solid that a circle at this point touches. */

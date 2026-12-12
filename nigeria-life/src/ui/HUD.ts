@@ -138,6 +138,8 @@ export class HUD {
   public currentActiveObject: InteractiveObject | null = null;
 
   public onExitVehicle?: () => void;
+  /** The player's damaged car, if there is one to fix at the mechanic: what it costs, what is done, and the doing of it */
+  public carRepair: (() => { car: string; cost: number; work: string; fix: () => void } | null) | null = null;
   /** The player greeted, shook hands with or chatted to this person */
   public onSpokenTo?: (id: string) => void;
   public onHonkVehicle?: () => void;
@@ -2029,7 +2031,8 @@ export class HUD {
       bizBtn.textContent = '💼 NaijaPetro Forecourt Franchise [E]';
       bizBtn.style.display = 'inline-block';
     } else if (obj.id === 'mechanic') {
-      btnEl.textContent = '🔧 Tune Up Engine & Vehicle Overhaul (₦6,000)';
+      const job = this.carRepair?.();
+      btnEl.textContent = job ? `🔧 Fix your ${job.car} (₦${job.cost.toLocaleString()})` : '🔧 Tune Up Engine & Vehicle Overhaul (₦6,000)';
       bizBtn.textContent = "💼 God's Grace Workshop [E]";
       bizBtn.style.display = 'inline-block';
     } else if (obj.id === 'construction-site') {
@@ -4275,6 +4278,26 @@ export class HUD {
       this.onEnterInterior?.('barber-shop');
     } else if (id === 'fuel-station') {
       this.onOpenPump?.('fuel-station');
+    } else if (id === 'mechanic' && this.carRepair?.()) {
+      // A car that has been in a crash: panel beating, a bonnet, lamps, priced by how bad it is
+      const job = this.carRepair()!;
+      if (this.backend.spendCash(job.cost, `Panel beating & repairs: ${job.car}`)) {
+        job.fix();
+        this.showDialogueModal({
+          speakerName: 'Master Tayo',
+          speakerRole: "God's Grace Auto Works",
+          speakerAvatar: '🔧',
+          soundType: 'win',
+          dialogueText: `Your ${job.car} don come back like new: ${job.work}. ₦${job.cost.toLocaleString()} paid.`,
+        });
+      } else {
+        this.showDialogueModal({
+          speakerName: 'Master Tayo',
+          speakerRole: "God's Grace Auto Works",
+          speakerAvatar: '🔧',
+          dialogueText: `That ${job.car} needs ${job.work}. It is ₦${job.cost.toLocaleString()}; come back when you have it.`,
+        });
+      }
     } else if (id === 'mechanic') {
       const success = this.backend.spendCash(6000, 'Vehicle Tune Up & Oil Change');
       if (success) {

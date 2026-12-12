@@ -172,7 +172,7 @@ import { AIRFIELD, MARINA } from '../world/expressway/Roadside';
 import { FurnitureThumbs } from '../ui/FurnitureThumbs';
 import { DriveControls } from '../ui/DriveControls';
 import { StreetAmbience } from '../audio/StreetAmbience';
-import { CROSS_STREET_Z, MAIN_CORRIDOR_HALF, MAIN_ROAD, groundAt } from '../world/density/StreetLayout';
+import { CROSS_STREET_Z, MAIN_CORRIDOR_HALF, MAIN_ROAD, groundAt, onWater } from '../world/density/StreetLayout';
 import { applyStreetLook, garmentMaterialsKept, loadSkinnedCharacter, playerGarments } from '../graphics/people/SkinnedCharacter';
 import * as NpcWardrobe from '../world/population/NpcWardrobe';
 import * as ClothingStyleApi from '../player/ClothingStyle';
@@ -2501,6 +2501,44 @@ export class Game {
     });
     DrivableVehicle.solids = () => this.solidsHere();
     DrivableVehicle.kerbs = () => this.kerbsHere();
+    // A crash hurts the driver: health goes, and they are told where to be seen to
+    DrivableVehicle.onDriverHurt = (by, blow) => {
+      const be = BackendService.getInstance();
+      be.modifyNeed('health', -by);
+      const left = Math.round(be.getData().stats.health);
+      showGameToast(blow > 0.6
+        ? `🤕 You are hurt badly: your chest hit the wheel (health ${left}%). Get to LASUTH, or at least the pharmacy.`
+        : `🤕 The knock shook you (health ${left}%). A pharmacist can see to the bruises.`, 'warning', 5200);
+    };
+    // The mechanic fixes the car the player last drove, if it is hurt and not far off
+    this.hud.carRepair = () => {
+      const car = this.player.currentVehicle ?? this.lastDriven;
+      const damage = car?.damage;
+      if (!car || !damage?.damaged || car.mesh.position.distanceTo(this.player.position) > 60) return null;
+      const work = [
+        damage.bonnetOff ? 'a new bonnet' : null,
+        damage.faces.front > 0.32 || damage.faces.rear > 0.32 ? 'new lamps' : null,
+        'the dents beaten out',
+        'a respray where it was scratched',
+        damage.health < 0.55 ? 'the engine put right' : null,
+      ].filter(Boolean).join(', ');
+      return { car: car.name, cost: damage.repairCost, work, fix: () => { damage.repair(); car.hazards = false; } };
+    };
+    // Headlights and tail lights from dusk to dawn
+    DrivableVehicle.night = () => { const h = this.world.skyEnvironment.currentHour; return h >= 18.5 || h < 6.3; };
+    // The lagoon and the sea: a car is kept out, and one that gets in anyway sinks and its driver swims out
+    DrivableVehicle.water = (x, z) => this.world.cityManager.currentCityId === 'lagos' && !this.world.interiorManager.isPlayerInside() && onWater(x, z);
+    DrivableVehicle.onSunk = (car, land) => {
+      if (this.player.currentVehicle === car) this.exitVehicle();
+      this.player.mesh.position.set(land.x, groundAt(land.x, land.z), land.z);
+      // Towed out by the recovery truck and left at the water's edge, beside the driver
+      car.mesh.position.set(land.x + 2.5, 0, land.z);
+      const fee = 20_000;
+      const paid = BackendService.getInstance().spendCash(fee, 'Car recovered from the lagoon');
+      showGameToast(paid
+        ? `🌊 You climbed out and swam to the bank, soaked. The recovery truck pulled the car out: ₦${fee.toLocaleString()}.`
+        : '🌊 You climbed out and swam to the bank, soaked. The recovery truck pulled the car out; you owe them.', 'warning', 6000);
+    };
     // Jets and yachts: bought here, standing at the airfield and the marina, flown and sailed from there
     const fleet = Fleet.get();
     const fleetSheet = new FleetSheet();
@@ -4138,12 +4176,24 @@ export class Game {
   /** What is solid in a city's streets, whether or not the player is out in them */
   private solidsIn(city: string): Solids | null {
     let solids = this.solidsByCity.get(city);
+    const expressway = this.world.expressway.obstructions;
     if (!solids) {
       solids = new Solids(city === 'lagos' ? [...this.standingIn(city), ...this.world.streetLamps()] : this.standingIn(city));
       this.solidsByCity.set(city, solids);
+      if (city === 'lagos') this.expresswaySolids = expressway.length;
+    } else if (city === 'lagos' && expressway.length > this.expresswaySolids) {
+      // Stretches of the expressway built since (the bridge over the lagoon among them): their parapets,
+      // barrier, buildings and booths stop a car too. Gathered once at the start, they were driven through.
+      solids.add(expressway.slice(this.expresswaySolids));
+      this.expresswaySolids = expressway.length;
     }
     return solids;
   }
+
+  /** How many of the expressway's solids the Lagos solids hold */
+  private expresswaySolids = 0;
+  /** How many of the expressway's pavements the Lagos kerbs were made with */
+  private expresswayPavements = 0;
 
   private kerbsByCity = new Map<string, KerbSet>();
 
@@ -4152,7 +4202,12 @@ export class Game {
     if (this.world.interiorManager.isPlayerInside() || this.world.interiorManager.busy) return null;
     const city = this.world.cityManager.currentCityId;
     let kerbs = this.kerbsByCity.get(city);
-    if (!kerbs) this.kerbsByCity.set(city, (kerbs = this.kerbsIn(city)));
+    // The expressway's pavements are laid as each stretch is built: made again when more have been
+    if (kerbs && city === 'lagos' && this.world.expressway.pavements.length !== this.expresswayPavements) kerbs = undefined;
+    if (!kerbs) {
+      if (city === 'lagos') this.expresswayPavements = this.world.expressway.pavements.length;
+      this.kerbsByCity.set(city, (kerbs = this.kerbsIn(city)));
+    }
     return kerbs;
   }
 
@@ -4791,9 +4846,13 @@ export class Game {
     emitGameEvent('drive', { city: this.world.cityManager.currentCityId });
   }
 
+  /** The car the player last got out of (the mechanic fixes it) */
+  private lastDriven: DrivableVehicle | null = null;
+
   private exitVehicle(): void {
     if (this.player.isDriving && this.player.currentVehicle) {
       const left = this.player.currentVehicle;
+      this.lastDriven = left;
       this.ownedVehicles?.leftVehicle(left);
       // Got out of it: its button stays the one shown while the player is beside it, even with
       // someone or something else a step nearer, so getting straight back in is one tap

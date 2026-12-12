@@ -16,7 +16,7 @@ const EYE_FOV = 62;
 const PORTRAIT_MIN_HORIZ_STREET = 60;
 const PORTRAIT_MIN_HORIZ_INTERIOR = 46;
 /** Half the width of the slice of a big room framed round the player on a tall phone screen (metres) */
-const PORTRAIT_BIG_ROOM_HALF_WIDTH = 5.2;
+const PORTRAIT_BIG_ROOM_HALF_WIDTH = 4.8;
 const PORTRAIT_MIN_HORIZ_EYE = 60;
 const INTERIOR_YAW = 0.62;
 /** Room diorama: high enough to read furniture layout without going fully top-down */
@@ -301,6 +301,15 @@ export class GameCamera {
   /** The room is bigger than what is framed of it: the view follows the player closely */
   private bigRoom = false;
 
+  /**
+   * The view frames a slice round the player and follows them: in a big home, and on a tall phone screen in any
+   * room wider than that slice. Showing a whole buka or a whole flat across a phone's narrow width put the room a
+   * small box in the middle of the screen, with people and furniture a few pixels tall (pinch out still shows it all).
+   */
+  private get followSlice(): boolean {
+    return this.bigRoom || (this.camera.aspect < 1 && this.roomRadius > PORTRAIT_BIG_ROOM_HALF_WIDTH * 1.15);
+  }
+
   /** Moves the room view in on the player, or back out to the whole room. */
   public setCloseUp(on: boolean): void {
     this.closeUpTarget = on ? 1 : 0;
@@ -314,7 +323,7 @@ export class GameCamera {
     // A big room on a tall phone screen: fitting its whole followed part across the narrow width put the
     // camera so far out that people were a few pixels tall. Here the view follows the player, so a slice
     // about ten metres across is framed round them instead (pinch out still shows more)
-    if (this.bigRoom && this.camera.aspect < 1) return PORTRAIT_BIG_ROOM_HALF_WIDTH / (Math.tan(halfFov) * this.camera.aspect);
+    if (this.followSlice && this.camera.aspect < 1) return PORTRAIT_BIG_ROOM_HALF_WIDTH / (Math.tan(halfFov) * this.camera.aspect);
     return Math.max(this.roomRadius * 1.75, fitWidth * 1.05);
   }
 
@@ -326,7 +335,7 @@ export class GameCamera {
       const overview = this.currentPreset === 'aerial' || this.currentPreset === 'isometric';
       const baseFollow = this.openAirView
         ? OPEN_AIR_FOLLOW
-        : overview ? (this.bigRoom ? 0.28 : 0.12) : (this.bigRoom ? 0.9 : INTERIOR_FOLLOW);
+        : overview ? (this.followSlice ? 0.28 : 0.12) : (this.followSlice ? 0.9 : INTERIOR_FOLLOW);
       const follow = THREE.MathUtils.lerp(baseFollow, 0.95, this.closeUp);
       focus.set(
         THREE.MathUtils.lerp(this.roomCenter.x, player.position.x, follow),

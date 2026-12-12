@@ -23,6 +23,8 @@ import {
 } from './vehicles/KekeOkadaModels';
 import type { AutoDrive } from './AutoDrive';
 import { BikeRider } from './vehicles/BikeRider';
+import { CarLights } from './vehicles/CarLights';
+import { CarDamage, type Face } from './vehicles/CarDamage';
 import { ambulanceMarks, danfoBands, dressRealCar } from './vehicles/RealCars';
 import { ASSIST_HANDS_ON, REVERSE_PAUSE, assistYawRate, handlingOf, nextSpeed, roadUnder, sliderAngle, turnWheel, turnWheelTo, wheelAngle, yawRate } from './VehicleHandling';
 
@@ -107,6 +109,79 @@ export class DrivableVehicle {
   public static autoOver: ((arrived: boolean) => void) | null = null;
   /** The driver has a convoy clearing the road (set by the game): cars pulling over for it never stop them */
   public static clearsTraffic: () => boolean = () => false;
+  /** Is this spot open water (the lagoon, the sea), not a bridge or a jetty over it? A car is kept out of it */
+  public static water: ((x: number, z: number) => boolean) | null = null;
+  /** How far below the road the water's surface is (the lagoon under Third Mainland Bridge) */
+  public static waterLevel = -3.2;
+  /** A car that went into the water has sunk: the driver climbs out onto `land` (the nearest dry ground) */
+  public static onSunk: ((car: DrivableVehicle, land: { x: number; z: number }) => void) | null = null;
+  /** The driver is hurt in a crash: `by` points of health, and how hard the blow was (0 to 1) */
+  public static onDriverHurt: ((by: number, blow: number) => void) | null = null;
+  /** Is it night (headlights on, tail lights lit)? */
+  public static night: () => boolean = () => false;
+  /** Its working lights: brake, reversing, indicators, hazards, headlights (cars, not bikes or kekes) */
+  public lights: CarLights | null = null;
+  /** The side it is signalling (-1 left, 1 right) and how much longer the signal stays on after the turn */
+  private indicating: -1 | 0 | 1 = 0;
+  private indicateHold = 0;
+  /** Hazards on (after a crash, broken down) */
+  public hazards = false;
+  /** What it has been through: dents, scratches, broken lamps, the bonnet, smoke (cars, not bikes or kekes) */
+  public damage: CarDamage | null = null;
+  /** When each face was last hurt, so one long scrape is not counted sixty times a second */
+  private hurtAt: Record<Face, number> = { front: 0, rear: 0, left: 0, right: 0 };
+  private crashToastAt = 0;
+
+  /**
+   * A knock on one face of the car at `speed`. Dents, scratches, lamps and the bonnet follow from it
+   * (CarDamage); a hard one is said, and a wreck puts its hazards on.
+   */
+  private impact(face: Face, speed: number, scrape = false): void {
+    if (!this.damage || !this.driver) return;
+    const now = performance.now();
+    if (now - this.hurtAt[face] < (scrape ? 900 : 500)) return;
+    const done = this.damage.hit(face, speed, scrape);
+    if (done <= 0) return;
+    this.hurtAt[face] = now;
+    SoundEngine.getInstance().playClickSound();
+    // A hard blow hurts the one at the wheel too: thrown against the belt and the wheel, worse head on
+    if (!scrape && done > 0.18) DrivableVehicle.onDriverHurt?.(Math.round(done * (face === 'front' || face === 'rear' ? 40 : 28)), done);
+    if (this.damage.health < 0.3) this.hazards = true;
+    if (done > 0.12 && now - this.crashToastAt > 2500) {
+      this.crashToastAt = now;
+      const part = face === 'front' ? 'front' : face === 'rear' ? 'back' : `${face} side`;
+      const state = this.damage.bonnetOff && face === 'front'
+        ? 'The bonnet don fly comot!'
+        : this.damage.health < 0.3
+          ? 'The car is badly smashed and smoking. Take it to a mechanic.'
+          : `The ${part} is dented. A mechanic can beat it out.`;
+      showGameToast(`💥 Crash! ${state}`, 'error', 3600);
+    }
+  }
+
+  /** Which side of the car (its +x is its left) another car at (x, z) is on */
+  private sideTowards(x: number, z: number): Face {
+    const yaw = this.mesh.rotation.y;
+    const dx = x - this.mesh.position.x;
+    const dz = z - this.mesh.position.z;
+    return dx * Math.cos(yaw) - dz * Math.sin(yaw) > 0 ? 'left' : 'right';
+  }
+
+  /** The face a blocked step (the part of it that did not happen) was pressing into */
+  private faceOfBlocked(bx: number, bz: number): Face {
+    const yaw = this.mesh.rotation.y;
+    const ahead = bx * Math.sin(yaw) + bz * Math.cos(yaw);
+    const across = bx * Math.cos(yaw) - bz * Math.sin(yaw);
+    if (Math.abs(ahead) >= Math.abs(across)) return ahead >= 0 ? 'front' : 'rear';
+    return across > 0 ? 'left' : 'right';
+  }
+  /** Seconds since the car went into the water and began to sink (-1: not sinking) */
+  private sinking = -1;
+
+  /** Is it going down in the water now (nothing the driver does moves it)? */
+  public get isSinking(): boolean {
+    return this.sinking >= 0;
+  }
   /** The stop where the people now aboard got on (-1: none yet) */
   private boardedAt: number = -1;
   private boardingNow: boolean = false;
@@ -235,6 +310,10 @@ export class DrivableVehicle {
     this.hornDisplayGroup.visible = false;
     this.mesh.add(this.hornDisplayGroup);
     this.createHornSprite();
+    if (this.type !== 'okada' && this.type !== 'keke') {
+      this.lights = new CarLights(this.mesh);
+      this.damage = new CarDamage(this.mesh, this.lights);
+    }
 
     // Optional GLB override for vehicles that actually ship under public/models/vehicles/.
     // Procedural builders above already set the look; do not request missing files (404 noise).
@@ -274,6 +353,8 @@ export class DrivableVehicle {
       this.wheels = real.wheels.map((w) => w.object as THREE.Mesh);
       this.steerWheels = real.wheels.filter((w) => w.front).map((w) => w.object as THREE.Mesh);
       then?.();
+      this.lights?.fit();
+      this.damage?.refit();
     });
   }
 
@@ -334,6 +415,9 @@ export class DrivableVehicle {
       if (!real) return;
       this.wheels = real.wheels.map((w) => w.object as THREE.Mesh);
       this.steerWheels = real.wheels.filter((w) => w.front).map((w) => w.object as THREE.Mesh);
+      // Its lamps moved to the real body's corners
+      this.lights?.fit();
+      this.damage?.refit();
     });
   }
 
@@ -1731,9 +1815,14 @@ export class DrivableVehicle {
         const nz = z + push.z;
         const after = this.crowding(nx, nz);
         const solids = DrivableVehicle.solids?.();
-        // Pushed clear of another car, but never into a wall or up onto the pavement
+        // Pushed clear of another car, but never into a wall, up onto the pavement or into the water
         const walled = (solids ? this.solidPoints(solids, nx, nz) > this.solidPoints(solids, pos.x, pos.z) : false) || this.ontoPavement(nx, nz);
-        if (after.cars <= now.cars + 1e-3 && after.people <= now.people + 1e-3 && !walled) {
+        const water = this.driver ? DrivableVehicle.water : null;
+        const wet = !!water && this.waterPoints(water, nx, nz) > this.waterPoints(water, pos.x, pos.z);
+        if (after.cars <= now.cars + 1e-3 && after.people <= now.people + 1e-3 && !walled && !wet) {
+          // Scraped down that side: pushed away from the car it touched, so that car is on the other side
+          const yaw = this.mesh.rotation.y;
+          this.impact(push.x * Math.cos(yaw) - push.z * Math.sin(yaw) > 0 ? 'right' : 'left', this.currentSpeed * (0.4 + push.square), true);
           this.currentSpeed *= Math.exp(-0.6 * push.square * delta);
           pos.x = nx;
           pos.z = nz;
@@ -1758,6 +1847,12 @@ export class DrivableVehicle {
     }
     const was = this.currentSpeed;
     this.currentSpeed = 0;
+    {
+      // The knock: on the face that met the other car (a person is soft: little harm to the car)
+      const where = intoPerson ? (was >= 0 ? 'front' : 'back') : this.whereIsCar(x, z, Math.sign(was));
+      const face: Face = where === 'front' ? 'front' : where === 'back' ? 'rear' : this.sideTowards(...this.nearestCarAt(x, z));
+      this.impact(face, intoPerson ? was * 0.3 : was);
+    }
     // Said only for a real knock (not creeping against it), and where the other one really is
     if (this.driver && Math.abs(was) > 1.5 && performance.now() - this.bumpToastAt > 3500) {
       this.bumpToastAt = performance.now();
@@ -1844,6 +1939,20 @@ export class DrivableVehicle {
     return { x: (px / length) * step, z: (pz / length) * step, square };
   }
 
+  /** Where the nearest other car to (x, z) stands */
+  private nearestCarAt(x: number, z: number): [number, number] {
+    let best: [number, number] = [x, z];
+    let d = Infinity;
+    for (const car of Bodies.carsNear(x, z, 10)) {
+      const dd = (car.x - x) ** 2 + (car.z - z) ** 2;
+      if (dd < d) {
+        d = dd;
+        best = [car.x, car.z];
+      }
+    }
+    return best;
+  }
+
   /** Where the vehicle this one would run into at (x, z) is: ahead of it, behind it, or beside it */
   private whereIsCar(x: number, z: number, moving: number): 'front' | 'back' | 'side' {
     const me = bodyOf(this.mesh, this.myBody, x, z);
@@ -1901,6 +2010,18 @@ export class DrivableVehicle {
   }
 
   public update(delta: number, keys: Record<string, boolean>): void {
+    // A car is heavy: in the water it goes down nose first, and the driver gets out
+    if (this.sinking >= 0) {
+      this.sinkStep(delta);
+      return;
+    }
+    if (this.driver && this.inOpenWater()) {
+      this.sinking = 0;
+      DrivableVehicle.auto = null;
+      SoundEngine.getInstance().playClickSound();
+      showGameToast('🌊 The car is in the water and going down. Get out!', 'error', 3500);
+      return;
+    }
     this.settleOnGround(delta);
     // Update horn display timer
     if (this.hornTimer > 0) {
@@ -1909,7 +2030,9 @@ export class DrivableVehicle {
       this.hornDisplayGroup.visible = this.hornTimer > 0 && !this.seenFromTheBonnet();
     }
 
+    this.damage?.update(delta);
     if (!this.driver) {
+      this.lights?.update(delta, { braking: false, reversing: false, indicate: 0, hazard: this.hazards, night: false, driven: false });
       // Natural rolling friction when unoccupied
       if (Math.abs(this.currentSpeed) > 0.1) {
         this.currentSpeed = nextSpeed(this.currentSpeed, delta, { gas: false, brake: false }, this.config);
@@ -1975,6 +2098,9 @@ export class DrivableVehicle {
       reversing = false;
     }
     this.currentSpeed = nextSpeed(this.currentSpeed, delta, { gas, brake: reversing }, this.config);
+    // A smashed front: the engine no longer gives its full speed
+    const power = this.damage?.power ?? 1;
+    if (power < 1) this.currentSpeed = Math.min(this.currentSpeed, this.config.maxSpeed * power);
 
     const held: -1 | 0 | 1 = left && !right ? 1 : right && !left ? -1 : 0;
     const finger = autoWheel !== null ? -autoWheel : DrivableVehicle.touchSteer;
@@ -1984,6 +2110,24 @@ export class DrivableVehicle {
     this.byFinger = autoWheel === null && held === 0 && (finger !== null || (this.byFinger && this.steerInput !== 0));
     this.turnAngle = this.byFinger ? sliderAngle(this.type, this.steerInput, this.currentSpeed, handling) : wheelAngle(this.steerInput, this.currentSpeed, handling);
     let turn = yawRate(this.type, this.turnAngle, this.currentSpeed);
+
+    // The lights: brake lights while the brake is on (held at a stop too), white when backing, and the indicator
+    // on the side it is turning to at town speeds, kept on a moment after the wheel comes back
+    if (Math.abs(this.steerInput) > 0.35 && Math.abs(this.currentSpeed) < 16) {
+      this.indicating = this.steerInput > 0 ? -1 : 1;
+      this.indicateHold = 1.1;
+    } else if (this.indicateHold > 0) {
+      this.indicateHold -= delta;
+      if (this.indicateHold <= 0) this.indicating = 0;
+    }
+    this.lights?.update(delta, {
+      braking: (brake && this.currentSpeed > 0.2) || this.stoppedOnBrake >= 0 || (brake && Math.abs(this.currentSpeed) < 0.2),
+      reversing: this.currentSpeed < -0.1,
+      indicate: this.indicating,
+      hazard: this.hazards,
+      night: DrivableVehicle.night(),
+      driven: true,
+    });
 
     // Road assist: keeps a car going straight in its lane, and stays out of the way while the driver steers
     this.isCenteringActive = false;
@@ -2125,6 +2269,71 @@ export class DrivableVehicle {
     }
   }
 
+  /** Its middle is over open water, and it is not up on a bridge deck */
+  private inOpenWater(): boolean {
+    const water = DrivableVehicle.water;
+    if (!water) return false;
+    const p = this.mesh.position;
+    if (DrivableVehicle.decks?.up(p.x, p.z, p.y)) return false;
+    return water(p.x, p.z);
+  }
+
+  /** How many of the body's three points (nose, middle, tail) are over open water if it stood at (x, z) */
+  private waterPoints(water: (x: number, z: number) => boolean, x: number, z: number): number {
+    const me = bodyOf(this.mesh, this.myBody, x, z);
+    const reach = Math.max(0, me.halfLength - 0.3);
+    const fx = Math.sin(me.yaw) * reach;
+    const fz = Math.cos(me.yaw) * reach;
+    return (water(me.x + fx, me.z + fz) ? 1 : 0) + (water(me.x, me.z) ? 1 : 0) + (water(me.x - fx, me.z - fz) ? 1 : 0);
+  }
+
+  /**
+   * Going down: the way it was going dies away, it settles nose first and sinks out of sight, and then the
+   * driver is out on the nearest dry ground. Nothing the driver presses moves it.
+   */
+  private sinkStep(delta: number): void {
+    this.sinking += delta;
+    this.currentSpeed *= Math.exp(-2.5 * delta);
+    const p = this.mesh.position;
+    p.x += this.velocityDirection.x * this.currentSpeed * delta;
+    p.z += this.velocityDirection.y * this.currentSpeed * delta;
+    // It drops to the water (from the road's height, falling), hits it, then goes under slowly, nose first
+    const surface = DrivableVehicle.waterLevel;
+    const fall = Math.sqrt(Math.max(0, -surface) / 4.9);
+    p.y = this.sinking < fall ? -4.9 * this.sinking * this.sinking : surface - Math.min(3, (this.sinking - fall) * 0.85);
+    // Nose down (its nose is its +z): the engine is the heavy end
+    this.mesh.rotation.x = Math.min(0.32, Math.max(0, this.sinking - fall) * 0.12);
+    if (this.driver) {
+      this.driver.mesh.position.copy(p);
+      this.driver.mesh.rotation.y = this.mesh.rotation.y;
+    }
+    if (this.sinking < 4.6) return;
+    const land = this.nearestLand();
+    this.sinking = -1;
+    this.currentSpeed = 0;
+    this.mesh.rotation.x = 0;
+    p.y = 0;
+    DrivableVehicle.onSunk?.(this, land);
+  }
+
+  /** The nearest dry ground: back the way the car came first, then all round, further out each time */
+  private nearestLand(): { x: number; z: number } {
+    const water = DrivableVehicle.water;
+    const p = this.mesh.position;
+    if (!water) return { x: p.x, z: p.z };
+    const backX = -this.velocityDirection.x;
+    const backZ = -this.velocityDirection.y;
+    for (let r = 2; r <= 600; r += 2) {
+      if (!water(p.x + backX * r, p.z + backZ * r)) return { x: p.x + backX * (r + 3), z: p.z + backZ * (r + 3) };
+      for (let a = 0; a < 16; a++) {
+        const x = p.x + Math.sin((a / 16) * Math.PI * 2) * r;
+        const z = p.z + Math.cos((a / 16) * Math.PI * 2) * r;
+        if (!water(x, z)) return { x, z };
+      }
+    }
+    return { x: p.x, z: p.z };
+  }
+
   /** Are the middle and both ends of the car on the road, if it stood at (x, z)? */
   private onTheRoad(road: (x: number, z: number) => boolean, x: number, z: number): boolean {
     const me = bodyOf(this.mesh, this.myBody, x, z);
@@ -2202,6 +2411,28 @@ export class DrivableVehicle {
       }
     }
     const pos = this.mesh.position;
+    // Open water: the bank or the bridge's edge is as good as a wall. A knock from another car never puts
+    // a car in the lagoon; it is stopped at the edge, or slid along it
+    const water = this.driver ? DrivableVehicle.water : null;
+    if (water && (stepX !== 0 || stepZ !== 0)) {
+      const wetNow = this.waterPoints(water, pos.x, pos.z);
+      if (this.waterPoints(water, pos.x + stepX, pos.z + stepZ) > wetNow) {
+        const alongX = stepX !== 0 && this.waterPoints(water, pos.x + stepX, pos.z) <= wetNow;
+        const alongZ = stepZ !== 0 && this.waterPoints(water, pos.x, pos.z + stepZ) <= wetNow;
+        const slideX = alongX && (!alongZ || Math.abs(stepX) >= Math.abs(stepZ));
+        const length = Math.hypot(stepX, stepZ);
+        const along = length > 0 ? Math.abs(slideX ? stepX : stepZ) / length : 0;
+        if ((!slideX && !alongZ) || along < 0.2) {
+          this.impact(this.faceOfBlocked(stepX, stepZ), this.currentSpeed * 0.8);
+          this.currentSpeed = 0;
+          return 'stopped';
+        }
+        if (!slowedAlready) this.currentSpeed *= along * Math.exp(-1.5 * delta);
+        this.velocityDirection.set(slideX ? Math.sign(stepX) : 0, slideX ? 0 : Math.sign(stepZ));
+        const ok = slideX ? this.moveUnlessBlocked(pos.x + stepX, pos.z, delta) : this.moveUnlessBlocked(pos.x, pos.z + stepZ, delta);
+        return ok ? 'slid' : 'stopped';
+      }
+    }
     // The kerb at speed: the car does not leave the road; it slides along the kerb instead.
     // Only the middle of the car counts. A nose that clips the edge on a long phone frame used to
     // throw the car sideways and slow it, which reads as a jerk. The body still cannot drive off.
@@ -2213,7 +2444,8 @@ export class DrivableVehicle {
       const length = Math.hypot(stepX, stepZ);
       const along = length > 0 ? Math.abs(slideX ? stepX : stepZ) / length : 0;
       if ((!slideX && !alongZ) || along < 0.25) {
-        // Straight at the kerb: it stops the car, and says how to turn off the road
+        // Straight at the kerb: it stops the car (a kerb hit at speed bends the front), and says how to turn off the road
+        this.impact(this.currentSpeed >= 0 ? 'front' : 'rear', this.currentSpeed * 0.5);
         this.currentSpeed = 0;
         if (performance.now() - this.kerbToastAt > 6000) {
           this.kerbToastAt = performance.now();
@@ -2264,9 +2496,13 @@ export class DrivableVehicle {
     const length = Math.hypot(stepX, stepZ);
     const along = length > 0 ? Math.abs(slideX ? stepX : stepZ) / length : 0;
     if ((!slideX && !alongZ) || along < 0.2) {
+      // Straight into a wall, a parapet or a building: the full blow on the face that met it
+      this.impact(this.faceOfBlocked(stepX, stepZ), this.currentSpeed);
       this.currentSpeed = 0;
       return 'stopped';
     }
+    // Glancing off it: a scrape down the side that touched, harder the more squarely it was met
+    this.impact(this.faceOfBlocked(slideX ? 0 : stepX, slideX ? stepZ : 0), this.currentSpeed * (1.2 - along), true);
     if (!slowedAlready) this.currentSpeed *= along * Math.exp(-1.5 * delta);
     // Now travelling along the wall, not into it
     this.velocityDirection.set(slideX ? Math.sign(stepX) : 0, slideX ? 0 : Math.sign(stepZ));
