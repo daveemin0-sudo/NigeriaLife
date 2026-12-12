@@ -11,6 +11,7 @@ export class InteriorPrefabs {
   private static matBlueFabric = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.7 });
   private static matRedFabric = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.7 });
   private static matGlass = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.45, roughness: 0.1 });
+  private static matDoorWood = new THREE.MeshStandardMaterial({ color: 0x7c4a23, roughness: 0.5 });
 
   private static tileImage: HTMLCanvasElement | null = null;
 
@@ -192,34 +193,36 @@ export class InteriorPrefabs {
 
     doorGroup.name = 'interior_exit_door';
 
-    // Door frame: two posts and a lintel around an opening the player can walk through
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+    // A real door in a wooden frame, door-sized: the big black frame, glowing sign and bright green mat it had
+    // stood in the middle of every room's view like a stage set (the front wall is cut away, the door is not)
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x4a2c17, roughness: 0.55 });
     for (const side of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.45, 3.2, 0.2), frameMat);
-      post.position.set(side * 0.975, 1.6, 0);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.45, 0.22), frameMat);
+      post.position.set(side * 0.62, 1.225, 0);
+      post.castShadow = true;
       doorGroup.add(post);
     }
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.3, 0.2), frameMat);
-    lintel.position.y = 3.05;
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 0.22), frameMat);
+    lintel.position.y = 2.37;
     doorGroup.add(lintel);
 
-    // Glass door on a hinge; it swings outward, away from the room
-    const door = new HingedDoor({ width: 1.5, height: 2.9, material: this.matGlass, swing: 1.75, thickness: 0.05 });
+    // A panelled wooden door on a hinge; it swings outward, away from the room
+    const door = new HingedDoor({ width: 1.08, height: 2.3, material: this.matDoorWood, swing: 1.75, thickness: 0.05 });
     doorGroup.add(door.group);
     doorGroup.userData.door = InteractionDirector.get().addDoor(door);
 
-    // Glowing Green "EXIT TO STREET" Sign
-    const signGeo = new THREE.BoxGeometry(1.6, 0.5, 0.15);
-    const signMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x15803d, emissiveIntensity: 0.6 });
-    const sign = new THREE.Mesh(signGeo, signMat);
-    sign.position.set(0, 3.2, 0.1);
+    // A small lit EXIT plate over it
+    const sign = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.16, 0.05),
+      new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x15803d, emissiveIntensity: 0.9 }),
+    );
+    sign.position.set(0, 2.58, 0.06);
     doorGroup.add(sign);
 
-    // Floor welcome mat
-    const matGeo = new THREE.BoxGeometry(2.2, 0.05, 1.4);
-    const matMat = new THREE.MeshStandardMaterial({ color: 0x15803d });
-    const mat = new THREE.Mesh(matGeo, matMat);
-    mat.position.set(0, 0.025, 0.8);
+    // A coir mat inside the door
+    const mat = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.03, 0.65), new THREE.MeshStandardMaterial({ color: 0x9a7b4f, roughness: 0.95 }));
+    mat.position.set(0, 0.015, 0.55);
+    mat.receiveShadow = true;
     doorGroup.add(mat);
 
     return doorGroup;
