@@ -1,3 +1,6 @@
+import { POLICE_ROOM, dressPolice } from '../places/PoliceDressing';
+import { Builder } from '../../world/kit/ArchKit';
+import { dressFloorPbr } from '../../housing/real/RoomMaterials';
 import * as THREE from 'three';
 import type { InteriorDefinition } from '../InteriorTypes';
 import { InteriorPrefabs } from '../InteriorPrefabs';
@@ -37,7 +40,7 @@ export class PoliceInterior {
         {
           id: 'police_charge_room',
           name: 'Main Charge Room & Holding Block',
-          size: { width: 24, length: 22, height: 4.5 },
+          size: POLICE_ROOM,
           centerOffset: new THREE.Vector3(0, 0, 0),
           floorColor: 0x94a3b8, // Rugged grey police floor
           wallColor: 0x1e293b,  // Dark blue-slate official walls
@@ -135,19 +138,24 @@ export class PoliceInterior {
       ],
     };
 
-    this.nav = new NavGrid(origin, 24, 22);
+    this.nav = new NavGrid(origin, POLICE_ROOM.width, POLICE_ROOM.length);
     this.build3DInterior();
   }
 
   private build3DInterior(): void {
     // 1. Room structure
-    const room = InteriorPrefabs.createRoom(24, 22, 4.5, 0x94a3b8, 0x1e293b);
+    // 19 m across, white walls over a navy dado, a tiled floor (see PoliceDressing)
+    const room = InteriorPrefabs.createRoom(POLICE_ROOM.width, POLICE_ROOM.length, POLICE_ROOM.height, 0xffffff, 0xf1f5f9);
     this.group.add(room);
+    const floor = room.getObjectByName('interior_floor_mesh') as THREE.Mesh | undefined;
+    if (floor) dressFloorPbr(floor.material as THREE.MeshStandardMaterial, 'ceramic tiles', POLICE_ROOM.width, POLICE_ROOM.length);
 
-    // 2. Ceiling Lights
-    this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(-4, 4.2, -4), 0xdbeafe));
-    this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(6, 4.2, -4), 0xdbeafe));
-    this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(0, 4.2, 5), 0xdbeafe));
+    // 2. Ceiling lights: their light only (the fittings would hang in the air over the cut-away view)
+    for (const at of [new THREE.Vector3(-4, 4.2, -4), new THREE.Vector3(6, 4.2, -4), new THREE.Vector3(0, 4.2, 5)]) {
+      const lamp = InteriorPrefabs.createCeilingLight(at, 0xdbeafe);
+      lamp.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false; });
+      this.group.add(lamp);
+    }
 
     // 3. Exit Door
     const exitDoor = InteriorPrefabs.createExitDoor(new THREE.Vector3(0, 0, 11), Math.PI);
@@ -176,7 +184,8 @@ export class PoliceInterior {
     this.group.add(cell);
 
     // Wanted Posters Board
-    const wantedBoard = InteriorPrefabs.createWantedBoard(new THREE.Vector3(-11.5, 0, 0), Math.PI / 2);
+    // On the back wall, where the view sees it (the side walls are cut down to the dado)
+    const wantedBoard = InteriorPrefabs.createWantedBoard(new THREE.Vector3(-6.6, 0, -10.3), 0);
     this.group.add(wantedBoard);
 
     // Waiting Bench for citizens
@@ -213,29 +222,10 @@ export class PoliceInterior {
     papers.position.set(-3.2, 1.22, -4.1);
     this.group.add(papers);
 
-    // "POLICE IS YOUR FRIEND" wall board
-    const motto = new THREE.Mesh(
-      new THREE.BoxGeometry(5.2, 0.65, 0.08),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 }),
-    );
-    motto.position.set(0, 3.6, -10.7);
-    this.group.add(motto);
-    const mottoGlow = new THREE.Mesh(
-      new THREE.BoxGeometry(4.8, 0.4, 0.04),
-      new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xb45309, emissiveIntensity: 0.25 }),
-    );
-    mottoGlow.position.set(0, 3.6, -10.64);
-    this.group.add(mottoGlow);
-
-    // Filing cabinets along the side wall
-    for (let i = 0; i < 3; i++) {
-      const cab = new THREE.Mesh(
-        new THREE.BoxGeometry(0.9, 1.6, 0.55),
-        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.25 }),
-      );
-      cab.position.set(10.2, 0.8, -6 + i * 2.2);
-      this.group.add(cab);
-    }
+    // The motto, the notices, the roster, the cabinets, the desks' things, exhibits and the rest
+    const dress = new Builder().around(0, 0);
+    dressPolice(dress, this.group);
+    for (const part of dress.buildRoom('police dressing', POLICE_ROOM.width, POLICE_ROOM.length, { roughness: 0.6 })) this.group.add(part);
 
     // Nigerian Flag & Police Shield on back wall
     const flagGroup = new THREE.Group();
@@ -253,12 +243,14 @@ export class PoliceInterior {
     this.nav.blockRect(-4, -4, 2.25, 0.8);
     this.nav.blockRect(-4, 2, 1.2, 0.8);
     this.nav.blockRect(6, -5, 3.25, 2.75);
-    this.nav.blockRect(-11.5, 0, 0.55, 0.95);
+    this.nav.blockRect(-6.6, -10.3, 1.7, 0.45);
     this.nav.blockRect(0, 5, 1.8, 0.35);
     this.nav.blockRect(3.5, 7.2, 1.35, 0.35);
     this.nav.blockRect(-1.5, 3.2, 0.1, 0.1);
     this.nav.blockRect(1.5, 3.2, 0.1, 0.1);
-    this.nav.blockRect(10.2, -4, 0.5, 3.5);
+    this.nav.blockRect(5.15, -10.5, 1.45, 0.3);
+    this.nav.blockRect(-7.8, 6.6, 0.85, 0.45);
+    this.nav.blockRect(-8.6, 9.0, 0.25, 0.25);
     this.nav.clearRect(0, 9, 0.8, 0.8);
     this.nav.clearRect(-4, -4 + 1.2, 0.5, 0.5);
     this.nav.clearRect(6, -5 + 1.5, 0.6, 0.6);
