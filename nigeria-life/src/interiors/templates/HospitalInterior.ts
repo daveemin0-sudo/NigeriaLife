@@ -1,3 +1,6 @@
+import { HOSPITAL_ROOM, dressHospital } from '../places/HospitalDressing';
+import { Builder } from '../../world/kit/ArchKit';
+import { dressFloorPbr } from '../../housing/real/RoomMaterials';
 import * as THREE from 'three';
 import type { InteriorDefinition } from '../InteriorTypes';
 import { InteriorPrefabs } from '../InteriorPrefabs';
@@ -37,7 +40,7 @@ export class HospitalInterior {
         {
           id: 'hospital_main_hall',
           name: 'General Medical Ward & Clinic',
-          size: { width: 24, length: 22, height: 4.5 },
+          size: HOSPITAL_ROOM,
           centerOffset: new THREE.Vector3(0, 0, 0),
           floorColor: 0xe2e8f0, // Clean clinical grey-white tile
           wallColor: 0x334155,  // Deep navy medical cutaway
@@ -198,19 +201,23 @@ export class HospitalInterior {
       ],
     };
 
-    this.nav = new NavGrid(origin, 24, 22);
+    this.nav = new NavGrid(origin, HOSPITAL_ROOM.width, HOSPITAL_ROOM.length);
     this.build3DInterior();
   }
 
   private build3DInterior(): void {
-    // 1. Modular Room structure (24 x 22)
-    const room = InteriorPrefabs.createRoom(24, 22, 4.5, 0xe2e8f0, 0x1e293b);
+    // 1. The room: 17 m across, white walls over mint tiles, a terrazzo floor (see HospitalDressing)
+    const room = InteriorPrefabs.createRoom(HOSPITAL_ROOM.width, HOSPITAL_ROOM.length, HOSPITAL_ROOM.height, 0xffffff, 0xf8fafc);
     this.group.add(room);
+    const floor = room.getObjectByName('interior_floor_mesh') as THREE.Mesh | undefined;
+    if (floor) dressFloorPbr(floor.material as THREE.MeshStandardMaterial, 'terrazzo', HOSPITAL_ROOM.width, HOSPITAL_ROOM.length);
 
-    // 2. Fluorescent Ceiling Lights
-    this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(-6, 4.2, -4), 0xe0f2fe));
-    this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(6, 4.2, -4), 0xe0f2fe));
-    this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(0, 4.2, 5), 0xe0f2fe));
+    // 2. Fluorescent light: the light only (the fittings would hang in the air over the cut-away view)
+    for (const at of [new THREE.Vector3(-6, 4.2, -4), new THREE.Vector3(6, 4.2, -4), new THREE.Vector3(0, 4.2, 5)]) {
+      const lamp = InteriorPrefabs.createCeilingLight(at, 0xe0f2fe);
+      lamp.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false; });
+      this.group.add(lamp);
+    }
 
     // 3. Exit Door leading back outside
     const exitDoor = InteriorPrefabs.createExitDoor(new THREE.Vector3(0, 0, 11), Math.PI);
@@ -243,9 +250,16 @@ export class HospitalInterior {
     const chairs = InteriorPrefabs.createWaitingChairs(new THREE.Vector3(-1, 0, 3.5), 5);
     this.group.add(chairs);
 
-    // Pharmacy Shelving
+    // Pharmacy: its shelf, stocked on both faces, is in the dressing; this one only marks the station (its back
+    // faced the view as a black slab)
     const pharmShelf = InteriorPrefabs.createPharmacyShelf(new THREE.Vector3(7, 0, 5), 0);
+    pharmShelf.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false; });
     this.group.add(pharmShelf);
+
+    // Everything else a hospital's ground floor has
+    const dress = new Builder().around(0, 0);
+    dressHospital(dress, this.group);
+    for (const part of dress.buildRoom('hospital dressing', HOSPITAL_ROOM.width, HOSPITAL_ROOM.length, { roughness: 0.6 })) this.group.add(part);
 
     // Reception Triage counter
     const triageCounter = new THREE.Mesh(
