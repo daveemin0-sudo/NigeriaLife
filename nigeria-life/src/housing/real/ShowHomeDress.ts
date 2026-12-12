@@ -19,8 +19,7 @@ export interface DressPiece {
 const SELFCONTAIN: DressPiece[] = [
   { kind: 'sofa2_brown', x: 0, z: 1.6, yaw: Math.PI },
   { kind: 'coffee_table', x: 0, z: 0.55 },
-  { kind: 'tv_24', x: 0, z: -1.8 },
-  { kind: 'wooden_sideboard', x: 0, z: -1.85 },
+  // (No TV cabinet here: the home's own television stands on its wall, and the cabinet stood alone mid-room)
   { kind: 'double_bed_grey', x: 2.2, z: 0.2, yaw: -Math.PI / 2 },
   { kind: 'nightstand', x: 2.2, z: 1.3 },
   { kind: 'table_lamp', x: 2.2, z: 1.3, y: 0.55 },

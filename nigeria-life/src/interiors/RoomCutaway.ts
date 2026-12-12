@@ -59,6 +59,14 @@ export class RoomCutaway {
   private walls: Wall[] = [];
   /** Ceiling tiles and the lamps on them: shown only to an eye that is under them */
   private overhead: THREE.Object3D | null = null;
+  /**
+   * What hangs from the ceiling (a ceiling fan, a chandelier, a pendant lamp): seen from above the walls there
+   * is no ceiling to hang it from (it is drawn one-sided, facing down), so it would float over the room. Shown,
+   * like the ceiling, only to an eye under it. Found again now and then: real furniture arrives a moment late.
+   */
+  private hangers: THREE.Object3D[] = [];
+  private hangersFoundAt = -1;
+  private static readonly HANGS = /^real:(ceiling_fan|crystal_chandelier|chandelier|pendant_lamp|lantern_chandelier|crystal_chandelier_ring)/;
   private sinceCheck = CHECK_EVERY;
   /** True when the camera is high enough that the whole plan should read as a cutaway dollhouse */
   private dollhouse = false;
@@ -157,6 +165,9 @@ export class RoomCutaway {
     for (const wall of this.walls) this.applyWall(wall, 0);
     if (this.overhead) this.overhead.visible = true;
     this.overhead = null;
+    for (const h of this.hangers) h.visible = true;
+    this.hangers = [];
+    this.hangersFoundAt = -1;
     this.room = null;
     this.pieces = [];
     this.targets = [];
@@ -178,6 +189,17 @@ export class RoomCutaway {
     this.dollhouse = camY > this.size.height + 5.5;
     const overhead = (camera.position.y - player.y) / Math.max(0.01, camera.position.distanceTo(player)) > 0.93;
     if (this.overhead) this.overhead.visible = camY < 2.6;
+    const now = performance.now();
+    if (now - this.hangersFoundAt > 1500) {
+      this.hangersFoundAt = now;
+      const found: THREE.Object3D[] = [];
+      this.room.traverse((o) => {
+        if (RoomCutaway.HANGS.test(o.name)) found.push(o);
+      });
+      for (const h of this.hangers) if (!found.includes(h)) h.visible = true;
+      this.hangers = found;
+    }
+    for (const h of this.hangers) h.visible = camY < 2.6;
     const dx = camera.position.x - this.origin.x;
     const dz = camera.position.z - this.origin.z;
     for (const wall of this.walls) {

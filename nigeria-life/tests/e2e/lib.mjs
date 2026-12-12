@@ -77,6 +77,9 @@ export async function open(ctx, opts = {}) {
   if (opts.before) await page.evaluateOnNewDocument(opts.before);
   await page.goto(opts.url || GAME_URL, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction('window.game', { timeout: 120000 });
+  // The loading splash covers the game until every shader is compiled: a click before it lifts lands on the
+  // splash, not on the button under it, so a suite waits for it to go (as a player must)
+  await page.waitForFunction(() => { const s = document.getElementById('nl-splash'); return !s || s.classList.contains('is-gone'); }, { timeout: 180000, polling: 100 }).catch(() => {});
   await wait(opts.settle ?? 3000);
   return { page, log };
 }

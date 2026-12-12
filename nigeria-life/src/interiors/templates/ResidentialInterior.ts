@@ -79,6 +79,27 @@ const CARPORT_BAY = 3.4;
 
 /** The uids of the four everyday pieces, and the cards that use them */
 const CORE_TV = 'home_tv';
+/**
+ * Four dining chairs at a six-seat table's seats (its own frame: x ±0.95, z ±0.5), turned to face it, wherever
+ * the table stands and however it is turned.
+ */
+function chairsRound(table: { x: number; z: number; turns: number; storey?: number }): Starter[] {
+  const out: Starter[] = [];
+  const a = (table.turns * Math.PI) / 2;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  for (const lx of [-0.97, 0.97]) {
+    for (const lz of [-0.5, 0.5]) {
+      // The seat turned with the table (a turn by a about the vertical: x' = x cos a + z sin a, z' = z cos a - x sin a)
+      const x = table.x + lx * cos + lz * sin;
+      const z = table.z + lz * cos - lx * sin;
+      // Facing the table: a chair on its -x side faces +x (one turn), on its +x side faces -x (three)
+      out.push({ id: 'dining_chair', x, z, turns: ((lx < 0 ? 1 : 3) + table.turns) % 4, ...(table.storey !== undefined ? { storey: table.storey } : {}) });
+    }
+  }
+  return out;
+}
+
 const CORE_CARDS: Record<string, string> = { home_bed: 'flat-bed', home_sofa: 'flat-tv', home_fridge: 'flat-fridge', home_drum: 'flat-drum' };
 const CORE_WORDS: Record<string, { name: string; category: string; description: string }> = {
   'flat-tv': { name: 'Sofa & TV', category: 'Home Entertainment', description: 'Sit down and watch the Super Eagles. A little energy comes back while you relax.' },
@@ -2530,12 +2551,62 @@ export class ResidentialInterior {
         { id: 'majesty_palm', x: s.sofa.x - 1.8, z: s.sofa.z - 1.0, turns: 0 },
       );
     }
+    // A self-contain is one big room: besides the bed and the parlour corner it has a dining corner between the
+    // kitchen and the sofa (the floor there stood empty), a study desk against the bathroom wall and a bookshelf
+    // on the wall between the fridge and the television. Each can be sat at and used; each is clear of the doors,
+    // the walk in and every station.
+    if (plan.brief.kind === 'self-contain') {
+      const studio = plan.rooms.find((r) => r.kind === 'studio');
+      const bath = plan.rooms.find((r) => r.kind === 'bathroom');
+      if (studio && bath) {
+        const table = { x: s.cooker.x + 0.4, z: s.cooker.z + 2.4, turns: 1 };
+        pieces.push({ id: 'dining_table_6', ...table });
+        pieces.push(...chairsRound(table));
+        const dx = bath.minX + 3.2;
+        pieces.push({ id: 'study_desk', x: dx, z: bath.maxZ + 0.38, turns: 0 });
+        pieces.push({ id: 'ergonomic_chair', x: dx, z: bath.maxZ + 1.1, turns: 2 });
+        pieces.push({ id: 'bookshelf_oak', x: studio.minX + 0.3, z: s.tv.z - 2.3, turns: 1 });
+      }
+    }
     // The other bedrooms: a bed in each in a family home; in a first home, the first one only
     const others = standard === 'basic' ? s.beds.slice(0, 1) : s.beds;
     const covers = ['double_bed_purple', 'double_bed_blue', 'double_bed_green', 'double_bed_ankara', 'double_bed_red'];
     others.forEach((spot, i) => pieces.push({ id: covers[i % covers.length], ...spot }));
+    // A room and parlour: the parlour's far end stood empty in a first home. It gets the dining table there too,
+    // a bookshelf on the parlour's back wall between the bathroom and kitchen doors, and a study desk in the
+    // bedroom against its side wall.
+    if (plan.key.startsWith('room-parlour') && standard === 'basic' && s.dining) {
+      pieces.push({ id: 'dining_table_6', ...s.dining });
+      const parlour = plan.rooms.find((r) => r.kind === 'parlour');
+      const bedroom = plan.rooms.find((r) => r.kind === 'bedroom');
+      const doors = plan.doors.filter((d) => d.id === 'home_door_bathroom' || d.id === 'home_door_kitchen').map((d) => d.x);
+      if (parlour && doors.length === 2) pieces.push({ id: 'bookshelf_oak', x: (doors[0] + doors[1]) / 2, z: parlour.minZ + 0.3, turns: 0 });
+      // The parlour as a Nigerian sitting room: a painted cabinet between the bedroom and bathroom doors with a
+      // picture over it, two green parlour chairs facing each other across the sofa's corner, a rocking chair by
+      // the window at the far end
+      const bedDoor = plan.doors.find((d) => d.id === 'home_door_bedroom1')?.x;
+      const bathDoor = plan.doors.find((d) => d.id === 'home_door_bathroom')?.x;
+      if (parlour && bedDoor !== undefined && bathDoor !== undefined) {
+        const mid = (bedDoor + bathDoor) / 2;
+        pieces.push({ id: 'painted_cabinet', x: mid, z: parlour.minZ + 0.3, turns: 0 });
+        pieces.push({ id: 'hanging_frame', x: mid, z: parlour.minZ + 0.06, turns: 0 });
+      }
+      if (parlour) {
+        pieces.push({ id: 'green_parlour_chair', x: s.sofa.x - 1.3, z: s.sofa.z - 1.9, turns: 0 });
+        pieces.push({ id: 'green_parlour_chair', x: s.sofa.x - 1.3, z: s.sofa.z + 1.9, turns: 2 });
+        pieces.push({ id: 'rocking_chair', x: parlour.maxX - 2.7, z: parlour.minZ + 1.5, turns: 2 });
+      }
+      if (bedroom) {
+        const deskX = bedroom.maxX - 0.42;
+        const deskZ = bedroom.minZ + 3.6;
+        pieces.push({ id: 'study_desk', x: deskX, z: deskZ, turns: 3 });
+        pieces.push({ id: 'ergonomic_chair', x: deskX - 0.75, z: deskZ, turns: 1 });
+      }
+    }
     // Dining: comfortable 6-seater; non-mansion luxury gets the 10-seater; mansion parlour owns dining.
     if (s.dining && standard === 'comfortable') pieces.push({ id: 'dining_table_6', ...s.dining });
+    // Chairs at the table, where its seats are (it had none: a meal there was eaten sitting on air)
+    if (s.dining && (standard === 'comfortable' || (standard === 'basic' && plan.key.startsWith('room-parlour')))) pieces.push(...chairsRound(s.dining));
     if (s.dining && standard === 'luxury' && !mansion) pieces.push({ id: 'dining_table_10', ...s.dining });
     // A bathtub in the bathroom of a well-off home
     if (standard !== 'basic') pieces.push({ id: 'bathtub', ...s.bath });
