@@ -19,7 +19,7 @@ const HW = BUKA_ROOM.width / 2 - 0.2;
 const HL = BUKA_ROOM.length / 2 - 0.2;
 
 /** A flat painted board (a sign, a poster, a menu, a screen), drawn once on a canvas */
-function board(w: number, h: number, px: number, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void, glow = 0.12): THREE.Mesh {
+export function board(w: number, h: number, px: number, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void, glow = 0.12): THREE.Mesh {
   const c = document.createElement('canvas');
   c.width = Math.round(px);
   c.height = Math.round((px * h) / w);
@@ -138,7 +138,7 @@ function footballScreen(): THREE.Mesh {
   }, 0.9);
 }
 
-function poster(kind: 'naija' | 'jollof' | 'calendar' | 'credit' | 'god'): THREE.Mesh {
+export function poster(kind: 'naija' | 'jollof' | 'calendar' | 'credit' | 'god'): THREE.Mesh {
   if (kind === 'calendar') {
     return board(0.55, 0.8, 256, (g, W, H) => {
       g.fillStyle = '#f8fafc';
