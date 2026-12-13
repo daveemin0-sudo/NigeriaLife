@@ -1,3 +1,4 @@
+import { buildRealFurniture } from '../../housing/real/RealFurniture';
 import * as THREE from 'three';
 import type { InteriorDefinition } from '../InteriorTypes';
 import { InteriorPrefabs } from '../InteriorPrefabs';
@@ -234,30 +235,55 @@ export class UNILAGInterior {
       interactionPoint: new THREE.Vector3(0, 0, -5.2),
     });
 
-    // 6. Rows of tiered student lecture desks
+    // 6. Rows of lecture desks: a wooden top on legs with a panel at the front (not a solid block), a real chair
+    // at each place facing the lecturer, a notebook and a pen at every place, a water bottle here and there
     const deskMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.5 });
-    const chairMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.45, metalness: 0.5 });
+    const paperMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.9 });
+    const penMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4 });
+    const bottleMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.15, transparent: true, opacity: 0.75 });
 
     for (let r = 0; r < 3; r++) {
       const zRow = -2 + r * 2.8;
       for (let side of [-4.5, 4.5]) {
-        const desk = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.85, 0.9), deskMat);
-        desk.position.set(side, 0.425, zRow);
+        const desk = new THREE.Group();
+        desk.position.set(side, 0, zRow);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.05, 0.75), deskMat);
+        top.position.set(0, 0.76, 0.05);
+        top.castShadow = true;
+        desk.add(top);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.55, 0.03), deskMat);
+        panel.position.set(0, 0.46, -0.3);
+        desk.add(panel);
+        for (const lx of [-3.15, -1.05, 1.05, 3.15]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.74, 0.6), legMat);
+          leg.position.set(lx, 0.37, 0.05);
+          desk.add(leg);
+        }
         this.group.add(desk);
 
-        // Laptop / notebook on desk
-        const notebook = new THREE.Mesh(
-          new THREE.BoxGeometry(0.6, 0.04, 0.4),
-          new THREE.MeshStandardMaterial({ color: 0xf1f5f9 })
-        );
-        notebook.position.set(side, 0.87, zRow);
-        this.group.add(notebook);
-
-        // Chairs
         for (let c = -2; c <= 2; c += 2) {
-          const chair = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.7), chairMat);
-          chair.position.set(side + c, 0.275, zRow + 0.9);
-          this.group.add(chair);
+          // The place's notebook (open), its pen, and on some a bottle of water
+          const book = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.015, 0.3), paperMat);
+          book.position.set(side + c, 0.79, zRow + 0.18);
+          book.rotation.y = (c * 0.07 + r * 0.05) % 0.2;
+          this.group.add(book);
+          const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.15, 6), penMat);
+          pen.rotation.z = Math.PI / 2;
+          pen.position.set(side + c + 0.28, 0.795, zRow + 0.22);
+          this.group.add(pen);
+          if ((r + c + (side > 0 ? 1 : 0)) % 3 === 0) {
+            const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 10), bottleMat);
+            bottle.position.set(side + c - 0.32, 0.9, zRow - 0.05);
+            this.group.add(bottle);
+          }
+          // A real chair, facing the front of the hall
+          const chair = buildRealFurniture('dining_chair');
+          if (chair) {
+            chair.position.set(side + c, 0, zRow + 0.9);
+            chair.rotation.y = Math.PI;
+            this.group.add(chair);
+          }
         }
       }
     }

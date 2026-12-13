@@ -1,3 +1,5 @@
+import { dressShop } from '../shop/ShopDressing';
+import { dressFloorPbr } from '../../housing/real/RoomMaterials';
 import * as THREE from 'three';
 import type { InteriorDefinition } from '../InteriorTypes';
 import { InteriorPrefabs } from '../InteriorPrefabs';
@@ -101,7 +103,10 @@ export class ShopInterior {
     const worldPoint = (x: number, z: number) => new THREE.Vector3(origin.x + x, 0, origin.z + z);
     const { width, length, height } = SHOP.room;
 
-    this.group.add(InteriorPrefabs.createRoom(width, length, height, 0xf1f5f9, 0xfde68a));
+    const shell = InteriorPrefabs.createRoom(width, length, height, 0xffffff, 0xfde68a);
+    this.group.add(shell);
+    const floor = shell.getObjectByName('interior_floor_mesh') as THREE.Mesh | undefined;
+    if (floor) dressFloorPbr(floor.material as THREE.MeshStandardMaterial, 'ceramic tiles', width, length);
     this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(-4, 4.2, -4), 0xf8fafc));
     this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(4, 4.2, -4), 0xf8fafc));
     this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(0, 4.2, 3), 0xf8fafc));
@@ -215,6 +220,9 @@ export class ShopInterior {
       this.group.add(pile);
     });
     this.service.nav.blockRect(-7.6, 2.35, 0.5, 1.75);
+
+    // The rest of the floor: a promotions island, a chest freezer, bread, water by the till, a trolley
+    for (const t of dressShop(this.group)) this.service.nav.blockRect(t.x, t.z, t.hw, t.hl);
   }
 
   public update(delta: number, time: number): void {
