@@ -13,6 +13,7 @@ import { BONNY_CAMP } from './BonnyCamp';
 import { LEKKI_PHASE_1 } from './LekkiPhase1';
 import { CHRISLAND, GREENSPRINGS } from './School';
 import { attachMarket } from './MarketLife';
+import { dressBarber } from './BarberDressing';
 import { teachingHospital as realHospital } from './TeachingHospital';
 import { IKEJA_MALL_UPPER } from '../mall/IkejaMallUpper';
 import type * as THREE from 'three';
@@ -1645,7 +1646,7 @@ const LAGOS_BARBERS: PlaceSpec = {
   district: 'Lagos Island · Broad Street',
   room: { width: 14, length: 12, height: 3.6, floor: 0xd6d3d1, wall: 0xf5f0e6 },
   sign: { text: 'LAGOS BARBERS', sub: 'Low cut · Fade · Afro · Waves', bg: '#b91c1c' },
-  build: (b) => {
+  build: (b, room) => {
     // Three chairs along the mirror wall, a waiting bench by the door, the clipper counter
     for (const x of [-4.2, -1.4, 1.4]) barberChair(b, x, -3.6);
     b.box(0x111827, 8.2, 0.08, 0.12, -1.4, 1.55, -4.7);
@@ -1656,7 +1657,8 @@ const LAGOS_BARBERS: PlaceSpec = {
     b.cylinder(0xfacc15, 0.08, 0.12, 5.5, 1.12, 0.55, { sides: 10 });
     b.cylinder(0xef4444, 0.1, 1.6, 6.2, 0, 3.2).cylinder(0xf8fafc, 0.1, 0.4, 6.2, 0.5, 3.2).cylinder(0x1d4ed8, 0.1, 0.4, 6.2, 1.1, 3.2);
     shelf(b, -6.2, 0.2, 2.2, [0xef4444, 0xfacc15, 0x1d4ed8, 0x111827], Math.PI / 2);
-    b.box(0x0a0a0a, 1.6, 0.9, 0.08, 4.6, 2.2, -4.6).box(0x22c55e, 1.4, 0.7, 0.02, 4.6, 2.2, -4.55, { glow: true });
+    // The mirrors, the posters, the football, towels and hair on the floor (see BarberDressing)
+    dressBarber(b, room);
   },
   staff: [
     { name: 'Master Kazeem', title: 'Barber', at: [3.2, -0.6], facing: Math.PI, outfit: 0x111827, gender: 'male', says: 'Which cut? Sit down, I go do you well.' },

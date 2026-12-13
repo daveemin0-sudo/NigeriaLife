@@ -21,6 +21,10 @@ Their main push this month is December events tied to real concerts, plus small 
 - **Sim look HD/Classic** prompt at first run, and the Apapa Gridlock notice.
 - Their phone now shows 57 app buttons.
 
+**Closed since this check (12 and 13 December)**
+- **Realism on the road:** crash damage (dents, scratches, broken lamps, the bonnet torn off, smoke, lost power, repaired at the mechanic by the damage), driver injury, working brake, reversing, indicator, hazard and head lights (traffic too), no driving off Third Mainland Bridge, cars sink in the lagoon and the driver swims out.
+- **Rooms full, not halls:** Mama Put, the starter self-contain and room and parlour, St Nicholas hospital, the police Area Command and the barber shop rebuilt smaller where they were too big and dressed with real models, painted signs and Lagos detail. Ceiling fittings no longer float in the cut-away view.
+
 **What this means for us (Nigeria only, three cities)**
 - We are still ahead in the world itself: walkable homes and places, the hand-flown flight, the living city, and our own driving.
 - Their lead is in reasons to come back every day: events with prizes, cases, daily hustles, check-in streaks, year in review. We have the Brass Trail and the Stories, and none of the rest.

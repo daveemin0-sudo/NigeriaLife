@@ -100,7 +100,7 @@ function menuBoard(): THREE.Mesh {
   }, 0.22);
 }
 
-function footballScreen(): THREE.Mesh {
+export function footballScreen(): THREE.Mesh {
   return board(1.5, 0.86, 512, (g, W, H) => {
     // A match on: the pitch from the stand, the score in the corner
     const grad = g.createLinearGradient(0, 0, 0, H);
