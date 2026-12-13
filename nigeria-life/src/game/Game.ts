@@ -2551,7 +2551,7 @@ export class Game {
         'a respray where it was scratched',
         damage.health < 0.55 ? 'the engine put right' : null,
       ].filter(Boolean).join(', ');
-      return { car: car.name, cost: damage.repairCost, work, fix: () => { damage.repair(); car.hazards = false; } };
+      return { car: car.name, cost: damage.repairCost, work, fix: () => { damage.repair(); car.hazards = false; this.ownedVehicles?.mended(car); } };
     };
     // Headlights and tail lights from dusk to dawn
     DrivableVehicle.night = () => { const h = this.world.skyEnvironment.currentHour; return h >= 18.5 || h < 6.3; };

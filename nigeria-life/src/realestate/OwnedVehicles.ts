@@ -38,7 +38,8 @@ export class OwnedVehicles {
   private readonly garage = Garage.get();
   private readonly world: World;
   private readonly hooks: DriverHooks;
-  private readonly spawned = new Map<string, { vehicle: DrivableVehicle; card: InteractiveObject; last: THREE.Vector3; metres: number; ownerId: string; at: string; tune: string }>();
+  /** `health`: how sound it was when its damage was last kept (a crash on the road is kept at once) */
+  private readonly spawned = new Map<string, { vehicle: DrivableVehicle; card: InteractiveObject; last: THREE.Vector3; metres: number; ownerId: string; at: string; tune: string; health: number }>();
   private readonly market = AssetMarket.get();
 
   constructor(world: World, hooks: DriverHooks) {
@@ -60,6 +61,8 @@ export class OwnedVehicles {
       .sort((a, b) => (b.model!.price ?? 0) - (a.model!.price ?? 0));
     return mine.map(({ record, model }) => {
       const vehicle = new DrivableVehicle({ id: `carport-${record.id}`, name: model!.name, type: model!.type, ...tunedDrive(model!.drive, record) }, new THREE.Vector3(), 0);
+      // In the carport as it was left: dents and all
+      vehicle.damage?.restore(record.damage);
       vehicle.mesh.traverse((child) => child.layers.set(RENDER_LAYERS.INTERIOR));
       return vehicle.mesh;
     });
@@ -126,7 +129,14 @@ export class OwnedVehicles {
       if (!veh || retuned || owner !== entry.ownerId || (owner !== MY_ID && !driving && !away && (!record || where !== entry.at))) {
         this.world.removeVehicle(entry.vehicle, entry.card);
         this.spawned.delete(id);
+        continue;
       }
+      // Put right at the mechanic while it stood here: it is whole again
+      if (!driving && !veh.damage && entry.vehicle.damage?.damaged) {
+        entry.vehicle.damage.repair();
+        entry.vehicle.hazards = false;
+      }
+      entry.card.description = this.describe(veh, owner === MY_ID);
     }
     for (const record of parked.values()) {
       if (!this.spawned.has(record.id)) this.put(record, record.parkedAt!.x, record.parkedAt!.z, record.parkedAt!.yaw);
@@ -141,19 +151,28 @@ export class OwnedVehicles {
     const vehicle = new DrivableVehicle({ id: this.instanceId(record.id), name: `${model.name} · ${record.plate}`, type: model.type, ...tunedDrive(model.drive, record) }, new THREE.Vector3(x, 0, z), yaw);
     vehicle.city = record.parkedAt?.city ?? 'lagos';
     vehicle.fuel = record.fuel ?? 85;
+    // Still dented, scratched and smoking from the last crash, until a mechanic puts it right
+    vehicle.damage?.restore(record.damage);
     vehicle.mesh.traverse((child) => child.layers.set(RENDER_LAYERS.STREET));
     const card: InteractiveObject = {
       mesh: vehicle.mesh,
       id: vehicle.id,
       name: vehicle.name,
       category: mine ? 'Your vehicle' : `Vehicle of ${this.market.nameOf(ownerId)}`,
-      description: mine
-        ? `Yours. ${Math.round(record.mileage)} km on the clock, condition ${Math.round(record.condition)}%.`
-        : `This belongs to ${this.market.nameOf(ownerId)}. Only its owner can drive it.`,
+      description: this.describe(record, mine, ownerId),
       interactionPoint: new THREE.Vector3(x + 1.8, 0, z),
     };
     this.world.addVehicle(vehicle, card, vehicle.city);
-    this.spawned.set(record.id, { vehicle, card, last: vehicle.mesh.position.clone(), metres: 0, ownerId, at: placeKey(record.parkedAt ?? { x, z, yaw }), tune: tuneKey(record) });
+    this.spawned.set(record.id, { vehicle, card, last: vehicle.mesh.position.clone(), metres: 0, ownerId, at: placeKey(record.parkedAt ?? { x, z, yaw }), tune: tuneKey(record), health: vehicle.damage?.health ?? 1 });
+  }
+
+  /** What its card says: the clock, its condition, and any crash damage still on it */
+  private describe(record: VehicleRecord, mine: boolean, ownerId = this.garage.ownerOf(record.id) ?? ''): string {
+    if (!mine) return `This belongs to ${this.market.nameOf(ownerId)}. Only its owner can drive it.`;
+    const crash = record.damage
+      ? ` Still smashed from a crash${record.damage.bonnetOff ? ', the bonnet gone' : ''}: take it to a mechanic.`
+      : '';
+    return `Yours. ${Math.round(record.mileage)} km on the clock, condition ${Math.round(record.condition)}%.${crash}`;
   }
 
   /**
@@ -189,11 +208,19 @@ export class OwnedVehicles {
     return null;
   }
 
-  /** Counts the distance the player drives in their own vehicles. */
+  /** Counts the distance the player drives in their own vehicles, and keeps a crash the moment it happens. */
   public update(): void {
-    for (const entry of this.spawned.values()) {
+    for (const [id, entry] of this.spawned) {
       const at = entry.vehicle.mesh.position;
-      if (this.hooks.driving() === entry.vehicle) entry.metres += Math.hypot(at.x - entry.last.x, at.z - entry.last.z);
+      if (this.hooks.driving() === entry.vehicle) {
+        entry.metres += Math.hypot(at.x - entry.last.x, at.z - entry.last.z);
+        // Crashed: kept now, so the dents are there even if the game is closed with the player still at the wheel
+        const health = entry.vehicle.damage?.health ?? 1;
+        if (Math.abs(health - entry.health) > 0.01) {
+          entry.health = health;
+          void this.garage.setDamage(id, entry.vehicle.damage?.state() ?? null);
+        }
+      }
       entry.last.copy(at);
       entry.card.interactionPoint.set(at.x + 1.8, 0, at.z);
     }
@@ -210,6 +237,17 @@ export class OwnedVehicles {
     entry.at = placeKey(at);
     void this.garage.addMileage(id, kilometres, at);
     void this.garage.setFuel(id, vehicle.fuel);
+    // Dents and all, as it was left: still on it next time
+    void this.garage.setDamage(id, vehicle.damage?.state() ?? null);
+  }
+
+  /** The mechanic has put one of the player's vehicles right where it stands: kept as whole */
+  public mended(vehicle: DrivableVehicle): void {
+    const id = this.vehicleIdOf(vehicle);
+    if (!id) return;
+    const entry = this.spawned.get(id);
+    if (entry) entry.health = 1;
+    void this.garage.setDamage(id, null);
   }
 
   /** The player's own vehicles that are out in the world, with the drivable standing for each */

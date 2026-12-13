@@ -2,7 +2,7 @@ import { BackendService } from '../backend/BackendService';
 import type { VehicleConfig, VehicleType } from '../world/DrivableVehicle';
 import { AssetMarket, type AssetProvider } from './AssetMarket';
 import { Registry, MY_ID } from './Registry';
-import { assetKey, type Listing, type Outcome, type RegistryState, type VehicleRecord } from './types';
+import { assetKey, crashHealth, type CrashDamage, type Listing, type Outcome, type RegistryState, type VehicleRecord } from './types';
 
 /**
  * Vehicles a player can own. A dealer sells them new; after that a vehicle is one particular
@@ -194,7 +194,9 @@ export function newPlate(serial: number): string {
 
 /** A rough guide to what a used vehicle is worth, shown to sellers and buyers. Nobody has to keep to it. */
 export function guidePrice(model: VehicleModel, record: VehicleRecord): number {
-  const wear = Math.max(0.35, (record.condition / 100) * Math.max(0.5, 1 - record.mileage / 4000));
+  // A car still smashed from a crash fetches less than one put right
+  const crash = record.damage ? 0.5 + 0.5 * crashHealth(record.damage) : 1;
+  const wear = Math.max(0.3, (record.condition / 100) * Math.max(0.5, 1 - record.mileage / 4000) * crash);
   return Math.round((model.price * 0.85 * wear) / 10_000) * 10_000;
 }
 
@@ -279,6 +281,25 @@ export class Garage {
       const record = state.vehicles[id];
       if (!record || state.titles[assetKey({ kind: 'vehicle', id })]?.ownerId !== MY_ID) return;
       record.condition = 100;
+      // The dents beaten out, the lamps and the bonnet replaced
+      delete record.damage;
+    });
+  }
+
+  /**
+   * The crash damage a vehicle was left with (null: none, or put right). Kept with it, so it is still dented
+   * next time; its condition is never better than what the crashes left of it. Only its owner can.
+   */
+  public async setDamage(id: string, damage: CrashDamage | null): Promise<void> {
+    await this.registry.transact((state) => {
+      const record = state.vehicles[id];
+      if (!record || state.titles[assetKey({ kind: 'vehicle', id })]?.ownerId !== MY_ID) return;
+      if (!damage) {
+        delete record.damage;
+        return;
+      }
+      record.damage = damage;
+      record.condition = Math.min(record.condition, Math.max(5, Math.round(crashHealth(damage) * 100)));
     });
   }
 

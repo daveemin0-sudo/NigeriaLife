@@ -2049,7 +2049,7 @@ export class DrivableVehicle {
       this.hornDisplayGroup.visible = this.hornTimer > 0 && !this.seenFromTheBonnet();
     }
 
-    this.damage?.update(delta);
+    this.damage?.update(delta, !!this.driver);
     if (!this.driver) {
       this.lights?.update(delta, { braking: false, reversing: false, indicate: 0, hazard: this.hazards, night: false, driven: false });
       // Natural rolling friction when unoccupied

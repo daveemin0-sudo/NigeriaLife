@@ -157,6 +157,22 @@ export interface VehicleRecord {
   fuel?: number;
   /** Work done on it at Ladipo: an engine tune (stage 0 to 3), performance tyres, a new colour */
   upgrades?: { engine?: number; tyres?: boolean; paint?: number };
+  /** Crash damage not yet put right: how badly each face is hit (0 to 1), and the bonnet torn off (src/world/vehicles/CarDamage.ts) */
+  damage?: CrashDamage;
+}
+
+/** What a car's crash damage comes to, kept with it from one session to the next */
+export interface CrashDamage {
+  front: number;
+  rear: number;
+  left: number;
+  right: number;
+  bonnetOff?: boolean;
+}
+
+/** How sound a car is after its crashes: 1 untouched, 0 a wreck (the same sum CarDamage keeps) */
+export function crashHealth(d: CrashDamage): number {
+  return Math.max(0, 1 - (d.front * 0.38 + d.rear * 0.22 + d.left * 0.2 + d.right * 0.2) - (d.bonnetOff ? 0.08 : 0));
 }
 
 export interface PlayerCard {

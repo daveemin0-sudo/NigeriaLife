@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CarLights } from './CarLights';
+import { crashHealth, type CrashDamage } from '../../realestate/types';
 
 /**
  * What a car has been through, and what it shows of it. A knock dents the panel it lands on (the body itself
@@ -83,6 +84,8 @@ interface Debris {
   settled: boolean;
 }
 
+const FACES: Face[] = ['front', 'rear', 'left', 'right'];
+
 export class CarDamage {
   /** 0 untouched, 1 wrecked, for each face */
   public readonly faces: Record<Face, number> = { front: 0, rear: 0, left: 0, right: 0 };
@@ -98,6 +101,8 @@ export class CarDamage {
   private smokeClock = 0;
   private debris: Debris[] = [];
   private engine: THREE.Group | null = null;
+  /** Seconds the engine is still warm after it was last run (a parked wreck does not smoke for ever) */
+  private warm = 0;
 
   constructor(car: THREE.Object3D, lights: CarLights | null) {
     this.car = car;
@@ -108,8 +113,45 @@ export class CarDamage {
 
   /** How sound it is overall: 1 new, 0 a wreck */
   public get health(): number {
-    const f = this.faces;
-    return Math.max(0, 1 - (f.front * 0.38 + f.rear * 0.22 + f.left * 0.2 + f.right * 0.2) - (this.bonnetOff ? 0.08 : 0));
+    return crashHealth({ ...this.faces, bonnetOff: this.bonnetOff });
+  }
+
+  /** What is kept of it from one session to the next (an owned car's record), or null if it is unhurt */
+  public state(): CrashDamage | null {
+    if (!this.damaged) return null;
+    const r = (n: number) => Math.round(n * 1000) / 1000;
+    return { front: r(this.faces.front), rear: r(this.faces.rear), left: r(this.faces.left), right: r(this.faces.right), ...(this.bonnetOff ? { bonnetOff: true } : {}) };
+  }
+
+  /** The damage it was left with last time, put back on it: the dents, the marks, the lamps, the bonnet */
+  public restore(saved: CrashDamage | null | undefined): void {
+    if (!saved) return;
+    const clamp = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0);
+    for (const face of FACES) this.faces[face] = clamp(saved[face]);
+    this.bonnetOff = !!saved.bonnetOff;
+    this.show();
+  }
+
+  /** The damage it has, drawn on the body it has now (after a restore, or when its real model has come in) */
+  private show(): void {
+    if (!this.damaged) return;
+    // Whatever was drawn on a body that has since gone
+    this.marks.clear();
+    if (this.engine) {
+      this.car.remove(this.engine);
+      this.engine = null;
+    }
+    this.originals.clear();
+    this.owned.clear();
+    this.measure();
+    for (const face of FACES) {
+      const v = this.faces[face];
+      if (v < 0.01) continue;
+      if (v > 0.08) this.scratch(face, 0.5);
+      this.dent(face, v);
+      if ((face === 'front' || face === 'rear') && v > 0.32) this.lights?.breakEnd(face === 'front');
+    }
+    if (this.bonnetOff) this.tearBonnet(0, false);
   }
 
   /** How much of its top speed the engine still gives */
@@ -276,7 +318,7 @@ export class CarDamage {
    * The bonnet torn off by a heavy blow to the front: the top of the body over the engine goes, a panel in the
    * car's paint flies off and comes down in the road, and the engine underneath shows.
    */
-  private tearBonnet(speed: number): void {
+  private tearBonnet(speed: number, fly = true): void {
     this.bonnetOff = true;
     const b = this.box;
     const size = b.getSize(new THREE.Vector3());
@@ -358,7 +400,7 @@ export class CarDamage {
     panel.quaternion.copy(this.car.getWorldQuaternion(new THREE.Quaternion()));
     panel.castShadow = true;
     const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(panel.quaternion);
-    const scene = this.sceneOf();
+    const scene = fly ? this.sceneOf() : null;
     if (scene) {
       scene.add(panel);
       this.debris.push({
@@ -376,8 +418,9 @@ export class CarDamage {
     return o && o !== this.car ? o : null;
   }
 
-  /** Smoke from a hurt engine, and torn-off parts still flying */
-  public update(dt: number): void {
+  /** Smoke from a hurt engine (while it runs, and a little after), and torn-off parts still flying */
+  public update(dt: number, running = true): void {
+    this.warm = running ? 30 : Math.max(0, this.warm - dt);
     for (const d of this.debris) {
       if (d.settled) continue;
       d.vel.y -= 9.8 * dt;
@@ -404,7 +447,7 @@ export class CarDamage {
     if (h > 0.55 && this.smoke.length === 0) return;
     this.smokeClock += dt;
     const every = h < 0.3 ? 0.08 : 0.2;
-    if (h <= 0.55 && this.smokeClock > every) {
+    if (h <= 0.55 && this.warm > 0 && this.smokeClock > every) {
       this.smokeClock = 0;
       const material = smokeMaterial.clone();
       material.map = puffMap();
@@ -457,8 +500,9 @@ export class CarDamage {
     this.lights?.mend();
   }
 
-  /** Its real model has come in place of the one it was built from: what was measured is measured again */
+  /** Its real model has come in place of the one it was built from: measured again, and any damage drawn on it */
   public refit(): void {
     this.box.makeEmpty();
+    if (this.damaged) this.show();
   }
 }
