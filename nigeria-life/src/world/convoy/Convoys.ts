@@ -10,9 +10,9 @@ import { profileKey } from '../../backend/Profile';
  * Command, following behind whenever the player drives.
  */
 
-type VehicleKind = 'bike' | 'patrol' | 'principal' | 'jeep' | 'ambulance';
+export type VehicleKind = 'bike' | 'patrol' | 'principal' | 'jeep' | 'ambulance';
 
-interface ConvoyCar {
+export interface ConvoyCar {
   kind: VehicleKind;
   group: THREE.Group;
   length: number;
@@ -22,7 +22,7 @@ interface ConvoyCar {
 const FLASH_RED = new THREE.MeshBasicMaterial({ color: 0xef4444 });
 const FLASH_BLUE = new THREE.MeshBasicMaterial({ color: 0x3b82f6 });
 
-function lightBar(group: THREE.Group, y: number, z = 0, width = 1.2): void {
+export function lightBar(group: THREE.Group, y: number, z = 0, width = 1.2): void {
   const red = new THREE.Mesh(new THREE.BoxGeometry(width / 2, 0.14, 0.24), FLASH_RED);
   const blue = new THREE.Mesh(new THREE.BoxGeometry(width / 2, 0.14, 0.24), FLASH_BLUE);
   red.position.set(-width / 4, y, z);
@@ -30,7 +30,8 @@ function lightBar(group: THREE.Group, y: number, z = 0, width = 1.2): void {
   group.add(red, blue);
 }
 
-function convoyCar(kind: VehicleKind): ConvoyCar {
+/** One of a convoy's vehicles (an ambulance or a patrol van also answers a call on its own: src/world/incidents) */
+export function convoyCar(kind: VehicleKind): ConvoyCar {
   if (kind === 'bike') {
     // A police outrider: a white bike, its rider in blue with a white helmet, a blue lamp behind
     const b = new Builder();

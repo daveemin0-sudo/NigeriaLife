@@ -22,8 +22,8 @@ export interface CrowdOffer {
   z: number;
   yaw: number;
   scale: number;
-  /** What they are doing; null when something else (an Actor's scripted pose) animates the model */
-  mode: 'walk' | 'idle' | 'talk' | 'dance' | null;
+  /** What they are doing; null when something else (an Actor's scripted pose) animates the model. Knocked down by a car: the fall, lying, getting up; kneeling beside them */
+  mode: 'walk' | 'idle' | 'talk' | 'dance' | 'knocked' | 'down' | 'rise' | 'kneel' | null;
   /** Squared distance from the player */
   d2: number;
   /**

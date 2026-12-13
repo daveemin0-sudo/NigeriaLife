@@ -409,6 +409,46 @@ export class SoundEngine {
   // =========================================================================
   // 7. DANFO CONDUCTOR ROOF / BODY SLAP ("Piam-Piam! Carry go!")
   // =========================================================================
+  /** Someone hit by a car: one dull, heavy knock on the panel, with a scuff of cloth and road under it */
+  public playThud(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || this.isMuted || !this.masterGain) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(115, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.16);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(380, now);
+    gain.gain.setValueAtTime(0.55, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.24);
+    // The scuff: a short burst of noise, low and soft
+    const length = Math.floor(ctx.sampleRate * 0.18);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.setValueAtTime(900, now);
+    const scuff = ctx.createGain();
+    scuff.gain.setValueAtTime(0.0001, now + 0.05);
+    scuff.gain.linearRampToValueAtTime(0.12, now + 0.08);
+    scuff.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    noise.connect(band);
+    band.connect(scuff);
+    scuff.connect(this.masterGain);
+    noise.start(now + 0.05);
+  }
+
   public playConductorSlap(): void {
     const ctx = this.ensureContext();
     if (!ctx || this.isMuted || !this.masterGain) return;

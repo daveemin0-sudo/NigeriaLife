@@ -20,6 +20,7 @@ export const OFFENCES: Record<string, Offence> = {
   'no-papers': { id: 'no-papers', name: 'Driving without vehicle papers', minutes: 5, bail: 20_000 },
   'ran-checkpoint': { id: 'ran-checkpoint', name: 'Running a police checkpoint', minutes: 10, bail: 50_000 },
   bribery: { id: 'bribery', name: 'Offering a bribe to a police officer', minutes: 5, bail: 30_000 },
+  'hit-and-run': { id: 'hit-and-run', name: 'Knocking down a pedestrian and driving off', minutes: 15, bail: 150_000 },
 };
 
 /** A record entry lapses this long after it was made */

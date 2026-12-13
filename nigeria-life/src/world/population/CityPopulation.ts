@@ -7,7 +7,7 @@ import { bakeToGeometry, seededRandom, simplifyByClustering } from '../../graphi
 import type { StreetSpot, WalkRun } from '../density/CityFabric';
 import { CROSS_STREET_Z, MAIN_JUNCTION_GAPS, MAIN_ROAD, isInJunctionGap } from '../density/StreetLayout';
 import { isAbroad } from '../StreetLife';
-import { Bodies, type PersonBody } from '../Bodies';
+import { Bodies, depthIntoCar, type CarBody, type PersonBody } from '../Bodies';
 import { calendar, isOpen, STALL_HOURS, type OpeningHours } from '../../destinations/Hours';
 import type { StallSpot } from '../street/StreetStalls';
 import { CrowdWardrobe, type CrowdPerson, type WardrobeEntry } from './CrowdWardrobe';
@@ -92,7 +92,75 @@ interface Agent {
   solidBlock?: boolean;
   /** Consecutive fully-blocked solid steps; escape hatch clears this so walkers never stay stuck */
   solidStuck?: number;
+  /** Knocked down by a car (see `knockDown`) */
+  down?: Down;
+  /** Come to look at someone knocked down: where they stand, and who it is */
+  watch?: Watch;
+  /** Taken away in an ambulance: seconds until they are back on their way */
+  gone?: number;
 }
+
+/**
+ * Someone a car has knocked down: thrown from where they were hit to where they land, falling as
+ * they go, then lying there. A light knock and they get up after a while, have words with the
+ * driver, and go back on their way; a bad one and they lie there till the ambulance takes them.
+ */
+interface Down {
+  t: number;
+  sx: number;
+  sz: number;
+  tx: number;
+  tz: number;
+  /** The ground they land on, and how high the blow lifts them on the way */
+  y: number;
+  lift: number;
+  /** Facing the car that hit them: they go over backwards, away from it */
+  yaw: number;
+  bad: boolean;
+  /** Seconds on the ground before they try to get up (a light knock) */
+  up: number;
+  /** Seconds into getting up (-1: not yet) */
+  rise: number;
+  /** On their feet again: seconds of telling the driver what they think, before they go */
+  vex: number;
+  /** Where they were and what they were doing, to go back to */
+  bx: number;
+  bz: number;
+  mode: Mode;
+  /** On the paramedics' stretcher: where it has them (it moves them, not the fall) */
+  carry?: { x: number; z: number; y: number; yaw: number };
+}
+
+/** Someone who has come over to look: walking up, standing round, going back the way they came */
+interface Watch {
+  /** The one knocked down (their id), and where they lie */
+  of: number;
+  lx: number;
+  lz: number;
+  /** Their own spot round them, and where they came from */
+  x: number;
+  z: number;
+  bx: number;
+  bz: number;
+  phase: 'go' | 'stay' | 'back';
+  /** Down on one knee beside them, seeing to them */
+  kneel: boolean;
+  mode: Mode;
+  /** Seconds they will stay at most (then they go on their way, whatever happens) */
+  left: number;
+}
+
+/** How long being thrown takes, the fall clip, and getting up (the fall backwards), seconds */
+const THROWN = 0.42;
+const FALL = 2.4;
+const RISE = 1.9;
+/** Lying after the fall, the head is this way from where they stood (in their own frame: they go over backwards) */
+const LIE_X = 0;
+const LIE_Z = -1;
+/** Along that line from where they stood: their feet, the middle of the body, the top of the head (metres, measured on the model) */
+const LIE_FEET = -0.28;
+const LIE_MID = 0.42;
+const LIE_HEAD = 1.15;
 
 /**
  * A resident's day as it goes. Commuters walk the pavement network from home to their place and
@@ -803,6 +871,8 @@ export class CityPopulation {
 
   /** Out in the street now: by their own day if they have one, else by the hour's share */
   private isOut(a: Agent, i: number): boolean {
+    if (a.gone !== undefined) return false;
+    if (a.down || a.watch) return true;
     const l = a.life;
     if (l) return l.state === 'going' || l.state === 'pitch' || l.state === 'stroll' || l.state === 'buy' || l.state === 'hang' || l.state === 'eat';
     if (a.stallOf !== undefined) return this.stallUp[a.stallOf] ?? true;
@@ -1992,7 +2062,7 @@ export class CityPopulation {
       // Who can be seen this frame: out at this hour, within range, and in the camera's view
       // A resident keeps their day: setting out, going in, coming home, at the hour their plan says
       const life = a.life;
-      if (life && this.hour >= 0) {
+      if (life && this.hour >= 0 && !a.down && !a.watch && a.gone === undefined) {
         if (life.day !== this.day || this.hour >= life.nextAt) this.keepDay(a, false);
         // Indoors or at home: nothing to move or draw
         if (life.state === 'home' || life.state === 'in') continue;
@@ -2048,101 +2118,113 @@ export class CityPopulation {
         a.yaw = stop.side < 0 ? Math.PI / 2 : -Math.PI / 2;
       }
 
-      // At a stall's counter or in its queue, or eating beside it
-      if (a.life?.state === 'buy') this.atStall(a, a.life, delta);
-      else if (a.life?.state === 'eat') this.eating(a, a.life, delta);
-      if (a.boarding) {
-        const dx = a.boarding.x - a.x;
-        const dz = a.boarding.z - a.z;
-        const d = Math.hypot(dx, dz);
-        const step = BOARDING_SPEED * delta;
-        if (d <= step) {
-          const done = a.boarding.done;
-          a.boarding = undefined;
-          a.mode = 'idle';
-          if (done()) {
-            a.away = RIDER_AWAY;
-            continue;
+      // Back from hospital: where they were, on their way again
+      if (a.gone !== undefined) {
+        a.gone -= delta;
+        if (a.gone > 0) continue;
+        a.gone = undefined;
+      }
+
+      if (a.down || a.watch) {
+        // Knocked down, or come to look
+        this.incidentStep(a, delta);
+      } else {
+        // At a stall's counter or in its queue, or eating beside it
+        if (a.life?.state === 'buy') this.atStall(a, a.life, delta);
+        else if (a.life?.state === 'eat') this.eating(a, a.life, delta);
+        if (a.boarding) {
+          const dx = a.boarding.x - a.x;
+          const dz = a.boarding.z - a.z;
+          const d = Math.hypot(dx, dz);
+          const step = BOARDING_SPEED * delta;
+          if (d <= step) {
+            const done = a.boarding.done;
+            a.boarding = undefined;
+            a.mode = 'idle';
+            if (done()) {
+              a.away = RIDER_AWAY;
+              continue;
+            }
           }
-        }
-        a.x += (dx / d) * step;
-        a.z += (dz / d) * step;
-        a.yaw = Math.atan2(dx, dz);
-        a.phase += delta * (BOARDING_SPEED / 1.35);
-        const stride = Math.sin(a.phase * 8);
-        llx = stride * 0.6;
-        rlx = -stride * 0.6;
-        lax = -stride * 0.5;
-        rax = stride * 0.5;
-        bob = Math.abs(stride) * 0.035;
-      } else if (a.mode === 'walk') {
-        if (this.advanceWalker(a, delta)) continue;
-        if (a.xing?.phase === 'wait') {
-          // Standing at the kerb, looking at the lights
-          a.phase += delta;
-          lax = Math.sin(a.phase * 2) * 0.03;
-          rax = -lax;
-        } else {
-          // Per-walker cadence from speed + id (crowd no longer marches in lockstep)
-          const cadence = 6.5 + (a.speed ?? 1.2) * 1.4 + (a.id % 5) * 0.35;
-          const armAmp = 0.42 + (a.id % 3) * 0.08;
-          const stride = Math.sin(a.phase * cadence);
+          a.x += (dx / d) * step;
+          a.z += (dz / d) * step;
+          a.yaw = Math.atan2(dx, dz);
+          a.phase += delta * (BOARDING_SPEED / 1.35);
+          const stride = Math.sin(a.phase * 8);
           llx = stride * 0.6;
           rlx = -stride * 0.6;
-          lax = -stride * armAmp;
-          rax = stride * armAmp;
-          bob = Math.abs(stride) * (0.028 + (a.speed ?? 1.2) * 0.008);
-        }
-      } else if (a.mode === 'talk') {
-        a.phase += delta;
-        const kind = a.id % 3;
-        if (kind === 0) {
-          // Animated haggling / storytelling
-          lax = -0.4 + Math.sin(a.phase * 4) * 0.2;
-          laz = -0.2;
-          rax = -0.75 + Math.cos(a.phase * 3) * 0.25;
-          raz = 0.25;
-        } else if (kind === 1) {
-          // Phone-to-ear pose (x/z only — instanced limbs have no Y channel)
-          lax = -1.15;
-          laz = 0.35;
-          rax = Math.sin(a.phase * 1.5) * 0.05;
+          lax = -stride * 0.5;
+          rax = stride * 0.5;
+          bob = Math.abs(stride) * 0.035;
+        } else if (a.mode === 'walk') {
+          if (this.advanceWalker(a, delta)) continue;
+          if (a.xing?.phase === 'wait') {
+            // Standing at the kerb, looking at the lights
+            a.phase += delta;
+            lax = Math.sin(a.phase * 2) * 0.03;
+            rax = -lax;
+          } else {
+            // Per-walker cadence from speed + id (crowd no longer marches in lockstep)
+            const cadence = 6.5 + (a.speed ?? 1.2) * 1.4 + (a.id % 5) * 0.35;
+            const armAmp = 0.42 + (a.id % 3) * 0.08;
+            const stride = Math.sin(a.phase * cadence);
+            llx = stride * 0.6;
+            rlx = -stride * 0.6;
+            lax = -stride * armAmp;
+            rax = stride * armAmp;
+            bob = Math.abs(stride) * (0.028 + (a.speed ?? 1.2) * 0.008);
+          }
+        } else if (a.mode === 'talk') {
+          a.phase += delta;
+          const kind = a.id % 3;
+          if (kind === 0) {
+            // Animated haggling / storytelling
+            lax = -0.4 + Math.sin(a.phase * 4) * 0.2;
+            laz = -0.2;
+            rax = -0.75 + Math.cos(a.phase * 3) * 0.25;
+            raz = 0.25;
+          } else if (kind === 1) {
+            // Phone-to-ear pose (x/z only — instanced limbs have no Y channel)
+            lax = -1.15;
+            laz = 0.35;
+            rax = Math.sin(a.phase * 1.5) * 0.05;
+          } else {
+            // Clapping / point while talking
+            lax = -0.55 + Math.sin(a.phase * 5) * 0.35;
+            rax = -0.55 + Math.cos(a.phase * 5) * 0.35;
+            laz = -0.1;
+            raz = 0.1;
+          }
         } else {
-          // Clapping / point while talking
-          lax = -0.55 + Math.sin(a.phase * 5) * 0.35;
-          rax = -0.55 + Math.cos(a.phase * 5) * 0.35;
-          laz = -0.1;
-          raz = 0.1;
-        }
-      } else {
-        a.phase += delta;
-        const kind = a.id % 4;
-        if (kind === 0) {
-          // Phone check
-          lax = -0.95;
-          laz = 0.4;
-          rax = Math.sin(a.phase * 1.2) * 0.04;
-        } else if (kind === 1) {
-          // Weight shift
-          lax = Math.sin(a.phase * 1.4) * 0.08;
-          rax = -lax * 0.6;
-          bob = Math.sin(a.phase * 0.9) * 0.012;
-        } else if (kind === 2) {
-          // Arms folded / wait
-          lax = -0.35;
-          laz = 0.45;
-          rax = -0.35;
-          raz = -0.45;
-        } else {
-          // Soft breath sway
-          lax = Math.sin(a.phase * 2) * 0.03;
-          rax = -lax;
+          a.phase += delta;
+          const kind = a.id % 4;
+          if (kind === 0) {
+            // Phone check
+            lax = -0.95;
+            laz = 0.4;
+            rax = Math.sin(a.phase * 1.2) * 0.04;
+          } else if (kind === 1) {
+            // Weight shift
+            lax = Math.sin(a.phase * 1.4) * 0.08;
+            rax = -lax * 0.6;
+            bob = Math.sin(a.phase * 0.9) * 0.012;
+          } else if (kind === 2) {
+            // Arms folded / wait
+            lax = -0.35;
+            laz = 0.45;
+            rax = -0.35;
+            raz = -0.45;
+          } else {
+            // Soft breath sway
+            lax = Math.sin(a.phase * 2) * 0.03;
+            rax = -lax;
+          }
         }
       }
 
       // Those who are at home at this hour are not in the street
       if (!abroadNow) continue;
-      this.sidestep(a, delta);
+      if (!a.down && !a.watch) this.sidestep(a, delta);
       // Everyone keeps walking, but only pedestrians the camera can see are drawn
       if (!seen) continue;
       seenNow += 1;
@@ -2153,22 +2235,25 @@ export class CityPopulation {
       const pd2 = playerPos ? (ax - playerPos.x) ** 2 + (az - playerPos.z) ** 2 : Infinity;
       const model = this.models.has(a.id);
       const dress = this.dressOf(a, variant, model || pd2 < CityPopulation.HOLD_CHANGE2, model);
-      if (!far && playerPos) {
+      // Knocked down or come to look: on whatever ground they are on, acting it out
+      const scene = a.down || a.watch ? this.sceneOf(a) : null;
+      if ((!far || a.down) && playerPos) {
         const d2 = pd2;
-        if (d2 < this.models.reach2) {
-          const ground0 = (a.onMainWalk && this.plan.gap(a.z)) || a.xing?.phase === 'go' ? 0.02 : this.plan.avenue.top;
-          this.models.offer({ id: a.id, look: dress.look, lookKey: dress.key, x: ax, y: ground0, z: az, yaw: a.yaw, scale: a.scale, mode: a.mode, d2 });
+        if (d2 < this.models.reach2 || a.down) {
+          const ground0 = scene ? scene.y : (a.onMainWalk && this.plan.gap(a.z)) || a.xing?.phase === 'go' ? 0.02 : this.plan.avenue.top;
+          // The one knocked down is always among the full models: what happened to them is the point
+          this.models.offer({ id: a.id, look: dress.look, lookKey: dress.key, x: ax, y: ground0, z: az, yaw: a.yaw, scale: a.scale, mode: scene ? scene.clip : a.mode, d2: a.down ? 0 : d2 });
         }
         if (this.models.has(a.id)) continue;
       }
       // Broad Street's sidewalk drops to road level where a side street cuts through
-      const ground = (a.onMainWalk && this.plan.gap(a.z)) || a.xing?.phase === 'go' ? 0.02 : this.plan.avenue.top;
+      const ground = scene ? scene.y : (a.onMainWalk && this.plan.gap(a.z)) || a.xing?.phase === 'go' ? 0.02 : this.plan.avenue.top;
 
       // Drawn as the character model in less detail: the same person at every distance. Until the models
       // have loaded (the first moments, under the loading screen) nobody is drawn, never the old figures.
       if (CityPopulation.PEOPLE_AS_MODELS) {
         const walking = a.mode === 'walk' && a.xing?.phase !== 'wait';
-        const mode: BakedMode = walking || a.boarding ? 'walk' : a.mode === 'talk' ? 'talk' : 'idle';
+        const mode: BakedMode = scene?.baked ?? (walking || a.boarding ? 'walk' : a.mode === 'talk' ? 'talk' : 'idle');
         // One full stride of the walk clip for each 1.2 m walked (at their height), so the feet stay planted; else a slow cycle
         const cycle = mode === 'walk' ? (a.phase * 1.35) / (1.2 * a.scale) : a.phase / 3;
         if (this.baked.draw(a.id, dress.look, dress.key, ax, ground, az, a.yaw, a.scale, mode, cycle) && this.shadows) {
@@ -2215,6 +2300,14 @@ export class CityPopulation {
     let onRoad = 0;
     for (const a of this.crossers) {
       if (!this.isOut(a, a.id)) continue;
+      const spot = this.onRoad[onRoad] ?? (this.onRoad[onRoad] = { x: 0, z: 0 });
+      spot.x = a.x;
+      spot.z = a.z;
+      onRoad += 1;
+    }
+    // Someone lying in the road, and the people round them: the traffic stops short and waits
+    for (const a of this.involved) {
+      if (this.crossers.has(a) || !this.isOut(a, a.id)) continue;
       const spot = this.onRoad[onRoad] ?? (this.onRoad[onRoad] = { x: 0, z: 0 });
       spot.x = a.x;
       spot.z = a.z;
@@ -2345,6 +2438,316 @@ export class CityPopulation {
     return moved;
   }
 
+  // =========================================================================
+  // KNOCKED DOWN
+  // =========================================================================
+  /** Everyone knocked down or gathered round now */
+  private readonly involved = new Set<Agent>();
+  /** How the ground lies (road or pavement) where someone knocked down or looking stands: set by the game */
+  public groundAt: ((x: number, z: number) => number | null) | null = null;
+  /** How many have been knocked down since the city was made (for tests) */
+  public knocked = 0;
+
+  /** Which way from their feet someone lying after the fall has their head, for a body facing `yaw` */
+  private headward(yaw: number): [number, number] {
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    return [LIE_X * c + LIE_Z * s, -LIE_X * s + LIE_Z * c];
+  }
+
+  private groundHere(x: number, z: number): number {
+    const ground = this.groundAt?.(x, z);
+    return Math.max(0.02, ground ?? this.plan.avenue.top);
+  }
+
+  /**
+   * A car (its box, going at `speed` metres a second along its heading) has run into the people in
+   * front of it: whoever is most in its way is knocked down. They are thrown on along its way and
+   * out to the side they were on, clear of its line, falling as they go. Slower than about 25 km/h,
+   * a knock they get up from; faster, they stay down. Null if there was nobody it could knock down
+   * (a trader at their stall, someone stepping onto a bus: the car is simply stopped by them).
+   */
+  public knockDown(car: CarBody, speed: number, y: number): { id: number; x: number; z: number; bad: boolean } | null {
+    let best: Agent | null = null;
+    let deepest = 0;
+    for (let i = 0; i < this.agents.length; i++) {
+      const a = this.agents[i];
+      if (a.down || a.away || a.boarding || a.gone !== undefined || a.stallOf !== undefined || !this.isOut(a, i)) continue;
+      const st = a.life?.state;
+      if (st === 'pitch' || st === 'buy' || st === 'eat') continue;
+      const depth = depthIntoCar(a.x + (a.ox ?? 0), a.z + (a.oz ?? 0), 0.28 * a.scale + 0.12, car);
+      if (depth > deepest) {
+        deepest = depth;
+        best = a;
+      }
+    }
+    if (!best) return null;
+    const a = best;
+    // Whoever had come to look at someone else is in this now
+    if (a.watch) this.endWatch(a);
+    const fx = Math.sin(car.yaw);
+    const fz = Math.cos(car.yaw);
+    const ax = a.x + (a.ox ?? 0);
+    const az = a.z + (a.oz ?? 0);
+    // Across the car's line: to its right is (fz, -fx)
+    const lateral = (ax - car.x) * fz - (az - car.z) * fx;
+    const side = Math.abs(lateral) > 0.05 ? Math.sign(lateral) : a.id % 2 ? 1 : -1;
+    const clear = side * (car.halfWidth + 0.75) - lateral;
+    let reach = THREE.MathUtils.clamp(0.8 + speed * 0.3, 1.3, 6.5);
+    const solids = this.solids?.();
+    let tx = ax;
+    let tz = az;
+    // Short of any wall or stall in the way
+    for (let k = 0; k < 4; k++, reach *= 0.55) {
+      tx = ax + fx * reach + fz * clear;
+      tz = az + fz * reach - fx * clear;
+      if (!solids?.at(tx, tz, 0.35)) break;
+      if (k === 3) {
+        tx = ax;
+        tz = az;
+      }
+    }
+    const bad = speed >= 7;
+    a.down = {
+      t: 0, sx: ax, sz: az, tx, tz, y: y + 0.02, lift: Math.min(0.55, speed * 0.04),
+      yaw: Math.atan2(-fx, -fz), bad, up: bad ? Infinity : 4.5 + hash01(a.id, 77) * 3, rise: -1, vex: 5,
+      bx: ax, bz: az, mode: a.mode,
+    };
+    a.x = ax;
+    a.z = az;
+    a.ox = a.oz = 0;
+    a.fx = a.fz = 0;
+    a.ft = 0;
+    a.mode = 'idle';
+    this.involved.add(a);
+    this.knocked += 1;
+    return { id: a.id, x: tx, z: tz, bad };
+  }
+
+  /** Where someone knocked down is now and how they are, or null if they are back on their way */
+  public casualty(id: number): { x: number; z: number; y: number; yaw: number; state: 'thrown' | 'lying' | 'rising' | 'standing' | 'carried' | 'gone'; bad: boolean } | null {
+    const a = this.agentById(id);
+    if (!a) return null;
+    if (a.gone !== undefined) return { x: a.x, z: a.z, y: 0, yaw: a.yaw, state: 'gone', bad: true };
+    const d = a.down;
+    if (!d) return null;
+    const state = d.carry ? 'carried' : d.t < THROWN + FALL ? 'thrown' : d.rise < 0 ? 'lying' : d.rise < RISE ? 'rising' : 'standing';
+    const [hx, hz] = this.headward(d.yaw);
+    // The middle of the body while lying, where they stand otherwise
+    const mid = state === 'lying' || state === 'thrown' || state === 'carried' ? LIE_MID * a.scale : 0;
+    return { x: a.x + hx * mid, z: a.z + hz * mid, y: d.carry ? d.carry.y : d.y, yaw: d.yaw, state, bad: d.bad };
+  }
+
+  /** Lying, the line of the body: its middle, which way the head is, and how long it is from heels to crown (for a stretcher alongside) */
+  public bodyLine(id: number): { x: number; z: number; hx: number; hz: number; length: number; yaw: number } | null {
+    const a = this.agentById(id);
+    if (!a?.down) return null;
+    const [hx, hz] = this.headward(a.down.yaw);
+    return { x: a.x + hx * LIE_MID * a.scale, z: a.z + hz * LIE_MID * a.scale, hx, hz, length: (LIE_HEAD - LIE_FEET) * a.scale, yaw: a.down.yaw };
+  }
+
+  /**
+   * Up to `count` of those near someone knocked down come over and stand round them, facing them,
+   * talking; the first goes down on one knee beside them. Not into the car's box (`keepOut`), nor a wall.
+   * Returns how many came.
+   */
+  public gatherRound(id: number, count: number, keepOut: CarBody | null, range = 32): number {
+    const v = this.agentById(id);
+    if (!v?.down) return 0;
+    const at = this.casualty(id)!;
+    const solids = this.solids?.();
+    const near: Array<{ a: Agent; d: number }> = [];
+    for (let i = 0; i < this.agents.length; i++) {
+      const a = this.agents[i];
+      if (a === v || a.down || a.watch || a.away || a.boarding || a.gone !== undefined || a.stallOf !== undefined || !this.isOut(a, i)) continue;
+      const st = a.life?.state;
+      if (st === 'pitch' || st === 'buy') continue;
+      const d = Math.hypot(a.x + (a.ox ?? 0) - at.x, a.z + (a.oz ?? 0) - at.z);
+      if (d < range) near.push({ a, d });
+    }
+    near.sort((p, q) => p.d - q.d);
+    let came = 0;
+    for (const { a } of near) {
+      if (came >= count) break;
+      // A place round them: the first close in, on one knee; the rest in a loose ring, nearest first
+      const kneel = came === 0;
+      let spot: { x: number; z: number } | null = null;
+      for (let k = 0; k < 10 && !spot; k++) {
+        const angle = hash01(a.id, 90 + k) * Math.PI * 2;
+        const r = kneel ? 0.75 : 1.7 + hash01(a.id, 110 + k) * 1.5;
+        const x = at.x + Math.sin(angle) * r;
+        const z = at.z + Math.cos(angle) * r;
+        if (keepOut && inCar(x, z, keepOut, 0.45, 0)) continue;
+        if (solids?.at(x, z, 0.3)) continue;
+        spot = { x, z };
+      }
+      if (!spot) continue;
+      const ax = a.x + (a.ox ?? 0);
+      const az = a.z + (a.oz ?? 0);
+      a.watch = { of: id, lx: at.x, lz: at.z, x: spot.x, z: spot.z, bx: ax, bz: az, phase: 'go', kneel, mode: a.mode, left: 240 };
+      a.x = ax;
+      a.z = az;
+      a.ox = a.oz = 0;
+      a.fx = a.fz = 0;
+      a.ft = 0;
+      this.involved.add(a);
+      came += 1;
+    }
+    return came;
+  }
+
+  /** Those come to look at someone knocked down, where they are (for what they shout) */
+  public watchersOf(id: number): Array<{ id: number; x: number; z: number; here: boolean }> {
+    const out: Array<{ id: number; x: number; z: number; here: boolean }> = [];
+    for (const a of this.involved) if (a.watch?.of === id) out.push({ id: a.id, x: a.x, z: a.z, here: a.watch.phase === 'stay' });
+    return out;
+  }
+
+  /** Everyone round someone knocked down goes back on their way (the ambulance has gone, or they are up) */
+  public disperse(id: number): void {
+    for (const a of this.involved) if (a.watch?.of === id && a.watch.phase !== 'back') a.watch.phase = 'back';
+  }
+
+  /** The paramedics have them on the stretcher: the middle of the body is carried to (x, z), `y` up (null: put down where they are) */
+  public carry(id: number, at: { x: number; z: number; y: number } | null): void {
+    const a = this.agentById(id);
+    if (!a?.down) return;
+    if (!at) {
+      a.down.carry = undefined;
+      return;
+    }
+    const [hx, hz] = this.headward(a.down.yaw);
+    const x = at.x - hx * LIE_MID * a.scale;
+    const z = at.z - hz * LIE_MID * a.scale;
+    a.down.carry = { x, z, y: at.y, yaw: a.down.yaw };
+    a.x = x;
+    a.z = z;
+    a.yaw = a.down.yaw;
+  }
+
+  /** Into the ambulance and away: back where they were, on their way, a few minutes later */
+  public takeAway(id: number, seconds = 300): void {
+    const a = this.agentById(id);
+    if (!a?.down) return;
+    const d = a.down;
+    a.down = undefined;
+    a.x = d.bx;
+    a.z = d.bz;
+    a.mode = d.mode;
+    a.gone = seconds;
+    this.involved.delete(a);
+  }
+
+  private agentById(id: number): Agent | undefined {
+    const a = this.agents[id];
+    return a && a.id === id ? a : this.agents.find((b) => b.id === id);
+  }
+
+  private endWatch(a: Agent): void {
+    const w = a.watch;
+    if (!w) return;
+    a.watch = undefined;
+    a.mode = w.mode;
+    this.involved.delete(a);
+  }
+
+  /** How someone knocked down or looking is drawn now: their ground, and the clip acted out */
+  private sceneOf(a: Agent): { y: number; clip: 'knocked' | 'down' | 'rise' | 'kneel' | 'walk' | 'idle' | 'talk'; baked: BakedMode } {
+    const d = a.down;
+    if (d) {
+      if (d.carry) return { y: d.carry.y, clip: 'down', baked: 'down' };
+      const u = Math.min(1, d.t / THROWN);
+      const y = d.y + Math.sin(u * Math.PI) * d.lift;
+      if (d.rise >= RISE) return { y, clip: a.mode === 'walk' ? 'walk' : 'talk', baked: 'talk' };
+      if (d.rise >= 0) return { y, clip: 'rise', baked: d.rise > RISE * 0.6 ? 'idle' : 'down' };
+      return { y, clip: d.t < THROWN + FALL ? 'knocked' : 'down', baked: 'down' };
+    }
+    const w = a.watch!;
+    const y = this.groundHere(a.x, a.z);
+    if (w.phase === 'stay' && w.kneel) return { y, clip: 'kneel', baked: 'kneel' };
+    const clip = w.phase === 'stay' ? (a.mode === 'talk' ? 'talk' : 'idle') : 'walk';
+    return { y, clip, baked: clip };
+  }
+
+  /**
+   * Someone knocked down, each turn: thrown and falling, lying there; after a light knock getting up,
+   * telling the driver off, then back on their way. Someone come to look: walking over, standing
+   * round, going back to where they were and on their way.
+   */
+  private incidentStep(a: Agent, delta: number): void {
+    const d = a.down;
+    if (d) {
+      d.t += delta;
+      if (d.carry) return;
+      if (d.t < THROWN) {
+        // Thrown: fast at first, slowing as they come down
+        const u = d.t / THROWN;
+        const e = 1 - (1 - u) * (1 - u);
+        a.x = d.sx + (d.tx - d.sx) * e;
+        a.z = d.sz + (d.tz - d.sz) * e;
+        a.yaw = d.yaw;
+        return;
+      }
+      a.x = d.tx;
+      a.z = d.tz;
+      a.yaw = d.yaw;
+      if (d.bad) return;
+      if (d.rise < 0) {
+        if (d.t >= THROWN + FALL + d.up) d.rise = 0;
+        return;
+      }
+      d.rise += delta;
+      if (d.rise < RISE) return;
+      // Up: dusting off and telling the driver what they think of them, then away
+      a.mode = 'talk';
+      a.phase += delta;
+      d.vex -= delta;
+      if (d.vex > 0) return;
+      a.down = undefined;
+      a.watch = { of: -1, lx: a.x, lz: a.z, x: a.x, z: a.z, bx: d.bx, bz: d.bz, phase: 'back', kneel: false, mode: d.mode, left: 60 };
+      return;
+    }
+    const w = a.watch;
+    if (!w) return;
+    w.left -= delta;
+    if (w.left <= 0 && w.phase !== 'back') w.phase = 'back';
+    // Facing whoever is down, wherever the stretcher has them
+    const v = w.of >= 0 ? this.agentById(w.of) : undefined;
+    if (v?.down) {
+      w.lx = v.x;
+      w.lz = v.z;
+    } else if (w.phase !== 'back' && w.of >= 0 && v?.gone === undefined) w.phase = 'back';
+    if (w.phase === 'stay') {
+      a.yaw = Math.atan2(w.lx - a.x, w.lz - a.z);
+      a.phase += delta;
+      // Some talk among themselves, hands going; some just look
+      a.mode = (a.id + Math.floor(a.phase / 4)) % 3 === 0 ? 'idle' : 'talk';
+      return;
+    }
+    const tx = w.phase === 'go' ? w.x : w.bx;
+    const tz = w.phase === 'go' ? w.z : w.bz;
+    const dx = tx - a.x;
+    const dz = tz - a.z;
+    const dist = Math.hypot(dx, dz);
+    // Hurrying over to see; going back at an ordinary pace
+    const pace = w.phase === 'go' ? 1.75 : 1.25;
+    const step = pace * delta;
+    a.mode = 'walk';
+    a.phase += delta * (pace / 1.35);
+    if (dist <= step) {
+      a.x = tx;
+      a.z = tz;
+      if (w.phase === 'go') {
+        w.phase = 'stay';
+        a.mode = 'talk';
+      } else this.endWatch(a);
+      return;
+    }
+    a.x += (dx / dist) * step;
+    a.z += (dz / dist) * step;
+    a.yaw = Math.atan2(dx, dz);
+  }
+
   /** The people within `range` of a point, as circles on the ground, for whoever must not walk or drive through them */
   public people(x: number, z: number, range: number, out: PersonBody[]): void {
     out.length = 0;
@@ -2352,6 +2755,8 @@ export class CityPopulation {
     for (let i = 0; i < this.agents.length; i++) {
       const a = this.agents[i];
       if (a.away || !this.isOut(a, i)) continue;
+      // Thrown by a car: in the air, in nobody's way till they land; on a stretcher, off the road
+      if (a.down && (a.down.t < THROWN || a.down.carry)) continue;
       const ax = a.x + (a.ox ?? 0);
       const az = a.z + (a.oz ?? 0);
       if (Math.abs(ax - x) > range || Math.abs(az - z) > range) continue;
@@ -2360,6 +2765,13 @@ export class CityPopulation {
       body.x = ax;
       body.z = az;
       body.r = 0.28 * a.scale;
+      // Lying down: the middle of the body, and as wide as it is long
+      if (a.down && a.down.rise < 0) {
+        const [hx, hz] = this.headward(a.down.yaw);
+        body.x += hx * LIE_MID * a.scale;
+        body.z += hz * LIE_MID * a.scale;
+        body.r = 0.72 * a.scale;
+      }
       out.push(body);
     }
   }

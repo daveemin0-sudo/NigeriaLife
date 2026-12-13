@@ -1370,7 +1370,7 @@ export class BackendService {
   }
 
   public addStreetCred(amount: number): void {
-    this.data.stats.streetCred = Math.min(100, this.data.stats.streetCred + amount);
+    this.data.stats.streetCred = Math.max(0, Math.min(100, this.data.stats.streetCred + amount));
     this.saveData();
   }
 

@@ -117,6 +117,14 @@ export class DrivableVehicle {
   public static onSunk: ((car: DrivableVehicle, land: { x: number; z: number }) => void) | null = null;
   /** The driver is hurt in a crash: `by` points of health, and how hard the blow was (0 to 1) */
   public static onDriverHurt: ((by: number, blow: number) => void) | null = null;
+  /**
+   * The car being driven has run into people at more than a walking pace: `box` is where it would be
+   * (its heading the way it is going), `speed` how fast. True if someone was knocked down (thrown
+   * clear: the car goes on, slowed); false and the car is stopped by them, as by anyone in its way.
+   */
+  public static onPersonHit: ((car: DrivableVehicle, box: CarBody, speed: number) => boolean) | null = null;
+  /** How fast a car must be going for a person in its way to be knocked down, not just bumped, m/s (10 km/h) */
+  public static readonly KNOCK_SPEED = 2.8;
   /** Is it night (headlights on, tail lights lit)? */
   public static night: () => boolean = () => false;
   /** Its working lights: brake, reversing, indicators, hazards, headlights (cars, not bikes or kekes) */
@@ -1846,6 +1854,17 @@ export class DrivableVehicle {
       }
     }
     const was = this.currentSpeed;
+    // Into someone at more than a walking pace: they are knocked down and thrown clear, and the car
+    // pulls up hard with a dent in its nose
+    if (intoPerson && this.driver && Math.abs(was) >= DrivableVehicle.KNOCK_SPEED && DrivableVehicle.onPersonHit) {
+      const me = bodyOf(this.mesh, this.myBody, x, z);
+      const box: CarBody = { x: me.x, z: me.z, yaw: me.yaw + (was < 0 ? Math.PI : 0), halfWidth: me.halfWidth, halfLength: me.halfLength };
+      if (DrivableVehicle.onPersonHit(this, box, Math.abs(was))) {
+        this.currentSpeed = was * 0.45;
+        this.impact(was >= 0 ? 'front' : 'rear', Math.abs(was) * 0.3);
+        return false;
+      }
+    }
     this.currentSpeed = 0;
     {
       // The knock: on the face that met the other car (a person is soft: little harm to the car)

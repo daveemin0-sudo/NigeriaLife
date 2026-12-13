@@ -15,14 +15,16 @@ import type { PatternStyle } from '../../player/ClothingStyle';
  * in one go, each in their own skin, hair and clothes colours. So a person looks the same at every
  * distance: only the detail drops as they go.
  */
-export type BakedMode = 'walk' | 'idle' | 'talk' | 'dance' | 'sit';
+export type BakedMode = 'walk' | 'idle' | 'talk' | 'dance' | 'sit' | 'down' | 'kneel';
 
 /** Frames baked for each action (a walk needs enough for the legs to read as walking) */
-const FRAMES: Record<BakedMode, number> = { walk: 8, idle: 1, talk: 2, dance: 4, sit: 1 };
+const FRAMES: Record<BakedMode, number> = { walk: 8, idle: 1, talk: 2, dance: 4, sit: 1, down: 1, kneel: 1 };
+/** The clip each action is baked from, where it is not the action's own name (lying in the road is the fall's end) */
+const CLIP: Partial<Record<BakedMode, string>> = { down: 'fall' };
 /** Parts of the body by material, as the colour each takes */
 const PART: Record<string, number> = { Skin_Body: 0, Hair: 1, Cloth_Top: 2, Cloth_Bottom: 3, Cloth_Shoes: 4, Sole: 4, Cloth_Hat: 5, Cloth_Trim: 2 };
 const TINTS = ['tSkin', 'tHair', 'tTop', 'tBottom', 'tShoes', 'tHat'] as const;
-const MODES: BakedMode[] = ['walk', 'idle', 'talk', 'dance', 'sit'];
+const MODES: BakedMode[] = ['walk', 'idle', 'talk', 'dance', 'sit', 'down', 'kneel'];
 /** Garment cuts that read the same far off, each as the one baked for it */
 const FAR_TOP: Record<string, string> = { tee_oversized: 'tee', polo: 'tee', shirt: '' };
 const FAR_SKIRT: Record<string, string> = { pleated: 'knee', iro: 'maxi' };
@@ -164,11 +166,12 @@ export class BakedPeople {
       this.dresses.set(lookKey, dress);
     }
     const frames = FRAMES[mode];
-    const duration = model.durations.get(mode) ?? 1;
+    const duration = model.durations.get(CLIP[mode] ?? mode) ?? 1;
     const frame = frames === 1 ? 0 : Math.floor((((cycle % 1) + 1) % 1) * frames) % frames;
     const key = (((look.gender === 'female' ? 1 : 0) * 4096 + dress.cut) * 8 + MODES.indexOf(mode)) * 8 + frame;
     let batch = this.batches.get(key);
-    if (!batch || batch.count >= batch.mesh.instanceMatrix.count) batch = this.grow(key, model, look.gender, dress, mode, frame, (frame + 0.5) / frames * duration, batch);
+    // Lying is the fall's last moment; every other action at the middle of its frame
+    if (!batch || batch.count >= batch.mesh.instanceMatrix.count) batch = this.grow(key, model, look.gender, dress, mode, frame, mode === 'down' ? duration : (frame + 0.5) / frames * duration, batch);
 
     const [width] = buildOf(id);
     this.p.set(x, y, z);

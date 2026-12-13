@@ -27,7 +27,9 @@ function plainShadowed(part: THREE.Object3D): boolean {
 
 export type SkinnedAnimState =
   | 'idle' | 'walk' | 'run' | 'sprint' | 'sit' | 'sit_talk' | 'drive' | 'dance' | 'talk' | 'phone_call'
-  | 'interact' | 'pickup' | 'push' | 'kneel' | 'fix' | 'lie' | 'crouch_walk' | 'walk_formal';
+  | 'interact' | 'pickup' | 'push' | 'kneel' | 'fix' | 'lie' | 'crouch_walk' | 'walk_formal'
+  /** Knocked down: the fall from its start, held lying where it ends; lying so already; getting up (the fall backwards) */
+  | 'knocked' | 'down' | 'rise';
 
 export interface SkinnedCharacterHandle {
   root: THREE.Group;
@@ -61,6 +63,9 @@ const ANIM_ALIASES: Record<SkinnedAnimState, string[]> = {
   kneel: ['kneel', 'fix', 'sit'],
   fix: ['fix', 'kneel', 'interact'],
   lie: ['fall'],
+  knocked: ['fall'],
+  down: ['fall'],
+  rise: ['fall'],
   crouch_walk: ['crouch_walk', 'walk'],
   walk_formal: ['walk_formal', 'walk'],
 };
@@ -641,6 +646,25 @@ export async function loadSkinnedCharacter(
   /** How far forward the sitting model is wanted (eased there as the clip fades in) */
   let sitForward = 0;
   const play = (state: SkinnedAnimState, fade = 0.25) => {
+    // Knocked down in the street: the fall acted out where they stood (not moved to a bed's foot)
+    if (fall && (state === 'knocked' || state === 'down' || state === 'rise')) {
+      const back = state === 'rise' ? -1 : 1;
+      if (current === fall && !lying && (state === 'down' || fall.timeScale === back)) return;
+      const end = fall.getClip().duration;
+      if (current !== fall || lying) {
+        if (current && current !== fall) current.fadeOut(state === 'knocked' ? 0.12 : fade);
+        fall.reset().setEffectiveWeight(1).fadeIn(state === 'knocked' ? 0.12 : 0.01).play();
+        fall.time = state === 'knocked' ? 0 : end;
+      }
+      // On its feet again: the fall run backwards from wherever it has got to, held when it is up
+      fall.paused = false;
+      fall.setEffectiveTimeScale(back);
+      current = fall;
+      currentState = 'fall';
+      lying = false;
+      scene.position.set(0, scene.position.y, 0);
+      return;
+    }
     const next = findClip(actions, state);
     if (!next || next === current) return;
     currentState = next.getClip().name.toLowerCase();

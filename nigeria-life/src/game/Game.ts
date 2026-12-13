@@ -143,6 +143,7 @@ import { EventClock, startedBetween } from '../interiors/places/LiveEvents';
 import { PLACE_SPECS } from '../interiors/places/PlaceSpecs';
 import { CompanyStaff } from '../business/CompanyStaff';
 import { Convoys, ESCORTS, type EscortLevel } from '../world/convoy/Convoys';
+import { RoadAccidents } from '../world/incidents/RoadAccidents';
 import type { PlaceHost } from '../destinations/PlaceActions';
 import { EnterHere } from './EnterHere';
 import { Supermarket, SUPERMARKET } from '../business/Supermarket';
@@ -2510,6 +2511,34 @@ export class Game {
         ? `🤕 You are hurt badly: your chest hit the wheel (health ${left}%). Get to LASUTH, or at least the pharmacy.`
         : `🤕 The knock shook you (health ${left}%). A pharmacist can see to the bruises.`, 'warning', 5200);
     };
+    // Someone knocked down by the player's car: thrown, the street's crowd round them, the ambulance, the police
+    const accidents = new RoadAccidents({
+      crowd: () => {
+        if (this.world.interiorManager.isPlayerInside() || this.world.interiorManager.busy) return null;
+        const lagos = this.world.cityManager.currentCityId === 'lagos';
+        const crowd = lagos ? this.world.cityPopulation : this.world.cityManager.lifeHere()?.crowd ?? null;
+        // Where the people stand: Lagos's own pavements; elsewhere the road, or the pavement's height
+        if (crowd && !crowd.groundAt) crowd.groundAt = lagos ? groundAt : (x, z) => (DrivableVehicle.onRoad?.(x, z) ? 0 : null);
+        return crowd;
+      },
+      player: () => this.player.position,
+      driving: () => {
+        const v = this.player.isDriving ? this.player.currentVehicle : null;
+        return v ? { x: v.mesh.position.x, z: v.mesh.position.z, yaw: v.mesh.rotation.y } : null;
+      },
+      canStand: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && !(this.solidsHere()?.at(x, z, 1.1) ?? false),
+      ground: (x, z) => DrivableVehicle.ground?.(x, z, 0) ?? 0,
+      toast: (text, kind, ms) => showGameToast(text, kind, ms),
+      ask: (o) => this.hud.showDialogueModal({ speakerName: o.who, speakerRole: o.role, speakerAvatar: o.avatar, dialogueText: o.text, choices: o.choices, scene: true, soundType: 'medical' }),
+      pay: (amount, what, type) => BackendService.getInstance().pay(amount, what, type),
+      cred: (by) => BackendService.getInstance().addStreetCred(by),
+      siren: (level) => SoundEngine.getInstance().playSiren(level),
+      thud: () => SoundEngine.getInstance().playThud(),
+      arrest: (offence) => Police.get().arrest(offence).then((held) => !!held),
+    });
+    this.accidents = accidents;
+    this.scene.add(accidents.group);
+    DrivableVehicle.onPersonHit = (car, box, speed) => car === this.player.currentVehicle && accidents.hit(box, speed, car.mesh.position.y);
     // The mechanic fixes the car the player last drove, if it is hurt and not far off
     this.hud.carRepair = () => {
       const car = this.player.currentVehicle ?? this.lastDriven;
@@ -3658,6 +3687,8 @@ export class Game {
 
   /** The governor's convoy on its runs, and the player's own when they have hired one */
   public convoys: Convoys | null = null;
+  /** People knocked down by the player's car, and the ambulances and police that come */
+  public accidents: RoadAccidents | null = null;
   private connectConvoys(): void {
     const convoys = new Convoys();
     this.convoys = convoys;
@@ -3681,7 +3712,10 @@ export class Game {
       driving: vehicle ? { x: vehicle.mesh.position.x, z: vehicle.mesh.position.z, yaw: vehicle.mesh.rotation.y } : null,
       inLagos: this.world.cityManager.currentCityId === 'lagos' && !this.world.interiorManager.isPlayerInside(),
     });
-    this.world.trafficSpawner.sirens = convoys.sirens;
+    // The ambulances on their way to someone knocked down, and away again, pull the traffic aside too
+    const accidents = this.accidents;
+    accidents?.update(delta);
+    this.world.trafficSpawner.sirens = accidents?.sirens.length ? [...convoys.sirens, ...accidents.sirens] : convoys.sirens;
   }
 
   /** A police escort or a full convoy, hired at the Police Command: paid once, for its days */

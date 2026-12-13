@@ -23,7 +23,8 @@ Their main push this month is December events tied to real concerts, plus small 
 
 **Closed since this check (12 and 13 December)**
 - **Realism on the road:** crash damage (dents, scratches, broken lamps, the bonnet torn off, smoke, lost power, repaired at the mechanic by the damage), driver injury, working brake, reversing, indicator, hazard and head lights (traffic too), no driving off Third Mainland Bridge, cars sink in the lagoon and the driver swims out.
-- **Rooms full, not halls:** Mama Put, the starter self-contain and room and parlour, St Nicholas hospital, the police Area Command and the barber shop rebuilt smaller where they were too big and dressed with real models, painted signs and Lagos detail. Ceiling fittings no longer float in the cut-away view.
+- **Rooms full, not halls:** Mama Put, the starter self-contain and room and parlour, St Nicholas hospital, the police Area Command and the barber shop rebuilt smaller where they were too big and dressed with real models, painted signs and Lagos detail. The supermarket floor is filled and UNILAG's lecture hall has real desks and chairs. Ceiling fittings no longer float in the cut-away view.
+- **People knocked down by cars (13 December):** a car driven into someone at speed knocks them down. They are thrown clear and fall, the crowd runs over shouting, and the traffic stops. A light knock and they get up and complain; the driver can give money for drugs or say sorry. A bad one and they stay down: call LASAMBUS and a van comes the way you came with a police van behind. Paramedics stretcher them in, and you pay the ₦65,000 bill. Drive off and it is a hit and run: the police come for you and it goes on your record.
 
 **What this means for us (Nigeria only, three cities)**
 - We are still ahead in the world itself: walkable homes and places, the hand-flown flight, the living city, and our own driving.
