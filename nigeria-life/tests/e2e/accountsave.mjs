@@ -72,6 +72,14 @@ function accountOf(doc) {
   }
 }
 
+/** A phone viewport turned on or off reloads the page: waits for the game, its splash gone, and its account */
+async function backAfterReload(page) {
+  await page.waitForFunction('window.game && window.game.hud', { timeout: 120000 });
+  await page.waitForFunction(() => { const s = document.getElementById('nl-splash'); return !s || s.classList.contains('is-gone'); }, { timeout: 180000, polling: 100 }).catch(() => {});
+  await page.waitForFunction(() => window.game.modules.OnlineAccount.get()?.id, { timeout: 60000 });
+  await wait(1000);
+}
+
 async function openGame(browser) {
   const ctx = await newPlayer(browser);
   const page = await ctx.newPage();
@@ -90,6 +98,8 @@ async function openGame(browser) {
   await page.setViewport({ width: 1100, height: 700 });
   await page.goto(`${GAME_URL}?server=${encodeURIComponent(SERVER)}`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction('window.game && window.game.hud', { timeout: 120000 });
+  // The loading splash covers the game until its shaders are made: a click before it lifts lands on it
+  await page.waitForFunction(() => { const s = document.getElementById('nl-splash'); return !s || s.classList.contains('is-gone'); }, { timeout: 180000, polling: 100 }).catch(() => {});
   await wait(1500);
   await closeDialogs(page);
   await page.waitForFunction(() => window.game.modules.OnlineAccount.get()?.id, { timeout: 60000 });
@@ -285,9 +295,12 @@ export async function run(browser, check) {
     await wait(300);
 
     await page.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true });
+    // Turned into a phone, the page loads again: the game back and its splash gone
+    await backAfterReload(page);
+    // Sign-in put off ("Later"), then the account page in the phone's settings
     await page.evaluate(() => {
-      document.querySelector('#nav-btn-phone')?.click();
-      document.querySelector('[data-app="settings"]')?.click();
+      document.getElementById('nl-signin-later')?.click();
+      window.game.hud.phoneModal.openApp('settings');
     });
     await page.waitForSelector('#settings-save-status', { timeout: 10000 });
     const phoneGuest = await page.$eval('#settings-save-status', (el) => el.textContent);
@@ -295,6 +308,7 @@ export async function run(browser, check) {
     check('on a phone the account page says a guest is not saved and still offers sign-up',
       phoneGuest === 'Guest: sign up to keep your progress' && !!hasRegister, { phoneGuest, hasRegister: !!hasRegister });
     await page.setViewport({ width: 1100, height: 700 });
+    await backAfterReload(page);
 
     const guestId = await page.evaluate(() => window.game.modules.OnlineAccount.get().id);
     const granted = await api('/admin/grant', { id: guestId, amount: 12_000_000_000, memo: 'For the account save test' }, undefined, true);

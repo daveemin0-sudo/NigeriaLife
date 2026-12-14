@@ -80,7 +80,8 @@ export async function run(_browser, check) {
     const mb = await me(b);
     check(
       'online: both devices open the game from the server\'s network address and are given accounts at once, with the money the server holds',
-      signedA && signedB && ma.id && mb.id && ma.id !== mb.id && ma.localId === ma.id && ma.cash === 25000 && mb.server?.cash === 25000 && ma.origin.includes(lanAddress()),
+      // A new account's pocket cash (server/accounts.ts STARTING_CASH, ₦40,000 since the economy change of 06ad45d)
+      signedA && signedB && ma.id && mb.id && ma.id !== mb.id && ma.localId === ma.id && ma.cash === 40000 && mb.server?.cash === 40000 && ma.origin.includes(lanAddress()),
       { ma, mb }
     );
     check('online: the budget phone (360 x 740, processor slowed 4x) loads and is playing', !!signedB, { secondsToGame: +phoneFirstFrame.toFixed(1) });
@@ -131,8 +132,8 @@ export async function run(_browser, check) {
     await until(a, () => window.game.modules.OnlineAccount.get()?.wallet || null, 30);
     const afterReload = await me(a);
     check(
-      'online: ₦99,999,999 typed into the browser is gone at the next purchase (the server had ₦25,000, so ₦20,000 is left) and after a reload, on the same account',
-      corrected === 20000 && afterReload.cash === 20000 && afterReload.id === ma.id,
+      'online: ₦99,999,999 typed into the browser is gone at the next purchase (the server had ₦40,000, so ₦35,000 is left) and after a reload, on the same account',
+      corrected === 35000 && afterReload.cash === 35000 && afterReload.id === ma.id,
       { corrected, afterReload }
     );
 
