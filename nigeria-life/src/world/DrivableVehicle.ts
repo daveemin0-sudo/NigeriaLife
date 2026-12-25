@@ -206,6 +206,8 @@ export class DrivableVehicle {
   /** The city it stands in: it is drawn and moved only while that city is the one on show */
   public city: string = 'lagos';
   public currentSpeed: number = 0;
+  /** The accelerator: 1 held down, 0 off (the engine's voice follows it) */
+  public throttle = 0;
   public turnAngle: number = 0;
   public driver: Player | null = null;
 
@@ -2140,6 +2142,7 @@ export class DrivableVehicle {
       reversing = false;
     }
     this.currentSpeed = nextSpeed(this.currentSpeed, delta, { gas, brake: reversing }, this.config);
+    this.throttle = gas ? 1 : 0;
     // A smashed front: the engine no longer gives its full speed
     const power = this.damage?.power ?? 1;
     if (power < 1) this.currentSpeed = Math.min(this.currentSpeed, this.config.maxSpeed * power);

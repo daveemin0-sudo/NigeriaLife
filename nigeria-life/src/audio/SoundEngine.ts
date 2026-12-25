@@ -9,6 +9,26 @@
  * 6. Afrobeats groove background radio synthesizer
  */
 
+/**
+ * Each kind of vehicle's engine: Hz at idle and at the top of its range, how many gears it climbs
+ * through, the filter shut (idling) and open (foot down), its resonance, the octave-down square's share
+ * and how loud it is.
+ */
+const ENGINE_VOICES: Record<string, { idle: number; top: number; gears: number; dull: number; bright: number; q: number; sub: number; loud: number }> = {
+  sedan: { idle: 38, top: 150, gears: 5, dull: 320, bright: 1500, q: 1.2, sub: 0.6, loud: 0.05 },
+  luxury_sedan: { idle: 34, top: 140, gears: 6, dull: 280, bright: 1300, q: 1, sub: 0.7, loud: 0.04 },
+  electric_car: { idle: 180, top: 520, gears: 1, dull: 900, bright: 2400, q: 0.7, sub: 0.15, loud: 0.018 },
+  suv: { idle: 32, top: 125, gears: 5, dull: 260, bright: 1200, q: 1.4, sub: 0.8, loud: 0.055 },
+  gwagon: { idle: 30, top: 130, gears: 6, dull: 260, bright: 1300, q: 1.6, sub: 0.9, loud: 0.06 },
+  luxury_suv: { idle: 32, top: 130, gears: 6, dull: 260, bright: 1200, q: 1.2, sub: 0.8, loud: 0.05 },
+  danfo: { idle: 26, top: 95, gears: 4, dull: 200, bright: 900, q: 2.2, sub: 1, loud: 0.07 },
+  ambulance: { idle: 28, top: 105, gears: 4, dull: 220, bright: 1000, q: 1.8, sub: 0.9, loud: 0.06 },
+  truck: { idle: 24, top: 85, gears: 6, dull: 180, bright: 800, q: 2.4, sub: 1, loud: 0.075 },
+  okada: { idle: 80, top: 260, gears: 4, dull: 700, bright: 2600, q: 2.6, sub: 0.25, loud: 0.05 },
+  keke: { idle: 70, top: 200, gears: 3, dull: 600, bright: 2000, q: 2.8, sub: 0.3, loud: 0.05 },
+  sports_car: { idle: 48, top: 230, gears: 6, dull: 450, bright: 2800, q: 1.5, sub: 0.5, loud: 0.06 },
+};
+
 export class SoundEngine {
   private static instance: SoundEngine;
   private ctx: AudioContext | null = null;
@@ -40,6 +60,10 @@ export class SoundEngine {
     window.addEventListener('pointerdown', initAudio, { once: true });
     window.addEventListener('keydown', initAudio, { once: true });
     window.addEventListener('touchstart', initAudio, { once: true });
+    // The game stops when its tab is hidden: so does the engine (it starts again with the next frame)
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.engineOff();
+    });
   }
 
   public static getInstance(): SoundEngine {
@@ -252,6 +276,84 @@ export class SoundEngine {
 
     osc.start(now);
     osc.stop(now + 0.13);
+  }
+
+  /**
+   * The engine of the vehicle the player is driving: one continuous voice for as long as they are at the
+   * wheel. A low saw (the firing of the cylinders) over a square an octave down, through a filter that
+   * opens with the accelerator. Pitch follows speed, a little higher with the foot down; it idles at a
+   * standstill and goes quiet when they get out. Each kind has its own range: a danfo's diesel low and
+   * rough, an okada or a keke's two-stroke high and buzzing, a supercar higher and brighter.
+   * Call every frame while driving (engine), and once on getting out (engineOff).
+   */
+  private engineVoice: { kind: string; saw: OscillatorNode; sub: OscillatorNode; filter: BiquadFilterNode; gain: GainNode } | null = null;
+  public engine(kind: string, speedRatio: number, throttle: number): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+    const voice = ENGINE_VOICES[kind] ?? ENGINE_VOICES.sedan;
+    if (this.engineVoice && this.engineVoice.kind !== kind) this.engineOff();
+    if (!this.engineVoice) {
+      const saw = ctx.createOscillator();
+      const sub = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      saw.type = 'sawtooth';
+      sub.type = 'square';
+      filter.type = 'lowpass';
+      filter.Q.value = voice.q;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      const subGain = ctx.createGain();
+      subGain.gain.value = voice.sub;
+      saw.connect(filter);
+      sub.connect(subGain);
+      subGain.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      saw.start();
+      sub.start();
+      this.engineVoice = { kind, saw, sub, filter, gain };
+    }
+    const v = this.engineVoice;
+    const now = ctx.currentTime;
+    const s = Math.min(1, Math.max(0, speedRatio));
+    const t = Math.min(1, Math.max(0, throttle));
+    // Gears: the pitch climbs through each of them and drops back a little at the change, as a car's does
+    const gears = voice.gears;
+    const inGear = gears > 1 ? (s * gears) % 1 : s;
+    const climb = gears > 1 ? 0.35 * s + 0.65 * inGear * (0.6 + 0.4 * s) : s;
+    const freq = voice.idle + (voice.top - voice.idle) * Math.min(1, climb + t * 0.08);
+    this.engineTarget = freq;
+    v.saw.frequency.setTargetAtTime(freq, now, 0.06);
+    v.sub.frequency.setTargetAtTime(freq / 2, now, 0.06);
+    v.filter.frequency.setTargetAtTime(voice.dull + (voice.bright - voice.dull) * (0.35 * s + 0.65 * t), now, 0.08);
+    const loud = this.isMuted ? 0.0001 : voice.loud * (0.55 + 0.25 * s + 0.2 * t);
+    v.gain.gain.setTargetAtTime(loud, now, 0.08);
+  }
+
+  /** The engine goes quiet (the player got out, or the game stopped) */
+  public engineOff(): void {
+    const v = this.engineVoice;
+    if (!v || !this.ctx) return;
+    this.engineVoice = null;
+    const now = this.ctx.currentTime;
+    v.gain.gain.setTargetAtTime(0.0001, now, 0.05);
+    try {
+      v.saw.stop(now + 0.3);
+      v.sub.stop(now + 0.3);
+    } catch {
+      // Already stopped
+    }
+  }
+
+  /** True while an engine voice is playing (for tests) */
+  public get engineOn(): boolean {
+    return this.engineVoice !== null;
+  }
+
+  /** The pitch the engine voice is heading for, in Hz (for tests) */
+  private engineTarget = 0;
+  public get enginePitch(): number {
+    return this.engineVoice ? this.engineTarget : 0;
   }
 
   // =========================================================================

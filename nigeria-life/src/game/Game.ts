@@ -62,7 +62,7 @@ import { Album } from '../life/Album';
 import { Hustles } from '../life/Hustles';
 import { Ladder, RUNGS } from '../life/Ladder';
 import { Activity } from '../life/Activity';
-import { World } from '../world/World';
+import { World, type InteractiveObject } from '../world/World';
 import { Player } from '../player/Player';
 import { GameCamera } from './Camera';
 import { InputManager } from './Input';
@@ -1432,6 +1432,71 @@ export class Game {
   }
 
   /** Where the player is, as far as a driver, a rider or an ambulance is concerned. */
+  /**
+   * Health has reached 0: the player collapses and comes round outside the nearest hospital in the city
+   * they are in. Out of the car first (it stays parked where it stopped), and out of a room first. The bill
+   * and health back at 50 are the account's (BackendService.updateVitals). It used to move the player to
+   * the middle of the map, (0, 0, 0), in any city, from inside a room or the driver's seat, leaving the car.
+   */
+  private collapsing = false;
+  /** The game's sound (for tests and the console) */
+  public get soundEngine(): SoundEngine {
+    return SoundEngine.getInstance();
+  }
+  private collapse(cause: 'hunger' | 'injury'): void {
+    if (this.collapsing) return;
+    const why = cause === 'hunger' ? 'from hunger' : 'from your injuries';
+    // On a flight or a ride: treated on arrival, nobody is moved
+    if (this.whereabouts() === 'transit') {
+      showGameToast(`🚑 You passed out ${why}. You were seen to (₦2,500) and your health is back to 50%.`, 'error', 6000);
+      return;
+    }
+    this.collapsing = true;
+    if (this.player.isDriving) this.exitVehicle();
+    const rooms = this.world.interiorManager;
+    const hospital = this.hospitalHere();
+    const done = (): void => {
+      this.collapsing = false;
+      // Still inside (the cell, or a room that would not let them go): treated where they are
+      if (rooms.isPlayerInside() || !hospital) {
+        showGameToast(`🚑 You collapsed ${why}. You were treated where you were (₦2,500) and your health is back to 50%.`, 'error', 6000);
+        return;
+      }
+      this.player.stopMoving();
+      this.player.mesh.position.set(hospital.at.x, 0, hospital.at.z);
+      this.player.position.copy(this.player.mesh.position);
+      this.cameraManager.snapToPlayer(this.player, 'street');
+      this.saveWorldState();
+      showGameToast(`🚑 You collapsed ${why} and were taken to ${hospital.name}. Treated (₦2,500), health back to 50%.`, 'error', 6500);
+    };
+    if (rooms.isPlayerInside()) {
+      void Promise.resolve(rooms.exitCurrentInterior(this.player, this.cameraManager, this.hud, this.world, hospital ? { emergeAt: hospital.at.clone(), emergeYaw: 0 } : {})).then(done, done);
+    } else {
+      done();
+    }
+  }
+
+  /** The door of the nearest hospital in the city the player is in, if it has one */
+  private hospitalHere(): { name: string; at: THREE.Vector3 } | null {
+    const me = this.player.position;
+    let best: InteractiveObject | null = null;
+    let bestDistance = Infinity;
+    for (const o of this.world.interactiveObjects) {
+      // The street's doors only: not a ward, a desk or a person inside one
+      if (/^(interior_|hosp_)/.test(o.id) || !o.interactionPoint) continue;
+      if (!/hospital|lasuth/i.test(`${o.name ?? ''} ${o.category ?? ''}`)) continue;
+      const distance = Math.hypot(o.interactionPoint.x - me.x, o.interactionPoint.z - me.z);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = o;
+      }
+    }
+    if (best) return { name: best.name, at: best.interactionPoint };
+    // Lagos's general hospital from the places list, if its door is not among the street's things
+    const dest = DestinationRegistry.getInstance().getAllForCity(this.world.cityManager.currentCityId).find((d) => d.interiorId === 'hospital');
+    return dest ? { name: dest.name, at: new THREE.Vector3(dest.streetPosition.x, 0, dest.streetPosition.z) } : null;
+  }
+
   private whereabouts(): 'street' | 'inside' | 'driving' | 'transit' {
     if (this.flightExperience.isActive || this.roadRideExperience.isActive) return 'transit';
     if (this.player.isDriving) return 'driving';
@@ -5269,10 +5334,7 @@ export class Game {
     if (vitalsResult.bladderAccident) {
       showGameToast('😳 You could not hold it any longer. Hygiene ruined: go and wash.', 'error');
     }
-    if (vitalsResult.collapsed) {
-      showGameToast('🚑 You collapsed from severe starvation! Rushed to local clinic (₦2,500 treatment fee).', 'error');
-      this.player.mesh.position.set(0, 0, 0);
-    }
+    if (vitalsResult.collapsed) this.collapse(BackendService.getInstance().lastCollapseCause);
 
     this.settleArrival();
 
@@ -5280,6 +5342,14 @@ export class Game {
     if (!this.world.interiorManager.isPlayerInside() && !this.flightExperience.isActive && !this.roadRideExperience.isActive) {
       const district = this.world.getDistrictAtPosition(this.player.position);
       this.hud.updateLocation(district.name, district.sub);
+    }
+
+    // The engine of what the player is driving: heard while at the wheel, quiet once out of it
+    if (this.player.isDriving && this.player.currentVehicle) {
+      const car = this.player.currentVehicle;
+      SoundEngine.getInstance().engine(car.type, Math.abs(car.currentSpeed) / Math.max(1, car.config.maxSpeed), car.throttle);
+    } else if (SoundEngine.getInstance().engineOn) {
+      SoundEngine.getInstance().engineOff();
     }
 
     // Update Driving HUD Speedometer & Vehicle Simulation Metrics
