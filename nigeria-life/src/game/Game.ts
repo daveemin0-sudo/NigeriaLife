@@ -1976,17 +1976,38 @@ export class Game {
     }
   }
 
+  /**
+   * On a phone (Low and Very Low) the rides, the flight and the airport terminal are not built in the background
+   * during play: each is one piece of work that cannot be split, measured at 0.5 to 0.7 s on a laptop, so 2 to 3 s
+   * frozen on a phone, several times in the first minute, while a new player stands reading the welcome. They are
+   * built when first needed instead: the terminal behind its door's fade, the ride and the flight as they start.
+   * (The flight's cabin was rebuilt at the start anyway whenever the ticket names a seat.)
+   */
+  private buildTripsOnDemand = false;
+
   private startIdleShaderQueue(): void {
-    // 1. World Map materials
+    const level = this.graphics?.level;
+    this.buildTripsOnDemand = level === 'veryLow' || level === 'low';
+    // 1. World Map materials (kept on every level: the first map open must not freeze)
     const mapSeen = new Set<string>();
     const mapStandIns = this.extractShaderStandIns([this.world.worldMap.renderer.group, this.world.routeLine.group], mapSeen);
     this.enqueueShaderBatches(mapStandIns, this.world.worldMap.mapCamera, this.scene, 8);
 
     // 2. Road Ride assets & shaders ( highway/coach + current city road & vehicles )
-    const baseRideSeen = new Set<string>();
-    const baseRideStandIns = this.extractShaderStandIns([this.roadRideExperience.group], baseRideSeen);
-    this.enqueueShaderBatches(baseRideStandIns, this.roadRideExperience.rideCamera, this.scene, 8);
-    this.enqueueCityRideWarm(this.world.cityManager.currentCityId);
+    if (this.buildTripsOnDemand) {
+      // On a phone only the ride's small pieces (people, a keke, an okada...), one at a time
+      const nextRidePiece = (): void => {
+        this.idleShaderTasks.push(() => {
+          if (this.roadRideExperience.prepareSmallIdleStep()) nextRidePiece();
+        });
+      };
+      nextRidePiece();
+    } else {
+      const baseRideSeen = new Set<string>();
+      const baseRideStandIns = this.extractShaderStandIns([this.roadRideExperience.group], baseRideSeen);
+      this.enqueueShaderBatches(baseRideStandIns, this.roadRideExperience.rideCamera, this.scene, 8);
+      this.enqueueCityRideWarm(this.world.cityManager.currentCityId);
+    }
 
     // 3. Rooms are not warmed here: on a slow graphics chip a batch of them held the street still for seconds
     // at a time, and against stand-in lights the work was often not even used. Each room is warmed at its
@@ -1994,7 +2015,7 @@ export class Game {
 
     // 4. Flight experience assets & shaders
     const flightSeen = new Set<string>();
-    for (let step = 0; step < 3; step++) {
+    for (let step = 0; step < (this.buildTripsOnDemand ? 0 : 3); step++) {
       this.idleShaderTasks.push(() => {
         const built = this.flightExperience.prepareIdleStep();
         if (!built) return;
@@ -2019,9 +2040,11 @@ export class Game {
     scheduleDeferredExpressway();
 
     // The airport's terminal: built once the game can be played, before anyone flies (or on the way in)
-    this.idleShaderTasks.push(() => {
-      this.world.interiorManager.prepareIdleStep();
-    });
+    if (!this.buildTripsOnDemand) {
+      this.idleShaderTasks.push(() => {
+        this.world.interiorManager.prepareIdleStep();
+      });
+    }
 
     this.scheduleNextIdleShaderStep();
   }
@@ -4618,7 +4641,7 @@ export class Game {
       this.world.interactiveObjects = newObjs;
     });
     this.updateCameraColliders(cityId);
-    this.enqueueCityRideWarm(cityId);
+    if (!this.buildTripsOnDemand) this.enqueueCityRideWarm(cityId);
     this.scheduleNextIdleShaderStep();
     emitGameEvent('arrive_city', { city: cityId });
     this.saveWorldState();
