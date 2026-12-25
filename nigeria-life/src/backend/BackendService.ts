@@ -40,6 +40,9 @@ const AWAY_FLOOR = 25;
 /** Businesses pay out once per cycle while the game is open */
 const REVENUE_CYCLE_MS = 45000;
 
+/** Milliseconds between getData's looks at the stored copy of the account (see getData) */
+const LOOK_AGAIN_MS = 250;
+
 export class BackendService {
   /** What the law adds to every business's takings (a tax cut), set by the game */
   public static revenueBoost: () => number = () => 1;
@@ -58,6 +61,8 @@ export class BackendService {
   private readonly STORAGE_KEY = profileKey('nigeria_life_account_data_v1');
   private readonly BACKUP_KEY = profileKey('nigeria_life_account_data_v1__backup');
   private data: PlayerAccount;
+  /** When getData last read the stored copy (performance.now) */
+  private lastLookAt = -Infinity;
   /** The exact save text this tab last wrote or loaded. If storage holds anything else, another tab has saved. */
   private lastSavedText: string | null = null;
   /** Money movements this tab made in the last few seconds, kept so a save from another tab cannot erase them */
@@ -398,8 +403,8 @@ export class BackendService {
    * Adds one payout per elapsed cycle to each owned business. Cycles are counted from a saved
    * timestamp, so two tabs open on the same account cannot both pay out the same cycle.
    */
-  private accrueBusinessRevenue(): void {
-    this.syncFromStorage();
+  private accrueBusinessRevenue(fresh = true): void {
+    if (fresh) this.syncFromStorage();
     const now = Date.now();
     const last = this.data.lastRevenueAt ?? now;
     const cycles = Math.floor((now - last) / REVENUE_CYCLE_MS);
@@ -469,8 +474,15 @@ export class BackendService {
   }
 
   public getData(): PlayerAccount {
-    this.syncFromStorage();
-    this.accrueBusinessRevenue();
+    // Read many times a frame (the HUD, the phone, the street): the stored copy is looked at again at most
+    // four times a second here. Another tab's save still arrives at once (the 'storage' event above), and
+    // anything that changes the account (processTransaction, saveWorldState) still looks first, every time.
+    const now = performance.now();
+    if (now - this.lastLookAt >= LOOK_AGAIN_MS) {
+      this.lastLookAt = now;
+      this.syncFromStorage();
+    }
+    this.accrueBusinessRevenue(false);
     return { ...this.data };
   }
 

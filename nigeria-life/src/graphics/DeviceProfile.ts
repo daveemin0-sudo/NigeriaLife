@@ -120,7 +120,8 @@ function weakGpu(name: string): boolean {
   // Real weak laptop / phone GPUs — not SwiftShader (CI stays strong for visual tests)
   if (/SwiftShader|llvmpipe|Microsoft Basic Render/i.test(name)) return false;
   if (/Intel.*(HD|UHD|Iris)/i.test(name)) return true;
-  if (/Mali-G5[0-2]|Mali-4|Mali-T|Adreno \(TM\) [1-5]\d{2}\b|Adreno [1-5]\d{2}\b/i.test(name)) return true;
+  // Mali-G57 and G68 are the budget phones most players have (the Samsung A16 has one or the other)
+  if (/Mali-G5[0-7]|Mali-G68|Mali-4|Mali-T|Adreno \(TM\) [1-5]\d{2}\b|Adreno [1-5]\d{2}\b/i.test(name)) return true;
   if (/PowerVR|Apple GPU/i.test(name) && /A[89]|A1[0-2]/i.test(name)) return true;
   return false;
 }
@@ -268,7 +269,12 @@ export function classifyTier(signals: DeviceSignals): { tier: DeviceTier; reason
   }
 
   let tier: DeviceTier;
-  if (score <= -3) tier = 'weak';
+  // A phone with 4 GB or less (an A16 and most phones in Nigeria) starts on Very Low: the level whose
+  // budget was set on the A16. It scored 'mid' before and started on Low, with shadows.
+  if (signals.touch && signals.deviceMemory != null && signals.deviceMemory <= 4) {
+    reasons.push('phone<=4GB');
+    tier = 'weak';
+  } else if (score <= -3) tier = 'weak';
   else if (score <= 0) tier = 'mid';
   else tier = 'strong';
 
@@ -316,13 +322,23 @@ export function resolveDeviceProfile(signals = collectSignals()): DeviceDecision
 
 /** Where the player's graphics level is kept (GraphicsQuality writes it) */
 export const GRAPHICS_KEY = 'nigerialife.graphics';
+/**
+ * Which version of the device rules chose a level the player never picked by hand. A level kept by an
+ * older version is decided again once, so a phone that started on Low before these rules starts on Very Low.
+ */
+export const PROFILE_VERSION = 2;
+
+/** A kept level counts only if the player chose it, or the current device rules did */
+export function keptLevelCounts(saved: { chosen?: boolean; profile?: number } | null): boolean {
+  return !!saved && (!!saved.chosen || saved.profile === PROFILE_VERSION);
+}
 const LEVELS: Quality[] = ['high', 'balanced', 'low', 'veryLow'];
 
 /** The level kept from an earlier visit, if any */
 export function savedLevel(): Quality | null {
   try {
     const saved = JSON.parse(localStorage.getItem(GRAPHICS_KEY) || 'null');
-    if (saved && LEVELS.includes(saved.level)) return saved.level as Quality;
+    if (saved && LEVELS.includes(saved.level) && keptLevelCounts(saved)) return saved.level as Quality;
   } catch {
     // No storage (private window)
   }

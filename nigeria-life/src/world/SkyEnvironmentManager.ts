@@ -158,6 +158,7 @@ export class SkyEnvironmentManager {
 
   public currentPeriod: TimePeriod = 'morning';
   private lastClockKey: string = '';
+  private lastClockLabel: string | null = null;
   /** The sky itself, coloured from the clock every frame */
   public readonly dome = new SkyDome();
   /** What shows behind anything the dome does not cover: the horizon colour */
@@ -427,9 +428,16 @@ export class SkyEnvironmentManager {
       const day = parts.find((p) => p.type === 'day')?.value ?? '';
       return `${weekday} ${day}`;
     }
-    const date = new Date(2026, 9, 7 + this.day);
-    return `${date.toLocaleDateString('en-GB', { weekday: 'short' })} ${date.getDate()}`;
+    // (toLocaleDateString builds a date formatter each time it is asked: the label is kept for the day)
+    if (this.simDateFor !== this.day) {
+      const date = new Date(2026, 9, 7 + this.day);
+      this.simDateLabel = `${date.toLocaleDateString('en-GB', { weekday: 'short' })} ${date.getDate()}`;
+      this.simDateFor = this.day;
+    }
+    return this.simDateLabel;
   }
+  private simDateFor = -1;
+  private simDateLabel = '';
 
   public setDay(day: number): void {
     this.clockMode = 'SIMULATED_TIME';
@@ -443,9 +451,11 @@ export class SkyEnvironmentManager {
     const clockEl = document.getElementById('hud-clock-val');
     if (!clockEl) return;
     const key = `${this.clockMode}|${this.currentPeriod}|${this.day}|${Math.floor(this.currentHour * 60)}`;
-    const label = this.getFormattedTimeString();
+    // The label (the date read from the Lagos calendar) is worked out again only when the key changes
+    const label = key === this.lastClockKey && this.lastClockLabel !== null ? this.lastClockLabel : this.getFormattedTimeString();
     if (key === this.lastClockKey && clockEl.textContent === label) return;
     this.lastClockKey = key;
+    this.lastClockLabel = label;
 
     if (clockEl.textContent !== label) {
       clockEl.textContent = label;

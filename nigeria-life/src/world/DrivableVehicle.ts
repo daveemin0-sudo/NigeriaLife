@@ -2012,9 +2012,15 @@ export class DrivableVehicle {
    * road, and tilted when half up on the kerb (as Lagos parks), never sunk into a slab.
    */
   private grounded = false;
+  /** Where it stood when it last came to rest on the ground with nobody in it: not settled again till it moves */
+  private restingAt: { x: number; z: number; yaw: number } | null = null;
   private settleOnGround(delta: number): void {
     const ground = DrivableVehicle.ground;
     if (!ground) return;
+    const at = this.mesh.position;
+    const rest = this.restingAt;
+    // A parked car that has not moved stays as it was settled (the ground is looked up only when it moves)
+    if (!this.driver && rest && rest.x === at.x && rest.z === at.z && rest.yaw === this.mesh.rotation.y) return;
     const me = bodyOf(this.mesh, this.myBody);
     const w = Math.max(0.2, me.halfWidth * 0.8);
     // The car's right, square to its heading (its nose along +z of its own frame)
@@ -2026,9 +2032,12 @@ export class DrivableVehicle {
     // Straight onto it the first time (no rising out of the slab in view), smoothly after that
     const k = this.grounded ? Math.min(1, delta * 10) : 1;
     this.grounded = true;
-    this.mesh.position.y += ((right + left) / 2 - this.mesh.position.y) * k;
+    const lift = (right + left) / 2 - this.mesh.position.y;
+    const tilt = Math.atan2(right - left, w * 2) - this.mesh.rotation.z;
+    this.mesh.position.y += lift * k;
     // Its own +x side up when the ground there is higher
-    this.mesh.rotation.z += (Math.atan2(right - left, w * 2) - this.mesh.rotation.z) * k;
+    this.mesh.rotation.z += tilt * k;
+    this.restingAt = !this.driver && Math.abs(lift) < 0.001 && Math.abs(tilt) < 0.001 ? { x: at.x, z: at.z, yaw: this.mesh.rotation.y } : null;
   }
 
   public update(delta: number, keys: Record<string, boolean>): void {
