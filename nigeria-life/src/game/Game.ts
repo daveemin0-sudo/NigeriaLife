@@ -1422,30 +1422,6 @@ export class Game {
     this.loop();
   }
 
-  /** The soft dark patch on the road under the car being driven (see contactShadowTexture) */
-  private carContact: THREE.Mesh | null = null;
-  private placeCarContact(): void {
-    const car = this.player.isDriving ? this.player.currentVehicle : null;
-    if (!car || /okada|keke|bicycle/.test(String(car.type))) {
-      if (this.carContact) this.carContact.visible = false;
-      return;
-    }
-    if (!this.carContact) {
-      this.carContact = new THREE.Mesh(contactShadowGeometry(), contactShadowMaterial());
-      this.carContact.name = 'driven car contact shadow';
-      this.carContact.renderOrder = 1;
-      this.scene.add(this.carContact);
-    }
-    const o = outlineOf(car.mesh);
-    const p = car.mesh.position;
-    const yaw = car.mesh.rotation.y;
-    this.carContact.visible = true;
-    // Under the middle of the car's outline, on the ground it stands on (the body may dip and lean above it)
-    this.carContact.position.set(p.x + o.cx * Math.cos(yaw) + o.cz * Math.sin(yaw), p.y, p.z - o.cx * Math.sin(yaw) + o.cz * Math.cos(yaw));
-    this.carContact.rotation.y = yaw;
-    this.carContact.scale.set(o.w * 1.15, 1, o.l * 1.06);
-  }
-
   /** Where the player is, as far as a driver, a rider or an ambulance is concerned. */
   /**
    * Health has reached 0: the player collapses and comes round outside the nearest hospital in the city
@@ -4978,6 +4954,30 @@ export class Game {
     showGameToast(`🚗 Auto drive to ${this.routeGuide.destination}. Touch the wheel or a pedal to take over.`, 'success', 4200);
   }
   private autoWanted = false;
+
+  /** The soft dark patch on the road under the car being driven (see contactShadowTexture) */
+  private carContact: THREE.Mesh | null = null;
+  private placeCarContact(): void {
+    const car = this.player.isDriving ? this.player.currentVehicle : null;
+    if (!car || /okada|keke|bicycle/.test(String(car.type))) {
+      if (this.carContact) this.carContact.visible = false;
+      return;
+    }
+    if (!this.carContact) {
+      this.carContact = new THREE.Mesh(contactShadowGeometry(), contactShadowMaterial());
+      this.carContact.name = 'driven car contact shadow';
+      this.carContact.renderOrder = 1;
+      this.scene.add(this.carContact);
+    }
+    const o = outlineOf(car.mesh);
+    const p = car.mesh.position;
+    const yaw = car.mesh.rotation.y;
+    this.carContact.visible = true;
+    // Under the middle of the car's outline, on the ground it stands on (the body may dip and lean above it)
+    this.carContact.position.set(p.x + o.cx * Math.cos(yaw) + o.cz * Math.sin(yaw), p.y, p.z - o.cx * Math.sin(yaw) + o.cz * Math.cos(yaw));
+    this.carContact.rotation.y = yaw;
+    this.carContact.scale.set(o.w * 1.15, 1, o.l * 1.06);
+  }
 
   private enterVehicle(vehicle: any): void {
     // The door: opened, got in, shut (a bike or a keke has none)
