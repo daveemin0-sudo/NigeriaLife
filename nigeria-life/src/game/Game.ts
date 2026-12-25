@@ -4937,14 +4937,12 @@ export class Game {
     this.graphics?.watch(rawDelta);
     // Cap maximum delta to prevent excessive steps after browser tab backgrounding
     const clampedDelta = Math.min(rawDelta, 0.15);
-    if (clampedDelta > 0.055) {
-      // Sub-step on longer frames to maintain smooth physics, velocity integration and consistent movement speed
-      const half = clampedDelta * 0.5;
-      this.step(half);
-      this.step(half);
-    } else {
-      this.step(clampedDelta);
-    }
+    // One step a frame. A long frame used to run the whole step twice (half the time each) to keep
+    // walking and driving smooth, but that doubled every system's work (traffic, crowd, sky, the
+    // phone, the HUD) exactly on the slow phones that could least afford it, and made their frames
+    // longer still. Now only the motion that needs short steps splits a long frame itself: the
+    // player's body (Player.update) and the car being driven (DrivableVehicle.update).
+    this.step(clampedDelta);
     // Not drawn while the shaders are compiling in the background: drawing would wait for each one
     if (!this.warming) this.render();
   };
