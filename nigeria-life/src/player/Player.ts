@@ -25,6 +25,9 @@ import { Actor } from '../interactions/Actor';
 import { InteractionDirector } from '../interactions/InteractionDirector';
 import { holdCarriedItem } from '../interactions/Poses';
 
+/** Longest step the player's movement is worked out in; a longer frame is split (see update) */
+const MAX_MOTION_STEP = 0.055;
+
 export class Player {
   public mesh: THREE.Group;
   public targetPosition: THREE.Vector3 | null = null;
@@ -433,7 +436,14 @@ export class Player {
   }
 
   public update(delta: number, keys?: Record<string, boolean>): void {
-    this.updateBody(delta, keys);
+    // A long frame (a slow phone) is walked in two shorter steps, so movement and collisions stay as smooth
+    // as on a fast one. The rest of the game takes the frame in one step (Game.loop).
+    if (delta > MAX_MOTION_STEP) {
+      const steps = Math.min(2, Math.ceil(delta / MAX_MOTION_STEP));
+      for (let i = 0; i < steps; i++) this.updateBody(delta / steps, keys);
+    } else {
+      this.updateBody(delta, keys);
+    }
     // Something in the hands (a shop basket) stays held while walking about freely.
     // Procedural rig always gets the carry pose (tests and fallback). Skinned GLB uses the
     // carry/push clip so arms are not left in a free walk when a basket is held.

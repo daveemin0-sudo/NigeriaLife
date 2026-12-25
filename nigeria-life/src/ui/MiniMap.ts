@@ -1,5 +1,8 @@
 import type { Zone } from '../world/plan/CityPlan';
 
+/** Metres the car may go before the roads round it are picked out of the city's plan again */
+const PICK_AGAIN = 60;
+
 /**
  * The round map in the corner while driving: the roads round the car, turned so the way it is
  * going is always up, the car as an arrow in the middle, north marked on the rim, and the way to
@@ -14,6 +17,15 @@ export class MiniMap {
   private drawnAt = 0;
   /** Metres from the middle to the rim */
   private readonly reach = 120;
+  /** The pavements and roads round the car, picked out of the city's plan only when the car has gone a way */
+  private nearWalks: Zone[] = [];
+  private nearRoads: Zone[] = [];
+  private pickedFrom: readonly Zone[] | null = null;
+  private pickedX = 0;
+  private pickedZ = 0;
+  private northEl: HTMLElement | null = null;
+  private rimPx = 0;
+  private rimMeasuredAt = 0;
 
   constructor() {
     this.el = document.createElement('div');
@@ -60,14 +72,28 @@ export class MiniMap {
     const tc = sin * scale;
     const td = -cos * scale;
     g.setTransform(ta, tb, tc, td, half - (ta * x + tc * z), half - (tb * x + td * z));
-    const near = (r: Zone) => r.maxX > x - this.reach * 1.5 && r.minX < x + this.reach * 1.5 && r.maxZ > z - this.reach * 1.5 && r.minZ < z + this.reach * 1.5;
+    // The city's plan holds every road and pavement in the city: those round the car are picked out once,
+    // wide enough to cover the map as the car drives on, and again only when it has gone 60 m or the city changed
+    if (roads !== this.pickedFrom || Math.abs(x - this.pickedX) > PICK_AGAIN || Math.abs(z - this.pickedZ) > PICK_AGAIN) {
+      this.pickedFrom = roads;
+      this.pickedX = x;
+      this.pickedZ = z;
+      const r0 = this.reach * 1.5 + PICK_AGAIN;
+      this.nearWalks = [];
+      this.nearRoads = [];
+      for (const r of roads) {
+        if (!(r.maxX > x - r0 && r.minX < x + r0 && r.maxZ > z - r0 && r.minZ < z + r0)) continue;
+        if (r.kind === 'walkway') this.nearWalks.push(r);
+        else if (r.kind === 'carriageway') this.nearRoads.push(r);
+      }
+    }
     // Pavements first, then the roads over them
     g.fillStyle = '#d4cfc2';
-    for (const r of roads) if (r.kind === 'walkway' && near(r)) g.fillRect(r.minX, r.minZ, r.maxX - r.minX, r.maxZ - r.minZ);
+    for (const r of this.nearWalks) g.fillRect(r.minX, r.minZ, r.maxX - r.minX, r.maxZ - r.minZ);
     g.fillStyle = '#ffffff';
-    for (const r of roads) if (r.kind === 'carriageway' && near(r)) g.fillRect(r.minX - 1.2, r.minZ - 1.2, r.maxX - r.minX + 2.4, r.maxZ - r.minZ + 2.4);
+    for (const r of this.nearRoads) g.fillRect(r.minX - 1.2, r.minZ - 1.2, r.maxX - r.minX + 2.4, r.maxZ - r.minZ + 2.4);
     g.fillStyle = '#4b5563';
-    for (const r of roads) if (r.kind === 'carriageway' && near(r)) g.fillRect(r.minX, r.minZ, r.maxX - r.minX, r.maxZ - r.minZ);
+    for (const r of this.nearRoads) g.fillRect(r.minX, r.minZ, r.maxX - r.minX, r.maxZ - r.minZ);
     if (route && route.length > 1) {
       g.strokeStyle = '#22c55e';
       g.lineWidth = 3.2 / scale;
@@ -93,9 +119,14 @@ export class MiniMap {
     g.fill();
     g.stroke();
     // North (+z) on the rim, inside the circle so narrow phones do not clip "N" past the screen
-    const n = this.el.querySelector<HTMLElement>('.nl-minimap-north');
+    // (The rim is measured once a second: reading the page's layout every frame costs a phone more than the drawing)
+    const n = (this.northEl ??= this.el.querySelector<HTMLElement>('.nl-minimap-north'));
     if (n) {
-      const rim = Math.max(28, this.el.clientWidth * 0.5 - 12);
+      if (now - this.rimMeasuredAt > 1000 || this.rimPx === 0) {
+        this.rimMeasuredAt = now;
+        this.rimPx = this.el.clientWidth;
+      }
+      const rim = Math.max(28, this.rimPx * 0.5 - 12);
       n.style.transform = `translate(calc(-50% + ${(sin * rim).toFixed(1)}px), calc(-50% + ${(-cos * rim).toFixed(1)}px))`;
     }
   }

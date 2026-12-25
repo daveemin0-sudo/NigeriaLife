@@ -68,6 +68,9 @@ export interface VehicleConfig {
   paint?: number;
 }
 
+/** Longest step a driven car is worked out in; a longer frame is split (see update) */
+const MAX_DRIVE_STEP = 0.055;
+
 export class DrivableVehicle {
   /** What cannot be driven through where the game is now: set once by the game */
   public static solids: (() => Solids | null) | null = null;
@@ -2029,6 +2032,17 @@ export class DrivableVehicle {
   }
 
   public update(delta: number, keys: Record<string, boolean>): void {
+    // The car being driven is worked out in two shorter steps on a long frame (a slow phone), so steering,
+    // speed and crashes behave as on a fast one. The rest of the game takes the frame in one step.
+    if (this.driver && delta > MAX_DRIVE_STEP) {
+      const steps = Math.min(2, Math.ceil(delta / MAX_DRIVE_STEP));
+      for (let i = 0; i < steps; i++) this.drive(delta / steps, keys);
+      return;
+    }
+    this.drive(delta, keys);
+  }
+
+  private drive(delta: number, keys: Record<string, boolean>): void {
     // A car is heavy: in the water it goes down nose first, and the driver gets out
     if (this.sinking >= 0) {
       this.sinkStep(delta);
