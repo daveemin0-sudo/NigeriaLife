@@ -436,10 +436,10 @@ export class Player {
   }
 
   public update(delta: number, keys?: Record<string, boolean>): void {
-    // A long frame (a slow phone) is walked in short steps, so movement and collisions stay as smooth
+    // A long frame (a slow phone) is walked in two shorter steps, so movement and collisions stay as smooth
     // as on a fast one. The rest of the game takes the frame in one step (Game.loop).
     if (delta > MAX_MOTION_STEP) {
-      const steps = Math.ceil(delta / MAX_MOTION_STEP);
+      const steps = Math.min(2, Math.ceil(delta / MAX_MOTION_STEP));
       for (let i = 0; i < steps; i++) this.updateBody(delta / steps, keys);
     } else {
       this.updateBody(delta, keys);

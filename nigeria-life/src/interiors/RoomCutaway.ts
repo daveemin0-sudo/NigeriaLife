@@ -13,6 +13,10 @@ const MIN_BLOCKER_HEIGHT = 1.4;
 const CHECK_EVERY = 0.08;
 /** Something that was in the way stays see-through this long after it stops being, so it does not flicker */
 const LINGER = 0.3;
+/** Each piece's box is measured this much larger than it is, so a thing that moves a little between measurements is still caught */
+const BOX_MARGIN = 0.25;
+/** Milliseconds between measurements of where each piece stands (real furniture arrives and settles a moment late) */
+const MEASURE_EVERY = 1500;
 
 type Materials = THREE.Material | THREE.Material[];
 
@@ -31,6 +35,8 @@ interface Piece {
   wall: Wall | null;
   /** Hung on the wall with nothing under it (a window, a banner): disappears with the wall instead of fading */
   mounted: boolean;
+  /** Where it stands in the world, a little larger, measured now and then (see boxesMeasuredAt) */
+  box: THREE.Box3;
 }
 
 interface Wall {
@@ -74,6 +80,10 @@ export class RoomCutaway {
   private readonly from = new THREE.Vector3();
   private readonly to = new THREE.Vector3();
   private readonly direction = new THREE.Vector3();
+  /** The meshes worth a close look this check: those of the pieces whose box the line of sight crosses */
+  private readonly near: THREE.Mesh[] = [];
+  private readonly crossing = new THREE.Vector3();
+  private boxesMeasuredAt = -1;
 
   /** Begin looking after a room. Call when the player has been placed in it. */
   public attach(room: THREE.Object3D, origin: THREE.Vector3): void {
@@ -129,6 +139,7 @@ export class RoomCutaway {
         // (a room's door in the corridor, the lift: what the player came to use stays to be seen)
         wall: /^(room door|lift)/.test(root.name) ? null : this.wallBeside(center.x - origin.x, center.z - origin.z),
         mounted: box.min.y - origin.y - base > 0.9,
+        box: box.clone().expandByScalar(BOX_MARGIN),
       };
       this.pieces.push(piece);
       for (const mesh of meshes) {
@@ -168,6 +179,7 @@ export class RoomCutaway {
     for (const h of this.hangers) h.visible = true;
     this.hangers = [];
     this.hangersFoundAt = -1;
+    this.boxesMeasuredAt = -1;
     this.room = null;
     this.pieces = [];
     this.targets = [];
@@ -190,6 +202,10 @@ export class RoomCutaway {
     const overhead = (camera.position.y - player.y) / Math.max(0.01, camera.position.distanceTo(player)) > 0.93;
     if (this.overhead) this.overhead.visible = camY < 2.6;
     const now = performance.now();
+    if (now - this.boxesMeasuredAt > MEASURE_EVERY) {
+      this.boxesMeasuredAt = now;
+      for (const piece of this.pieces) piece.box.setFromObject(piece.root).expandByScalar(BOX_MARGIN);
+    }
     if (now - this.hangersFoundAt > 1500) {
       this.hangersFoundAt = now;
       const found: THREE.Object3D[] = [];
@@ -232,7 +248,19 @@ export class RoomCutaway {
         this.raycaster.near = 0;
         this.raycaster.far = distance - 0.35;
         this.raycaster.layers.enableAll();
-        for (const hit of this.raycaster.intersectObjects(this.targets, false)) {
+        // Only the pieces whose box the line crosses are looked at closely, mesh by mesh: a home holds
+        // hundreds of meshes, and testing every one of them was most of a slow phone's frame indoors
+        const near = this.near;
+        near.length = 0;
+        const ray = this.raycaster.ray;
+        for (const piece of this.pieces) {
+          if (!piece.root.visible) continue;
+          const at = ray.intersectBox(piece.box, this.crossing);
+          if (at === null || at.distanceTo(this.from) > this.raycaster.far) continue;
+          for (const mesh of piece.meshes) near.push(mesh);
+        }
+        if (near.length === 0) continue;
+        for (const hit of this.raycaster.intersectObjects(near, false)) {
           const piece = this.owner.get(hit.object);
           // Not what is not shown: the floor upstairs while the player is downstairs, furniture put away
           if (piece && piece.root.visible && this.shown(hit.object)) {

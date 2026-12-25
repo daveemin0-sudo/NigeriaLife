@@ -2032,10 +2032,10 @@ export class DrivableVehicle {
   }
 
   public update(delta: number, keys: Record<string, boolean>): void {
-    // The car being driven is worked out in short steps on a long frame (a slow phone), so steering,
+    // The car being driven is worked out in two shorter steps on a long frame (a slow phone), so steering,
     // speed and crashes behave as on a fast one. The rest of the game takes the frame in one step.
     if (this.driver && delta > MAX_DRIVE_STEP) {
-      const steps = Math.ceil(delta / MAX_DRIVE_STEP);
+      const steps = Math.min(2, Math.ceil(delta / MAX_DRIVE_STEP));
       for (let i = 0; i < steps; i++) this.drive(delta / steps, keys);
       return;
     }
