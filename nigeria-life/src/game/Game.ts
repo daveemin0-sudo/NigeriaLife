@@ -70,7 +70,6 @@ import { PointerScope } from './PointerScope';
 import { HUD } from '../ui/HUD';
 import { NetworkManager } from '../multiplayer/NetworkManager';
 import { ChatBox } from '../ui/ChatBox';
-import { PostProcessingManager } from '../graphics/PostProcessingManager';
 import { FlightExperience } from '../transit/FlightExperience';
 import { RoadRideExperience } from '../transit/RoadRideExperience';
 import { AirportInterior } from '../interiors/templates/AirportInterior';
@@ -238,7 +237,6 @@ export class Game {
   public hud: HUD;
   public network: NetworkManager;
   public chatBox: ChatBox;
-  public postProcessing: PostProcessingManager;
   public photoMode: PhotoModeModal;
   /** Directions on the road when driving yourself somewhere */
   public readonly routeGuide = new RouteGuide();
@@ -434,13 +432,6 @@ export class Game {
     document.body.appendChild(this.renderer.domElement);
     PointerScope.init(this.renderer.domElement);
     this.bindWebGlLifecycle();
-
-    // 3b. Post-Processing Pipeline (Phase 6: Bloom, Lagos Atmosphere Grade, OutputPass)
-    this.postProcessing = new PostProcessingManager(
-      this.scene,
-      this.cameraManager.camera,
-      this.renderer
-    );
 
     // 4. World & Environment
     // Each account keeps its own hustles, ladder and album
@@ -2646,7 +2637,7 @@ export class Game {
         scene: this.scene,
         crowd: this.world.cityPopulation,
         resized: () => this.applyDrawingSize(),
-        onLevel: ({ smokeEvery, districtDraw, trafficDraw, wetMetalnessMax, postFx }) => {
+        onLevel: ({ smokeEvery, districtDraw, trafficDraw, wetMetalnessMax }) => {
           this.world.smokeEvery = smokeEvery;
           this.world.districtDrawDistance = districtDraw;
           this.world.trafficSpawner.drawDistance = trafficDraw;
@@ -2654,7 +2645,6 @@ export class Game {
             if (city?.life?.traffic) city.life.traffic.drawDistance = trafficDraw;
           }
           this.world.weather.wetMetalnessMax = wetMetalnessMax;
-          this.postProcessing.setEnabled(postFx);
         },
         tell: (text) => showGameToast(text, 'info', 7000),
       },
@@ -4926,7 +4916,6 @@ export class Game {
     const canvas = this.renderer.domElement;
     canvas.style.width = `${cssW}px`;
     canvas.style.height = `${cssH}px`;
-    this.postProcessing.setSize(size.width, size.height);
   }
 
   private loop = (): void => {

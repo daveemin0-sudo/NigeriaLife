@@ -42,8 +42,6 @@ interface Level {
   districtDraw: number;
   /** Max wet-road metalness (specular cost); rain still darkens roughness */
   wetMetalnessMax: number;
-  /** Whether the optional bloom/grade composer may run */
-  postFx: boolean;
 }
 
 export const QUALITY_LEVELS: Record<Quality, Level> = {
@@ -62,7 +60,6 @@ export const QUALITY_LEVELS: Record<Quality, Level> = {
     smokeEvery: 1,
     districtDraw: 600,
     wetMetalnessMax: 0.65,
-    postFx: false,
   },
   balanced: {
     label: 'Medium',
@@ -79,7 +76,6 @@ export const QUALITY_LEVELS: Record<Quality, Level> = {
     smokeEvery: 2,
     districtDraw: 380,
     wetMetalnessMax: 0.45,
-    postFx: false,
   },
   // EliteBook HD 620 / mid phone: fewer pixels, throttled shadows, tight crowd, 720p cap.
   // Shadows stay on Low (turning them off rebuilds every lit shader — multi-second freeze).
@@ -98,7 +94,6 @@ export const QUALITY_LEVELS: Record<Quality, Level> = {
     smokeEvery: 4,
     districtDraw: 220,
     wetMetalnessMax: 0.22,
-    postFx: false,
   },
   // Weak phones (A16-class and below): pixel ratio 1, short distances, player as only full model.
   // Shadows off — decided before first shader compile; never toggled live.
@@ -118,7 +113,6 @@ export const QUALITY_LEVELS: Record<Quality, Level> = {
     smokeEvery: 8,
     districtDraw: 140,
     wetMetalnessMax: 0.08,
-    postFx: false,
   },
 };
 
@@ -154,7 +148,6 @@ export interface QualityTargets {
     districtDraw: number;
     trafficDraw: number;
     wetMetalnessMax: number;
-    postFx: boolean;
     level: Quality;
   }) => void;
   /** Tells the player what was changed by itself */
@@ -302,10 +295,6 @@ export class GraphicsQuality {
     return QUALITY_LEVELS[this.level].wetMetalnessMax;
   }
 
-  public get postFx(): boolean {
-    return QUALITY_LEVELS[this.level].postFx;
-  }
-
   /** The player picks a level (from the phone). */
   public choose(level: Quality): void {
     this.chosen = true;
@@ -384,7 +373,6 @@ export class GraphicsQuality {
       districtDraw: l.districtDraw,
       trafficDraw: l.trafficDraw,
       wetMetalnessMax: l.wetMetalnessMax,
-      postFx: l.postFx,
       level,
     });
 
