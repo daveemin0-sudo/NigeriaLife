@@ -1,6 +1,6 @@
 import { SkinnedCrowd } from './people/SkinnedCrowd';
 import * as THREE from 'three';
-import { GRAPHICS_KEY, parseQualityOverride, resolveDeviceProfile, type DeviceTier } from './DeviceProfile';
+import { GRAPHICS_KEY, PROFILE_VERSION, keptLevelCounts, parseQualityOverride, resolveDeviceProfile, type DeviceTier } from './DeviceProfile';
 
 /**
  * How much the game draws, chosen per device. Each level sets only the things measured to
@@ -134,6 +134,12 @@ const WARM_UP_SECONDS = 8;
 const SAMPLE_SECONDS = 12;
 /** After an auto change, wait this long before sampling again (avoids bouncing) */
 const COOLDOWN_SECONDS = 45;
+/** The governor (see dynamicScale): how often it looks, the frame times it acts on, the step, the smallest share */
+const GOV_EVERY = 2;
+const GOV_SLOW_MS = 36;
+const GOV_QUICK_MS = 26;
+const GOV_STEP = 0.05;
+const GOV_FLOOR = 0.7;
 
 export interface QualityTargets {
   renderer: THREE.WebGLRenderer;
@@ -200,7 +206,8 @@ export class GraphicsQuality {
     let desiredShadows = profile.shadows;
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      if (saved && ORDER.includes(saved.level)) {
+      // (A level the game chose by itself under older device rules is decided again, once: keptLevelCounts)
+      if (saved && ORDER.includes(saved.level) && keptLevelCounts(saved)) {
         this.storedLevel = true;
         this.level = saved.level;
         this.chosen = !!saved.chosen;
@@ -237,7 +244,54 @@ export class GraphicsQuality {
   }
 
   public get renderScale(): number {
-    return QUALITY_LEVELS[this.level].renderScale * this.userScale;
+    return QUALITY_LEVELS[this.level].renderScale * this.userScale * this.dynamicScale;
+  }
+
+  /**
+   * The dynamic resolution governor: a share of the level's own drawing size (1 = all of it), lowered a
+   * little while frames are slow and raised again while they are quick. Only the size of the drawing
+   * changes, so nothing is compiled again. Off for automated browsers unless a test turns it on.
+   */
+  public dynamicScale = 1;
+  private govFrames: number[] = [];
+  private govSince = 0;
+  /** Seconds the governor has held the drawing at its smallest: the level steps down only after a full sample of it */
+  private atFloorFor = 0;
+
+  private governorOn(): boolean {
+    return !navigator.webdriver || !!(window as unknown as { __governorOn?: boolean }).__governorOn;
+  }
+
+  /** Every 2 s: the median frame time decides one small step of the drawing size, down or up */
+  private govern(realSeconds: number): void {
+    if (!this.governorOn()) return;
+    this.govFrames.push(realSeconds * 1000);
+    this.govSince += realSeconds;
+    if (this.dynamicScale <= GOV_FLOOR + 1e-6) this.atFloorFor += realSeconds;
+    else this.atFloorFor = 0;
+    if (this.govSince < GOV_EVERY) return;
+    const sorted = this.govFrames.sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    this.govFrames = [];
+    this.govSince = 0;
+    let next = this.dynamicScale;
+    if (median > GOV_SLOW_MS) next = Math.max(GOV_FLOOR, this.dynamicScale - GOV_STEP);
+    else if (median < GOV_QUICK_MS) next = Math.min(1, this.dynamicScale + GOV_STEP);
+    if (Math.abs(next - this.dynamicScale) > 1e-6) {
+      this.dynamicScale = +next.toFixed(2);
+      this.targets.resized?.();
+    }
+  }
+
+  /** The governor starts again from the level's full drawing size (a new level) */
+  private resetGovernor(): void {
+    this.govFrames = [];
+    this.govSince = 0;
+    this.atFloorFor = 0;
+    if (this.dynamicScale !== 1) {
+      this.dynamicScale = 1;
+      this.targets.resized?.();
+    }
   }
 
   public get maxInternalHeight(): number {
@@ -291,6 +345,7 @@ export class GraphicsQuality {
   }
 
   public apply(level: Quality): void {
+    if (this.firstApplyDone && level !== this.level) this.resetGovernor();
     this.level = level;
     const l = QUALITY_LEVELS[level];
     const { renderer, sun, scene, crowd } = this.targets;
@@ -342,6 +397,7 @@ export class GraphicsQuality {
           chosen: this.chosen,
           userScale: this.userScale,
           shadows: wantShadows,
+          profile: PROFILE_VERSION,
         })
       );
     } catch {
@@ -370,6 +426,7 @@ export class GraphicsQuality {
         this.targets.renderer.shadowMap.needsUpdate = true;
       }
     }
+    this.govern(realSeconds);
     if (this.chosen || navigator.webdriver) return;
     if (this.cooldown > 0) {
       this.cooldown = Math.max(0, this.cooldown - realSeconds);
@@ -383,8 +440,10 @@ export class GraphicsQuality {
     const fps = this.frames / this.sampled;
     this.frames = 0;
     this.sampled = 0;
-    if (fps < SLOW_FPS) this.stepDown(fps);
-    else if (fps >= GOOD_FPS) this.stepUp(fps);
+    // The governor goes first: a level down only once the drawing has been as small as it goes for a whole sample
+    // (so the two never fight), and a level up only with the drawing at its full size
+    if (fps < SLOW_FPS && (!this.governorOn() || this.atFloorFor >= SAMPLE_SECONDS)) this.stepDown(fps);
+    else if (fps >= GOOD_FPS && this.dynamicScale >= 1) this.stepUp(fps);
   }
 
   /** One level down, and say so. Does not toggle shadowMap.enabled. */
@@ -433,8 +492,10 @@ export function initialShadowFlag(): boolean {
   }
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved && typeof saved.shadows === 'boolean') return saved.shadows;
-    if (saved && ORDER.includes(saved.level)) return QUALITY_LEVELS[saved.level as Quality].shadows;
+    if (saved && keptLevelCounts(saved)) {
+      if (typeof saved.shadows === 'boolean') return saved.shadows;
+      if (ORDER.includes(saved.level)) return QUALITY_LEVELS[saved.level as Quality].shadows;
+    }
   } catch {
     /* ignore */
   }
