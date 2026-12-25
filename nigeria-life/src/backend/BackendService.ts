@@ -839,6 +839,9 @@ export class BackendService {
   private lastStarveWarningTime = 0;
   private lastBladderWarningTime = 0;
 
+  /** Why the player last collapsed: hunger, or an injury (a crash) */
+  public lastCollapseCause: 'hunger' | 'injury' = 'hunger';
+
   public updateVitals(delta: number, isSprinting: boolean, isDriving: boolean): { collapsed: boolean; stats: PlayerStats; starvedWarning: boolean; bladderWarning: boolean; bladderAccident: boolean } {
     this.vitalsAccumulator += delta;
     if (this.vitalsAccumulator < 1.0) {
@@ -895,20 +898,24 @@ export class BackendService {
     }
 
     // Health drain when starving (hunger is 0)
-    let collapsed = false;
-    if (this.data.stats.hunger <= 0) {
+    const starving = this.data.stats.hunger <= 0;
+    if (starving) {
       this.data.stats.health = Math.max(0, this.data.stats.health - 0.15 * elapsed);
-      if (this.data.stats.health <= 0) {
-        collapsed = true;
-        this.data.stats.health = 50;
-        this.data.stats.hunger = 40;
-        this.data.stats.energy = 50;
-        // Treated on credit if the patient cannot pay
-        this.processTransaction({ type: 'MEDICAL_BILL', amount: 2500, description: 'Emergency clinic treatment' });
-      }
     } else if (this.data.stats.hunger >= 50 && this.data.stats.energy >= 40 && this.data.stats.health < 100) {
       // Natural health regen when nourished
       this.data.stats.health = Math.min(100, this.data.stats.health + 0.05 * elapsed);
+    }
+    // Health at 0 from any cause (hunger, a crash, a fall): the player collapses and is treated. It used to be
+    // checked only while starving, so a crash could leave health at 0 with nothing happening.
+    let collapsed = false;
+    if (this.data.stats.health <= 0) {
+      collapsed = true;
+      this.lastCollapseCause = starving ? 'hunger' : 'injury';
+      this.data.stats.health = 50;
+      this.data.stats.hunger = Math.max(this.data.stats.hunger, 40);
+      this.data.stats.energy = Math.max(this.data.stats.energy, 50);
+      // Treated on credit if the patient cannot pay
+      this.processTransaction({ type: 'MEDICAL_BILL', amount: 2500, description: 'Emergency hospital treatment' });
     }
 
     this.notifyListeners();
