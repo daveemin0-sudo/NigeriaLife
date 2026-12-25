@@ -379,6 +379,26 @@ export class GameCamera {
    */
   /** Is there a wall at this point on the ground? (set by the game) The driving camera stays on this side of one */
   public blocked: ((x: number, z: number) => boolean) | null = null;
+
+  /**
+   * How far out from the player the camera can go along `dir` before the first wall. Walked out from
+   * the player, not in from the far end: from the far end, the first clear spot can be on the far
+   * side of the wall (inside the next room or behind the building), which is where it used to land.
+   */
+  private clearOf(from: THREE.Vector3, dir: THREE.Vector3, length: number): number {
+    let clear = 0;
+    for (let d = 0.45; d <= length; d += 0.35) {
+      if (this.blocked!(from.x + dir.x * d, from.z + dir.z * d)) break;
+      clear = d;
+    }
+    return clear > 0.65 ? clear - 0.2 : 0;
+  }
+
+  /** The camera `d` out along `dir`; with no room at all (backed against a wall), straight above the player looking down */
+  private placeClear(out: THREE.Vector3, from: THREE.Vector3, dir: THREE.Vector3, d: number, offset: THREE.Vector3): void {
+    if (d > 0) out.set(from.x + dir.x * d, from.y + dir.y * d, from.z + dir.z * d);
+    else out.set(from.x + dir.x * 0.1, from.y + Math.max(3, offset.y), from.z + dir.z * 0.1);
+  }
   /** Indoors: is this point on the floor under furniture (a counter, a shelf, a coffee machine)? Set by the game */
   public insideBlocked: ((x: number, z: number) => boolean) | null = null;
   private vehCamRoom = 11.2;
@@ -561,6 +581,9 @@ export class GameCamera {
   public snapToPlayer(player: Player, targetMode?: CameraMode): void {
     const currentMode = targetMode ?? this.mode;
     if (currentMode === 'interior') {
+      // A snap lands where the easing was heading (a preset just chosen, a room just entered)
+      this.interiorPitch = this.targetInteriorPitch;
+      this.interiorDistance = this.targetInteriorDistance;
       const focus = this.interiorFocus(player);
       this.camera.position.copy(focus).add(this.computeOffset());
       this.currentLookAt.copy(focus);
@@ -579,15 +602,9 @@ export class GameCamera {
       const targetPos = new THREE.Vector3().copy(player.position).add(offset);
       if (this.blocked && this.blocked(targetPos.x, targetPos.z)) {
         const rayDir = offset.clone().normalize();
-        for (let d = offset.length() - 0.35; d >= 0.45; d -= 0.35) {
-          const cx = player.position.x + rayDir.x * d;
-          const cz = player.position.z + rayDir.z * d;
-          if (!this.blocked(cx, cz)) {
-            targetPos.set(cx, player.position.y + rayDir.y * d, cz);
-            this.collisionLimit = d;
-            break;
-          }
-        }
+        const d = this.clearOf(player.position, rayDir, offset.length());
+        this.placeClear(targetPos, player.position, rayDir, d, offset);
+        this.collisionLimit = Math.max(0.45, d);
       }
       this.camera.position.copy(targetPos);
       this.currentLookAt.set(player.position.x, player.position.y + 1.6, player.position.z);
@@ -807,16 +824,9 @@ export class GameCamera {
     const targetCameraPos = new THREE.Vector3().copy(player.position).add(actualOffset);
     // Ground-plane wall guard: ensure camera never lands inside a city wall box
     if (this.blocked && this.blocked(targetCameraPos.x, targetCameraPos.z)) {
-      const curLen = actualOffset.length();
-      for (let d = curLen - 0.35; d >= 0.45; d -= 0.35) {
-        const cx = player.position.x + rayDir.x * d;
-        const cz = player.position.z + rayDir.z * d;
-        if (!this.blocked(cx, cz)) {
-          targetCameraPos.set(cx, player.position.y + rayDir.y * d, cz);
-          this.collisionLimit = Math.min(this.collisionLimit, d);
-          break;
-        }
-      }
+      const d = this.clearOf(player.position, rayDir, actualOffset.length());
+      this.placeClear(targetCameraPos, player.position, rayDir, d, offset);
+      this.collisionLimit = Math.min(this.collisionLimit, Math.max(0.45, d));
     }
     const camInWall = this.blocked ? this.blocked(this.camera.position.x, this.camera.position.z) : false;
     this.camera.position.lerp(targetCameraPos, camInWall ? 1 : followEase);

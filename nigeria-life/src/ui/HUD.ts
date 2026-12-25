@@ -1,4 +1,5 @@
 import { Talk } from '../interactions/Talk';
+import { describeHours } from '../destinations/Hours';
 import { Classes } from '../life/Classes';
 import * as THREE from 'three';
 import type { InteractiveObject, InteractionTarget, World } from '../world/World';
@@ -1604,7 +1605,10 @@ export class HUD {
     if (!label || !this.world) return label;
     // A place that keeps hours says so when it is shut
     const id = DestinationRegistry.getInstance().getById(obj.id)?.interiorId ?? obj.id;
-    return this.world.interiorManager.isOpenNow(id) ? label : `🔒 ${label.replace(/^Enter /, '')} is closed`;
+    if (this.world.interiorManager.isOpenNow(id)) return label;
+    // With its hours, so the player knows when to come back
+    const hours = this.world.interiorManager.hoursOfDoor(id);
+    return `🔒 ${label.replace(/^Enter /, '')} is closed${hours ? ` (${describeHours(hours)})` : ''}`;
   }
 
   private openEnterLabel(obj: InteractiveObject): string | null {
