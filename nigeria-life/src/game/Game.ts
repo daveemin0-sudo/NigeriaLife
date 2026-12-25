@@ -1,3 +1,4 @@
+import { BakedPeople } from '../graphics/people/BakedPeople';
 import { showWelcomeBanner } from '../ui/WelcomeBanner';
 import { Decks } from '../world/plan/Decks';
 import { MallPlayer } from '../interiors/mall/IkejaMall';
@@ -1744,6 +1745,8 @@ export class Game {
       console.warn('[shaders] could not be compiled ahead', error);
     } finally {
       this.warming = false;
+      // From now on the crowd's new poses are baked one at a time, not a dozen in one frame (BakedPeople.bakeGapMs)
+      if (root === this.scene) BakedPeople.bakeGapMs = 40;
     }
     console.log(`[shaders] ${renderer.info.programs?.length ?? 0} programs ready, ${seen.size} materials warmed in ${Math.round(performance.now() - t0)} ms (parallel: ${parallel}; ${firstFrame} made by the first frame)`);
     if (root === this.scene) {

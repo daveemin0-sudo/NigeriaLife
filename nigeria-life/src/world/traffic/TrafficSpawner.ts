@@ -129,6 +129,11 @@ export interface TrafficPlan {
   seed?: number;
 }
 
+/** A car far from the player is stepped one frame in this many (see TrafficSpawner.update) */
+const FAR_CAR_EVERY = 4;
+/** Metres beyond the drawing distance, along its lane, that a car counts as far */
+const FAR_CAR_MARGIN = 40;
+
 interface Car {
   kind: number;
   paint: THREE.Color;
@@ -148,6 +153,8 @@ interface Car {
   committed?: boolean;
   /** Its brake lights are on: slowing down, or standing in the queue */
   braking?: boolean;
+  /** Seconds not yet stepped, for a car far from the player stepped only now and then (see update) */
+  owed?: number;
 }
 
 /** How many brake lights at most are lit at once (two to a car), and how near they are drawn */
@@ -866,6 +873,9 @@ export class TrafficSpawner {
   public sirens: Array<{ x: number; z: number; dir: 1 | -1 }> = [];
   private readonly signalOpen: Record<SignalGroup, boolean> = { main: false, cross: false };
 
+  /** Counts frames, to share the far cars' turns out between them */
+  private farTurn = 0;
+
   public update(delta: number, playerPos?: THREE.Vector3, frustum?: THREE.Frustum): void {
     this.signalTime += delta;
     this.updateLamps();
@@ -882,6 +892,8 @@ export class TrafficSpawner {
     const walkers = this.walkers;
     const ahead = this.walkersAhead;
     let held = 0;
+    const turn = this.farTurn++;
+    const seenReach2 = Math.max(this.drawDistance, BRAKE_REACH) ** 2;
     for (const lane of this.lanes) {
       let leaderRear = Infinity;
       // Those on foot in this lane, as places along it
@@ -901,7 +913,24 @@ export class TrafficSpawner {
         if (Math.abs(across - lane.fixed) < (yields ? 1.2 : this.playerHalfWidth + 1.05)) playerU = (lane.axis === 'z' ? playerPos.z : playerPos.x) * lane.dir;
       }
 
-      for (const car of lane.cars) {
+      // Where the player is along this lane (for the far cars, stepped only now and then)
+      const playerAlong = playerPos ? (lane.axis === 'z' ? playerPos.z : playerPos.x) * lane.dir : 0;
+      const laneFar = !!playerPos && Math.abs(lane.fixed - (lane.axis === 'z' ? playerPos.x : playerPos.z)) > this.drawDistance + 5;
+      for (let ci = 0; ci < lane.cars.length; ci++) {
+        const car = lane.cars[ci];
+        // A car well away from the player (out of sight, nobody near it) is stepped one frame in FAR_CAR_EVERY,
+        // by all the time it is owed: the queue it is in goes on the same, at a quarter of the work. It never
+        // passes the car ahead or a red light, as each step stops it short of them whatever its length.
+        let dt = delta;
+        if (playerPos && (laneFar || Math.abs(car.u - playerAlong) > this.drawDistance + FAR_CAR_MARGIN)) {
+          car.owed = (car.owed ?? 0) + delta;
+          if ((ci + turn) % FAR_CAR_EVERY !== 0) {
+            leaderRear = car.u - car.length / 2;
+            continue;
+          }
+          dt = car.owed;
+        }
+        car.owed = 0;
         // Furthest point this car may reach: behind its leader, the player, or a red stop line
         let limit = leaderRear - 1.8 - car.length / 2;
         if (car.u + car.length / 2 <= playerU) limit = Math.min(limit, playerU - this.playerHalfLength - 1.2 - car.length / 2);
@@ -952,27 +981,27 @@ export class TrafficSpawner {
         // Hooted at from behind: on with it if the road ahead is free, and over toward the kerb to let them by
         let hooted = false;
         if ((car.hooted ?? 0) > 0) {
-          car.hooted! -= delta;
+          car.hooted! -= dt;
           hooted = true;
           if (room > 25 && car.dwell <= 0) target = Math.max(target, Math.min(car.cruise * 1.7, Math.sqrt(2 * 4.5 * room)));
           car.asideDir = Math.sign(lane.fixed) || 1;
         }
         const over = this.batches[car.kind].width < 1.3 ? 1.6 : 1.2;
-        car.aside = THREE.MathUtils.clamp((car.aside ?? 0) + (yielding || hooted ? 2.4 : -1.6) * delta, 0, yielding ? 2.3 : hooted ? over : 2.3);
+        car.aside = THREE.MathUtils.clamp((car.aside ?? 0) + (yielding || hooted ? 2.4 : -1.6) * dt, 0, yielding ? 2.3 : hooted ? over : 2.3);
 
         if (car.dwell > 0) {
-          car.dwell -= delta;
+          car.dwell -= dt;
           target = 0;
         }
 
         // Brake lights: on while it slows for what is ahead, and while it stands in the queue or at the light
         car.braking = target < car.v - 0.25 || (car.v < 0.3 && target < 0.5);
         const accelRate = target > car.v && (car.v < 5 || hooted) ? 5.2 : 3.2;
-        car.v += THREE.MathUtils.clamp(target - car.v, -11 * delta, accelRate * delta);
+        car.v += THREE.MathUtils.clamp(target - car.v, -11 * dt, accelRate * dt);
         if (car.v < 0.02 && target === 0) car.v = 0;
 
         const before = car.u;
-        car.u = Math.min(car.u + car.v * delta, Math.max(car.u, limit));
+        car.u = Math.min(car.u + car.v * dt, Math.max(car.u, limit));
 
         // Danfos, kekes and BRT buses pull up at bus stops to load passengers
         if (car.dwell <= 0 && this.batches[car.kind].spec.stopsForPassengers) {
@@ -1024,6 +1053,8 @@ export class TrafficSpawner {
         // Pulled over toward the kerb, away from the middle of the road
         const x = lane.axis === 'z' ? lane.fixed + (car.asideDir ?? Math.sign(lane.fixed)) * (car.aside ?? 0) : along;
         const z = lane.axis === 'z' ? along : lane.fixed;
+        // Too far off for its body or its lamps to be drawn: no placing worked out for it
+        if (playerPos && (x - playerPos.x) ** 2 + (z - playerPos.z) ** 2 > seenReach2) continue;
         this.dummy.position.set(x, 0, z);
         this.dummy.updateMatrix();
         this.draw(car.kind, this.dummy.matrix, car.paint, x, z, playerPos, frustum);

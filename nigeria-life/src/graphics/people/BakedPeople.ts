@@ -87,6 +87,15 @@ export class BakedPeople {
   private static frames = new Map<string, THREE.BufferGeometry>();
   /** Each cut of clothes (Dress.key) as a small number, for the batch keys */
   private static cuts = new Map<string, number>();
+  /**
+   * Milliseconds between two new frames baked, once the game is being played (0: as many as are needed,
+   * while it loads behind the splash). Baking one is a few milliseconds of a fast processor's time and
+   * many more of a slow phone's; driving into a new street could ask for a dozen in one frame, and the
+   * frame stalled. Now they come one at a time, and anyone whose frame is not ready yet is drawn at
+   * another frame of the same action, or a moment later.
+   */
+  public static bakeGapMs = 0;
+  private static lastBakeAt = -Infinity;
 
   /** Loads the two models once, for every BakedPeople there is */
   public static prepare(): Promise<void> {
@@ -170,6 +179,16 @@ export class BakedPeople {
     const frame = frames === 1 ? 0 : Math.floor((((cycle % 1) + 1) % 1) * frames) % frames;
     const key = (((look.gender === 'female' ? 1 : 0) * 4096 + dress.cut) * 8 + MODES.indexOf(mode)) * 8 + frame;
     let batch = this.batches.get(key);
+    if (!batch && BakedPeople.bakeGapMs > 0 && !BakedPeople.frames.has(`${look.gender}|${dress.key}|${mode}|${frame}`)
+      && performance.now() - BakedPeople.lastBakeAt < BakedPeople.bakeGapMs) {
+      // Not baked yet and another was baked a moment ago: drawn at a frame of the same action that is ready, if any
+      const first = key - frame;
+      for (let f = 0; f < frames && !batch; f++) {
+        const other = this.batches.get(first + f);
+        if (other && other.count < other.mesh.instanceMatrix.count) batch = other;
+      }
+      if (!batch) return false;
+    }
     // Lying is the fall's last moment; every other action at the middle of its frame
     if (!batch || batch.count >= batch.mesh.instanceMatrix.count) batch = this.grow(key, model, look.gender, dress, mode, frame, mode === 'down' ? duration : (frame + 0.5) / frames * duration, batch);
 
@@ -214,6 +233,7 @@ export class BakedPeople {
     let geometry = BakedPeople.frames.get(frameKey);
     if (!geometry) {
       geometry = this.bake(model, dress, mode, at);
+      BakedPeople.lastBakeAt = performance.now();
       BakedPeople.frames.set(frameKey, geometry);
     }
     const capacity = old ? old.mesh.instanceMatrix.count * 2 : 16;

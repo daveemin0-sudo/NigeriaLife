@@ -702,7 +702,25 @@ export class InputManager {
     this.markerAnimTime = 0.45; // Seconds duration
   }
 
+  /** Each thing's reach, kept for a few seconds: worked out from its id, for hundreds of things every frame */
+  private readonly radii = new Map<string, number>();
+  private radiiAt = 0;
+
   private getInteractionRadius(id: string): number {
+    const now = performance.now();
+    if (now - this.radiiAt > 5000) {
+      this.radiiAt = now;
+      this.radii.clear();
+    }
+    let radius = this.radii.get(id);
+    if (radius === undefined) {
+      radius = this.workOutRadius(id);
+      this.radii.set(id, radius);
+    }
+    return radius;
+  }
+
+  private workOutRadius(id: string): number {
     const dest = DestinationRegistry.getInstance().getById(id);
     if (dest) {
       return dest.entrance.triggerRadius || 6.5;
@@ -962,6 +980,12 @@ export class InputManager {
     };
   }
 
+  /** The street's own interactive things, sorted out of the world's list (see updateProximityTarget) */
+  private streetObjects: InteractiveObject[] = [];
+  private streetFrom: InteractiveObject[] | null = null;
+  private streetFromLength = -1;
+  private streetAt = 0;
+
   public updateProximityTarget(): void {
     if (this.hud.currentNavMode === 'map') {
       this.hud.setEnterHere(null);
@@ -985,8 +1009,13 @@ export class InputManager {
     if (isInside) {
       candidates = this.world.interiorManager.getActiveInteractiveObjects();
     } else {
-      // In street mode, exclude interior objects
-      candidates = this.world.interactiveObjects.filter((o) => {
+      // In street mode, exclude interior objects (the list is sorted out again only when the world's list changes)
+      const all = this.world.interactiveObjects;
+      if (all !== this.streetFrom || all.length !== this.streetFromLength || performance.now() - this.streetAt > 2000) {
+        this.streetFrom = all;
+        this.streetFromLength = all.length;
+        this.streetAt = performance.now();
+        this.streetObjects = all.filter((o) => {
         return (
           o.id !== 'interior_exit_door' &&
           !o.id.startsWith('interior_npc_') &&
@@ -998,7 +1027,9 @@ export class InputManager {
           !o.id.startsWith('unilag_') &&
           !o.id.startsWith('airport_')
         );
-      });
+        });
+      }
+      candidates = this.streetObjects.slice();
 
       const netMgr = NetworkManager.getInstance();
       if (netMgr) {
