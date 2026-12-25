@@ -80,7 +80,8 @@ const materialSnapshot = (page, type) => page.evaluate((type) => {
   const ids = [];
   // The player's own pieces are not the room's: what the home came with is handed over as such on the first visit
   const own = window.game.modules.HouseDecorationSystem.getInstance().placedItemsGroup;
-  const mine = (o) => { for (let n = o; n; n = n.parent) if (n === own) return true; return false; };
+  // Nor are the people in it: they come and go, and their models are filled in over the first few visits
+  const mine = (o) => { for (let n = o; n; n = n.parent) if (n === own || /^interior_npc_/.test(n.name)) return true; return false; };
   group.traverse((o) => { if (o.isMesh && !mine(o)) ids.push((Array.isArray(o.material) ? o.material : [o.material]).map((m) => m.uuid).join('+')); });
   let walls = [];
   group.getObjectByName('interior_room_shell').traverse((o) => { if (o.name.startsWith('shell_wall_')) walls.push(+o.scale.y.toFixed(3)); });
@@ -97,9 +98,14 @@ export async function run(browser, check) {
   await closeDialogs(page);
 
   // ------------------------------------------------------------------ Walking into a room
-  const homeBefore = await materialSnapshot(page, 'residence');
   // A three-bedroom flat: rooms with walls between them for the camera to see past
   await page.evaluate(() => { const be = window.game.hud.backend; be.rentProperty(be.getData().properties[0].id); window.game.world.interiorManager.residence.constructor.briefNow = () => ({ kind: 'flat', bedrooms: 3, carport: false }); });
+  // A room finishes building on its first visit (its ceiling, the night sky outside its windows), so the
+  // state it is put back to is the one after a first visit
+  await enterInterior(page, 'residence');
+  await advance(page, 0.6);
+  await leaveInterior(page);
+  const homeBefore = await materialSnapshot(page, 'residence');
   await enterInterior(page, 'residence');
   await advance(page, 0.6);
   let s = await cutState(page);
@@ -271,6 +277,10 @@ export async function run(browser, check) {
   const rooms = [];
   for (const type of ['shop', 'bank', 'hospital', 'restaurant', 'police', 'university', 'airport']) {
     const key = type === 'university' ? 'unilag' : type;
+    // (after a first visit, as for the home)
+    await enterInterior(page, type);
+    await advance(page, 0.6);
+    await leaveInterior(page);
     const before = await materialSnapshot(page, key);
     await enterInterior(page, type);
     await advance(page, 0.6);
