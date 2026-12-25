@@ -856,16 +856,27 @@ export class InteriorManager {
    * Rooms are seen from above, so they have no ceiling. With the camera down inside the room
    * (the inside view) a ceiling is put over it, at the height of its walls.
    */
+  private readonly ceilingLook: { group: THREE.Object3D | null; at: number; size?: { width: number; length: number }; ceiling?: THREE.Mesh } = { group: null, at: 0 };
   private updateCeiling(camera: THREE.Camera): void {
     const template = this.getActiveTemplate();
     const def = this.currentInterior;
     if (!template || !def) return;
-    const shell = this.getActiveShell()?.userData.size as { width: number; length: number } | undefined;
+    // The room's shell and its ceiling are looked up by name: a search of every object in the room, so done
+    // again only when the room changes or every two seconds (a home is rebuilt when it is furnished), not each frame
+    const now = performance.now();
+    const look = this.ceilingLook;
+    if (look.group !== template.group || now - look.at > 2000 || (look.ceiling && !look.ceiling.parent)) {
+      look.group = template.group;
+      look.at = now;
+      look.size = this.getActiveShell()?.userData.size as { width: number; length: number } | undefined;
+      look.ceiling = template.group.getObjectByName('inside view ceiling') as THREE.Mesh | undefined;
+    }
+    const shell = look.size;
     const room = def.rooms[0];
     const width = shell?.width ?? room.size.width;
     const length = shell?.length ?? room.size.length;
     const height = room.size.height ?? 3.2;
-    let ceiling = template.group.getObjectByName('inside view ceiling') as THREE.Mesh | undefined;
+    let ceiling = look.ceiling;
     const o = def.interiorOrigin;
     // Upstairs in a two-storey home the ceiling is a storey higher in the house, which is lowered by as much
     const base = (template.storey ?? 0) * STOREY_H;
@@ -882,6 +893,7 @@ export class InteriorManager {
       ceiling.position.set(0, height, 0);
       ceiling.layers.set(RENDER_LAYERS.INTERIOR);
       template.group.add(ceiling);
+      look.ceiling = ceiling;
     }
     ceiling.position.y = height + base;
     ceiling.visible = true;
