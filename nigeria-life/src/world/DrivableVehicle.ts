@@ -120,6 +120,8 @@ export class DrivableVehicle {
   public static onSunk: ((car: DrivableVehicle, land: { x: number; z: number }) => void) | null = null;
   /** The driver is hurt in a crash: `by` points of health, and how hard the blow was (0 to 1) */
   public static onDriverHurt: ((by: number, blow: number) => void) | null = null;
+  /** The player's car took a knock: how hard (0 to 1), so the camera can feel it */
+  public static onKnock: ((blow: number) => void) | null = null;
   /**
    * The car being driven has run into people at more than a walking pace: `box` is where it would be
    * (its heading the way it is going), `speed` how fast. True if someone was knocked down (thrown
@@ -154,6 +156,14 @@ export class DrivableVehicle {
     const done = this.damage.hit(face, speed, scrape);
     if (done <= 0) return;
     this.hurtAt[face] = now;
+    DrivableVehicle.onKnock?.(scrape ? done * 0.4 : done);
+    // The body is thrown by the knock: back (or forward) on its springs, or over to the side
+    if (this.sprung) {
+      const kick = Math.min(0.09, done * 0.12) * (scrape ? 0.3 : 1);
+      if (face === 'front') this.pitchVel += kick * 9;
+      else if (face === 'rear') this.pitchVel -= kick * 9;
+      else this.rollVel += (face === 'left' ? -1 : 1) * kick * 9;
+    }
     // Heard as hard as it was: a crunch with the body's thump, a scrape along the side, glass at a hard knock
     SoundEngine.getInstance().crash(done * 2, scrape, !scrape && (done > 0.22 || (face !== 'left' && face !== 'right' && done > 0.12)));
     // A hard blow hurts the one at the wheel too: thrown against the belt and the wheel, worse head on
@@ -209,6 +219,93 @@ export class DrivableVehicle {
   public currentSpeed: number = 0;
   /** The accelerator: 1 held down, 0 off (the engine's voice follows it) */
   public throttle = 0;
+
+  /**
+   * The body on its springs, as a car has weight: the nose dips under braking and lifts under power, the body
+   * leans out in a bend, and a knock throws it. Each is a spring with damping (about 1.2 to 1.5 swings a second,
+   * settling in a fraction of a second, a little bounce at the end), over the wheels, which stay on the road
+   * (the springs between them squeeze and stretch). Only what is seen: steering, speed and the car's outline on
+   * the road are unchanged. Okadas and kekes are ridden, not sprung like this (the rider leans).
+   */
+  public pitch = 0;
+  public roll = 0;
+  private pitchVel = 0;
+  private rollVel = 0;
+  /** The ground's own side tilt (half up on a kerb), which the body's roll sits on */
+  private groundTilt = 0;
+  private swaySpeed = 0;
+  private smoothAccel = 0;
+  private sprungWheels: Array<{ wheel: THREE.Object3D; y: number; x: number; z: number; scale: number }> | null = null;
+  private get sprung(): boolean {
+    return !/okada|keke|bicycle/.test(this.type);
+  }
+
+  private sway(delta: number, turn: number): void {
+    if (!this.sprung || delta <= 0 || this.sinking >= 0) return;
+    // How heavy it is on its springs: a danfo or a truck leans and dips most, a sports car least
+    const soft = /danfo|truck|ambulance/.test(this.type) ? 1.45 : /suv|gwagon|luxury_suv/.test(this.type) ? 1.2 : /sports/.test(this.type) ? 0.55 : 1;
+    const speed = this.currentSpeed;
+    const raw = THREE.MathUtils.clamp((speed - this.swaySpeed) / delta, -12, 12);
+    this.swaySpeed = speed;
+    // The springs feel the push and the braking a moment after the tyres do
+    this.smoothAccel += (raw - this.smoothAccel) * Math.min(1, delta * 12);
+    const forward = Math.sign(speed || 1);
+    // Braking (slowing while going forward) puts the nose down: +pitch is nose down
+    const wantPitch = this.driver ? THREE.MathUtils.clamp(-this.smoothAccel * forward * 0.0055 * soft, -0.05, 0.062) : 0;
+    // Out in the bend: turning toward its +x side, the body leans the other way (+roll lifts its +x side)
+    const sideways = this.driver ? speed * turn : 0;
+    const wantRoll = THREE.MathUtils.clamp(sideways * 0.0105 * soft, -0.09, 0.09);
+    const spring = (x: number, v: number, want: number, hz: number, dt: number): [number, number] => {
+      const w = Math.PI * 2 * hz;
+      // Damped, a touch under critical, so it settles with one small rebound
+      const a = w * w * (want - x) - 2 * 0.72 * w * v;
+      v += a * dt;
+      return [x + v * dt, v];
+    };
+    // Short steps: a long frame on a phone must not make the spring ring
+    const steps = Math.max(1, Math.ceil(delta / 0.02));
+    const dt = delta / steps;
+    for (let i = 0; i < steps; i++) {
+      [this.pitch, this.pitchVel] = spring(this.pitch, this.pitchVel, wantPitch, 1.45, dt);
+      [this.roll, this.rollVel] = spring(this.roll, this.rollVel, wantRoll, 1.2, dt);
+    }
+    if (!this.driver && Math.abs(this.pitch) < 1e-4 && Math.abs(this.roll) < 1e-4 && Math.abs(this.pitchVel) < 1e-3 && Math.abs(this.rollVel) < 1e-3) {
+      this.pitch = this.roll = this.pitchVel = this.rollVel = 0;
+    }
+    this.mesh.rotation.x = this.pitch;
+    this.mesh.rotation.z = this.groundTilt + this.roll;
+    this.keepWheelsDown();
+  }
+
+  /** The wheels stay on the road while the body moves over them: each is moved up or down in the body by as much as the body moved there */
+  private keepWheelsDown(): void {
+    // (Measured again when the car's real model arrives with its own wheels)
+    if (!this.sprungWheels || this.sprungWheels.length !== this.wheels.length || this.sprungWheels[0]?.wheel !== this.wheels[0]) {
+      this.sprungWheels = [];
+      if (!this.wheels.length) return;
+      // Where each wheel sits in the car, measured once with the body level
+      const x0 = this.mesh.rotation.x;
+      const z0 = this.mesh.rotation.z;
+      this.mesh.rotation.x = 0;
+      this.mesh.rotation.z = 0;
+      this.mesh.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(this.mesh.matrixWorld).invert();
+      const at = new THREE.Vector3();
+      const scale = new THREE.Vector3();
+      const meshScale = this.mesh.getWorldScale(new THREE.Vector3()).y || 1;
+      for (const wheel of this.wheels) {
+        if (!wheel.parent) continue;
+        wheel.getWorldPosition(at).applyMatrix4(inv);
+        const s = wheel.parent.getWorldScale(scale).y / meshScale || 1;
+        this.sprungWheels.push({ wheel, y: wheel.position.y, x: at.x, z: at.z, scale: s });
+      }
+      this.mesh.rotation.x = x0;
+      this.mesh.rotation.z = z0;
+    }
+    const sp = Math.sin(this.pitch);
+    const sr = Math.sin(this.roll);
+    for (const w of this.sprungWheels) w.wheel.position.y = w.y + (w.z * sp - w.x * sr) / w.scale;
+  }
   /**
    * How hard the tyres are working at the edge of their grip, 0 to 1: sideways in a fast bend, or braking hard
    * at speed (the tyres' squeal follows it). Cars here never slide; this is what the driver hears, not a skid.
@@ -301,6 +398,8 @@ export class DrivableVehicle {
     this.fareRate = fareOf(this.type);
 
     this.mesh = new THREE.Group();
+    // Heading first, then the body's own pitch (nose up and down) and roll (side to side) about its own axes
+    this.mesh.rotation.order = 'YXZ';
     this.mesh.position.copy(initialPos);
     this.mesh.rotation.y = initialRotY;
 
@@ -2056,10 +2155,11 @@ export class DrivableVehicle {
     const k = this.grounded ? Math.min(1, delta * 10) : 1;
     this.grounded = true;
     const lift = (right + left) / 2 - this.mesh.position.y;
-    const tilt = Math.atan2(right - left, w * 2) - this.mesh.rotation.z;
+    const tilt = Math.atan2(right - left, w * 2) - this.groundTilt;
     this.mesh.position.y += lift * k;
-    // Its own +x side up when the ground there is higher
-    this.mesh.rotation.z += tilt * k;
+    // Its own +x side up when the ground there is higher (with the body's roll on its springs on top)
+    this.groundTilt += tilt * k;
+    this.mesh.rotation.z = this.groundTilt + this.roll;
     this.restingAt = !this.driver && Math.abs(lift) < 0.001 && Math.abs(tilt) < 0.001 ? { x: at.x, z: at.z, yaw: this.mesh.rotation.y } : null;
   }
 
@@ -2105,6 +2205,8 @@ export class DrivableVehicle {
       } else {
         this.currentSpeed = 0;
       }
+      // Left with the body still moving on its springs (got out after a hard stop): it settles
+      if (this.pitch !== 0 || this.roll !== 0 || this.pitchVel !== 0 || this.rollVel !== 0) this.sway(delta, 0);
       return;
     }
 
@@ -2223,6 +2325,7 @@ export class DrivableVehicle {
     }
 
     this.moveForward(delta);
+    this.sway(delta, turn);
     if ((this.type === 'okada' || this.type === 'keke') && DrivableVehicle.rider) {
       DrivableVehicle.rider.shown = !this.seenFromTheBonnet();
       DrivableVehicle.rider.pose(this.turnAngle);

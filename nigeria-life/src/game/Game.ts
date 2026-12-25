@@ -2585,6 +2585,7 @@ export class Game {
     DrivableVehicle.solids = () => this.solidsHere();
     DrivableVehicle.kerbs = () => this.kerbsHere();
     // A crash hurts the driver: health goes, and they are told where to be seen to
+    DrivableVehicle.onKnock = (blow) => this.cameraManager.shake(blow);
     DrivableVehicle.onDriverHurt = (by, blow) => {
       const be = BackendService.getInstance();
       be.modifyNeed('health', -by);
