@@ -72,7 +72,8 @@ export async function run(browser, check) {
   const bays = await page.evaluate(() => {
     // Frontage/lay-bys beyond the first island stretch are deferred — build them before counting
     const ex = window.game.world.expressway;
-    for (const z of [300, 500, 900, 1400, 2000]) ex.ensureChunksNear(z);
+    // (the first 2 km now hold only five: the lay-bys are by the frontage, which is further out)
+    for (const z of [300, 500, 900, 1400, 2000, 2600, 3200, 3800, 4400, 5000]) ex.ensureChunksNear(z);
     const obs = ex.obstructions;
     const cars = obs.filter((o) => o.owner === 'Parked car');
     const posts = obs.filter((o) => o.owner === 'Lay-by shade post');
