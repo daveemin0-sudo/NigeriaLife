@@ -11,6 +11,16 @@ const WORK = {
   'eko-grand-hotel': ['eko-grand-staff'], 'chop-express': ['chop-express-crew'], 'ikeja-gra': ['gra-interiors'],
   'chevron-hq': ['chevron-engineer'], 'chrisland-school': ['chrisland-teacher'], 'greensprings-school': ['greensprings-teacher'],
 };
+// Abuja and Port Harcourt: worth the flight
+const CITY_WORK = {
+  abuja: { 'national-hospital-abuja': ['nha-nursing'], 'transcorp-hilton': ['hilton-guest-services'], 'wuse-market': ['wuse-foodstuff'], 'abuja-passport': ['abuja-immigration'], 'national-assembly': ['nass-security'] },
+  port_harcourt: { upth: ['upth-nursing'], 'mile-one-market': ['mile-one-seafood'], 'mama-ibinabo': ['ibinabo-kitchen'], 'ph-mall': ['shoprite-ph'], 'ph-passport': ['ph-immigration'] },
+};
+const switchCity = async (page, city) => {
+  await page.evaluate((c) => { const g = window.game; g.world.cityManager.switchCity(c, g.player, (objs) => { g.world.interactiveObjects = objs; }); }, city);
+  await advance(page, 1);
+  await wait(500);
+};
 
 const enter = async (page, key) => {
   await page.evaluate((k) => {
@@ -65,7 +75,8 @@ const shift = async (page, key, employer) => {
   const pay = await rate(page, employer);
   const before = await money(page);
   const n0 = await done(page, employer);
-  const slips0 = await page.evaluate(() => window.game.hud.backend.tax().slips.length);
+  // The newest payslip before the shift (the list keeps only the last few, so its length stops growing)
+  const slips0 = await page.evaluate(() => { const all = window.game.hud.backend.tax().slips; return all.length ? JSON.stringify(all[all.length - 1]) : null; });
   const label = await use(page, `work_${key}_shift_${employer}`);
   const poses = new Set();
   const finished = await playUntil(page, () => {
@@ -77,7 +88,7 @@ const shift = async (page, key, employer) => {
   for (const p of await page.evaluate(() => { const p = [...(window.__poses ?? [])]; window.__poses = new Set(); return p; })) poses.add(p);
   await advance(page, 0.3);
   // The wage comes with a payslip; once the month's wages pass the tax-free part, PAYE comes off it (src/life/Tax.ts)
-  const slip = await page.evaluate((n) => { const all = window.game.hud.backend.tax().slips; return all.length > n ? all[all.length - 1] : null; }, slips0);
+  const slip = await page.evaluate((before) => { const all = window.game.hud.backend.tax().slips; const last = all[all.length - 1]; return last && JSON.stringify(last) !== before ? last : null; }, slips0);
   return { label, finished: !!finished, paid: (await money(page)).total - before.total, pay, paye: slip?.paye ?? 0, done: (await done(page, employer)) - n0, poses: [...poses] };
 };
 
@@ -105,6 +116,18 @@ export async function run(browser, check) {
   const fare = fare0.total - (await money(page)).total;
   check('workplaces: the phone lists every workplace along the road with a Go; Go to LASUTH is a paid cab ride that sets the player down at its door',
     Object.values(WORK).flat().every((e) => listed.includes(e)) && riding && !!there && fare > 0, { missing: Object.values(WORK).flat().filter((e) => !listed.includes(e)), riding, there, fare });
+  await closeDialogs(page);
+
+  // An Abuja or Port Harcourt job is listed too, and Go from Lagos says to fly there (and opens the flights)
+  const cityJobs = Object.values(CITY_WORK).flatMap((places) => Object.values(places).flat());
+  await page.evaluate(() => window.game.hud.phoneModal.openApp('jobs'));
+  await wait(500);
+  const listed2 = await page.evaluate(() => [...document.querySelectorAll('#jobs-employment [data-act="work-go"]')].map((b) => b.dataset.arg));
+  await page.evaluate(() => document.querySelector('#jobs-employment [data-act="work-go"][data-arg="nass-security"]')?.click());
+  await wait(400);
+  const flyTold = await page.evaluate(() => /in Abuja\. Fly or take the coach/.test(document.body.innerText));
+  check('workplaces: the phone lists the 10 jobs in Abuja and Port Harcourt with a Go, and Go from Lagos says to fly there',
+    cityJobs.length === 10 && cityJobs.every((e) => listed2.includes(e)) && flyTold, { missing: cityJobs.filter((e) => !listed2.includes(e)), flyTold });
   await closeDialogs(page);
 
   // ------------------------------------------------------------------ The bank in Marina Towers, in full
@@ -171,6 +194,26 @@ export async function run(browser, check) {
   }
   const bad = rows.filter((r) => !r.name || !r.employed || !r.finished || r.paid !== r.pay - r.paye || r.done !== 1);
   check(`workplaces: in all ${rows.length} other workplaces the player is taken on and works a whole shift, every task reached and acted out, paid once at the rate (less PAYE once the month's wages pass the free part)`, rows.length === 18 && bad.length === 0, bad.length ? bad : rows.map((r) => `${r.employer} ₦${r.paid}`));
+
+  // ------------------------------------------------------------------ Abuja and Port Harcourt: taken on, one whole shift in each
+  const abroad = [];
+  for (const [city, places] of Object.entries(CITY_WORK)) {
+    await switchCity(page, city);
+    for (const [key, employers] of Object.entries(places)) {
+      const name = await enter(page, key);
+      for (const employer of employers) {
+        // Fed and washed after a day of shifts in Lagos (work done hungry is docked; that rule has its own test)
+        await page.evaluate(() => { const st = window.game.hud.backend.data.stats; st.hunger = 100; st.hygiene = 100; });
+        const h = await hire(page, key, employer);
+        const s = await shift(page, key, employer);
+        abroad.push({ city, key, employer, name, employed: h.employed, finished: s.finished, paid: s.paid, pay: s.pay, paye: s.paye, done: s.done });
+      }
+      await leave(page);
+    }
+  }
+  const badAway = abroad.filter((r) => !r.name || !r.employed || !r.finished || r.paid !== r.pay - r.paye || r.done !== 1);
+  check(`workplaces: in Abuja and Port Harcourt, all ${abroad.length} new workplaces take the player on and pay a whole shift at the rate`, abroad.length === 10 && badAway.length === 0, badAway.length ? badAway : abroad.map((r) => `${r.employer} ₦${r.paid}`));
+  await switchCity(page, 'lagos');
 
   // ------------------------------------------------------------------ On the phone
   await page.evaluate(() => window.game.hud.phoneModal.openApp('jobs'));
