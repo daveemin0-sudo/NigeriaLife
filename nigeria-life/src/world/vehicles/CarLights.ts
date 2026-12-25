@@ -206,9 +206,16 @@ export class CarLights {
     return this.head.length > 0 && this.head.every((h) => this.broken.has(h));
   }
 
+  /** The indicator's lamp went on (1) or off (-1) this update, while signalling: the relay's tick (0 otherwise) */
+  public ticked: -1 | 0 | 1 = 0;
+  private wasBlinkOn = false;
+
   public update(dt: number, s: LightState): void {
     this.blink = (this.blink + dt) % 0.8;
     const blinkOn = this.blink < 0.42;
+    const signalling = s.hazard || (s.driven && s.indicate !== 0);
+    this.ticked = signalling && blinkOn !== this.wasBlinkOn ? (blinkOn ? 1 : -1) : 0;
+    this.wasBlinkOn = signalling && blinkOn;
     const set = (list: THREE.Mesh[], mat: THREE.Material) => {
       for (const lamp of list) if (lamp && !this.broken.has(lamp) && lamp.material !== mat) lamp.material = mat;
     };
