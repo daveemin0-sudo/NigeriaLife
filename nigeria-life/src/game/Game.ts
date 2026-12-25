@@ -4953,6 +4953,12 @@ export class Game {
   private autoWanted = false;
 
   private enterVehicle(vehicle: any): void {
+    // The door: opened, got in, shut (a bike or a keke has none)
+    const doors = !/okada|keke|bicycle/.test(String(vehicle.type));
+    if (doors) {
+      SoundEngine.getInstance().door(true);
+      window.setTimeout(() => SoundEngine.getInstance().door(false, /suv|gwagon|truck|danfo/.test(String(vehicle.type))), 450);
+    }
     vehicle.enter(this.player);
     this.player.isDriving = true;
     this.player.currentVehicle = vehicle;
@@ -4968,6 +4974,11 @@ export class Game {
     if (this.player.isDriving && this.player.currentVehicle) {
       const left = this.player.currentVehicle;
       this.lastDriven = left;
+      SoundEngine.getInstance().tyresOff();
+      if (!/okada|keke|bicycle/.test(String(left.type))) {
+        SoundEngine.getInstance().door(true);
+        window.setTimeout(() => SoundEngine.getInstance().door(false, /suv|gwagon|truck|danfo/.test(String(left.type))), 500);
+      }
       this.ownedVehicles?.leftVehicle(left);
       // Got out of it: its button stays the one shown while the player is beside it, even with
       // someone or something else a step nearer, so getting straight back in is one tap
@@ -5360,6 +5371,7 @@ export class Game {
     if (this.player.isDriving && this.player.currentVehicle) {
       const car = this.player.currentVehicle;
       SoundEngine.getInstance().engine(car.type, Math.abs(car.currentSpeed) / Math.max(1, car.config.maxSpeed), car.throttle);
+      SoundEngine.getInstance().tyres(car.squeal);
     } else if (SoundEngine.getInstance().engineOn) {
       SoundEngine.getInstance().engineOff();
     }

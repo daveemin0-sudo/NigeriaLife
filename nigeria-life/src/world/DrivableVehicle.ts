@@ -154,7 +154,8 @@ export class DrivableVehicle {
     const done = this.damage.hit(face, speed, scrape);
     if (done <= 0) return;
     this.hurtAt[face] = now;
-    SoundEngine.getInstance().playClickSound();
+    // Heard as hard as it was: a crunch with the body's thump, a scrape along the side, glass at a hard knock
+    SoundEngine.getInstance().crash(done * 2, scrape, !scrape && (done > 0.22 || (face !== 'left' && face !== 'right' && done > 0.12)));
     // A hard blow hurts the one at the wheel too: thrown against the belt and the wheel, worse head on
     if (!scrape && done > 0.18) DrivableVehicle.onDriverHurt?.(Math.round(done * (face === 'front' || face === 'rear' ? 40 : 28)), done);
     if (this.damage.health < 0.3) this.hazards = true;
@@ -208,6 +209,26 @@ export class DrivableVehicle {
   public currentSpeed: number = 0;
   /** The accelerator: 1 held down, 0 off (the engine's voice follows it) */
   public throttle = 0;
+  /**
+   * How hard the tyres are working at the edge of their grip, 0 to 1: sideways in a fast bend, or braking hard
+   * at speed (the tyres' squeal follows it). Cars here never slide; this is what the driver hears, not a skid.
+   */
+  public squeal = 0;
+  private lastSpeedForTyres = 0;
+
+  /** Sideways pull in the bend (speed times how fast it turns) and the braking, as the squeal */
+  private feelTheTyres(turn: number, delta: number): void {
+    if (delta <= 0) return;
+    const speed = Math.abs(this.currentSpeed);
+    const sideways = speed * Math.abs(turn);
+    const braking = Math.max(0, (Math.abs(this.lastSpeedForTyres) - speed) / delta);
+    this.lastSpeedForTyres = this.currentSpeed;
+    // About 0.55 g sideways or 0.7 g of braking above 30 km/h starts it; it is full at about 0.9 g
+    const fromBend = (sideways - 5.4) / 3.4;
+    const fromBrake = speed > 8 ? (braking - 6.8) / 3 : 0;
+    const want = Math.min(1, Math.max(0, fromBend, fromBrake));
+    this.squeal += (want - this.squeal) * Math.min(1, delta * (want > this.squeal ? 14 : 6));
+  }
   public turnAngle: number = 0;
   public driver: Player | null = null;
 
@@ -2173,6 +2194,8 @@ export class DrivableVehicle {
       night: DrivableVehicle.night(),
       driven: true,
     });
+    // The relay's tick in the cabin, in time with the lamp
+    if (this.lights?.ticked) SoundEngine.getInstance().indicatorTick(this.lights.ticked > 0);
 
     // Road assist: keeps a car going straight in its lane, and stays out of the way while the driver steers
     this.isCenteringActive = false;
@@ -2186,6 +2209,7 @@ export class DrivableVehicle {
       }
     }
     this.mesh.rotation.y += turn * delta;
+    this.feelTheTyres(turn, delta);
 
     // Steer visual front wheels
     for (const w of this.steerWheels) {

@@ -62,7 +62,10 @@ export class SoundEngine {
     window.addEventListener('touchstart', initAudio, { once: true });
     // The game stops when its tab is hidden: so does the engine (it starts again with the next frame)
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.engineOff();
+      if (document.hidden) {
+        this.engineOff();
+        this.tyresOff();
+      }
     });
   }
 
@@ -340,6 +343,193 @@ export class SoundEngine {
     try {
       v.saw.stop(now + 0.3);
       v.sub.stop(now + 0.3);
+    } catch {
+      // Already stopped
+    }
+  }
+
+  // =========================================================================
+  // 3c. THE CAR AROUND THE ENGINE: crashes, tyres, the indicator's relay, the doors
+  // =========================================================================
+
+  /** How many of each car sound has played (for tests and the console) */
+  public readonly heard: Record<string, number> = {};
+  private count(what: string): void {
+    this.heard[what] = (this.heard[what] ?? 0) + 1;
+  }
+
+  /** One second of white noise, made once and shared by every rush, crunch and hiss */
+  private noiseBuffer: AudioBuffer | null = null;
+  private noise(ctx: AudioContext): AudioBufferSourceNode {
+    if (!this.noiseBuffer) {
+      this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const d = this.noiseBuffer.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    return src;
+  }
+
+  /** A burst of filtered noise: `type` filter at `freq`, from `at` seconds, peaking at `level` and dying over `length` */
+  private burst(ctx: AudioContext, at: number, freq: number, type: BiquadFilterType, q: number, level: number, length: number): void {
+    const src = this.noise(ctx);
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    filter.type = type;
+    filter.frequency.setValueAtTime(freq, at);
+    filter.Q.value = q;
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.linearRampToValueAtTime(level, at + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain!);
+    src.start(at, Math.random() * 0.5);
+    src.stop(at + length + 0.02);
+  }
+
+  /** A struck, dying tone: `freq` falling to `to`, from `at`, at `level`, over `length` */
+  private knock(ctx: AudioContext, at: number, wave: OscillatorType, freq: number, to: number, level: number, length: number): void {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, at);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), at + length);
+    gain.gain.setValueAtTime(level, at);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    osc.connect(gain);
+    gain.connect(this.masterGain!);
+    osc.start(at);
+    osc.stop(at + length + 0.02);
+  }
+
+  /**
+   * The player's car hits something: `severity` 0 (a tap) to 1 (a wreck). A knock is a deep thump of the body
+   * with the crunch of panels over it, a scrape a grinding hiss along the side; a hard knock breaks glass too
+   * (a burst of high noise and a few pieces tinkling down after it). Louder and longer the harder it is.
+   */
+  public crash(severity: number, scrape = false, glass = false): void {
+    const ctx = this.ensureContext();
+    if (!ctx || this.isMuted || !this.masterGain) return;
+    const s = Math.min(1, Math.max(0.05, severity));
+    const now = ctx.currentTime;
+    if (scrape) {
+      this.count('scrape');
+      // Metal dragged along a wall: a grinding band of noise that wavers, for about half a second
+      const src = this.noise(ctx);
+      const band = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      const wobble = ctx.createOscillator();
+      const depth = ctx.createGain();
+      band.type = 'bandpass';
+      band.frequency.setValueAtTime(1300 + 700 * s, now);
+      band.Q.value = 2.5;
+      wobble.frequency.value = 23;
+      depth.gain.value = 0.06 * s;
+      wobble.connect(depth);
+      depth.connect(gain.gain);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.1 + 0.12 * s, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45 + 0.3 * s);
+      src.connect(band);
+      band.connect(gain);
+      gain.connect(this.masterGain);
+      src.start(now, Math.random() * 0.3);
+      src.stop(now + 0.8 + 0.3 * s);
+      wobble.start(now);
+      wobble.stop(now + 0.8 + 0.3 * s);
+      return;
+    }
+    this.count(s > 0.5 ? 'crash-hard' : 'crash');
+    // The body: a deep thump, heavier the harder the hit
+    this.knock(ctx, now, 'triangle', 95 + 40 * s, 30, 0.35 + 0.4 * s, 0.18 + 0.25 * s);
+    this.burst(ctx, now, 450, 'lowpass', 0.7, 0.25 + 0.3 * s, 0.12 + 0.2 * s);
+    // The panels: a crunch of mid noise, and the ring of bent sheet metal (tones that are not in tune with each other)
+    this.burst(ctx, now + 0.01, 1900 + 1200 * s, 'bandpass', 1.4, 0.12 + 0.25 * s, 0.1 + 0.25 * s);
+    for (const [f, l] of [[412, 0.06], [671, 0.045], [1127, 0.03]] as const) this.knock(ctx, now + 0.005, 'square', f, f * 0.94, l * (0.4 + s), 0.08 + 0.22 * s);
+    // A second, smaller crunch as the car settles
+    if (s > 0.3) this.burst(ctx, now + 0.09 + 0.05 * s, 1400, 'bandpass', 1.2, 0.08 * s, 0.15);
+    if (glass) {
+      this.count('glass');
+      // The lamp or the glass going: a bright burst, then pieces falling on the road
+      this.burst(ctx, now + 0.015, 6200, 'highpass', 0.8, 0.1 + 0.12 * s, 0.22);
+      for (let i = 0; i < 5 + Math.round(5 * s); i++) {
+        const at = now + 0.08 + Math.random() * (0.35 + 0.3 * s);
+        this.knock(ctx, at, 'sine', 3200 + Math.random() * 3600, 2600 + Math.random() * 2000, 0.02 + 0.03 * Math.random(), 0.05 + Math.random() * 0.06);
+      }
+    }
+  }
+
+  /** The indicator's relay: a short dry tick as the lamp comes on, a softer tock as it goes off */
+  public indicatorTick(on: boolean): void {
+    const ctx = this.ensureContext();
+    if (!ctx || this.isMuted || !this.masterGain) return;
+    this.count('indicator');
+    const now = ctx.currentTime;
+    this.burst(ctx, now, on ? 3200 : 2400, 'bandpass', 3, on ? 0.07 : 0.045, 0.018);
+    this.knock(ctx, now, 'sine', on ? 1900 : 1500, on ? 1400 : 1100, on ? 0.035 : 0.022, 0.025);
+  }
+
+  /** A car door: the latch clicks open; shut, a solid thunk with the latch catching in it */
+  public door(open: boolean, heavy = false): void {
+    const ctx = this.ensureContext();
+    if (!ctx || this.isMuted || !this.masterGain) return;
+    this.count(open ? 'door-open' : 'door-shut');
+    const now = ctx.currentTime;
+    if (open) {
+      this.burst(ctx, now, 2600, 'bandpass', 2, 0.08, 0.03);
+      this.knock(ctx, now + 0.01, 'square', 340, 300, 0.025, 0.03);
+      return;
+    }
+    this.knock(ctx, now, 'sine', heavy ? 62 : 78, 40, 0.42, heavy ? 0.22 : 0.16);
+    this.burst(ctx, now, 650, 'lowpass', 0.8, 0.2, 0.1);
+    this.burst(ctx, now + 0.012, 2300, 'bandpass', 2, 0.07, 0.03);
+  }
+
+  /**
+   * Tyres complaining at the edge of their grip: a hiss that sharpens into a squeal, held for as long as the
+   * car is pushed (cornering hard, or braking hard at speed). `slip` 0 (quiet) to 1. Call every frame while
+   * driving, and tyresOff once out of the car.
+   */
+  private tyreVoice: { src: AudioBufferSourceNode; band: BiquadFilterNode; gain: GainNode } | null = null;
+  public tyreLevel = 0;
+  public tyres(slip: number): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+    const s = Math.min(1, Math.max(0, slip));
+    this.tyreLevel = s;
+    if (!this.tyreVoice) {
+      if (s <= 0.02) return;
+      const src = this.noise(ctx);
+      src.loop = true;
+      const band = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      band.type = 'bandpass';
+      band.Q.value = 9;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      src.connect(band);
+      band.connect(gain);
+      gain.connect(this.masterGain);
+      src.start();
+      this.tyreVoice = { src, band, gain };
+      this.count('tyres');
+    }
+    const now = ctx.currentTime;
+    const v = this.tyreVoice;
+    v.band.frequency.setTargetAtTime(900 + 900 * s, now, 0.05);
+    v.gain.gain.setTargetAtTime(this.isMuted || s <= 0.02 ? 0.0001 : 0.03 + 0.13 * s, now, s > (this.tyreLevel || 0) ? 0.03 : 0.12);
+  }
+
+  public tyresOff(): void {
+    const v = this.tyreVoice;
+    if (!v || !this.ctx) return;
+    this.tyreVoice = null;
+    this.tyreLevel = 0;
+    const now = this.ctx.currentTime;
+    v.gain.gain.setTargetAtTime(0.0001, now, 0.06);
+    try {
+      v.src.stop(now + 0.4);
     } catch {
       // Already stopped
     }
