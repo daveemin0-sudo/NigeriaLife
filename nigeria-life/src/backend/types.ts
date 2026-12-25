@@ -331,6 +331,11 @@ export interface PlayerAccount {
   releasedDeeds?: string[];
   /** When business revenue was last accrued (ms since epoch) */
   lastRevenueAt?: number;
+  /**
+   * Naira owed to a hospital for emergency treatment (a collapse, an ambulance), paid in person at a hospital's
+   * desk. Absent when nothing is owed.
+   */
+  hospitalBill?: number;
   /** When the game was last open on this account (ms): needs run down gently for the time away */
   lastActiveAt?: number;
   worldState?: SavedWorldState;

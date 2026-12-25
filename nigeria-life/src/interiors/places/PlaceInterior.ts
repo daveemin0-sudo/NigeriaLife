@@ -76,6 +76,11 @@ export interface StationChoice {
   /** Asks how much first, then is acted out as any other choice */
   amount?: StationAmount;
   said?: string;
+  /**
+   * The emergency bill the player owes a hospital (BackendService.hospitalBill): offered only while something
+   * is owed, at what is owed, and paid as the money is handed over at the desk
+   */
+  bill?: boolean;
 }
 
 export interface StationSpec {
@@ -505,11 +510,23 @@ export class PlaceInterior {
 
   /** The station's choices; the one picked is acted out, and its money and goods change hands as it happens */
   private offer(st: StationSpec, host: PlaceHost, greet = false): void {
+    // A hospital's bill: offered only while one is owed, first, at what is owed
+    const owed = host.backend.hospitalBill;
+    const choices = st.choices.flatMap((c): StationChoice[] => {
+      if (!c.bill) return [c];
+      if (owed <= 0) return [];
+      const where = this.spec.name;
+      return [{ ...c, price: undefined, effect: (backend) => {
+        if (backend.payHospitalBill(where)) return true;
+        backend.lastMoneyError = `The bill is ₦${owed.toLocaleString()} and you do not have it. Come back and settle it when you do.`;
+        return false;
+      }, note: `₦${owed.toLocaleString()}${c.note ? ` · ${c.note}` : ''}` }];
+    }).sort((a, b) => Number(!!b.bill) - Number(!!a.bill));
     host.ask({
       who: st.who,
       role: st.role,
-      text: greet ? greeted(st.text) : st.text,
-      choices: st.choices.map((c) => ({
+      text: owed > 0 && choices.some((c) => c.bill) ? `${greet ? greeted(st.text) : st.text} I see you were brought in by emergency: there is a bill of ₦${owed.toLocaleString()} to settle.` : greet ? greeted(st.text) : st.text,
+      choices: choices.map((c) => ({
         label: c.label,
         note: c.price ? `₦${c.price.toLocaleString()}${c.note ? ` · ${c.note}` : ''}` : c.note,
         pick: () => {
