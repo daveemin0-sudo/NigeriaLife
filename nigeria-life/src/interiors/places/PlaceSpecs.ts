@@ -2253,7 +2253,7 @@ const PH_SPECS: PlaceSpec[] = [
       buy('Malaria treatment', 6500, { id: 'malaria_pack', name: 'Malaria treatment pack', icon: '💊', price: 6500, category: 'medicine', usable: true, description: 'Three days of tablets. Finish the dose.' }, 'Three days of tablets. Finish the dose.'),
       buy('Paracetamol', 1000, { id: 'paracetamol', name: 'Paracetamol', icon: '💊', price: 1000, category: 'medicine', usable: true, description: 'For headache and fever.' }, 'A strip of paracetamol.'),
     ] },
-    { id: 'ward', name: '🛏️ The ward', at: [-3, 3.8], stand: [-3, 2.2], who: 'Nurse Ibiere', role: 'UPTH ward', text: 'Stay and rest. The creek is quiet from here.', choices: [{ label: 'Admitted overnight', price: 48000, note: 'Health +80', sit: true, seconds: 6, effect: need({ health: 80 }), said: 'Drip, rest, and you walk out stronger.' }] },
+    { id: 'ward', name: '🛏️ The ward', at: [-3, 3.8], stand: [-3, 2.2], who: 'Nurse Ibiere', role: 'UPTH ward', text: 'Stay and rest. The creek is quiet from here.', choices: [{ label: 'Settle my emergency bill', bill: true, note: 'Paid here', arms: 'reach', seconds: 2.5, said: 'You hand over the money. She writes a receipt. "Thank you. Rest well."' }, { label: 'Admitted overnight', price: 48000, note: 'Health +80', sit: true, seconds: 6, effect: need({ health: 80 }), said: 'Drip, rest, and you walk out stronger.' }] },
   ], [
     { at: [-5, 7.2], facing: Math.PI, outfit: 0x5eead4, sit: true, gender: 'female' },
     { at: [2, 7.2], facing: Math.PI, outfit: 0x94a3b8, sit: true },

@@ -394,6 +394,7 @@ export function sanitizeAccount(saved: Raw, repaired: string[] = []): PlayerAcco
     threads,
     ...(Array.isArray(saved.releasedDeeds) ? { releasedDeeds: saved.releasedDeeds.filter((entry: unknown) => typeof entry === 'string').slice(0, 50) } : {}),
     lastRevenueAt: Number.isFinite(saved.lastRevenueAt) ? saved.lastRevenueAt : undefined,
+    ...(Number.isFinite(saved.hospitalBill) && saved.hospitalBill > 0 ? { hospitalBill: Math.min(10_000_000, Math.round(saved.hospitalBill)) } : {}),
     ...(Number.isFinite(saved.lastActiveAt) ? { lastActiveAt: saved.lastActiveAt } : {}),
     worldState,
     createdAt: str(saved.createdAt, base.createdAt, 'createdAt'),
