@@ -423,7 +423,7 @@ export async function run(browser, check) {
         let shown = [];
         const url = await api.LookPreview.shootClothes({ gender }, -0.35, 'full', (root) => {
           api.applyStreetLook(root, e.look);
-          root.traverse((o) => { if (o.isMesh && o.visible && /Outfit_/.test(o.name + (o.parent?.name ?? ''))) shown.push(o.name); });
+          root.traverse((o) => { if (o.isSkinnedMesh && o.visible && o.name === 'body' && o.geometry.getAttribute('position').count > 500) shown.push(o.name); });
         }, clip);
         if (pass === 0) pics[`${occupation}_${gender}`] = url;
         rows.push({ occupation, gender, clip, template: e.outfit.template, shown: shown.length, ok: !!url });
