@@ -169,8 +169,9 @@ import { InterStateModal } from '../ui/InterStateModal';
 import { FirstSteps, GUIDE_TARGETS, guideEnded, guideOver, guideWouldRun, keepGuideOver, type FirstStepsHost } from '../ui/FirstSteps';
 import { elderCard, elderHello, elderMemory, talkToElder } from '../world/ChiefAlabi';
 import { GuideMarker } from '../world/GuideMarker';
-import { buildJet, buildYacht } from '../world/expressway/FleetModels';
-import { AIRFIELD, MARINA } from '../world/expressway/Roadside';
+import { buildYacht } from '../world/expressway/FleetModels';
+import { buildJet, registration } from '../world/expressway/PrivateJet';
+import { MARINA } from '../world/expressway/Roadside';
 import { FurnitureThumbs } from '../ui/FurnitureThumbs';
 import { DriveControls } from '../ui/DriveControls';
 import { StreetAmbience } from '../audio/StreetAmbience';
@@ -711,13 +712,22 @@ export class Game {
     this.flightExperience.onServed = () => {
       Activity.emit({ kind: 'acted', id: 'served on a flight' });
       const be = BackendService.getInstance();
-      be.modifyNeed('hunger', 25);
-      be.modifyNeed('fun', 5);
+      const jet = this.flightExperience.currentFlight?.jet;
+      be.modifyNeed('hunger', jet ? 40 : 25);
+      be.modifyNeed('fun', jet ? 20 : 5);
+      if (jet) {
+        showGameToast(`🍽️ Lunch aboard "${jet.name}": jollof rice, grilled chicken and plantain. Hunger +40, Fun +20`, 'success', 4200);
+        return;
+      }
       showGameToast('🥤 The trolley reaches your row: a cold zobo and a hot meat pie on your tray. Hunger +25', 'success', 4200);
     };
 
     this.flightExperience.onFlightCompleted = (flight) => {
       this.transitHUD.hideFlightHUD();
+      if (flight.jet) {
+        this.landOwnJet(flight);
+        return;
+      }
       if (this.flights.status().state === 'boarded') {
         this.disembark(flight.destinationId);
         return;
@@ -2686,13 +2696,13 @@ export class Game {
       openFleet: (kind) => fleetSheet.open(kind),
       mine: (kind) => fleet.mine(kind).map((c) => ({ uid: c.uid, label: c.name })),
       // From inside the yacht club or the terminal: out of the room first, then away
-      fly: (uid, city) => this.outThen(() => this.flyPrivate(uid, city)),
+      fly: (uid, city) => this.outThen(() => this.flyJetFrom(uid, city as CityId)),
       cruise: (uid) => this.outThen(() => this.cruise(uid)),
       openPump: (station) => this.hud.onOpenPump?.(station),
       openStateHouse: (mode) => this.stateHouse.open(mode),
     };
     const showFleet = () => {
-      const craft = (kind: 'jet' | 'yacht') => fleet.mine(kind).map((c) => ({ uid: c.uid, length: fleetModel(c.modelId)!.length, paint: fleetColour(c.colour), name: c.name }));
+      const craft = (kind: 'jet' | 'yacht') => fleet.mine(kind).map((c) => ({ uid: c.uid, modelId: c.modelId, length: fleetModel(c.modelId)!.length, paint: fleetColour(c.colour), name: c.name }));
       roadside.showFleet(craft('jet'), craft('yacht'));
     };
     fleet.onChange(showFleet);
@@ -2722,7 +2732,7 @@ export class Game {
       if (!key.startsWith('fleet:')) return furniture(key);
       const [, id, colour] = key.split(':');
       const model = fleetModel(id)!;
-      return model.kind === 'jet' ? buildJet(model.length, fleetColour(colour), 'NAIJA ONE') : buildYacht(model.length, fleetColour(colour), 'NAIJA ONE');
+      return model.kind === 'jet' ? buildJet(id, fleetColour(colour), 'NAIJA ONE', { stair: false, paintRows: 1024 }) : buildYacht(model.length, fleetColour(colour), 'NAIJA ONE');
     };
     // Only buildings and walls bring the chase camera in: passing a lamp post or a kiosk does not make it jump
     this.cameraManager.blocked = (x, z) => this.solidsHere()?.wallAt(x, z, 0.4) ?? false;
@@ -4003,6 +4013,39 @@ export class Game {
   /** A jet taking off or a yacht out on the lagoon, with the player aboard */
   private ride: { craft: THREE.Group; t: number; total: number; deck: number; hidden: boolean; view?: { distance: number; pitch: number }; path: (p: number) => { x: number; y: number; z: number; dx: number; dz: number; pitch: number }; end: () => void } | null = null;
 
+  /** The player going up the stair into their own jet: from its foot to the door, then away */
+  private boarding: { craft: THREE.Group; t: number; view: { distance: number; pitch: number }; end: () => void } | null = null;
+
+  private stepBoarding(delta: number): void {
+    const b = this.boarding;
+    if (!b) return;
+    b.t += delta;
+    const data = b.craft.userData as { boarding: THREE.Vector3; door: THREE.Vector3; length: number };
+    const foot = b.craft.localToWorld(data.boarding.clone());
+    const door = b.craft.localToWorld(data.door.clone());
+    const out = foot.clone().sub(door).setY(0).normalize();
+    const start = foot.clone().addScaledVector(out, 3.2);
+    const across = 1.9, up = 2.6;
+    const p = b.t < across ? start.lerp(foot, b.t / across) : foot.clone().lerp(door, Math.min(1, (b.t - across) / up));
+    this.player.actor.scripted = true;
+    this.player.mesh.position.copy(p);
+    this.player.position.copy(p);
+    this.player.mesh.rotation.y = Math.atan2(-out.x, -out.z);
+    if (b.t < across + up) this.player.walkOnTheSpot(delta);
+    else this.player.mesh.visible = false;
+    // Seen from ahead of the wing, back far enough for the whole jet
+    this.cameraManager.distance = Math.max(11, data.length * 0.72);
+    this.cameraManager.pitch = 0.2;
+    if (b.t < across + up + 0.9) return;
+    this.boarding = null;
+    this.player.actor.scripted = false;
+    this.player.mesh.position.set(start.x, 0, start.z);
+    this.player.position.copy(this.player.mesh.position);
+    this.cameraManager.distance = b.view.distance;
+    this.cameraManager.pitch = b.view.pitch;
+    b.end();
+  }
+
   /** Moves the craft along its way and keeps the player aboard; nothing else moves them meanwhile */
   private stepRide(delta: number): void {
     const ride = this.ride;
@@ -4036,80 +4079,91 @@ export class Game {
   }
 
   /**
-   * The player's own jet from wherever they are: from Lagos the take-off over the airfield; from
-   * Abuja or Port Harcourt the crew brings her in, and the player lands at the other city's apron
-   * (in Lagos beside the jet's own stand).
+   * The player's own jet from wherever they are: up its stair at the airfield in Lagos, or from the
+   * apron in Abuja or Port Harcourt, where the crew has brought her in. Then the whole flight, from
+   * her own cabin or seen from outside, down to the other city's apron.
    */
   private flyJetFrom(uid: string, to: CityId): void {
     const here = this.world.cityManager.currentCityId;
     const owned = Fleet.get().mine('jet').find((c) => c.uid === uid);
-    if (!owned || to === here || this.ride) return;
-    if (here === 'lagos') {
-      this.flyPrivate(uid, to);
-      return;
-    }
-    const names: Record<string, string> = { lagos: 'Lagos', abuja: 'Abuja', port_harcourt: 'Port Harcourt' };
+    const from = AIRPORTS[here as FlightCity], there = AIRPORTS[to as FlightCity];
+    if (!owned || !from || !there || to === here || this.ride || this.boarding || this.flightExperience.isActive) return;
     const fuel = to === 'abuja' || here === 'abuja' ? 2_500_000 : 2_000_000;
-    const paid = BackendService.getInstance().processTransaction({ type: 'TRAVEL_COST', amount: fuel, description: `Fuel and crew, "${owned.name}" to ${names[to] ?? to}` });
+    const paid = BackendService.getInstance().processTransaction({ type: 'TRAVEL_COST', amount: fuel, description: `Fuel and crew, "${owned.name}" to ${there.city}` });
     if (!paid.success) {
       showGameToast(`Fuel and crew come to ₦${fuel.toLocaleString()}. You do not have it.`, 'warning', 4000);
       return;
     }
-    if (this.world.interiorManager.isPlayerInside()) void this.world.interiorManager.exitCurrentInterior(this.player, this.cameraManager, this.hud, this.world);
-    showGameToast(`✈️ Your crew has "${owned.name}" on the apron. Wheels up for ${names[to] ?? to}.`, 'info', 3600);
-    window.setTimeout(() => {
-      this.arriveInCity(to);
-      const craft = to === 'lagos' ? this.world.expressway.roadside.craft.get(uid) : null;
-      const home = craft?.userData.home as THREE.Vector3 | undefined;
-      if (home) {
-        this.player.stopMoving();
-        this.player.mesh.position.set(home.x + 8, 0, home.z);
-        this.player.position.copy(this.player.mesh.position);
-        this.cameraManager.snapToPlayer(this.player, 'street');
-      } else {
-        this.standOnApron(to);
-      }
-      showGameToast(`🛬 "${owned.name}" has landed you in ${names[to] ?? to}.`, 'success', 5000);
-    }, 1800);
+    const away = () => {
+      const details: FlightDetails = {
+        flightCode: `"${owned.name}"`,
+        airlineName: owned.name,
+        travelClass: 'Your jet',
+        tailNumber: registration(owned.name),
+        originId: here,
+        destinationId: to,
+        originCode: from.code,
+        destinationCode: there.code,
+        originName: here === 'lagos' ? 'Eko Executive Airfield' : from.name,
+        destinationName: there.name,
+        durationSeconds: 120,
+        jet: { uid, modelId: owned.modelId, paint: fleetColour(owned.colour), name: owned.name, to: there.city },
+      };
+      // The fuel is paid and the player is aboard: if the game closes now, they still arrive
+      this.saveArrivalInTransit(to);
+      InteractionDirector.get().forceFree(this.player.actor);
+      this.player.stopMoving();
+      this.hud.hideInteractionCard();
+      this.world.setStreetModeVisibility(false);
+      this.player.mesh.visible = false;
+      this.flightExperience.startFlight(details);
+      this.transitHUD.showFlightHUD(details);
+    };
+    const craft = here === 'lagos' ? this.world.expressway.roadside.craft.get(uid) : undefined;
+    if (!craft?.userData.boarding) {
+      if (this.world.interiorManager.isPlayerInside()) void this.world.interiorManager.exitCurrentInterior(this.player, this.cameraManager, this.hud, this.world);
+      showGameToast(`✈️ Your crew has "${owned.name}" on the apron, ready to go to ${there.city}.`, 'info', 3600);
+      window.setTimeout(away, 900);
+      return;
+    }
+    showGameToast(`✈️ "${owned.name}" is fuelled and waiting. Welcome aboard.`, 'info', 4000);
+    this.player.stopMoving();
+    this.hud.hideInteractionCard();
+    this.boarding = { craft, t: 0, view: { distance: this.cameraManager.distance, pitch: this.cameraManager.pitch }, end: away };
+    // From ahead of the stair, looking back along her side
+    const out = craft.localToWorld((craft.userData.boarding as THREE.Vector3).clone()).sub(craft.localToWorld((craft.userData.door as THREE.Vector3).clone()));
+    const nose = new THREE.Vector3(1, 0, 0).applyQuaternion(craft.quaternion);
+    this.cameraManager.yaw = Math.atan2(out.x + nose.x * Math.abs(out.length()) * 0.55, out.z + nose.z * Math.abs(out.length()) * 0.55);
   }
 
-  /** Flies the player in their own jet: taxi, take-off over the airfield, and on landing they are at the destination's apron */
-  private flyPrivate(uid: string, city: string): void {
-    const craft = this.world.expressway.roadside.craft.get(uid);
-    const owned = Fleet.get().mine('jet').find((c) => c.uid === uid);
-    if (!craft || !owned || this.ride) return;
-    const fuel = city === 'abuja' ? 2_500_000 : 2_000_000;
-    const paid = BackendService.getInstance().processTransaction({ type: 'TRAVEL_COST', amount: fuel, description: `Fuel and crew, "${owned.name}" to ${city === 'abuja' ? 'Abuja' : 'Port Harcourt'}` });
-    if (!paid.success) {
-      showGameToast(`Fuel and crew come to ₦${fuel.toLocaleString()}. You do not have it.`, 'warning', 4000);
-      return;
+  /** Down: the player steps out beside their jet in Lagos, or on the apron of the city they came to */
+  private landOwnJet(flight: FlightDetails): void {
+    const jet = flight.jet!;
+    this.world.setStreetModeVisibility(true);
+    this.player.mesh.visible = true;
+    this.arriveInCity(flight.destinationId);
+    const craft = flight.destinationId === 'lagos' ? this.world.expressway.roadside.craft.get(jet.uid) : undefined;
+    const there = AIRPORTS[flight.destinationId as FlightCity]?.city ?? flight.destinationName;
+    if (craft?.userData.boarding) {
+      const foot = craft.localToWorld((craft.userData.boarding as THREE.Vector3).clone());
+      this.player.stopMoving();
+      this.player.mesh.position.set(foot.x, 0, foot.z);
+      this.player.position.copy(this.player.mesh.position);
+      this.cameraManager.snapToPlayer(this.player, 'street');
+      showGameToast(`🛬 "${jet.name}" is home. You are on your own apron in Lagos.`, 'success', 5000);
+    } else {
+      this.standOnApron(flight.destinationId);
+      // Clear of the airliner that works that stand, most of the way to the terminal's door
+      const apron = this.world.airportOf(flight.destinationId)?.apron;
+      if (apron) {
+        this.player.mesh.position.lerpVectors(apron.door, apron.steps, 0.4).setY(0);
+        this.player.position.copy(this.player.mesh.position);
+        this.cameraManager.snapToPlayer(this.player, 'street');
+      }
+      showGameToast(`🛬 "${jet.name}" has landed you in ${there}. She will be ready when you want to go.`, 'success', 6000);
     }
-    const home = (craft.userData.home as THREE.Vector3).clone();
-    const start = new THREE.Vector3(AIRFIELD.runwayX, 0, AIRFIELD.from + 12);
-    const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-    this.player.mesh.visible = false;
-    showGameToast(`✈️ "${owned.name}" is taxiing. Sit back: wheels up in a moment.`, 'info', 4000);
-    this.ride = {
-      craft, t: 0, total: 16, deck: 2, hidden: true,
-      path: (p) => {
-        if (p < 0.25) {
-          const t = p / 0.25;
-          return { x: lerp(home.x, start.x, t), y: 0, z: lerp(home.z, start.z, t), dx: start.x - home.x, dz: start.z - home.z, pitch: 0 };
-        }
-        // Down the runway faster and faster, then up and away over the city
-        const t = (p - 0.25) / 0.75;
-        const run = t * t * (AIRFIELD.to - start.z + 900);
-        const climb = Math.max(0, run - (AIRFIELD.to - start.z - 40));
-        return { x: start.x, y: climb * 0.22, z: start.z + run, dx: 0, dz: 1, pitch: climb > 0 ? 0.22 : 0 };
-      },
-      end: () => {
-        craft.position.copy(home);
-        craft.rotation.set(0, Math.PI, 0);
-        this.arriveInCity(city as CityId);
-        this.standOnApron(city);
-        showGameToast(`🛬 "${owned.name}" has landed you in ${city === 'abuja' ? 'Abuja' : 'Port Harcourt'}. Your crew takes her back to Lagos.`, 'success', 6000);
-      },
-    };
+    this.saveWorldState();
+    CloudSyncService.getInstance().saveNow();
   }
 
   /** Takes the player out on the lagoon in their own yacht, round and back to the berth */
@@ -4120,7 +4174,7 @@ export class Game {
     }
     const craft = this.world.expressway.roadside.craft.get(uid);
     const owned = Fleet.get().mine('yacht').find((c) => c.uid === uid);
-    if (!craft || !owned || this.ride) return;
+    if (!craft || !owned || this.ride || this.boarding) return;
     const home = (craft.userData.home as THREE.Vector3).clone();
     const length = (craft.userData.length as number) ?? 15;
     const centre = { x: 280, z: 1760 };
@@ -4810,6 +4864,7 @@ export class Game {
       this.flightExperience.isActive ||
       this.roadRideExperience.isActive ||
       this.coachPullingOut !== null ||
+      this.boarding !== null ||
       this.coaches.status().state === 'boarded' ||
       this.flights.status().state === 'boarded'
     ) return;
@@ -5244,6 +5299,7 @@ export class Game {
     InteractionDirector.get().update(delta);
     // Riding in a jet or a yacht of one's own
     this.stepRide(delta);
+    this.stepBoarding(delta);
 
     // Drivers on the way, riders with orders, replies to messages
     this.rides.update(delta);

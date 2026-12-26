@@ -8,7 +8,9 @@ import { buildKitCar } from '../vehicles/KitCar';
 import { EXPRESS, ROADSIDE } from './layout';
 import { palm } from '../landmarks/GrandTerminal';
 import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, tower, type Bay } from './Facades';
-import { buildJet, buildYacht } from './FleetModels';
+import { buildYacht } from './FleetModels';
+import { buildJet } from './PrivateJet';
+import { AIRFIELD, drawAirfield } from './Airfield';
 import { buildMorePlace, moreMenu, DESTINATIONS_HERE, FORECOURT_DEPTH } from './MorePlaces';
 import { STATIONS } from '../Fuel';
 import { PLACE_SPECS } from '../../interiors/places/PlaceSpecs';
@@ -40,7 +42,6 @@ export interface RoadsideHooks {
 }
 
 /** Where the airfield's stands and the marina's berths are */
-export const AIRFIELD = { apronX: 70, runwayX: 132, stands: [2735, 2790, 2845, 2900], from: 2712, to: 2948 };
 export const MARINA = { pierZ: 1322, berths: [52, 92, 132, 172] };
 
 type Place = (typeof ROADSIDE)[number];
@@ -137,11 +138,12 @@ export class Roadside {
   }
 
   /** Puts the owned jets on their stands and the yachts at their berths, each as painted */
-  public showFleet(jets: Array<{ uid: string; length: number; paint: number; name: string }>, yachts: Array<{ uid: string; length: number; paint: number; name: string }>): void {
+  public showFleet(jets: Array<{ uid: string; modelId: string; length: number; paint: number; name: string }>, yachts: Array<{ uid: string; length: number; paint: number; name: string }>): void {
+    for (const craft of this.fleetGroup.children) (craft.userData.dispose as (() => void) | undefined)?.();
     this.fleetGroup.clear();
     this.craft.clear();
     jets.slice(0, AIRFIELD.stands.length).forEach((jet, i) => {
-      const mesh = buildJet(jet.length, jet.paint, jet.name);
+      const mesh = buildJet(jet.modelId, jet.paint, jet.name);
       // Nose to the road
       mesh.position.set(AIRFIELD.apronX, 0, AIRFIELD.stands[i]);
       mesh.rotation.y = Math.PI;
@@ -887,14 +889,7 @@ export class Roadside {
         break;
       }
       case 'private-airfield': {
-        // An apron, a short runway beside it, a small terminal by the road, a windsock
-        b.box(0xa1a1aa, AIRFIELD.runwayX + 14 - 18, 0.04, AIRFIELD.to - AIRFIELD.from, (AIRFIELD.runwayX + 14 + 18) / 2, 0, (AIRFIELD.from + AIRFIELD.to) / 2);
-        b.box(0x27272a, 22, 0.06, AIRFIELD.to - AIRFIELD.from, AIRFIELD.runwayX, 0, (AIRFIELD.from + AIRFIELD.to) / 2);
-        for (let z = AIRFIELD.from + 6; z < AIRFIELD.to - 6; z += 14) b.box(0xf8fafc, 0.5, 0.07, 7, AIRFIELD.runwayX, 0, z);
-        for (const z of AIRFIELD.stands) b.box(0xfacc15, 30, 0.07, 0.3, AIRFIELD.apronX, 0, z).box(0xfacc15, 0.3, 0.07, 30, AIRFIELD.apronX, 0, z);
-        b.box(0xf8fafc, 16, 6, 40, 26, 0, 2830).box(0x1e3a8a, 16.4, 0.5, 40.4, 26, 6, 2830).box(0x0f172a, 0.1, 2.4, 34, 34.05, 1.8, 2830);
-        this.obstructions.push({ owner: place.id, minX: 18, maxX: 34, minZ: 2810, maxZ: 2850, height: 6, structure: true });
-        b.cylinder(0x9ca3af, 0.08, 6, 150, 0, AIRFIELD.from + 10).cone(0xf97316, 0.5, 2, 150.6, 6, AIRFIELD.from + 10, 8, { roll: Math.PI / 2 });
+        drawAirfield(b, (minX, maxX, minZ, maxZ, height) => this.obstructions.push({ owner: place.id, minX, maxX, minZ, maxZ, height, structure: true }));
         label('EKO EXECUTIVE AIRFIELD', 'Private jets · Charter · Fuel', '#1e3a8a', 7.4, 28);
         card = { name: 'Eko Executive Airfield', category: 'Private airfield', description: 'Private jets only. Buy one, park it on your stand, and fly anywhere in Nigeria when you like.' };
         break;

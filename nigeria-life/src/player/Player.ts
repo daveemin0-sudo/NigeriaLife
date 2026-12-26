@@ -435,6 +435,16 @@ export class Player {
     this.playAnimation('idle');
   }
 
+  /** Legs and arms walking while something else moves them along (up the stair of a jet); `actor.scripted` is on meanwhile */
+  public walkOnTheSpot(delta: number): void {
+    this.animTime += delta * 1.1;
+    if (this.humanRig) this.humanRig.updateAnimation(this.animTime, 'walk');
+    if (this.skinned) {
+      this.actor.pose = { legs: 'walk', arms: 'swing' };
+      this.skinned.applyPose(this.actor.pose);
+    }
+  }
+
   public update(delta: number, keys?: Record<string, boolean>): void {
     // A long frame (a slow phone) is walked in two shorter steps, so movement and collisions stay as smooth
     // as on a fast one. The rest of the game takes the frame in one step (Game.loop).

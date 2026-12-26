@@ -4,6 +4,8 @@ import type { HumanRig } from '../graphics/HumanMeshBuilder';
 import { FlightPlan, type Pose, type Stage } from './flight/FlightPlan';
 import { Airliner } from './flight/Airliner';
 import { Cabin } from './flight/Cabin';
+import { PrivateCabin } from './flight/PrivateCabin';
+import { PrivateJetPlane } from './flight/PrivateJetPlane';
 import { FlightWorld, lightFor } from './flight/FlightWorld';
 import { FlightSound } from './flight/FlightSound';
 
@@ -31,6 +33,10 @@ const STATUS: Record<Stage, string> = {
 const MINUTES: Record<string, number> = { abuja: 65, port_harcourt: 60, kano: 85, enugu: 55, calabar: 70, ibadan: 30, lagos: 65 };
 const COASTAL = new Set(['lagos', 'port_harcourt', 'calabar']);
 
+const JET_STATUS: Partial<Record<Stage, string>> = {
+  gate: 'Your crew is closing the door', cruise: 'Cruising at 41,000 ft', 'taxi-in': 'Taxiing to the private apron',
+};
+
 interface Line { stage: Stage; at: number; who: 'captain' | 'crew'; chime?: boolean; text: (f: FlightDetails, minutes: number) => string }
 
 const city = (name: string) => name.replace(/\s*\(.*\)$/, '').replace(/ International Airport| Airport/, '');
@@ -49,6 +55,21 @@ const LINES: Line[] = [
   { stage: 'descent', at: 8.0, who: 'crew', text: () => 'Please return to your seats, fasten your seatbelts, put your seat back upright and stow your tray table.' },
   { stage: 'final', at: 0.5, who: 'captain', chime: true, text: () => 'Cabin crew, seats for landing.' },
   { stage: 'rollout', at: 2.2, who: 'crew', chime: true, text: (f) => `Welcome to ${city(f.destinationName)}. Please stay seated with your seatbelt fastened until the aircraft has stopped at the gate. Thank you for flying ${f.airlineName}.` },
+];
+
+/** What the crew of the player's own jet say to them */
+const JET_LINES: Line[] = [
+  { stage: 'gate', at: 0.8, who: 'crew', chime: true, text: (f) => `Welcome aboard ${f.jet!.name}. Your seat is ready, and we have the whole sky to ourselves today.` },
+  { stage: 'gate', at: 6.6, who: 'captain', text: (f, m) => `Good day, this is Captain Lawal. ${f.jet!.to} is ${m} minutes away. We go when you say so.` },
+  { stage: 'pushback', at: 2.0, who: 'crew', text: () => 'The door is closed. Please fasten your seatbelt for me.' },
+  { stage: 'taxi', at: 4.0, who: 'captain', text: () => 'The tower has cleared us straight to the runway.' },
+  { stage: 'taxi', at: 11.2, who: 'captain', chime: true, text: () => 'Take-off in one minute.' },
+  { stage: 'cruise', at: 0.6, who: 'captain', chime: true, text: () => 'We are level at forty-one thousand feet, above everyone else. You are free to move around.' },
+  { stage: 'cruise', at: 6.5, who: 'crew', text: () => 'Jollof rice, grilled chicken and plantain, just off the stove. Enjoy.' },
+  { stage: 'descent', at: 0.5, who: 'captain', chime: true, text: (f) => `We are on our way down into ${f.jet!.to}. It is sunny and thirty-one degrees.` },
+  { stage: 'descent', at: 8.0, who: 'crew', text: () => 'Let me take that for you. Seatbelt on, please.' },
+  { stage: 'final', at: 0.5, who: 'captain', chime: true, text: () => 'Two minutes to landing.' },
+  { stage: 'rollout', at: 2.2, who: 'crew', chime: true, text: (f) => `Welcome to ${f.jet!.to}. The door will open right by your car.` },
 ];
 
 export class FlightExperience {
@@ -77,6 +98,8 @@ export class FlightExperience {
   private worldFor = 0;
   private airliner: Airliner | null = null;
   private cabin: Cabin | null = null;
+  /** The player's own jet and its cabin, while a private flight lasts */
+  private own: { plane: PrivateJetPlane; cabin: PrivateCabin } | null = null;
   private cabinSeat: string | undefined = undefined;
   private readonly sound = new FlightSound();
   private readonly pose: Pose = FlightPlan.blank();
@@ -159,12 +182,14 @@ export class FlightExperience {
       this.worldFor = total;
       this.group.add(this.world.root);
     }
-    if (!this.airliner) {
+    this.boardOwnJet(flight);
+    if (!this.airliner && !flight.jet) {
       this.airliner = new Airliner();
       this.group.add(this.airliner.root);
     }
+    if (this.airliner) this.airliner.root.visible = !flight.jet;
     const seat = /seat\s+(\S+)/i.exec(flight.travelClass)?.[1];
-    if (!this.cabin || this.cabinSeat !== seat) {
+    if (this.airliner && !flight.jet && (!this.cabin || this.cabinSeat !== seat)) {
       if (this.cabin) this.airliner.body.remove(this.cabin.group);
       this.cabinSeat = seat;
       this.cabin = new Cabin(seat, this.passengerLook);
@@ -189,7 +214,41 @@ export class FlightExperience {
     this.sound.start();
     this.step(0);
     this.setCameraView('seat');
-    this.onFlightPhaseChanged?.('boarding', 16, LINES[0].text(flight, this.minutes));
+    this.onFlightPhaseChanged?.('boarding', 16, this.lines[0].text(flight, this.minutes));
+  }
+
+  /** Puts the player's own jet, with its cabin, in the airliner's place, or takes the last one away */
+  private boardOwnJet(flight: FlightDetails): void {
+    if (this.own) {
+      this.group.remove(this.own.plane.root);
+      this.own.plane.dispose();
+      this.own.cabin.dispose();
+      this.own = null;
+    }
+    this.world!.setPrivate(!!flight.jet);
+    if (!flight.jet) return;
+    const plane = new PrivateJetPlane(flight.jet);
+    const cabin = new PrivateCabin(plane.spec, this.passengerLook);
+    cabin.onServed = () => this.onServed?.();
+    plane.body.add(cabin.group);
+    this.group.add(plane.root);
+    this.own = { plane, cabin };
+  }
+
+  private get plane(): Airliner | PrivateJetPlane {
+    return this.own?.plane ?? this.airliner!;
+  }
+
+  private get inside(): Cabin | PrivateCabin {
+    return this.own?.cabin ?? this.cabin!;
+  }
+
+  private get lines(): Line[] {
+    return this.own ? JET_LINES : LINES;
+  }
+
+  private status(stage: Stage): string {
+    return (this.own && JET_STATUS[stage]) || STATUS[stage];
   }
 
   public skipFlight(): void {
@@ -214,11 +273,9 @@ export class FlightExperience {
     this.look = { yaw: 0, pitch: 0 };
     this.shot = '';
     const inside = view !== 'outside';
-    this.airliner?.setInside(inside);
-    if (this.cabin) {
-      this.cabin.group.visible = inside;
-      this.cabin.setPlayerVisible(view === 'cabin');
-    }
+    this.plane.setInside(inside);
+    this.inside.group.visible = inside;
+    this.inside.setPlayerVisible(view === 'cabin');
     this.flightCamera.near = inside ? 0.08 : 0.5;
     this.flightCamera.fov = view === 'seat' ? 64 : 58;
     this.flightCamera.updateProjectionMatrix();
@@ -231,7 +288,7 @@ export class FlightExperience {
 
   private drag(dx: number, dy: number): void {
     if (this.currentCameraView === 'outside') {
-      if (!this.orbit) this.orbit = { yaw: 2.6, pitch: 0.2, distance: 70 };
+      if (!this.orbit) this.orbit = { yaw: 2.6, pitch: 0.2, distance: 70 * (this.own?.plane.scale ?? 1) };
       this.orbit.yaw -= dx * 4;
       this.orbit.pitch = THREE.MathUtils.clamp(this.orbit.pitch + dy * 2, -0.35, 1.2);
       return;
@@ -266,10 +323,10 @@ export class FlightExperience {
         setTimeout(() => this.isActive && this.sound.clap(4), 1400);
       }
       if (PHASE[pose.stage] !== PHASE[was]) this.currentPhase = PHASE[pose.stage];
-      this.onFlightPhaseChanged?.(PHASE[pose.stage], this.plan.total - this.elapsed, this.lastLine || STATUS[pose.stage]);
+      this.onFlightPhaseChanged?.(PHASE[pose.stage], this.plan.total - this.elapsed, this.lastLine || this.status(pose.stage));
     }
     // Announcements, each once, in order
-    LINES.forEach((line, i) => {
+    this.lines.forEach((line, i) => {
       if (this.said.has(i) || line.stage !== pose.stage || pose.inStage < line.at) return;
       this.said.add(i);
       const text = line.text(flight, this.minutes);
@@ -282,26 +339,27 @@ export class FlightExperience {
     if ((this.lastGear > 0.5) !== (pose.gear > 0.5)) this.sound.thump(0.25);
     this.lastGear = pose.gear;
 
-    const plane = this.airliner!;
+    const plane = this.plane;
     plane.setPose(pose.position, pose.yaw, pose.pitch, pose.roll);
     const night = lightFor(this.hour()) === 'night';
     plane.update(delta, { gear: pose.gear, flaps: pose.flaps, spoilers: pose.spoilers, thrust: pose.thrust, reverse: pose.reverse, engines: pose.engines, night });
     const atDeparture = pose.stage === 'gate' || pose.stage === 'pushback';
     const forward = new THREE.Vector3(Math.sin(pose.yaw), 0, Math.cos(pose.yaw));
-    this.world!.setGround(atDeparture ? pose.bridge : 0, atDeparture && pose.tug, pose.position.clone().addScaledVector(forward, 21.5), pose.yaw + Math.PI);
+    this.own?.plane.setStair(pose.stage === 'gate' && pose.inStage < 5.5);
+    this.world!.setGround(atDeparture ? pose.bridge : 0, atDeparture && pose.tug, pose.position.clone().addScaledVector(forward, this.own?.plane.noseReach ?? 21.5), pose.yaw + Math.PI);
     this.sound.engines(pose.engines, pose.thrust, pose.reverse, this.currentCameraView !== 'outside');
 
     const fraction = THREE.MathUtils.clamp((this.elapsed - this.plan.starts.takeoff) / (this.plan.starts.rollout - this.plan.starts.takeoff), 0, 1);
-    this.cabin!.update(delta, this.time, pose, {
-      from: city(flight.originName), to: city(flight.destinationName), fromCode: flight.originCode, toCode: flight.destinationCode,
+    this.inside.update(delta, this.time, pose, {
+      from: city(flight.originName), to: flight.jet?.to ?? city(flight.destinationName), fromCode: flight.originCode, toCode: flight.destinationCode,
       fraction, minutesLeft: Math.max(0, Math.round((1 - fraction) * this.minutes)),
-      feet: Math.round((pose.position.y / 1700) * 35000 / 100) * 100, kmh: Math.round(pose.speed * 3.6 * (pose.position.y > 50 ? 4.6 : 1)),
+      feet: Math.round((pose.position.y / 1700) * (this.own ? 41000 : 35000) / 100) * 100, kmh: Math.round(pose.speed * 3.6 * (pose.position.y > 50 ? 4.6 : 1)),
     });
     this.liveTimer -= delta;
     if (this.liveTimer <= 0) {
       this.liveTimer = 0.5;
       const left = Math.max(1, Math.round((1 - fraction) * this.minutes));
-      this.onLive?.(`${STATUS[pose.stage]}${fraction > 0 && fraction < 1 ? ` · ${left} min to ${city(flight.destinationName)}` : ''}`, (this.elapsed / this.plan.total));
+      this.onLive?.(`${this.status(pose.stage)}${fraction > 0 && fraction < 1 ? ` · ${left} min to ${flight.jet?.to ?? city(flight.destinationName)}` : ''}`, (this.elapsed / this.plan.total));
     }
 
     this.placeCamera(delta, pose);
@@ -312,7 +370,8 @@ export class FlightExperience {
 
   private placeCamera(delta: number, pose: Pose): void {
     const cam = this.flightCamera;
-    const plane = this.airliner!;
+    const plane = this.plane;
+    const cabin = this.inside;
     // A rumble on the take-off roll and the landing, a bump at the touchdown, the odd jolt in cloud
     this.shake = Math.max(0, this.shake - delta * 1.6);
     const ground = pose.position.y < 1 && pose.speed > 20 ? (pose.speed / 90) * 0.006 : 0;
@@ -321,10 +380,10 @@ export class FlightExperience {
     const jitter = new THREE.Vector3((Math.random() - 0.5) * jolt, (Math.random() - 0.5) * jolt, 0);
 
     if (this.currentCameraView !== 'outside') {
-      const eye = this.currentCameraView === 'seat' ? this.cabin!.seatEye : this.cabin!.aisleEye;
+      const eye = this.currentCameraView === 'seat' ? cabin.seatEye : cabin.aisleEye;
       plane.body.updateWorldMatrix(true, false);
       cam.position.copy(plane.body.localToWorld(eye.clone().add(jitter)));
-      const base = this.currentCameraView === 'seat' ? { yaw: this.cabin!.windowSide * 1.42, pitch: -0.14 } : { yaw: 0, pitch: -0.16 };
+      const base = this.currentCameraView === 'seat' ? (this.own?.cabin.seatView ?? { yaw: cabin.windowSide * 1.42, pitch: -0.14 }) : { yaw: 0, pitch: -0.16 };
       const local = new THREE.Quaternion().setFromEuler(new THREE.Euler(base.pitch + this.look.pitch, base.yaw + this.look.yaw + Math.PI, 0, 'YXZ'));
       const bodyQ = plane.body.getWorldQuaternion(new THREE.Quaternion());
       cam.quaternion.copy(bodyQ).multiply(local);
@@ -332,9 +391,11 @@ export class FlightExperience {
     }
 
     // Outside: the shot for each part of the flight, or the player's own orbit once they have dragged
-    const at = pose.position.clone().setY(pose.position.y + 3.6);
+    // (closer to a private jet than to an airliner)
+    const near = this.own?.plane.scale ?? 1;
+    const at = pose.position.clone().setY(pose.position.y + 3.6 * near);
     const yawQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), pose.yaw);
-    const rel = (x: number, y: number, z: number) => at.clone().add(new THREE.Vector3(x, y, z).applyQuaternion(yawQ));
+    const rel = (x: number, y: number, z: number) => at.clone().add(new THREE.Vector3(x, y, z).multiplyScalar(near).applyQuaternion(yawQ));
     let want: THREE.Vector3;
     let aim = at.clone();
     let fixed = false;
@@ -348,19 +409,19 @@ export class FlightExperience {
       case 'pushback': want = rel(-30, 14, 46); break;
       case 'taxi': want = rel(-16, 9, -46); break;
       case 'takeoff':
-        if (pose.inStage < 5.5) { name = 'runway side'; fixed = true; want = new THREE.Vector3(70, 6, 330); }
+        if (pose.inStage < 5.5) { name = 'runway side'; fixed = true; want = new THREE.Vector3(70 * near, 6, 330); }
         else want = rel(-22, 6, -55);
         break;
       case 'climb': want = rel(34, -8, -62); break;
       case 'cruise': {
         const a = 2.4 + pose.inStage * 0.09;
-        want = at.clone().add(new THREE.Vector3(Math.sin(a) * 78, 14 + Math.sin(pose.inStage * 0.2) * 8, Math.cos(a) * 78));
+        want = at.clone().add(new THREE.Vector3(Math.sin(a) * 78, 14 + Math.sin(pose.inStage * 0.2) * 8, Math.cos(a) * 78).multiplyScalar(near));
         break;
       }
       case 'descent': want = rel(-42, 10, 66); break;
       case 'final':
         name = 'touchdown zone'; fixed = true;
-        want = new THREE.Vector3(-75, 5, this.plan.arrivalThreshold + 470);
+        want = new THREE.Vector3(-75 * near, 5, this.plan.arrivalThreshold + 470);
         break;
       default: want = rel(-26, 8, -48);
     }

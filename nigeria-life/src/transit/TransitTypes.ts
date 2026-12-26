@@ -15,6 +15,8 @@ export interface FlightDetails {
   originName: string;
   destinationName: string;
   durationSeconds: number;
+  /** Flown in the player's own jet: which model, its colour, the name painted on it */
+  jet?: { uid: string; modelId: string; paint: number; name: string; to: string };
 }
 
 export type RideCameraView = 'chase' | 'side' | 'inside';

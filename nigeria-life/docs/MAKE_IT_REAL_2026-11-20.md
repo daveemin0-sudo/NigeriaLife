@@ -60,5 +60,5 @@ The owner's list after playing the new character models (PR #45). The bar is Lag
 
 | # | Item | Status |
 |---|------|--------|
-| F1 | The private jet looks as good as the airliner | todo |
-| F2 | A full journey: boarding, cabin, take-off, flight, landing, as for an airline flight (not a 3-second jump) | todo |
+| F1 | The private jet looks as good as the airliner | done 26 Dec: five jets from their makers' sizes (`PrivateJet.ts`), a proper airfield (`Airfield.ts`) |
+| F2 | A full journey: boarding, cabin, take-off, flight, landing, as for an airline flight (not a 3-second jump) | done 26 Dec: up the stair, the player's own cabin (`PrivateCabin.ts`), the airline flight's whole world |

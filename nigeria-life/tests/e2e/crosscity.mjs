@@ -467,7 +467,9 @@ export async function run(browser, check) {
     const tick = () => {
       const g = window.game;
       const city = g.world.cityManager.currentCityId;
-      if (city !== 'lagos' && performance.now() - start < 8000) { setTimeout(tick, 100); return; }
+      // The whole flight is flown now: once she is off the stand, on to the landing
+      if (g.flightExperience.isActive) g.flightExperience.skipFlight();
+      if (city !== 'lagos' && performance.now() - start < 12000) { setTimeout(tick, 100); return; }
       const steps = g.world.airportOf('lagos')?.apron?.steps;
       const pos = g.player.position;
       let nearJet = null;
