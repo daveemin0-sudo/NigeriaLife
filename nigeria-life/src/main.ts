@@ -27,8 +27,15 @@ markLoad('script');
 
 /** The splash says what is being done and fills its bar as each part of starting finishes */
 let splashPart = 0.12;
+/** The step starting is on, and since when: shown if starting fails or stays on one step too long */
+let splashStage = 'Starting';
+let splashStageAt = performance.now();
 function splashStep(text: string | null, part: number): void {
   splashPart = Math.max(splashPart, part);
+  if (text) {
+    splashStage = text.replace(/…$/, '');
+    splashStageAt = performance.now();
+  }
   const splash = document.getElementById('nl-splash');
   if (!splash) return;
   if (text) {
@@ -38,6 +45,32 @@ function splashStep(text: string | null, part: number): void {
   const fill = document.getElementById('nl-splash-fill');
   if (fill) fill.style.width = `${Math.round(splashPart * 100)}%`;
 }
+/** Starting failed: the splash says at which step and why, so a phone can tell us what a test cannot */
+function splashFailed(why: string): void {
+  const splash = document.getElementById('nl-splash');
+  if (!splash || splash.classList.contains('is-gone')) return;
+  splash.classList.add('is-failed');
+  const fail = document.getElementById('nl-splash-fail');
+  if (fail) fail.textContent = `The city could not start. It stopped at: ${splashStage}. (${why.slice(0, 160)}) Reload the page to try again.`;
+}
+// The last error nobody caught while starting: many are harmless, so it is only named if starting stalls
+let lastError = '';
+window.addEventListener('error', (e) => { lastError = e.message || 'an error'; });
+window.addEventListener('unhandledrejection', (e) => { lastError = String((e.reason as Error)?.message ?? e.reason ?? 'an error'); });
+// One step for more than a minute: the tip says which step and for how long, so a screenshot tells where
+const stallWatch = window.setInterval(() => {
+  const splash = document.getElementById('nl-splash');
+  if (!splash || splash.classList.contains('is-gone') || splash.classList.contains('is-failed')) {
+    window.clearInterval(stallWatch);
+    return;
+  }
+  const secs = Math.round((performance.now() - splashStageAt) / 1000);
+  const tip = document.getElementById('nl-splash-tip');
+  if (tip && secs >= 60) {
+    tip.textContent = `Still on "${splashStage}" after ${secs} s.${lastError ? ` Last error: ${lastError.slice(0, 120)}.` : ''} If it stays here, a screenshot of this screen helps find out why.`;
+  }
+}, 5000);
+
 /** Waits until the browser has drawn the page once more, so the splash shows the new step */
 const nextPaint = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
 splashStep('Getting the people and cars ready…', 0.15);
@@ -72,6 +105,8 @@ void Promise.all([fontsReady, peopleReady, carsReady]).then(async () => {
     installStillMatrices();
     const game = new Game();
     markLoad('world');
+    // The phone's graphics giving up while the splash is up is a failure with its own reason
+    game.renderer.domElement.addEventListener('webglcontextlost', () => splashFailed('the phone\'s graphics stopped (lost context)'), { once: true });
     splashStep('Getting the graphics ready…', 0.75);
     (window as any).game = game;
     console.log('[NIGERIA LIFE] Game successfully initialized!');
@@ -125,7 +160,7 @@ void Promise.all([fontsReady, peopleReady, carsReady]).then(async () => {
     }
   } catch (err: any) {
     console.error('[NIGERIA LIFE ERROR]', err);
-    document.getElementById('nl-splash')?.classList.add('is-failed');
+    splashFailed(err?.message || String(err));
     (window as any).__last_error = err?.message || String(err);
     (window as any).__last_error_stack = err?.stack || '';
   }

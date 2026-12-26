@@ -64,6 +64,16 @@
     </div>
     <div id="app"></div>
     <script>
+      // The game's code could not be downloaded: say so, rather than load for ever
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (!t || t.tagName !== 'SCRIPT') return;
+        var splash = document.getElementById('nl-splash');
+        var fail = document.getElementById('nl-splash-fail');
+        if (!splash || !fail) return;
+        splash.classList.add('is-failed');
+        fail.textContent = 'The game could not be downloaded. Check your connection and reload the page.';
+      }, true);
       // A slow line or phone: say it is still loading, so a long first start never looks stuck
       setTimeout(function () {
         var tip = document.getElementById('nl-splash-tip');
