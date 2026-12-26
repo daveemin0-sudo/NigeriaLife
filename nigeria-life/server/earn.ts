@@ -98,6 +98,10 @@ export const GIGS: Record<string, GigDef> = {
   'hud:lagos-stall-help': { pay: 5_000, minSeconds: 5, memo: 'Lagos roadside stall help', site: { city: 'lagos', x: 0, z: 0, radius: 250 } },
   'hud:abuja-stall-help': { pay: 5_000, minSeconds: 5, memo: 'Abuja roadside stall help', site: { city: 'abuja', x: 0, z: 20, radius: 120 } },
   'hud:ph-stall-help': { pay: 5_000, minSeconds: 5, memo: 'Port Harcourt roadside stall help', site: { city: 'port_harcourt', x: 0, z: 20, radius: 150 } },
+  // The money run on each city's main street: a barrow of cash pushed down the pavement and back against the clock
+  'hud:lagos-money-run': { pay: 4_000, minSeconds: 16, memo: 'Balogun money run', site: { city: 'lagos', x: -10, z: 64, radius: 60 } },
+  'hud:abuja-money-run': { pay: 4_000, minSeconds: 16, memo: 'Wuse money run', site: { city: 'abuja', x: 11.5, z: 51, radius: 60 } },
+  'hud:ph-money-run': { pay: 4_000, minSeconds: 16, memo: 'Mile One money run', site: { city: 'port_harcourt', x: 10, z: 34, radius: 60 } },
 };
 
 /** Story cash, once each. The ids and figures are the quest catalogue. */

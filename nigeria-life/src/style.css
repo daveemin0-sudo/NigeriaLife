@@ -10884,6 +10884,9 @@ body.dark-mode .nl-storey-words small, [data-theme="dark"] .nl-storey-words smal
 .nl-race-card-field li::before { content: counter(place); width: 18px; color: #94a3b8; font-weight: 900; }
 .nl-race-card-field li b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .nl-race-card-field li.is-you { color: #fde047; }
+.nl-money-run-load { height: 6px; margin-top: 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.nl-money-run-load i { display: block; height: 100%; transform-origin: left; transform: scaleX(0); background: #22c55e; }
+.nl-money-run-load i.is-high { background: #ef4444; }
 @media (max-width: 700px) {
   .nl-race { top: 216px; right: 10px; width: 200px; padding: 8px 10px 10px; }
   .nl-race-time { font-size: 28px; }

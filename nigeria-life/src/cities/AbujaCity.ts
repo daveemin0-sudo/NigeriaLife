@@ -13,6 +13,7 @@ import type { Obstruction } from '../world/plan/CityPlan';
 import { PlaceActions } from '../destinations/PlaceActions';
 import { settleGig } from '../online/checkedEarn';
 import { emitGameEvent } from '../game/GameEvents';
+import { wireMoneyRun } from '../games/MoneyRun';
 import { CityLife } from './CityLife';
 import { buildGrid, type GridStyle } from './CityGrid';
 import { ABUJA_ROADS } from '../world/plan/GridRoads';
@@ -146,6 +147,7 @@ export class AbujaCity implements CityInstance {
     // Its roadside stalls' tables stand on the pavement: walked round, not through
     this.standing.push(...this.life.obstructions());
     this.interactiveList.push(...this.life.stallCards);
+    this.interactiveList.push(...wireMoneyRun('abuja', this.group));
 
     this.registerCityActions();
   }
