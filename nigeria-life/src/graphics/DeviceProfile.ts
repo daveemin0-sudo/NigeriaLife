@@ -120,8 +120,9 @@ function weakGpu(name: string): boolean {
   // Real weak laptop / phone GPUs — not SwiftShader (CI stays strong for visual tests)
   if (/SwiftShader|llvmpipe|Microsoft Basic Render/i.test(name)) return false;
   if (/Intel.*(HD|UHD|Iris)/i.test(name)) return true;
-  // Mali-G57 and G68 are the budget phones most players have (the Samsung A16 has one or the other)
-  if (/Mali-G5[0-7]|Mali-G68|Mali-4|Mali-T|Adreno \(TM\) [1-5]\d{2}\b|Adreno [1-5]\d{2}\b/i.test(name)) return true;
+  // Mali-G57 and G68 are the budget phones most players have (the Samsung A16 has one or the other).
+  // Not the newer Mali-G510/G515, whose names also start with G51.
+  if (/Mali-G5[0-7](?!\d)|Mali-G68|Mali-4|Mali-T|Adreno \(TM\) [1-5]\d{2}\b|Adreno [1-5]\d{2}\b/i.test(name)) return true;
   if (/PowerVR|Apple GPU/i.test(name) && /A[89]|A1[0-2]/i.test(name)) return true;
   return false;
 }

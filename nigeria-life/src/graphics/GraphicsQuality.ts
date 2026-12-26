@@ -25,6 +25,8 @@ interface Level {
   renderScale: number;
   /** Cap drawing-buffer height (CSS px × scale); Low uses 720 for HD 620-class fill-rate */
   maxInternalHeight: number;
+  /** Most pixels drawn in all (width x height), if the level limits them: keeps a big laptop screen as cheap as a phone's */
+  maxPixels?: number;
   shadows: boolean;
   shadowMapSize: number;
   /** Seconds between redraws of the shadow map; 0 is every frame */
@@ -98,11 +100,17 @@ export const QUALITY_LEVELS: Record<Quality, Level> = {
   // Weak phones (A16-class and below): pixel ratio 1, short distances, player as only full model.
   // Shadows off — decided before first shader compile; never toggled live.
   // Broad Street budget (measured): ≤250 draw calls and ≤110k triangles at 360×800.
+  // A phone's whole screen at one pixel per CSS pixel (360×800), at most 300k pixels in all. It was 0.55 of
+  // the screen (198×440 on a phone), which made signs unreadable and people smudges, while these phones are
+  // held back by their processor, not by pixels (A16_INVESTIGATION: a smaller picture did not raise fps).
+  // A weak laptop's bigger screen is held to the same 300k pixels (about 730×410 at 1366×768, as before).
+  // The governor still shrinks the drawing, down to 0.7 of it, on a device where that really is quicker.
   veryLow: {
     label: 'Very Low',
     pixelRatio: () => 1,
-    renderScale: 0.55,
-    maxInternalHeight: 540,
+    renderScale: 1,
+    maxInternalHeight: 800,
+    maxPixels: 300_000,
     shadows: false,
     shadowMapSize: 256,
     shadowEvery: 99,
@@ -134,6 +142,12 @@ const GOV_SLOW_MS = 36;
 const GOV_QUICK_MS = 26;
 const GOV_STEP = 0.05;
 const GOV_FLOOR = 0.7;
+/** The governor's first try: a bigger step down, to find out whether a smaller drawing helps this device at all */
+const GOV_TRY_STEP = 0.15;
+/** The share of frame time that try must save to count (about 28% fewer pixels: a device held back by pixels saves well over this) */
+const GOV_TRY_GAIN = 0.1;
+/** After a try that saved nothing (a device held back by its processor), the drawing stays full size this long before another try */
+const GOV_HOLD = 30;
 
 export interface QualityTargets {
   renderer: THREE.WebGLRenderer;
@@ -250,6 +264,16 @@ export class GraphicsQuality {
   private govSince = 0;
   /** Seconds the governor has held the drawing at its smallest: the level steps down only after a full sample of it */
   private atFloorFor = 0;
+  /**
+   * What the governor has learned about this device on this level: 'unknown' until its first try,
+   * 'pixels' when a smaller drawing made frames quicker (it then steps freely), 'processor' when it did
+   * not (the drawing is put back to full size: shrinking it would only blur the picture).
+   */
+  public govLearned: 'unknown' | 'pixels' | 'processor' = 'unknown';
+  /** A try in progress: the share it started from and the median frame time before it */
+  private govTry: { from: number; beforeMs: number } | null = null;
+  /** Seconds left before another try, after one that saved nothing */
+  private govHold = 0;
 
   private governorOn(): boolean {
     return !navigator.webdriver || !!(window as unknown as { __governorOn?: boolean }).__governorOn;
@@ -262,14 +286,39 @@ export class GraphicsQuality {
     this.govSince += realSeconds;
     if (this.dynamicScale <= GOV_FLOOR + 1e-6) this.atFloorFor += realSeconds;
     else this.atFloorFor = 0;
+    if (this.govHold > 0) this.govHold = Math.max(0, this.govHold - realSeconds);
     if (this.govSince < GOV_EVERY) return;
     const sorted = this.govFrames.sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)];
     this.govFrames = [];
     this.govSince = 0;
+    // A try under way: did the smaller drawing make frames quicker? If not, the device is held back by its
+    // processor (as the A16 is): the drawing goes back to full size, and the level may step down instead (watch)
+    if (this.govTry) {
+      const { from, beforeMs } = this.govTry;
+      this.govTry = null;
+      if (median <= beforeMs * (1 - GOV_TRY_GAIN)) {
+        this.govLearned = 'pixels';
+      } else {
+        this.govLearned = 'processor';
+        this.govHold = GOV_HOLD;
+        this.setDynamicScale(from);
+        return;
+      }
+    }
     let next = this.dynamicScale;
-    if (median > GOV_SLOW_MS) next = Math.max(GOV_FLOOR, this.dynamicScale - GOV_STEP);
-    else if (median < GOV_QUICK_MS) next = Math.min(1, this.dynamicScale + GOV_STEP);
+    if (median > GOV_SLOW_MS) {
+      if (this.govLearned === 'pixels') next = Math.max(GOV_FLOOR, this.dynamicScale - GOV_STEP);
+      else if (this.govHold <= 0 && this.dynamicScale > GOV_FLOOR + 1e-6) {
+        // First, or again after a hold: one bigger step, measured
+        next = Math.max(GOV_FLOOR, this.dynamicScale - GOV_TRY_STEP);
+        this.govTry = { from: this.dynamicScale, beforeMs: median };
+      }
+    } else if (median < GOV_QUICK_MS) next = Math.min(1, this.dynamicScale + GOV_STEP);
+    this.setDynamicScale(next);
+  }
+
+  private setDynamicScale(next: number): void {
     if (Math.abs(next - this.dynamicScale) > 1e-6) {
       this.dynamicScale = +next.toFixed(2);
       this.targets.resized?.();
@@ -281,6 +330,9 @@ export class GraphicsQuality {
     this.govFrames = [];
     this.govSince = 0;
     this.atFloorFor = 0;
+    this.govTry = null;
+    this.govHold = 0;
+    this.govLearned = 'unknown';
     if (this.dynamicScale !== 1) {
       this.dynamicScale = 1;
       this.targets.resized?.();
@@ -327,6 +379,14 @@ export class GraphicsQuality {
     const cap = this.maxInternalHeight;
     if (h > cap) {
       const f = cap / h;
+      w = Math.max(1, Math.floor(w * f));
+      h = Math.max(1, Math.floor(h * f));
+    }
+    // A pixel budget is the level's own size; the governor's and the player's shares still apply within it
+    const budget = QUALITY_LEVELS[this.level].maxPixels;
+    const most = budget ? budget * (this.userScale * this.dynamicScale) ** 2 : Infinity;
+    if (w * h > most) {
+      const f = Math.sqrt(most / (w * h));
       w = Math.max(1, Math.floor(w * f));
       h = Math.max(1, Math.floor(h * f));
     }
@@ -429,8 +489,11 @@ export class GraphicsQuality {
     this.frames = 0;
     this.sampled = 0;
     // The governor goes first: a level down only once the drawing has been as small as it goes for a whole sample
-    // (so the two never fight), and a level up only with the drawing at its full size
-    if (fps < SLOW_FPS && (!this.governorOn() || this.atFloorFor >= SAMPLE_SECONDS)) this.stepDown(fps);
+    // (so the two never fight), or once it found a smaller drawing does not help this device (its processor is
+    // what holds it back, and a lower level's shorter crowd and traffic distances do). A level up only with the
+    // drawing at its full size.
+    const governorDone = !this.governorOn() || this.atFloorFor >= SAMPLE_SECONDS || this.govLearned === 'processor';
+    if (fps < SLOW_FPS && governorDone && !this.govTry) this.stepDown(fps);
     else if (fps >= GOOD_FPS && this.dynamicScale >= 1) this.stepUp(fps);
   }
 
