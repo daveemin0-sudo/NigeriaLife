@@ -1,3 +1,4 @@
+import { setWindowPower } from '../materials/WindowPictures';
 import { SoundEngine } from '../audio/SoundEngine';
 import { BackendService } from '../backend/BackendService';
 import { settleGig } from '../online/checkedEarn';
@@ -93,7 +94,9 @@ export class LagosStreetLifeSystem {
     if (!walkedInto) SoundEngine.getInstance().playTransformerTrip();
 
     // 2. Shut off streetlights
+    setWindowPower(false);
     if (this.roadsRef) {
+      this.roadsRef.powered = false; // the clock sets the lamps every frame, so it must know
       this.roadsRef.setLampGlow(0);
       for (const mat of this.roadsRef.streetBulbMaterials) {
         mat.emissiveIntensity = 0.02;
@@ -127,7 +130,9 @@ export class LagosStreetLifeSystem {
     if (!walkedInto) SoundEngine.getInstance().playNepaRestored();
 
     // 2. Restore streetlights
+    setWindowPower(true);
     if (this.roadsRef) {
+      this.roadsRef.powered = true;
       this.roadsRef.setNightLighting(period);
     }
 

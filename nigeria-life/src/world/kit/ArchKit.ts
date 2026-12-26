@@ -3,6 +3,7 @@ import { surface } from '../../materials/SurfaceDetail';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Obstruction } from '../plan/CityPlan';
 import { shouldSolidify } from '../plan/CollisionSpace';
+import { WindowSheet, windowCell, windowMaterial, type WindowKind } from '../../materials/WindowPictures';
 
 /**
  * The building kit: the one way large structures are put together.
@@ -55,6 +56,8 @@ export interface PartOptions {
 export class Builder {
   private solidParts: THREE.BufferGeometry[] = [];
   private glowParts: THREE.BufferGeometry[] = [];
+  private readonly panes = new WindowSheet();
+  private panesMade = 0;
   private readonly matrix = new THREE.Matrix4();
   private readonly euler = new THREE.Euler();
   private readonly quaternion = new THREE.Quaternion();
@@ -153,20 +156,35 @@ export class Builder {
   }
 
   /**
+   * One window (or shutter, shop display, glass door) on a wall: a picture from the city's sheet, by its
+   * size, the middle of its foot and the way it looks (0 toward +z, π/2 toward +x). Lit or dark by itself
+   * at night. `out` is how far it stands off the wall it is on.
+   */
+  public picture(kind: WindowKind, width: number, height: number, x: number, baseY: number, z: number, facing: number, out = 0.05, tint = 0xffffff): this {
+    this.euler.set(0, facing, 0);
+    this.matrix.compose(
+      new THREE.Vector3(x - this.originX + Math.sin(facing) * out, baseY + height / 2, z - this.originZ + Math.cos(facing) * out),
+      this.quaternion.setFromEuler(this.euler),
+      this.one
+    );
+    this.panes.pane(this.matrix, width, height, windowCell(kind, this.panesMade++), tint);
+    return this;
+  }
+
+  /**
    * A wall of windows on one face of a building: `columns` by `rows` panes set just proud of
    * the wall. `facing` is the way the wall looks: 0 toward +z, π/2 toward +x, and so on.
    */
-  public windows(hex: number, columns: number, rows: number, wallWidth: number, baseY: number, wallHeight: number, x: number, z: number, facing: number, options: PartOptions = {}): this {
-    const paneW = (wallWidth / columns) * 0.62;
-    const paneH = (wallHeight / rows) * 0.56;
+  public windows(columns: number, rows: number, wallWidth: number, baseY: number, wallHeight: number, x: number, z: number, facing: number, kind: WindowKind = 'office'): this {
+    // Curtain wall has only its mullions between panes; other walls have wall between their windows
+    const paneW = (wallWidth / columns) * (kind === 'glass' ? 0.94 : 0.62);
+    const paneH = (wallHeight / rows) * (kind === 'glass' ? 0.9 : 0.56);
     const alongX = Math.abs(Math.cos(facing)) > 0.5; // the wall runs along x when it faces ±z
-    // Panes are dressing on a wall already solid; they must not add their own footprints
-    const paneOpts: PartOptions = { ...options, solid: false };
     for (let c = 0; c < columns; c++) {
       for (let r = 0; r < rows; r++) {
         const along = -wallWidth / 2 + ((c + 0.5) * wallWidth) / columns;
         const y = baseY + ((r + 0.5) * wallHeight) / rows - paneH / 2;
-        this.box(hex, alongX ? paneW : 0.08, paneH, alongX ? 0.08 : paneW, x + (alongX ? along : 0), y, z + (alongX ? 0 : along), paneOpts);
+        this.picture(kind, paneW, paneH, x + (alongX ? along : 0), y, z + (alongX ? 0 : along), facing);
       }
     }
     return this;
@@ -182,7 +200,7 @@ export class Builder {
   }
 
   /** Finishes the building: one mesh for everything, and one for what glows if anything does. */
-  public build(name: string, finish: { roughness?: number; metalness?: number } = {}): THREE.Group {
+  public build(name: string, finish: { roughness?: number; metalness?: number; scattered?: boolean } = {}): THREE.Group {
     const group = new THREE.Group();
     group.name = name;
     if (this.solidParts.length > 0) {
@@ -202,8 +220,17 @@ export class Builder {
       group.add(mesh);
       for (const part of this.glowParts) part.dispose();
     }
+    const panes = this.panes.build();
+    if (panes) {
+      const mesh = new THREE.Mesh(panes, windowMaterial());
+      mesh.name = `${name} windows`;
+      mesh.userData.surface = true;
+      group.add(mesh);
+    }
     this.solidParts = [];
     this.glowParts = [];
+    // Many small things far apart, drawn as one: the box round them all is not a thing in the way (see CityFabric)
+    if (finish.scattered) for (const child of group.children) child.userData.scattered = true;
     return group;
   }
 

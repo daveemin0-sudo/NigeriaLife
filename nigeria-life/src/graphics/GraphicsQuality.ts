@@ -457,6 +457,8 @@ export class GraphicsQuality {
     const showFacadeDetail = level !== 'veryLow';
     scene.traverse((obj) => {
       if (obj.name === 'facade_detail') obj.visible = showFacadeDetail;
+      // The windows' own mesh carries a light copy of that dressing after the windows, for when it is off
+      else if (obj.name === 'facade_windows') (obj as THREE.Mesh).geometry.setDrawRange(0, showFacadeDetail ? obj.userData.windowVertices : Infinity);
     });
   }
 

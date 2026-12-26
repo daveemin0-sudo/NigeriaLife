@@ -4,6 +4,9 @@ import type { InteractiveObject } from './World';
 import { createColorCanvasTexture } from '../utils/TextureUtils';
 import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { markStillGroup } from '../graphics/StillMatrices';
+import { dressBuilding } from './FacadeKit';
+import { Builder, signBoard } from './kit/ArchKit';
+import { plantPalm } from './kit/Trees';
 
 export class Districts {
   public group: THREE.Group;
@@ -151,6 +154,7 @@ export class Districts {
     const helipad = new THREE.Mesh(helipadGeo, helipadMat);
     helipad.position.y = 38.2;
     towerGroup.add(helipad);
+    dressBuilding(towerGroup, { style: 'office', facing: Math.PI / 2, floors: 11, accent: 0x38bdf8, trim: 0x64748b, curtainWall: 6, flatRoof: false, clear: [{ from: 0, to: 3.4, side: 'front', at: 0, half: 2 }] });
 
     // Helipad "H" letter mark
     const hGeo = new THREE.PlaneGeometry(3.5, 3.5);
@@ -176,22 +180,9 @@ export class Districts {
     loungeGroup.position.set(24, 0, 8);
 
     // Beach palm trees lining the ocean promenade
-    for (let pz of [-10, 0, 10, 20]) {
-      const palmTrunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.25, 0.35, 6, 8),
-        new THREE.MeshStandardMaterial({ color: 0x78350f })
-      );
-      palmTrunk.position.set(13, 3, pz);
-      palmTrunk.rotation.z = -0.08;
-      loungeGroup.add(palmTrunk);
-
-      const palmFronds = new THREE.Mesh(
-        new THREE.ConeGeometry(2.8, 1.6, 8),
-        new THREE.MeshStandardMaterial({ color: 0x15803d })
-      );
-      palmFronds.position.set(13.2, 6.3, pz);
-      loungeGroup.add(palmFronds);
-    }
+    const promenade = new Builder();
+    [-10, 0, 10, 20].forEach((pz, n) => plantPalm(promenade, 13, pz, n + 3));
+    loungeGroup.add(promenade.build('promenade palms', { roughness: 0.8, scattered: true }));
 
     viGroup.add(loungeGroup);
 
@@ -224,6 +215,7 @@ export class Districts {
       banner.position.set(-7.6, 6.8, -6 + i * 4);
       plazaGroup.add(banner);
     }
+    dressBuilding(plazaGroup, { style: 'office', facing: -Math.PI / 2, floors: 3, accent: 0xdc2626, trim: 0x94a3b8, frontBays: 6, shopfronts: 5, clear: [{ from: 5.9, to: 7.7, side: 'front' }] });
 
     // Street Gadget Repair Kiosks & Umbrellas
     for (let k of [-5, 4]) {
@@ -319,6 +311,12 @@ export class Districts {
     const sign = new THREE.Mesh(signGeo, signMat);
     sign.position.set(0, 4.4, 6.15);
     amalaGroup.add(sign);
+    // Its name on the side the street sees
+    const nameBoard = signBoard(['AMALA SHITTA', 'Amala · Gbegiri · Ewedu · Goat meat'], 9.5, 1.4, '#166534', '#fef08a');
+    nameBoard.position.set(7.12, 4.35, 0);
+    nameBoard.rotation.y = Math.PI / 2;
+    amalaGroup.add(nameBoard);
+    dressBuilding(amalaGroup, { style: 'eatery', facing: Math.PI / 2, floors: 2, accent: 0x7c2d12, trim: 0xfde68a, frontBays: 4, flatRoof: false, clear: [{ from: 3.5, to: 5.3, side: 'front' }, { from: 3.5, to: 5.3, side: 'left' }] });
 
     // Steaming black earthenware pot for hot Amala & Abula
     const potGeo = new THREE.CylinderGeometry(0.8, 0.6, 1.2, 16);
@@ -522,6 +520,7 @@ export class Districts {
       panel.rotation.x = 0.15;
       hubGroup.add(panel);
     }
+    dressBuilding(hubGroup, { style: 'office', facing: Math.PI / 2, floors: 3, accent: 0xf97316, trim: 0x475569, frontBays: 5, flatRoof: false });
 
     // Street developer hackathon workbench with outdoor chairs
     const desk = new THREE.Mesh(
@@ -582,6 +581,7 @@ export class Districts {
     );
     cap.position.set(-17, 22.6, -8);
     campusGroup.add(cap);
+    dressBuilding(campusGroup, { style: 'office', facing: Math.PI / 2, floors: 7, accent: 0xf59e0b, trim: 0xd1d5db, frontBays: 4, flatRoof: false });
 
     // 2. Iconic Arched Campus Entrance Gate
     const gateGroup = new THREE.Group();
@@ -641,21 +641,9 @@ export class Districts {
     gateGroup.add(barrier);
 
     // Campus Boulevard Palm Trees
-    for (const tx of [-8, 8]) {
-      const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.2, 0.35, 6, 8),
-        new THREE.MeshStandardMaterial({ color: 0x78350f })
-      );
-      trunk.position.set(tx, 3, -4);
-      gateGroup.add(trunk);
-
-      const crown = new THREE.Mesh(
-        new THREE.SphereGeometry(1.8, 8, 8),
-        new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 })
-      );
-      crown.position.set(tx, 6.2, -4);
-      gateGroup.add(crown);
-    }
+    const boulevard = new Builder();
+    [-8, 8].forEach((tx, n) => plantPalm(boulevard, tx, -4, n + 11));
+    gateGroup.add(boulevard.build('campus palms', { roughness: 0.8, scattered: true }));
 
     campusGroup.add(gateGroup);
     this.group.add(campusGroup);
@@ -770,6 +758,7 @@ export class Districts {
     steeple.position.set(13, 21, 0);
     steeple.rotation.y = Math.PI / 4;
     marketGroup.add(steeple);
+    dressBuilding(marketGroup, { style: 'office', facing: -Math.PI / 2, floors: 5, accent: 0x57534e, trim: 0xa8a29e, frontBays: 2, flatRoof: false });
 
     // Vibrant Balogun Market Umbrellas & Fabric Stalls
     const umbrellaColors = [0xef4444, 0xf59e0b, 0x10b981, 0x3b82f6];
@@ -857,6 +846,10 @@ export class Districts {
     );
     canopy.position.set(-6, 3.6, 0);
     hospGroup.add(canopy);
+    dressBuilding(hospGroup, {
+      style: 'office', facing: -Math.PI / 2, floors: 4, accent: 0x0284c7, trim: 0xe2e8f0, frontBays: 5, openGround: true,
+      clear: [{ from: 6.5, to: 8.5 }, { from: 6.5, to: 10.3, side: 'front', half: 1.8 }],
+    });
 
     // High-contrast Hospital Emergency Signboard
     const hospSign = this.createNamedSignMesh(
@@ -937,6 +930,7 @@ export class Districts {
     );
     crest.position.set(7.6, 5.5, 0);
     policeGroup.add(crest);
+    dressBuilding(policeGroup, { style: 'office', facing: Math.PI / 2, floors: 3, accent: 0xfacc15, trim: 0x94a3b8, frontBays: 5, clear: [{ from: 5.5, to: 6.9 }, { from: 4.2, to: 6.8, side: 'front', half: 2.1 }] });
 
     this.group.add(policeGroup);
 

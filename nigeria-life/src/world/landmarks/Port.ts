@@ -103,7 +103,7 @@ export function createPort(options: PortOptions): Landmark {
     for (const dz of [-5, 5]) b.box(CRANE, 8.9, 1, 0.9, -9.5, 19.5, zc + dz);
     // The girder out over the ship, and its back end over the yard
     b.box(0xfacc15, 40, 1.3, 1.5, -16, BOOM_Y - 0.6, zc).box(0xfacc15, 40, 0.2, 2.6, -16, BOOM_Y - 0.9, zc);
-    b.box(0xe5e7eb, 6, 3, 4.4, -3, BOOM_Y + 0.7, zc).windows(0x38bdf8, 3, 1, 5, BOOM_Y + 1.4, 1.8, -3, zc + 2.22, 0);
+    b.box(0xe5e7eb, 6, 3, 4.4, -3, BOOM_Y + 0.7, zc).windows(3, 1, 5, BOOM_Y + 1.4, 1.8, -3, zc + 2.22, 0, 'glass');
     b.box(CRANE, 0.6, 9, 0.6, -9.5, BOOM_Y + 0.7, zc);
     b.box(CRANE, 25.8, 0.16, 0.16, -21.75, BOOM_Y + 5.1, zc, { roll: 0.316 }).box(CRANE, 15.5, 0.16, 0.16, -3.2, BOOM_Y + 5.1, zc, { roll: -0.62 });
     b.box(0xdc2626, 0.3, 0.3, 0.3, -9.5, BOOM_Y + 9.7, zc, { glow: true });
@@ -133,8 +133,8 @@ export function createPort(options: PortOptions): Landmark {
   for (const dz of [-4, 0, 4]) b.box(0x334155, 0.14, 4.2, 3.2, shed.x - 8.02, 0, shed.z + dz);
   const office = { x: 34.5, z: -11 };
   b.box(0xe7e5e4, 10, 10.5, 9, office.x, 0, office.z, { solid: true }).box(0x0b7a43, 10.4, 0.6, 9.4, office.x, 10.5, office.z);
-  b.windows(0x38bdf8, 4, 3, 9.4, 0.6, 9.6, office.x, office.z - 4.52, Math.PI).windows(0x38bdf8, 4, 3, 9.4, 0.6, 9.6, office.x, office.z + 4.52, 0);
-  b.windows(0x38bdf8, 4, 3, 8.4, 0.6, 9.6, office.x - 5.02, office.z, -Math.PI / 2);
+  b.windows(4, 3, 9.4, 0.6, 9.6, office.x, office.z - 4.52, Math.PI, 'glass').windows(4, 3, 9.4, 0.6, 9.6, office.x, office.z + 4.52, 0, 'glass');
+  b.windows(4, 3, 8.4, 0.6, 9.6, office.x - 5.02, office.z, -Math.PI / 2, 'glass');
   b.box(0x1f2937, 1.6, 2.3, 0.14, office.x, 0, office.z - 4.54);
 
   // --- The fence and the gate ---------------------------------------------------------------

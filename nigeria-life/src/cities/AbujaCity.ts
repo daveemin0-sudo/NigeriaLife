@@ -4,6 +4,7 @@ import type { CityInstance } from './CityTypes';
 import type { InteractiveObject } from '../world/World';
 import { createAirport, type AirportLandmark } from '../world/landmarks/Airport';
 import { createMotorPark, type MotorParkLandmark } from '../world/landmarks/MotorPark';
+import { DecemberLights } from '../world/street/DecemberLights';
 import { buildTownscape } from '../world/kit/Townscape';
 import { Builder } from '../world/kit/ArchKit';
 import { clickBox } from '../world/landmarks/Landmark';
@@ -43,6 +44,7 @@ export class AbujaCity implements CityInstance {
   /** The districts' buildings, a square at a time: shown only within sight of the player */
   private tiles: CityTile[] = [];
   private sinceTiles = 1;
+  private december: DecemberLights;
   private animTime: number = 0;
 
   constructor() {
@@ -53,6 +55,11 @@ export class AbujaCity implements CityInstance {
     const groundMat = new THREE.MeshStandardMaterial({
       color: 0x4d7c0f, // Well-watered lush capital lawn
       roughness: 0.85,
+      // Always behind what is laid on it: the roads lie a centimetre above it, and over a sheet this wide
+      // that was not enough for the depth buffer (from some spots the avenue was drawn as grass)
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 40,
     });
     this.groundMesh = new THREE.Mesh(groundGeo, groundMat);
     this.groundMesh.rotation.x = -Math.PI / 2;
@@ -64,6 +71,8 @@ export class AbujaCity implements CityInstance {
     // 2. The avenues: Shehu Shagari Way down the middle, two more beside it, three across it
     const roads = buildGrid('Abuja roads', ABUJA_ROADS, ABUJA_STYLE);
     this.group.add(roads.group);
+    this.december = new DecemberLights('ABUJA', { x: 0, at: [-58, -28, 2, 32, 62, 92, 122], greet: [32, -28], half: 13.2, height: 8.6 });
+    this.group.add(this.december.group);
 
     // 3. Aso Rock Monolith (Iconic geological mountain in backdrop)
     this.buildAsoRock();
@@ -392,8 +401,8 @@ export class AbujaCity implements CityInstance {
     // Arched portal door and glowing windows
     b.box(0x1e293b, 3.2, 5.0, 0.2, 0, 0, 9.1);
     b.box(0xfacc15, 2.8, 0.3, 0.3, 0, 5.1, 9.1);
-    b.windows(0x38bdf8, 4, 2, 14, 2.5, 7, 0, 9.05, 0, { glow: true });
-    b.windows(0x38bdf8, 4, 2, 14, 2.5, 7, 0, -9.05, Math.PI, { glow: true });
+    b.windows(4, 2, 14, 2.5, 7, 0, 9.05, 0, 'glass');
+    b.windows(4, 2, 14, 2.5, 7, 0, -9.05, Math.PI, 'glass');
 
     const mosqueGroup = b.build('Abuja National Mosque');
     mosqueGroup.position.set(-28, 0, -25);
@@ -437,8 +446,8 @@ export class AbujaCity implements CityInstance {
 
     // Stained glass rose window and clerestory
     b.box(0x38bdf8, 0.1, 5.5, 5.5, -8.05, 11, 0, { glow: true });
-    b.windows(0x60a5fa, 4, 3, 18, 2.5, 9, 8.05, 0, Math.PI / 2, { glow: true });
-    b.windows(0x60a5fa, 4, 3, 18, 2.5, 9, -8.05, 0, -Math.PI / 2, { glow: true });
+    b.windows(4, 3, 18, 2.5, 9, 8.05, 0, Math.PI / 2, 'glass');
+    b.windows(4, 3, 18, 2.5, 9, -8.05, 0, -Math.PI / 2, 'glass');
 
     // Arched portal door
     b.box(0x1e293b, 3.0, 4.5, 0.2, -8.1, 0, 0);
@@ -576,6 +585,7 @@ export class AbujaCity implements CityInstance {
       cullTiles(this.tiles, viewer);
     }
     this.animTime += delta;
+    this.december.update(delta);
 
     // Flutter Nigerian flags in capital breeze
     for (let flag of this.flagMeshes) {

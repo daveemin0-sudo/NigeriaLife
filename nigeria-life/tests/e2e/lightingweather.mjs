@@ -27,6 +27,8 @@ const setScene = (page, { hour, weather }) => page.evaluate(({ hour: h, weather:
   g.world.skyEnvironment.setHour(h);
   for (let i = 0; i < 8; i++) g.world.skyEnvironment.update(0.2, g.player.position);
   // Match World.update immersion hooks
+  // (with the light on: a NEPA cut at that hour puts the street lamps out, and is the nepa suite's to check)
+  g.world.roads.powered = true;
   g.world.roads.setLampIntensityForHour(h);
   g.cameraManager.snapToPlayer(g.player);
   if (w) {

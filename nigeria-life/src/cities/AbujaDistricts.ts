@@ -1,3 +1,4 @@
+import { almondCrown, palmCrown, palmTrunk } from '../world/kit/Trees';
 import * as THREE from 'three';
 import { Builder, signBoard } from '../world/kit/ArchKit';
 import type { Obstruction, Rect } from '../world/plan/CityPlan';
@@ -204,8 +205,8 @@ export function buildLandmarks(): Landmarks {
     const cz = 140;
     b.box(STONE, 60, 6, 26, cx, 0, cz, { solid: true });
     b.box(0xf5f5f4, 52, 40, 18, cx, 6, cz - 2, { solid: true });
-    lit.windows(0xfef3c7, 18, 12, 50, 7, 38, cx, cz + 7.05, 0, { glow: true });
-    lit.windows(0xfef3c7, 18, 12, 50, 7, 38, cx, cz - 11.05, Math.PI, { glow: true });
+    lit.windows(18, 12, 50, 7, 38, cx, cz + 7.05, 0);
+    lit.windows(18, 12, 50, 7, 38, cx, cz - 11.05, Math.PI);
     b.box(0x0c4a6e, 54, 1.2, 20, cx, 46, cz - 2);
     // The porte-cochere over the drive, on four pillars
     b.box(WHITE, 24, 0.6, 7, cx, 5.2, cz + 16);
@@ -241,7 +242,7 @@ export function buildLandmarks(): Landmarks {
     b.box(0x1f2937, 30, 64, 30, cx, 1, cz, { solid: true });
     for (const [px, pz] of [[-15, -15], [15, -15], [-15, 15], [15, 15]]) b.box(WHITE, 5, 70, 5, cx + px, 1, cz + pz, { solid: true });
     b.box(WHITE, 38, 4, 38, cx, 68, cz);
-    for (const [yaw, dx, dz] of [[Math.PI, 0, -15.06], [0, 0, 15.06], [Math.PI / 2, 15.06, 0], [-Math.PI / 2, -15.06, 0]] as Array<[number, number, number]>) lit.windows(0x7dd3fc, 9, 18, 24, 3, 60, cx + dx, cz + dz, yaw, { glow: true });
+    for (const [yaw, dx, dz] of [[Math.PI, 0, -15.06], [0, 0, 15.06], [Math.PI / 2, 15.06, 0], [-Math.PI / 2, -15.06, 0]] as Array<[number, number, number]>) lit.windows(9, 18, 24, 3, 60, cx + dx, cz + dz, yaw, 'glass');
     sign(group, ['CENTRAL BANK OF NIGERIA'], 20, 1.6, cx, 3.5, cz - 22.2, Math.PI, '#0f172a', '#fde68a');
     places.push({ key: 'cbn-abuja', name: 'Central Bank of Nigeria', category: 'Bank', description: 'Where the Naira is minted and watched. Its visitors centre shows how.', door: { x: cx, z: cz - 16 }, stand: { x: cx, z: cz - 24 }, inside: true });
   }
@@ -254,7 +255,7 @@ export function buildLandmarks(): Landmarks {
     for (const [px, pz] of [[-22, -15], [22, -15], [-22, 15], [22, 15]]) {
       b.box(0x0e7490, 15, 46, 15, cx + px, 7, cz + pz);
       b.box(WHITE, 16, 2, 16, cx + px, 53, cz + pz);
-      for (const [yaw, dx, dz] of [[Math.PI, 0, -7.56], [0, 0, 7.56]] as Array<[number, number, number]>) lit.windows(0xbae6fd, 5, 12, 13, 8, 44, cx + px + dx, cz + pz + dz, yaw, { glow: true });
+      for (const [yaw, dx, dz] of [[Math.PI, 0, -7.56], [0, 0, 7.56]] as Array<[number, number, number]>) lit.windows(5, 12, 13, 8, 44, cx + px + dx, cz + pz + dz, yaw, 'glass');
     }
     sign(group, ['NNPC TOWERS'], 14, 1.6, cx, 4.2, cz - 28.2, Math.PI, '#065f46', '#ffffff');
   }
@@ -298,7 +299,7 @@ export function buildLandmarks(): Landmarks {
     const cz = 200;
     b.box(0xe7e5e4, 36, 9, 22, cx, 0, cz, { solid: true });
     b.box(0x0f172a, 38, 1.2, 24, cx, 9, cz);
-    lit.windows(0xbae6fd, 8, 2, 34, 2.2, 7, cx, cz + 11.06, 0, { glow: true });
+    lit.windows(8, 2, 34, 2.2, 7, cx, cz + 11.06, 0, 'glass');
     for (const dx of [-12, 0, 12]) {
       b.box(0xf8fafc, 8, 3.2, 6, cx + dx, 0, cz - 14, { solid: true });
     }
@@ -329,7 +330,7 @@ export function buildLandmarks(): Landmarks {
     for (const c of clubs) {
       b.box(c.colour, 18, 8, 14, c.cx, 0, c.cz, { solid: true });
       b.box(0xf8fafc, 20, 0.8, 16, c.cx, 8, c.cz);
-      lit.windows(0xfde68a, 5, 2, 16, 2, 6, c.cx, c.cz - 7.06, Math.PI, { glow: true });
+      lit.windows(5, 2, 16, 2, 6, c.cx, c.cz - 7.06, Math.PI);
       sign(group, [c.sign], 12, 1.4, c.cx, 5.5, c.cz - 7.3, Math.PI, '#0f172a', '#fde68a');
       places.push({
         key: c.key,
@@ -393,7 +394,7 @@ export function buildLandmarks(): Landmarks {
     b.box(0x92400e, 3, 0.3, 40, -440, 0.2, 350);
     // The mall: long, white and glass, its front on Independence Avenue
     b.box(WHITE, 100, 13, 30, -475, 0, 397, { solid: true });
-    lit.windows(0xbae6fd, 20, 2, 96, 1, 11, -475, 412.06, 0, { glow: true });
+    lit.windows(20, 2, 96, 1, 11, -475, 412.06, 0, 'glass');
     b.box(0xdc2626, 102, 1.4, 31, -475, 13, 397);
     sign(group, ['JABI LAKE MALL'], 22, 2.2, -475, 9.6, 412.3, 0, '#dc2626', '#ffffff');
     places.push({ key: 'jabi-lake-mall', name: 'Jabi Lake Mall', category: 'Mall', description: 'Shoprite, the food court, the cinema and the lake view.', door: { x: -475, z: 412.5 }, stand: { x: -475, z: 416 }, inside: true });
@@ -426,7 +427,7 @@ export function buildLandmarks(): Landmarks {
     const cx = -270;
     const cz = 468;
     b.box(WHITE, 84, 18, 34, cx, 0, cz, { solid: true });
-    lit.windows(0x93c5fd, 20, 4, 80, 2, 15, cx, cz - 17.06, Math.PI, { glow: true });
+    lit.windows(20, 4, 80, 2, 15, cx, cz - 17.06, Math.PI, 'glass');
     b.box(0xdc2626, 3, 9, 0.3, cx + 30, 6, cz - 17.3).box(0xdc2626, 9, 3, 0.3, cx + 30, 9, cz - 17.3);
     b.box(WHITE, 18, 0.5, 7, cx - 20, 4, cz - 20.5);
     for (const x of [cx - 28, cx - 12]) b.cylinder(0x94a3b8, 0.25, 4, x, 0, cz - 23.5, { solid: true });
@@ -440,7 +441,7 @@ export function buildLandmarks(): Landmarks {
     const cx = -100;
     const cz = 457;
     b.box(0x1e3a8a, 36, 10, 18, cx, 0, cz, { solid: true });
-    lit.windows(0xbfdbfe, 8, 2, 30, 2, 7, cx, cz - 9.06, Math.PI, { glow: true });
+    lit.windows(8, 2, 30, 2, 7, cx, cz - 9.06, Math.PI, 'glass');
     b.box(0xf8fafc, 8, 3, 0.2, cx, 6, cz - 9.2);
     sign(group, ['FCT POLICE COMMAND'], 16, 1.4, cx, 8.2, cz - 9.3, Math.PI, '#1e3a8a', '#ffffff');
     places.push({ key: 'abuja-police', name: 'FCT Police Command', category: 'Police', description: 'Reports, a character certificate and the cells. Abuja, not Lagos.', door: { x: cx, z: cz - 9 }, stand: { x: cx, z: cz - 12.5 }, inside: true });
@@ -451,7 +452,7 @@ export function buildLandmarks(): Landmarks {
     const cx = -140;
     const cz = 457;
     b.box(0x166534, 28, 9, 16, cx, 0, cz, { solid: true });
-    lit.windows(0xbbf7d0, 6, 2, 22, 2, 6, cx, cz - 8.06, Math.PI, { glow: true });
+    lit.windows(6, 2, 22, 2, 6, cx, cz - 8.06, Math.PI);
     sign(group, ['FEDERAL PASSPORT OFFICE'], 16, 1.4, cx, 7.8, cz - 8.3, Math.PI, '#166534', '#ffffff');
     places.push({ key: 'abuja-passport', name: 'Federal Passport Office, Abuja', category: 'Immigration', description: 'Biometrics and Nigerian passport collection in Garki. Needed for domestic flights from ABV.', door: { x: cx, z: cz - 8 }, stand: { x: cx, z: cz - 12 }, inside: true });
   }
@@ -471,15 +472,10 @@ export function buildLandmarks(): Landmarks {
 export function plantTrees(points: Array<{ x: number; z: number; s: number }>, kind: 'shade' | 'palm' = 'shade', name = 'Abuja trees'): THREE.Group {
   const group = new THREE.Group();
   group.name = name;
-  // A shade tree: a short trunk and a round crown. A palm: a tall thin trunk and a flat spray of fronds
+  // A shade tree: an almond's flat tiers of leaves. A palm: a leaning trunk and arching fronds
   const palm = kind === 'palm';
-  const trunk = palm ? new THREE.CylinderGeometry(0.14, 0.22, 6, 5) : new THREE.CylinderGeometry(0.18, 0.26, 3, 6);
-  trunk.translate(0, palm ? 3 : 1.5, 0);
-  const crown = palm ? new THREE.ConeGeometry(2.6, 1.3, 6, 1, true) : new THREE.IcosahedronGeometry(2.4, 0);
-  if (palm) {
-    crown.rotateX(Math.PI);
-    crown.translate(0, 6.3, 0);
-  } else crown.translate(0, 4.4, 0);
+  const trunk = palm ? palmTrunk(6.4, 0.7, 5, 2) : new THREE.CylinderGeometry(0.14, 0.26, 4.4, 6).translate(0, 2.2, 0);
+  const crown = palm ? palmCrown(7, 2.7, true).translate(0.7, 6.4, 0) : almondCrown();
   const trunks = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: 0x6b4f35, roughness: 0.9 }), points.length);
   const crowns = new THREE.InstancedMesh(crown, new THREE.MeshStandardMaterial({ color: palm ? 0x3f7d20 : 0x2f7d32, roughness: 0.85, flatShading: true, side: palm ? THREE.DoubleSide : THREE.FrontSide }), points.length);
   const m = new THREE.Matrix4();

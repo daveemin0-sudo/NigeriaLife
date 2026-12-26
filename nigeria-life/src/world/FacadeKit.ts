@@ -1,8 +1,12 @@
 import * as THREE from 'three';
 import { bakeToGeometry, seededRandom } from '../graphics/MeshBaker';
 import { MaterialLibrary } from '../materials/MaterialLibrary';
+import { WindowSheet, windowCell, windowMaterial, type WindowKind } from '../materials/WindowPictures';
 
-export type BuildingStyle = 'bank' | 'shop' | 'flats' | 'house' | 'eatery';
+export type BuildingStyle = 'bank' | 'shop' | 'flats' | 'house' | 'eatery' | 'office';
+
+/** A wall of a building: the street front, or one of the other three */
+export type Side = 'front' | 'back' | 'left' | 'right';
 
 export interface FacadeSpec {
   style: BuildingStyle;
@@ -25,6 +29,12 @@ export interface FacadeSpec {
   flatRoof?: boolean;
   /** How far along the front, from its middle, an existing door is; the wall detail leaves a gap for it */
   doorAt?: number;
+  /** Tinted curtain wall instead of separate windows: this many bays across each face, a floor to a pane */
+  curtainWall?: number;
+  /** A row of this many shopfronts along the ground floor: goods behind glass, or a shutter down */
+  shopfronts?: number;
+  /** Bands and boards already on the walls: no window is put between these heights (on that side, within `half` of `at`) */
+  clear?: Array<{ from: number; to: number; side?: Side; at?: number; half?: number }>;
 }
 
 /** Shared baked-façade material: vertex colours + plaster bump for tropical wear (no extra draw calls). */
@@ -100,8 +110,12 @@ export function dressBuilding(group: THREE.Group, spec: FacadeSpec): void {
   frame.rotation.y = spec.facing;
   group.add(frame);
   const solid = new THREE.Group();
-  const glass = new THREE.Group();
-  frame.add(solid, glass);
+  frame.add(solid);
+  // The windows, cut from the city's sheet of them; after them, what Very Low draws in place of `solid`
+  const sheet = new WindowSheet();
+  const panes: Array<{ spot: THREE.Group; w: number; h: number; cell: number; out: number; tint: number }> = [];
+  /** Only for Very Low: plain panels standing in for what is too fine for it (a rail's bars) */
+  const plainOnly: Array<{ spot: THREE.Group; w: number; h: number; cell: number; out: number; tint: number }> = [];
 
   const box = (into: THREE.Object3D, color: number, w: number, h: number, d: number, x: number, y: number, z: number): THREE.Mesh => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), paint(color));
@@ -111,7 +125,6 @@ export function dressBuilding(group: THREE.Group, spec: FacadeSpec): void {
   };
 
   /** A spot on one of the four walls, as a group whose +Z points out of the wall. */
-  type Side = 'front' | 'back' | 'left' | 'right';
   const onWall = (side: Side, along: number, y: number): THREE.Group => {
     const spot = new THREE.Group();
     if (side === 'front') spot.position.set(along, y, D / 2);
@@ -128,7 +141,7 @@ export function dressBuilding(group: THREE.Group, spec: FacadeSpec): void {
   const dadoH = Math.min(1.05, floorH * 0.34);
   for (const side of ['front', 'back', 'left', 'right'] as Side[]) {
     const length = wallLength(side);
-    if (side === 'front' && spec.openGround) continue;
+    if (side === 'front' && (spec.openGround || spec.shopfronts)) continue;
     if (side === 'front') {
       // Leave the doorway clear
       const left = doorAt - DOOR_GAP / 2 + W / 2;
@@ -155,16 +168,18 @@ export function dressBuilding(group: THREE.Group, spec: FacadeSpec): void {
   const winW = homely ? 1.25 : 1.7;
   const winH = Math.min(homely ? 1.3 : 1.55, floorH * 0.46);
 
-  const windowAt = (side: Side, along: number, y: number, width = winW, height = winH): void => {
+  let windowsMade = Math.round(random() * 64);
+  const picture = (side: Side, along: number, y: number, width: number, height: number, kind: WindowKind, out = 0.05, tint = 0xffffff): THREE.Group => {
     const spot = onWall(side, along, y);
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.04), paint(0x1b2a38));
-    const paneSpot = new THREE.Group();
-    paneSpot.position.copy(spot.position);
-    paneSpot.rotation.copy(spot.rotation);
-    glass.add(paneSpot);
-    pane.position.z = 0.03;
-    paneSpot.add(pane);
+    panes.push({ spot, w: width, h: height, cell: windowCell(kind, windowsMade++), out, tint });
+    return spot;
+  };
+  const isClear = (side: Side, along: number, y: number, width: number, height: number): boolean =>
+    !(spec.clear ?? []).some((c) => (!c.side || c.side === side) && y + height / 2 > c.from && y - height / 2 < c.to && Math.abs(along - (c.at ?? 0)) < (c.half ?? Infinity) + width / 2);
 
+  const windowAt = (side: Side, along: number, y: number, width = winW, height = winH): void => {
+    if (!isClear(side, along, y, width, height)) return;
+    const spot = picture(side, along, y, width, height, homely ? 'home' : 'office');
     box(spot, trim, width + 0.18, 0.09, 0.12, 0, height / 2 + 0.045, 0.06);
     box(spot, trim, width + 0.18, 0.09, 0.12, 0, -height / 2 - 0.045, 0.06);
     for (const sx of [-1, 1]) box(spot, trim, 0.09, height, 0.12, sx * (width / 2 + 0.045), 0, 0.06);
@@ -187,12 +202,37 @@ export function dressBuilding(group: THREE.Group, spec: FacadeSpec): void {
   };
 
   const balconyFront = spec.style === 'flats';
+  if (spec.curtainWall) {
+    // Glass from the first floor up, a pane to each bay and floor
+    for (const side of ['front', 'back', 'left', 'right'] as Side[]) {
+      const bayW = (wallLength(side) - 0.9) / spec.curtainWall;
+      for (let floor = 0; floor < floors; floor++) {
+        for (let bay = 0; bay < spec.curtainWall; bay++) {
+          const along = -wallLength(side) / 2 + 0.45 + bayW * (bay + 0.5);
+          const y = floor * floorH + floorH / 2;
+          if (isClear(side, along, y, bayW, floorH * 0.8)) picture(side, along, y, bayW - 0.1, floorH - 0.3, 'glass');
+        }
+      }
+    }
+  }
+  if (spec.shopfronts) {
+    const each = (W - 0.8) / spec.shopfronts;
+    const shopH = Math.min(2.5, floorH * 0.8);
+    for (let i = 0; i < spec.shopfronts; i++) {
+      const along = -W / 2 + 0.4 + each * (i + 0.5);
+      const door = Math.abs(along - doorAt) < each / 2;
+      picture('front', along, shopH / 2 + 0.12, each - 0.35, shopH, door ? 'door' : i % 3 === 2 ? 'shutter' : 'display');
+      const over = onWall('front', along, shopH + 0.35);
+      const awning = box(over, i % 2 ? 0xf8fafc : spec.accent, each - 0.2, 0.07, 1.3, 0, 0, 0.62);
+      awning.rotation.x = 0.24;
+    }
+  }
   const frontBays = spec.frontBays ?? Math.max(2, Math.round(W / 3.4));
-  for (let floor = 0; floor < floors; floor++) {
+  for (let floor = 0; floor < (spec.curtainWall ? 0 : floors); floor++) {
     const y = floor * floorH + floorH * 0.56;
     // Front
     const clearOfSign = y - winH / 2 >= (spec.frontFrom ?? 0) && y + winH / 2 <= (spec.frontTop ?? Infinity);
-    if (frontBays > 0 && clearOfSign && !(floor === 0 && spec.openGround)) {
+    if (frontBays > 0 && clearOfSign && !(floor === 0 && (spec.openGround || spec.shopfronts))) {
       for (let bay = 0; bay < frontBays; bay++) {
         const along = -W / 2 + (W * (bay + 0.5)) / frontBays;
         if (floor === 0 && Math.abs(along - doorAt) < DOOR_GAP / 2 + winW / 2) continue;
@@ -225,6 +265,14 @@ export function dressBuilding(group: THREE.Group, spec: FacadeSpec): void {
       for (const sx of [-1, 1]) {
         for (let i = 1; i < 5; i++) box(deck, IRON, 0.03, 0.9, 0.03, sx * (span / 2 - 0.03), 0.5, i * 0.24);
       }
+      // On Very Low the rail's sixty bars are one panel of screen blocks
+      const rail = onWall('front', 0, y + 0.55);
+      for (let i = 0, n = Math.max(2, Math.round(span / 1.1)); i < n; i++) {
+        const piece = new THREE.Group();
+        piece.position.x = -span / 2 + (span * (i + 0.5)) / n;
+        rail.add(piece);
+        plainOnly.push({ spot: piece, w: span / n, h: 0.86, cell: windowCell('blocks', i), out: 1.21, tint: trim });
+      }
       // The door onto it
       box(deck, WOOD, 0.95, 2.1, 0.08, 0, 1.12, 0.05);
       box(deck, trim, 1.15, 0.1, 0.12, 0, 2.22, 0.06);
@@ -238,6 +286,13 @@ export function dressBuilding(group: THREE.Group, spec: FacadeSpec): void {
     const screenX = -W / 2 + 1.5;
     const screen = onWall('front', screenX, H / 2);
     box(screen, 0x3f3a36, 1.5, H - 1.2, 0.04, 0, 0, 0.02);
+    const pieces = Math.max(1, Math.round((H - 1.2) / 1.5));
+    for (let i = 0; i < pieces; i++) {
+      const piece = new THREE.Group();
+      piece.position.y = -(H - 1.2) / 2 + ((H - 1.2) * (i + 0.5)) / pieces;
+      screen.add(piece);
+      plainOnly.push({ spot: piece, w: 1.5, h: (H - 1.2) / pieces, cell: windowCell('blocks', i), out: 0.07, tint: trim });
+    }
     const rows = Math.floor((H - 1.4) / 0.34);
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < 4; col++) {
@@ -306,6 +361,16 @@ export function dressBuilding(group: THREE.Group, spec: FacadeSpec): void {
     box(wall, 0x111827, 1.1, 0.8, 0.05, 0, 1.75, 0.04);
     box(wall, trim, 1.2, 0.06, 0.07, 0, 2.18, 0.05);
     for (let i = 0; i < 4; i++) box(wall, 0xf8fafc, 0.6 + random() * 0.3, 0.035, 0.01, -0.05, 2.0 - i * 0.15, 0.07);
+  } else if (spec.style === 'office') {
+    if (!spec.openGround && !spec.shopfronts) {
+      // Glass doors under a deep canopy, two steps up
+      picture('front', doorAt, 1.35, 2.6, 2.5, 'door', 0.09);
+      const way = onWall('front', doorAt, 0);
+      box(way, trim, 4.2, 0.24, 2.0, 0, 2.95, 1.0);
+      box(way, spec.accent, 4.26, 0.1, 2.06, 0, 3.12, 1.0);
+      for (const sx of [-1, 1]) box(way, STEEL, 0.14, 2.85, 0.14, sx * 1.9, 1.42, 1.85);
+      box(way, 0xbdb6a8, 3.8, 0.12, 1.4, 0, 0.06, 0.7);
+    }
   } else {
     // Flats: a canopy over the common entrance
     const entrance = onWall('front', doorAt, 0);
@@ -370,14 +435,27 @@ export function dressBuilding(group: THREE.Group, spec: FacadeSpec): void {
 
   // --- Bake ------------------------------------------------------------------------------
   const solidGeometry = bakeToGeometry(solid, { space: frame });
-  const glassGeometry = bakeToGeometry(glass, { space: frame });
-  frame.remove(solid, glass);
-  for (const temp of [solid, glass]) {
-    temp.traverse((child) => {
-      const mesh = child as THREE.Mesh;
-      if (mesh.isMesh) mesh.geometry.dispose();
-    });
-  }
+  // Everything on the walls is now where it will be: read off in the frame's own space
+  frame.updateWorldMatrix(true, true);
+  const toFrame = new THREE.Matrix4().copy(frame.matrixWorld).invert();
+  const at = new THREE.Matrix4();
+  const lift = new THREE.Matrix4();
+  const lay = (list: typeof panes): void => {
+    for (const p of list) {
+      at.multiplyMatrices(toFrame, p.spot.matrixWorld).multiply(lift.makeTranslation(0, 0, p.out));
+      sheet.pane(at, p.w, p.h, p.cell, p.tint);
+    }
+  };
+  lay(panes);
+  const windowVertices = sheet.vertices;
+  layPlain(sheet, solid, toFrame, W, H, D);
+  lay(plainOnly);
+  const windowGeometry = sheet.build();
+  frame.remove(solid);
+  solid.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (mesh.isMesh) mesh.geometry.dispose();
+  });
   if (solidGeometry) {
     const mesh = new THREE.Mesh(solidGeometry, facadeSolidMaterial());
     mesh.name = 'facade_detail';
@@ -385,10 +463,64 @@ export function dressBuilding(group: THREE.Group, spec: FacadeSpec): void {
     mesh.receiveShadow = true;
     frame.add(mesh);
   }
-  if (glassGeometry) {
-    const mesh = new THREE.Mesh(glassGeometry, MaterialLibrary.getInstance().glassReflectiveMaterial);
-    mesh.name = 'facade_glass';
+  if (windowGeometry) {
+    const mesh = new THREE.Mesh(windowGeometry, windowMaterial());
+    mesh.name = 'facade_windows';
     mesh.receiveShadow = true;
+    mesh.userData.surface = true;
+    // The rest of it is only drawn where `facade_detail` is not (see GraphicsQuality)
+    mesh.userData.windowVertices = windowVertices;
+    windowGeometry.setDrawRange(0, windowVertices);
     frame.add(mesh);
   }
+}
+
+const FACES: Array<{ turn: [number, number]; w: 0 | 2; h: 1 | 2; d: 0 | 1 | 2 }> = [
+  { turn: [0, 0], w: 0, h: 1, d: 2 }, // front
+  { turn: [Math.PI, 0], w: 0, h: 1, d: 2 }, // back
+  { turn: [Math.PI / 2, 0], w: 2, h: 1, d: 0 }, // right
+  { turn: [-Math.PI / 2, 0], w: 2, h: 1, d: 0 }, // left
+  { turn: [0, -Math.PI / 2], w: 0, h: 2, d: 1 }, // top
+  { turn: [0, Math.PI / 2], w: 0, h: 2, d: 1 }, // underneath
+];
+
+/**
+ * The same trim for the weakest phones. A building's trim is one to eleven thousand triangles, nearly all
+ * of them bars and frames a phone draws thinner than a pixel, and the undersides and backs of boxes that
+ * face a wall. Here only the faces big enough to see from the street are kept: bands, piers, hoods,
+ * balconies, awnings, parapets, the tank on the roof. Without it a whole street was bare boxes.
+ */
+function layPlain(sheet: WindowSheet, solid: THREE.Object3D, toFrame: THREE.Matrix4, W: number, H: number, D: number): void {
+  const cell = windowCell('plain', 0);
+  const m = new THREE.Matrix4();
+  const face = new THREE.Matrix4();
+  const turn = new THREE.Matrix4();
+  const spin = new THREE.Euler();
+  const middle = new THREE.Vector3();
+  solid.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    let size: [number, number, number];
+    const p = (mesh.geometry as THREE.BoxGeometry).parameters as unknown as { width?: number; height: number; depth?: number; radiusTop?: number; radiusBottom?: number };
+    if (mesh.geometry.type === 'BoxGeometry') size = [p.width!, p.height, p.depth!];
+    else if (mesh.geometry.type === 'CylinderGeometry') size = [p.radiusBottom! * 1.7, p.height, p.radiusBottom! * 1.7]; // a tank, as a block
+    else return;
+    const [small, mid, large] = [...size].sort((a, b) => a - b);
+    // Bars, rails, glazing bars, window frames (the window's picture has its own)
+    if (large < 0.45 || mid * large < 0.09 || (small < 0.13 && mid < 0.13 && large < 2.4)) return;
+    m.multiplyMatrices(toFrame, mesh.matrixWorld);
+    const hex = (mesh.material as THREE.MeshStandardMaterial).color.getHex();
+    for (const f of FACES) {
+      const w = size[f.w];
+      const h = size[f.h];
+      if (w * h < 0.1) continue;
+      face.multiplyMatrices(m, turn.makeRotationFromEuler(spin.set(f.turn[1], f.turn[0], 0)));
+      face.multiply(turn.makeTranslation(0, 0, size[f.d] / 2));
+      middle.setFromMatrixPosition(face);
+      // Against or inside the wall, or flat on the ground: never seen
+      if (Math.abs(middle.x) < W / 2 + 0.015 && Math.abs(middle.z) < D / 2 + 0.015 && middle.y > 0 && middle.y < H - 0.02) continue;
+      if (f.turn[1] > 0 && middle.y < 0.5) continue;
+      sheet.pane(face, w, h, cell, hex);
+    }
+  });
 }

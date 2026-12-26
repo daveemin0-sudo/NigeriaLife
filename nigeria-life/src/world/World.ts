@@ -31,6 +31,7 @@ import { RENDER_LAYERS } from '../interiors/InteriorTypes';
 import { Landmarks } from './landmarks/Landmarks';
 import type { AirportLandmark } from './landmarks/Airport';
 import type { MotorParkLandmark } from './landmarks/MotorPark';
+import { DecemberLights } from './street/DecemberLights';
 import { wireStallTrade } from './street/StallTrade';
 import { lagosZones, obstructionsUnder, obstructionsOf, validatePlan, type Obstruction, type PlanInput, type Violation } from './plan/CityPlan';
 import { DestinationRegistry } from '../destinations/DestinationRegistry';
@@ -90,6 +91,8 @@ export class World {
   // Visual Scale, Density, and Population extensions
   public cityDensity: CityDensityManager;
   public trafficSpawner: TrafficSpawner;
+  /** The festive lights over Broad Street, in their season */
+  public december!: DecemberLights;
   public estate!: BananaEstate;
   public expressway!: Expressway;
   public agamas!: Agamas;
@@ -130,6 +133,10 @@ export class World {
 
     // 2. Roads Network & Street Furniture
     this.roads = new Roads();
+    // Clear of the footbridges, the junction and the lamps
+    DecemberLights.today = () => this.skyEnvironment.day;
+    this.december = new DecemberLights('LAGOS', { x: 0, at: [-98, -84, -48, -18, -5, 13, 44, 58, 72, 86, 113], greet: [58, -18], half: 13.3, height: 7.9 });
+    this.roads.group.add(this.december.group);
     this.scene.add(this.roads.group);
     markStillGroup(this.roads.group);
     this.weather.registerRoadMaterial(this.roads.asphaltMat);
@@ -691,6 +698,7 @@ export class World {
     const size = driven ? outlineOf(driven.mesh) : null;
     this.trafficSpawner.playerHalfWidth = size ? size.w / 2 : 0.35;
     this.trafficSpawner.playerHalfLength = size ? size.l / 2 : 1.4;
+    this.december.update(delta);
     this.trafficSpawner.update(delta, playerPos, frustum);
     if (playerPos) this.expressway.update(playerPos.z);
 

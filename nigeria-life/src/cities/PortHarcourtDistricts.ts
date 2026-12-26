@@ -159,7 +159,7 @@ export function buildPhLandmarks(): PhLandmarks {
     const cx = -180;
     const cz = 409;
     b.box(WHITE, 100, 12, 32, cx, 0, cz, { solid: true });
-    lit.windows(0xbae6fd, 20, 2, 96, 1, 10, cx, cz - 16.06, Math.PI, { glow: true });
+    lit.windows(20, 2, 96, 1, 10, cx, cz - 16.06, Math.PI, 'glass');
     b.box(0x0c4a6e, 102, 1.4, 33, cx, 12, cz);
     sign(group, ['PORT HARCOURT MALL'], 22, 2.2, cx, 9.4, cz - 16.3, Math.PI, '#0c4a6e', '#ffffff');
     places.push({ key: 'ph-mall', name: 'Port Harcourt Mall', category: 'Mall', description: 'Shoprite, the food court and the cinema, on Azikiwe Road.', door: { x: cx, z: cz - 16.5 }, stand: { x: cx, z: cz - 20 }, inside: true });
@@ -198,7 +198,7 @@ export function buildPhLandmarks(): PhLandmarks {
     const cz = -164;
     b.box(0xb45309, 70, 14, 30, cx, 0, cz, { solid: true });
     b.box(0x92400e, 72, 1, 32, cx, 14, cz);
-    lit.windows(0xfef3c7, 14, 3, 64, 2, 11, cx, cz - 15.06, Math.PI, { glow: true });
+    lit.windows(14, 3, 64, 2, 11, cx, cz - 15.06, Math.PI);
     for (let x = cx - 12; x <= cx + 12; x += 4) b.cylinder(WHITE, 0.6, 12, x, 0, cz - 18, { sides: 10, solid: true });
     b.box(WHITE, 30, 1.2, 6, cx, 12, cz - 18);
     for (const x of [cx - 26, cx + 26]) {
@@ -215,7 +215,7 @@ export function buildPhLandmarks(): PhLandmarks {
     const cz = -40;
     b.box(0xf8fafc, 70, 14, 28, cx, 0, cz, { solid: true });
     b.box(0x0e7490, 70, 2, 28, cx, 14, cz);
-    lit.windows(0x99f6e4, 16, 3, 64, 2, 10, cx, cz - 14.06, Math.PI, { glow: true });
+    lit.windows(16, 3, 64, 2, 10, cx, cz - 14.06, Math.PI, 'glass');
     b.box(0x0e7490, 2.2, 7, 0.25, cx + 22, 5, cz - 14.3).box(0x0e7490, 7, 2.2, 0.25, cx + 22, 7.4, cz - 14.3);
     sign(group, ['UPTH', 'TEACHING HOSPITAL'], 18, 1.8, cx - 8, 12.2, cz - 14.4, Math.PI, '#0e7490', '#ffffff');
     places.push({ key: 'upth', name: 'University of Port Harcourt Teaching Hospital', category: 'Hospital', description: 'Emergency, the wards and the pharmacy. Port Harcourt, not Lagos.', door: { x: cx, z: cz - 14 }, stand: { x: cx, z: -65 }, inside: true });
@@ -226,7 +226,7 @@ export function buildPhLandmarks(): PhLandmarks {
     const cx = 200;
     const cz = 40;
     b.box(0x14532d, 32, 9, 16, cx, 0, cz, { solid: true });
-    lit.windows(0xfde68a, 6, 2, 26, 2, 6, cx, cz - 8.06, Math.PI, { glow: true });
+    lit.windows(6, 2, 26, 2, 6, cx, cz - 8.06, Math.PI);
     sign(group, ['RIVERS STATE', 'POLICE COMMAND'], 14, 1.6, cx, 7.4, cz - 8.2, Math.PI, '#14532d', '#fde68a');
     places.push({ key: 'ph-police', name: 'Rivers State Police Command', category: 'Police', description: 'Reports, a character certificate and the cells. Port Harcourt, not Lagos.', door: { x: cx, z: cz - 8 }, stand: { x: 200, z: 20 }, inside: true });
   }
@@ -236,7 +236,7 @@ export function buildPhLandmarks(): PhLandmarks {
     const cx = 240;
     const cz = 40;
     b.box(0x166534, 26, 9, 14, cx, 0, cz, { solid: true });
-    lit.windows(0xbbf7d0, 5, 2, 20, 2, 5, cx, cz - 7.06, Math.PI, { glow: true });
+    lit.windows(5, 2, 20, 2, 5, cx, cz - 7.06, Math.PI);
     sign(group, ['FEDERAL PASSPORT OFFICE'], 15, 1.3, cx, 7.4, cz - 7.3, Math.PI, '#166534', '#ffffff');
     places.push({ key: 'ph-passport', name: 'Federal Passport Office, Port Harcourt', category: 'Immigration', description: 'Biometrics and Nigerian passport collection in Old GRA. Needed for domestic flights from PHC.', door: { x: cx, z: cz - 7 }, stand: { x: cx, z: cz - 11 }, inside: true });
   }
@@ -250,7 +250,7 @@ export function buildPhLandmarks(): PhLandmarks {
       const cx = -150;
       b.box(WHITE, 30, 24, 20, cx, 0, front + 10, { solid: true });
       b.box(0x0f766e, 31, 1.2, 21, cx, 24, front + 10);
-      lit.windows(0xfef3c7, 9, 6, 28, 3, 20, cx, front - 0.06, Math.PI, { glow: true });
+      lit.windows(9, 6, 28, 3, 20, cx, front - 0.06, Math.PI);
       b.box(WHITE, 12, 0.8, 5, cx, 4.2, front - 2.5);
       for (const x of [-5, 5]) b.cylinder(WHITE, 0.35, 4.2, cx + x, 0, front - 4.6, { sides: 10, solid: true });
       for (const x of [-10, -8.6, -7.2]) {
@@ -266,7 +266,7 @@ export function buildPhLandmarks(): PhLandmarks {
       b.box(0x111827, 18, 9, 14, cx, 0, front + 7, { solid: true });
       b.box(0xf8fafc, 20, 0.8, 16, cx, 9, front + 7);
       lit.box(0x22d3ee, 18.2, 0.25, 0.1, cx, 7.2, front - 0.08, { glow: true });
-      lit.windows(0x67e8f9, 5, 2, 16, 2, 6, cx, front - 0.06, Math.PI, { glow: true });
+      lit.windows(5, 2, 16, 2, 6, cx, front - 0.06, Math.PI, 'glass');
       sign(group, ['GARDEN CITY LOUNGE'], 12, 1.3, cx, 5.4, front - 0.3, Math.PI, '#0f172a', '#67e8f9');
       places.push({ key: 'garden-city-lounge', name: 'Garden City Lounge', category: 'Club', description: 'GRA\'s late-night lounge: the DJ, the booths, Rivers money on the floor.', door: { x: cx, z: front - 1 }, stand: { x: cx, z: 24.8 }, inside: true });
     }
@@ -276,7 +276,7 @@ export function buildPhLandmarks(): PhLandmarks {
       b.box(TERRACOTTA, 16, 5, 12, cx, 0, front + 6, { solid: true });
       b.box(0x7c2d12, 17, 0.5, 13, cx, 5, front + 6);
       for (let i = 0; i < 8; i++) b.box(i % 2 ? 0xfacc15 : 0x0f766e, 2, 0.12, 2.4, cx - 7 + i * 2, 3.4, front - 1.1, { pitch: -0.3 });
-      lit.windows(0xfde68a, 3, 1, 14, 1.4, 2.6, cx, front - 0.06, Math.PI, { glow: true });
+      lit.windows(3, 1, 14, 1.4, 2.6, cx, front - 0.06, Math.PI);
       sign(group, ['MAMA IBINABO\'S', 'FISHERMAN SOUP'], 10, 1.4, cx, 4.1, front - 0.3, Math.PI, '#7c2d12', '#fde68a');
       places.push({ key: 'mama-ibinabo', name: 'Mama Ibinabo\'s Kitchen', category: 'Restaurant', description: 'Fisherman soup, native soup with periwinkle, bole and fish. Port Harcourt on a plate.', door: { x: cx, z: front - 1 }, stand: { x: cx, z: 24.8 }, inside: true });
     }

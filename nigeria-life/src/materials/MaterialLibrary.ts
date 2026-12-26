@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setWindowsLit } from './WindowPictures';
 import { createColorCanvasTexture, createDataCanvasTexture } from '../utils/TextureUtils';
 
 /**
@@ -469,16 +470,16 @@ export class MaterialLibrary {
     }
 
     // Vertical runoff stains (rain streaks / AC drip)
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 46; i++) {
       const x = Math.random() * size;
-      const l = 60 + Math.random() * 260;
+      const l = 40 + Math.random() * 190;
       const gr = ctx.createLinearGradient(0, 0, 0, l);
       gr.addColorStop(0, stainHex);
       gr.addColorStop(1, '#00000000');
       ctx.save();
       ctx.translate(x, 0);
       ctx.fillStyle = gr;
-      ctx.globalAlpha = 0.34;
+      ctx.globalAlpha = 0.2;
       ctx.fillRect(0, 0, 3 + Math.random() * 9, l);
       ctx.restore();
       ctx.globalAlpha = 1.0;
@@ -492,14 +493,6 @@ export class MaterialLibrary {
     ctx.globalAlpha = 0.22;
     ctx.fillRect(0, size * 0.62, size, size * 0.38);
     ctx.globalAlpha = 1.0;
-
-    // Sunlit tropical highlights
-    for (let i = 0; i < 22; i++) {
-      ctx.fillStyle = 'rgba(255, 250, 240, 0.35)';
-      ctx.beginPath();
-      ctx.ellipse(Math.random() * size, Math.random() * size, 8 + Math.random() * 25, 5 + Math.random() * 14, Math.random() * 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
 
     const colorMap = createColorCanvasTexture(colorCanvas, {
       wrapS: THREE.RepeatWrapping,
@@ -737,6 +730,9 @@ export class MaterialLibrary {
       glow = 1 - t * t * (3 - 2 * t);
     }
 
+    // Each painted window has its own light on or off (WindowPictures)
+    setWindowsLit(glow);
+
     if (this.louveredWindowMaterial) {
       if (glow > 0.05) {
         this.louveredWindowMaterial.emissive.setHex(glow > 0.55 ? 0xfbbf24 : 0xf59e0b);
@@ -749,8 +745,9 @@ export class MaterialLibrary {
 
     if (this.glassReflectiveMaterial) {
       if (glow > 0.05) {
-        this.glassReflectiveMaterial.emissive.setHex(0x38bdf8);
-        this.glassReflectiveMaterial.emissiveIntensity = 0.12 + glow * 0.5;
+        // Shop light behind the glass: warm, as a bulb is (it was a flat cyan)
+        this.glassReflectiveMaterial.emissive.setHex(0xffc46b);
+        this.glassReflectiveMaterial.emissiveIntensity = 0.1 + glow * 0.42;
       } else {
         this.glassReflectiveMaterial.emissive.setHex(0x000000);
         this.glassReflectiveMaterial.emissiveIntensity = 0;

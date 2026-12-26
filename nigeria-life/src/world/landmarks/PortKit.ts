@@ -227,7 +227,7 @@ export function containerShip(name: string, random: () => number, deckBoxes = ne
   for (const s of [-1, 1]) b.box(0x111827, 0.15, 1.1, 1.2, s * 3.9, 2.9, 15.5, { yaw: -s * 0.35 }).box(0x374151, 0.2, 0.4, 0.4, s * 3.8, 4.2, 16);
   // The superstructure aft: five decks, windows all round, the bridge on top with wings
   b.box(0xf8fafc, 9, 9.5, 6.6, 0, 5.1, -16.6);
-  for (let deck = 0; deck < 4; deck++) b.windows(0x1e3a5f, 6, 1, 8.4, 5.9 + deck * 2.2, 1.6, 0, -13.26, 0);
+  for (let deck = 0; deck < 4; deck++) b.windows(6, 1, 8.4, 5.9 + deck * 2.2, 1.6, 0, -13.26, 0, 'glass');
   b.box(0xf8fafc, 12.4, 2.1, 3.4, 0, 14.6, -15.2).box(0x0f172a, 11.6, 0.8, 0.08, 0, 15.6, -13.48, { glow: true });
   b.box(0xe5e7eb, 12.8, 0.25, 3.8, 0, 16.7, -15.2);
   // The funnel in the line's colours (green, white, green), a little behind the bridge
