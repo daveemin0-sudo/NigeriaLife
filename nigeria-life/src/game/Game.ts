@@ -206,6 +206,7 @@ import { Wayfinder, type Way } from '../world/plan/Wayfinder';
 import { AutoDrive } from '../world/AutoDrive';
 import { TrafficSpawner, contactShadowGeometry, contactShadowMaterial } from '../world/traffic/TrafficSpawner';
 import { DrivableVehicle } from '../world/DrivableVehicle';
+import { TyreMarks } from '../world/vehicles/TyreMarks';
 import { showHornTag } from '../ui/HornTag';
 import { buildingType } from '../realestate/BuildingCatalogue';
 import { CharacterQualityTestScene } from '../world/CharacterQualityTestScene';
@@ -2611,6 +2612,9 @@ export class Game {
     DrivableVehicle.kerbs = () => this.kerbsHere();
     // A crash hurts the driver: health goes, and they are told where to be seen to
     DrivableVehicle.onKnock = (blow) => this.cameraManager.shake(blow);
+    this.scene.add(DrivableVehicle.marks.group);
+    TyreMarks.night = () => DrivableVehicle.night();
+    DrivableVehicle.onSlide = (metres) => showGameToast(`🔥 Clean drift: ${metres} m!${metres > 60 ? ' You sabi drive.' : ''}`, 'success', 2200);
     DrivableVehicle.onDriverHurt = (by, blow) => {
       const be = BackendService.getInstance();
       be.modifyNeed('health', -by);
@@ -4983,6 +4987,21 @@ export class Game {
 
   /** The soft dark patch on the road under the car being driven (see contactShadowTexture) */
   private carContact: THREE.Mesh | null = null;
+  private driftTold = false;
+  /** Once, the first time they are driving at a fair speed: how to slide the car */
+  private tellAboutDrifting(car: DrivableVehicle): void {
+    if (this.driftTold || car.currentSpeed < 14 || /okada|keke|bicycle/.test(String(car.type))) return;
+    this.driftTold = true;
+    try {
+      if (localStorage.getItem('nigerialife.drift_told')) return;
+      localStorage.setItem('nigerialife.drift_told', '1');
+    } catch {
+      // A browser that keeps nothing: told once each time the game is opened
+    }
+    const touch = window.matchMedia?.('(pointer: coarse)').matches;
+    showGameToast(touch ? '🔥 Hold DRIFT and steer into a bend to slide the car.' : '🔥 Hold Space and steer into a bend to slide the car.', 'info', 4500);
+  }
+
   private placeCarContact(): void {
     const car = this.player.isDriving ? this.player.currentVehicle : null;
     if (!car || /okada|keke|bicycle/.test(String(car.type))) {
@@ -5422,12 +5441,14 @@ export class Game {
 
     // The contact shadow under the car the player is driving (traffic's are drawn by the traffic)
     this.placeCarContact();
+    DrivableVehicle.marks.update(delta);
 
     // The engine of what the player is driving: heard while at the wheel, quiet once out of it
     if (this.player.isDriving && this.player.currentVehicle) {
       const car = this.player.currentVehicle;
       SoundEngine.getInstance().engine(car.type, Math.abs(car.currentSpeed) / Math.max(1, car.config.maxSpeed), car.throttle);
       SoundEngine.getInstance().tyres(car.squeal);
+      this.tellAboutDrifting(car);
     } else if (SoundEngine.getInstance().engineOn) {
       SoundEngine.getInstance().engineOff();
     }

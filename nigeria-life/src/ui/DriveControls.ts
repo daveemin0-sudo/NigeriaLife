@@ -55,6 +55,7 @@ export class DriveControls {
       <div class="drive-speed"><b data-speed>0</b><span>km/h</span></div>
       <div class="drive-right">
         <div class="drive-row">
+          <button class="drive-drift" data-key="drift" aria-label="Drift: the handbrake, with the power on">DRIFT</button>
           <button class="drive-horn" data-horn aria-label="Horn">HORN</button>
           <button class="drive-out" data-out>🚪 Get out</button>
         </div>

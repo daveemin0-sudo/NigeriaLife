@@ -26,7 +26,10 @@ import { BikeRider } from './vehicles/BikeRider';
 import { CarLights } from './vehicles/CarLights';
 import { CarDamage, type Face } from './vehicles/CarDamage';
 import { ambulanceMarks, danfoBands, dressRealCar } from './vehicles/RealCars';
-import { ASSIST_HANDS_ON, REVERSE_PAUSE, assistYawRate, handlingOf, nextSpeed, roadUnder, sliderAngle, turnWheel, turnWheelTo, wheelAngle, yawRate } from './VehicleHandling';
+import {
+  ASSIST_HANDS_ON, MOST_SLIP, REVERSE_PAUSE, SLIDE_SPEED, assistYawRate, followRate, handlingOf, nextSpeed, roadUnder, slideAfter, sliderAngle, turnWheel, turnWheelTo, weightOf, wheelAngle, yawRate,
+} from './VehicleHandling';
+import { TyreMarks } from './vehicles/TyreMarks';
 
 /** Below this speed (m/s, about 11 km/h) a car may be driven over the kerb, off the road */
 const KERB_SPEED = 3;
@@ -308,7 +311,7 @@ export class DrivableVehicle {
   }
   /**
    * How hard the tyres are working at the edge of their grip, 0 to 1: sideways in a fast bend, or braking hard
-   * at speed (the tyres' squeal follows it). Cars here never slide; this is what the driver hears, not a skid.
+   * at speed (the tyres' squeal follows it), or let go altogether with the handbrake on.
    */
   public squeal = 0;
   private lastSpeedForTyres = 0;
@@ -323,8 +326,67 @@ export class DrivableVehicle {
     // About 0.55 g sideways or 0.7 g of braking above 30 km/h starts it; it is full at about 0.9 g
     const fromBend = (sideways - 5.4) / 3.4;
     const fromBrake = speed > 8 ? (braking - 6.8) / 3 : 0;
-    const want = Math.min(1, Math.max(0, fromBend, fromBrake));
+    const fromSlide = Math.max(this.slide > 0.2 ? Math.min(1, 0.35 + Math.abs(this.slip) * 1.6) * this.slide : 0, this.burning ? 0.9 : 0);
+    const want = Math.min(1, Math.max(0, fromBend, fromBrake, fromSlide));
     this.squeal += (want - this.squeal) * Math.min(1, delta * (want > this.squeal ? 14 : 6));
+  }
+
+  /** The rubber and the smoke its tyres leave, shared by every car: added to the scene by the game */
+  public static readonly marks = new TyreMarks();
+  /** How loose the back of the car is: 0 gripping, 1 sliding with the handbrake on */
+  public slide = 0;
+  /** How far its nose points off the way it is going, radians: 0 on gripping tyres (+ is nose to the left) */
+  public slip = 0;
+  /** Standing still with its driven wheels spinning: handbrake and gas together */
+  public burning = false;
+  /** Turned by a knock, rad/s: dies away in a moment */
+  private knockedRound = 0;
+  /** This slide, from when the back let go: how far it has gone sideways, metres, and whether it hit anything */
+  private slidFor = 0;
+  /** Told when a slide has ended clean: how many metres of it */
+  public static onSlide: ((metres: number) => void) | null = null;
+
+  /** How far off it is going to where it points, once it has gone wide of it: nothing while it grips */
+  private measureSlip(): void {
+    if (this.slide <= 0.02 || !this.velocityDirection || this.currentSpeed < 1) {
+      this.slip = 0;
+      return;
+    }
+    const heading = this.mesh.rotation.y;
+    const going = Math.atan2(this.velocityDirection.x, this.velocityDirection.y);
+    this.slip = Math.atan2(Math.sin(heading - going), Math.cos(heading - going));
+  }
+
+  /** Rubber on the road and smoke in the air from whichever wheels are sliding */
+  private smokeClock = 0;
+  private leaveMarks(delta: number): void {
+    if (!this.sprung || !this.driver) return;
+    const marks = DrivableVehicle.marks;
+    const speed = Math.abs(this.currentSpeed);
+    const sideways = this.slide > 0.25 && Math.abs(this.slip) > 0.14;
+    const hard = sideways || this.burning || (this.squeal > 0.72 && speed > 6);
+    if (!hard) {
+      marks.lift(this.id);
+      return;
+    }
+    const me = bodyOf(this.mesh, this.myBody);
+    const fx = Math.sin(me.yaw);
+    const fz = Math.cos(me.yaw);
+    const y = this.mesh.position.y;
+    const going = this.velocityDirection;
+    this.smokeClock += delta;
+    const puff = (sideways || this.burning) && this.smokeClock > 0.09;
+    if (puff) this.smokeClock = 0;
+    for (const [end, name] of [[-1, 'r'], [1, 'f']] as const) {
+      // The back wheels in a slide, all four when it is only braking or cornering hard
+      if (end === 1 && (sideways || this.burning)) continue;
+      for (const side of [-1, 1]) {
+        const x = me.x + fx * me.halfLength * 0.62 * end + fz * me.halfWidth * 0.8 * side;
+        const z = me.z + fz * me.halfLength * 0.62 * end - fx * me.halfWidth * 0.8 * side;
+        if (!this.burning) marks.lay(`${this.id}/${name}${side}`, x, y, z, going ? going.x : fx, going ? going.y : fz, 0.2);
+        if (puff && Math.random() < 0.7) marks.puff(x, y, z, 0.9 + Math.min(1, speed / 18) * 0.7);
+      }
+    }
   }
   public turnAngle: number = 0;
   public driver: Player | null = null;
@@ -1851,6 +1913,9 @@ export class DrivableVehicle {
 
   public exit(): THREE.Vector3 {
     this.driver = null;
+    this.slide = this.slip = this.knockedRound = this.slidFor = 0;
+    this.burning = false;
+    DrivableVehicle.marks.lift(this.id);
     DrivableVehicle.rider?.clear();
     this.currentSpeed = 0;
 
@@ -1978,6 +2043,7 @@ export class DrivableVehicle {
         return true;
       }
     }
+    if (!intoPerson && this.crashInto(x, z)) return false;
     const was = this.currentSpeed;
     // Into someone at more than a walking pace: they are knocked down and thrown clear, and the car
     // pulls up hard with a dent in its nose
@@ -1996,6 +2062,8 @@ export class DrivableVehicle {
       const where = intoPerson ? (was >= 0 ? 'front' : 'back') : this.whereIsCar(x, z, Math.sign(was));
       const face: Face = where === 'front' ? 'front' : where === 'back' ? 'rear' : this.sideTowards(...this.nearestCarAt(x, z));
       this.impact(face, intoPerson ? was * 0.3 : was);
+      // Something that does not give: the car comes back off it
+      if (!intoPerson) this.currentSpeed = this.bounceOff(was);
     }
     // Said only for a real knock (not creeping against it), and where the other one really is
     if (this.driver && Math.abs(was) > 1.5 && performance.now() - this.bumpToastAt > 3500) {
@@ -2014,6 +2082,69 @@ export class DrivableVehicle {
       );
     }
     return false;
+  }
+
+  /** The speed a car has the moment after it has hit something that does not move: a little of it, the other way */
+  private bounceOff(was: number): number {
+    return Math.abs(was) > 5 ? -Math.sign(was) * Math.min(2.4, Math.abs(was) * 0.12) : 0;
+  }
+
+  /**
+   * It would drive into a car that gives way (one in the traffic): each takes its share of the blow by what
+   * they weigh. The other is pushed off, turned if it was hit off its middle; this one loses that much of its
+   * speed and is turned a little too. False if there is none, or they are only touching.
+   */
+  private crashInto(x: number, z: number): boolean {
+    if (!this.driver) return false;
+    const was = this.currentSpeed;
+    const me = bodyOf(this.mesh, this.myBody, x, z);
+    const way = Math.sign(was) || 1;
+    const dirX = (this.velocityDirection?.x ?? Math.sin(me.yaw)) * way;
+    const dirZ = (this.velocityDirection?.y ?? Math.cos(me.yaw)) * way;
+    const fx = Math.sin(me.yaw);
+    const fz = Math.cos(me.yaw);
+    let other: CarBody | null = null;
+    let deepest = 0;
+    for (const car of Bodies.carsNear(me.x, me.z, me.halfLength + 8)) {
+      if (!car.shoved || !car.weight) continue;
+      let depth = 0;
+      for (const t of [-0.8, -0.4, 0, 0.4, 0.8]) depth += depthIntoCar(me.x + fx * me.halfLength * t, me.z + fz * me.halfLength * t, me.halfWidth, car);
+      if (depth > deepest) {
+        deepest = depth;
+        other = car;
+      }
+    }
+    if (!other) return false;
+    const theirs = other.speed ?? 0;
+    const closing = Math.abs(was) - theirs * (Math.sin(other.yaw) * dirX + Math.cos(other.yaw) * dirZ);
+    // Already drawing apart, or no more than a touch: it stops there, as it always has
+    if (closing < 1.2) return false;
+    const mine = weightOf(this.type);
+    const share = 1.18 / (mine + other.weight!);
+    const push = share * mine * closing;
+    const lost = share * other.weight! * closing;
+    // Where they met: the point of the other nearest to this one's middle
+    const c = Math.cos(other.yaw);
+    const s = Math.sin(other.yaw);
+    const dx = me.x - other.x;
+    const dz = me.z - other.z;
+    const across = THREE.MathUtils.clamp(dx * c - dz * s, -other.halfWidth, other.halfWidth);
+    const along = THREE.MathUtils.clamp(dx * s + dz * c, -other.halfLength, other.halfLength);
+    const atX = other.x + across * c + along * s;
+    const atZ = other.z - across * s + along * c;
+    other.shoved!.shove(other.ref, { x: dirX * push, z: dirZ * push, atX, atZ });
+    this.knockedRound = THREE.MathUtils.clamp((((atZ - me.z) * -dirX - (atX - me.x) * -dirZ) * lost * 0.5) / (me.halfLength * me.halfLength + 1), -1.5, 1.5);
+    const hitAhead = (atX - me.x) * fx + (atZ - me.z) * fz;
+    const hitAcross = Math.abs((atX - me.x) * fz - (atZ - me.z) * fx);
+    this.impact(Math.abs(hitAhead) > hitAcross ? (hitAhead > 0 ? 'front' : 'rear') : this.sideTowards(atX, atZ), closing);
+    this.currentSpeed = way * (Math.abs(was) - lost);
+    this.slidFor = -Infinity;
+    if (closing > 4 && performance.now() - this.bumpToastAt > 3500) {
+      this.bumpToastAt = performance.now();
+      const lines = ['"Ah! Oga, you don jam my motor!"', '"See wetin you do my bumper!"', '"Who give you licence?"', '"Wahala! My motor o!"'];
+      showGameToast(`🚗 ${lines[Math.floor(Math.random() * lines.length)]}`, 'warning', 2600);
+    }
+    return true;
   }
 
   /**
@@ -2211,6 +2342,9 @@ export class DrivableVehicle {
     }
 
     // Driver controls
+    // The handbrake (Space), and the phone's DRIFT button, which keeps the power on as well: one thumb does both
+    const drift = !!keys['drift'];
+    const handbrake = this.sprung && (!!keys[' '] || drift);
     let gas = !!(keys['w'] || keys['KeyW'] || keys['arrowup'] || keys['ArrowUp']);
     let brake = !!(keys['s'] || keys['KeyS'] || keys['arrowdown'] || keys['ArrowDown']);
     const left = !!(keys['a'] || keys['KeyA'] || keys['arrowleft'] || keys['ArrowLeft']);
@@ -2219,7 +2353,7 @@ export class DrivableVehicle {
     // Driving itself: any control the driver touches takes over
     let autoWheel: number | null = null;
     if (DrivableVehicle.auto) {
-      if (gas || brake || left || right || keys[' '] || DrivableVehicle.touchSteer !== null) this.endAuto(false);
+      if (gas || brake || left || right || keys[' '] || drift || DrivableVehicle.touchSteer !== null) this.endAuto(false);
       else {
         const p = DrivableVehicle.auto.step(delta, this.mesh.position, this.mesh.rotation.y, this.currentSpeed, bodyOf(this.mesh, this.myBody).halfLength, this.config.maxSpeed);
         if (!p) {
@@ -2264,11 +2398,24 @@ export class DrivableVehicle {
       this.currentSpeed = 0;
       reversing = false;
     }
-    this.currentSpeed = nextSpeed(this.currentSpeed, delta, { gas, brake: reversing }, this.config);
+    if (drift && this.currentSpeed > SLIDE_SPEED && !brake && this.fuel > 0) gas = true;
+    // Standing on the handbrake with the power on: the driven wheels spin and the car goes nowhere
+    this.burning = handbrake && !drift && gas && Math.abs(this.currentSpeed) < 1.5;
+    this.currentSpeed = nextSpeed(this.currentSpeed, delta, { gas: gas && !this.burning, brake: reversing }, this.config);
+    if (handbrake) {
+      // Locked back wheels: about half a g on their own, most of it gone again with the engine pulling
+      const held = Math.abs(this.currentSpeed) < SLIDE_SPEED ? 9 : gas ? 6.2 : 5;
+      this.currentSpeed = Math.sign(this.currentSpeed) * Math.max(0, Math.abs(this.currentSpeed) - held * delta);
+    }
     this.throttle = gas ? 1 : 0;
     // A smashed front: the engine no longer gives its full speed
     const power = this.damage?.power ?? 1;
     if (power < 1) this.currentSpeed = Math.min(this.currentSpeed, this.config.maxSpeed * power);
+
+    // The back of the car: let go by the handbrake, gripping again after it. Sliding sideways scrubs speed off
+    this.slide = this.sprung ? slideAfter(this.slide, delta, handbrake, gas && Math.abs(this.steerInput) > 0.3 && Math.abs(this.slip) > 0.2, this.currentSpeed) : 0;
+    const loose = 1 + 1.15 * this.slide;
+    if (this.slide > 0) this.currentSpeed *= Math.exp(-0.42 * Math.abs(Math.sin(this.slip)) * delta);
 
     const held: -1 | 0 | 1 = left && !right ? 1 : right && !left ? -1 : 0;
     const finger = autoWheel !== null ? -autoWheel : DrivableVehicle.touchSteer;
@@ -2276,8 +2423,8 @@ export class DrivableVehicle {
     this.steerInput = finger !== null && held === 0 ? turnWheelTo(this.steerInput, -finger, this.currentSpeed, delta) : turnWheel(this.steerInput, held, this.currentSpeed, delta);
     const handling = handlingOf(this.config.turnSpeed, DrivableVehicle.steeringSensitivity);
     this.byFinger = autoWheel === null && held === 0 && (finger !== null || (this.byFinger && this.steerInput !== 0));
-    this.turnAngle = this.byFinger ? sliderAngle(this.type, this.steerInput, this.currentSpeed, handling) : wheelAngle(this.steerInput, this.currentSpeed, handling);
-    let turn = yawRate(this.type, this.turnAngle, this.currentSpeed);
+    this.turnAngle = this.byFinger ? sliderAngle(this.type, this.steerInput, this.currentSpeed, handling, loose) : wheelAngle(this.steerInput, this.currentSpeed, handling);
+    let turn = yawRate(this.type, this.turnAngle, this.currentSpeed, loose);
 
     // The lights: brake lights while the brake is on (held at a stop too), white when backing, and the indicator
     // on the side it is turning to at town speeds, kept on a moment after the wheel comes back
@@ -2302,7 +2449,7 @@ export class DrivableVehicle {
     // Road assist: keeps a car going straight in its lane, and stays out of the way while the driver steers
     this.isCenteringActive = false;
     const roads = DrivableVehicle.roads?.();
-    if (roads && autoWheel === null && DrivableVehicle.laneAssistStrength > 0 && Math.abs(this.steerInput) < ASSIST_HANDS_ON) {
+    if (roads && autoWheel === null && this.slide < 0.05 && DrivableVehicle.laneAssistStrength > 0 && Math.abs(this.steerInput) < ASSIST_HANDS_ON) {
       const pos = this.mesh.position;
       const assist = assistYawRate(roadUnder(roads, pos.x, pos.z), pos.x, pos.z, this.mesh.rotation.y, this.currentSpeed);
       if (assist !== 0) {
@@ -2310,7 +2457,10 @@ export class DrivableVehicle {
         turn += assist * DrivableVehicle.laneAssistStrength * (1 - Math.abs(this.steerInput) / ASSIST_HANDS_ON);
       }
     }
-    this.mesh.rotation.y += turn * delta;
+    // The nose only comes so far round from the way the car is going
+    if (this.slip * turn > 0) turn *= Math.max(0, 1 - (Math.abs(this.slip) / MOST_SLIP) ** 3);
+    this.mesh.rotation.y += (turn + this.knockedRound) * delta;
+    this.knockedRound = Math.abs(this.knockedRound) < 0.02 ? 0 : this.knockedRound * Math.exp(-5 * delta);
     this.feelTheTyres(turn, delta);
 
     // Steer visual front wheels
@@ -2325,6 +2475,9 @@ export class DrivableVehicle {
     }
 
     this.moveForward(delta);
+    this.measureSlip();
+    this.countSlide(delta);
+    this.leaveMarks(delta);
     this.sway(delta, turn);
     if ((this.type === 'okada' || this.type === 'keke') && DrivableVehicle.rider) {
       DrivableVehicle.rider.shown = !this.seenFromTheBonnet();
@@ -2406,6 +2559,15 @@ export class DrivableVehicle {
     }
   }
 
+  /** A slide of any length, told when it is over */
+  private countSlide(delta: number): void {
+    if (this.slide > 0.1 && Math.abs(this.slip) > 0.2) this.slidFor += this.currentSpeed * delta;
+    else if (this.slide <= 0.1 && this.slidFor !== 0) {
+      if (this.slidFor > 12) DrivableVehicle.onSlide?.(Math.round(this.slidFor));
+      this.slidFor = 0;
+    }
+  }
+
   private endAuto(arrived: boolean): void {
     DrivableVehicle.auto = null;
     DrivableVehicle.autoOver?.(arrived);
@@ -2420,7 +2582,7 @@ export class DrivableVehicle {
     if (!this.velocityDirection) {
       this.velocityDirection = new THREE.Vector2(forwardX, forwardZ);
     }
-    const gripFactor = 1 - Math.exp(-12 * delta);
+    const gripFactor = 1 - Math.exp(-followRate(this.slide) * delta);
     this.velocityDirection.x = THREE.MathUtils.lerp(this.velocityDirection.x, forwardX, gripFactor);
     this.velocityDirection.y = THREE.MathUtils.lerp(this.velocityDirection.y, forwardZ, gripFactor);
     this.velocityDirection.normalize();
@@ -2670,7 +2832,8 @@ export class DrivableVehicle {
     if ((!slideX && !alongZ) || along < 0.2) {
       // Straight into a wall, a parapet or a building: the full blow on the face that met it
       this.impact(this.faceOfBlocked(stepX, stepZ), this.currentSpeed);
-      this.currentSpeed = 0;
+      this.slidFor = -Infinity;
+      this.currentSpeed = this.bounceOff(this.currentSpeed);
       return 'stopped';
     }
     // Glancing off it: a scrape down the side that touched, harder the more squarely it was met

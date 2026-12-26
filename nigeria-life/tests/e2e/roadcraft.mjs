@@ -103,8 +103,16 @@ export async function run(browser, check) {
       const savedSolids = V.solids;
       if (setup.noSolids) V.solids = null;
       // Handling alone: no walls, and no water's edge either (the bend is driven over Third Mainland Bridge)
+      // (nor its kerbs: sliding along one is not a bend, and a car knocked about in the checks above is mended first)
       const savedWater = V.water;
-      if (setup.noSolids) V.water = null;
+      const savedRoad = V.onRoad;
+      const savedKerbs = V.kerbs;
+      if (setup.noSolids) {
+        V.water = null;
+        V.onRoad = null;
+        V.kerbs = null;
+        v.damage?.repair();
+      }
       V.ignoreBodies = setup.bodies !== true;
       const out = [];
       let next = 0;
@@ -122,6 +130,8 @@ export async function run(browser, check) {
       }
       V.solids = savedSolids;
       V.water = savedWater;
+      V.onRoad = savedRoad;
+      V.kerbs = savedKerbs;
       V.ignoreBodies = false;
       return out;
     };
