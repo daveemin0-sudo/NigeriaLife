@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { SignageLibrary } from '../materials/SignageLibrary';
+import { lampHalos, lampPools, setNightGlow, softSpot, type LampSpot } from './street/NightGlow';
 import { isInJunctionGap, splitAroundJunctions, FOOTBRIDGE, FOOTBRIDGES, bridgeNear, blocksCrossing } from './density/StreetLayout';
 
 export class Roads {
@@ -14,7 +15,7 @@ export class Roads {
    *  lights made every street shader bigger and slower to build (the hang on first reaching a street) */
   public streetGlowMaterial = new THREE.MeshBasicMaterial({
     color: 0xffd9a0,
-    map: Roads.glowTexture(),
+    map: softSpot(),
     transparent: true,
     opacity: 0,
     depthWrite: false,
@@ -23,29 +24,15 @@ export class Roads {
   });
   private streetGlows: THREE.Mesh[] = [];
 
-  /** A round soft spot, bright in the middle and gone at the edge */
-  private static glowTexture(): THREE.Texture | null {
-    if (typeof document === 'undefined') return null;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 64;
-    const g = canvas.getContext('2d');
-    if (!g) return null;
-    const spot = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    spot.addColorStop(0, 'rgba(255,255,255,1)');
-    spot.addColorStop(0.45, 'rgba(255,255,255,0.55)');
-    spot.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = spot;
-    g.fillRect(0, 0, 64, 64);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    return texture;
-  }
+  /** NEPA's light on this street: off, no lamp burns, whatever the hour */
+  public powered = true;
 
   /** How bright the pools of lamp light are (0 by day, and in a NEPA cut) */
   public setLampGlow(level: number): void {
     // The pools overlap and add up: at full strength the whole road burned white
     this.streetGlowMaterial.opacity = level * 0.3;
     for (const glow of this.streetGlows) glow.visible = level > 0;
+    setNightGlow(level);
   }
   public roadsideStalls: Array<{ canopy: THREE.Mesh; rim: THREE.Mesh; cooler: THREE.Mesh; lid: THREE.Mesh; stool: THREE.Mesh }> = [];
   constructor() {
@@ -130,13 +117,10 @@ export class Roads {
     this.group.add(mesh);
   }
 
-  // Wider soft pool so asphalt + kerb + nearby people read under each lamp on phone sizes
-  private static glowDisc = new THREE.CircleGeometry(11, 28);
-  private static glowFill = new THREE.CircleGeometry(16, 28);
-
   private buildStreetLights(): void {
     // Street lamps on alternating sides every 20 meters (denser pools for phone night)
     const lampX = 7.5;
+    const lamps: LampSpot[] = [];
     const mats = MaterialLibrary.getInstance();
 
     for (let z = -80; z <= 80; z += 20) {
@@ -188,27 +172,29 @@ export class Roads {
       bulb.position.set(-poleSide * 1.55, 6.28, 0);
       lampGroup.add(bulb);
 
-      // Night downward sodium / warm LED street light pool, on the road under the lamp
-      const glow = new THREE.Mesh(Roads.glowDisc, this.streetGlowMaterial);
-      glow.rotation.x = -Math.PI / 2;
-      glow.position.set(-poleSide * 1.55, 0.04, 0);
-      glow.renderOrder = 1;
-      glow.visible = false;
-      this.streetGlows.push(glow);
-      lampGroup.add(glow);
-
-      // Softer fill disc so pavement between lamps still reads on phone
-      const fill = new THREE.Mesh(Roads.glowFill, this.streetGlowMaterial);
-      fill.rotation.x = -Math.PI / 2;
-      fill.position.set(-poleSide * 0.4, 0.035, 0);
-      fill.scale.setScalar(0.85);
-      fill.renderOrder = 0;
-      fill.visible = false;
-      this.streetGlows.push(fill);
-      lampGroup.add(fill);
-
+      lamps.push({ x: poleSide * (lampX - 1.55), y: 6.2, z });
       this.group.add(lampGroup);
     }
+
+    // What they throw after dark, on the road and up on the pavements beside it: a bright pool under
+    // each lamp and a softer one round it, so the ground between two lamps still reads on a phone
+    const half = this.roadWidth / 2;
+    const end = this.roadLength / 2;
+    const top = 0.3;
+    const ground = [
+      { minX: -half, maxX: half, minZ: -end, maxZ: end, y: 0.035 },
+      ...splitAroundJunctions(-end, end).flatMap(([minZ, maxZ]) => [
+        { minX: -half - 6.5, maxX: -half, minZ, maxZ, y: top },
+        { minX: half, maxX: half + 6.5, minZ, maxZ, y: top },
+      ]),
+    ];
+    for (const radius of [11, 13.6]) {
+      const pools = lampPools(lamps, radius, ground, this.streetGlowMaterial);
+      if (!pools) continue;
+      this.streetGlows.push(pools);
+      this.group.add(pools);
+    }
+    this.group.add(lampHalos(lamps, 4.2, 0xffc27a, 0.75));
   }
 
   public setNightLighting(period: string): void {
@@ -249,6 +235,7 @@ export class Roads {
     else if (h >= 17.8 && h < 19.6) glow = this.smooth01((h - 17.8) / 1.8) * nightGlow;
     else if (h >= 5.7 && h < 6.9) glow = (1 - this.smooth01((h - 5.7) / 1.2)) * nightGlow;
 
+    if (!this.powered) glow = 0;
     this.setLampGlow(glow);
 
     for (const mat of this.streetBulbMaterials) {

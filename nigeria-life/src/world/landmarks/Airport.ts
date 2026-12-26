@@ -327,7 +327,7 @@ export function createAirport(options: AirportOptions): AirportLandmark {
   // --- The control tower ------------------------------------------------------------------
   const tower = { x: -172.5, z: -140.5 };
   b.box(0xe5e7eb, 8.5, 3.6, 7.5, tower.x, 0, tower.z, { solid: true });
-  b.windows(0x7dd3fc, 4, 1, 7.2, 1.0, 2.2, tower.x, tower.z + 3.77, 0, { glow: true });
+  b.windows(4, 1, 7.2, 1.0, 2.2, tower.x, tower.z + 3.77, 0, 'glass');
   b.cylinder(0xf1f5f9, 2.2, 17.5, tower.x, 0, tower.z, { topRadius: 1.8, sides: 18 });
   b.box(0x94a3b8, 0.3, 17.0, 4.8, tower.x, 0, tower.z);
   b.box(0x94a3b8, 4.8, 17.0, 0.3, tower.x, 0, tower.z);

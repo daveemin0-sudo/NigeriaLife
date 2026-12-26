@@ -207,6 +207,8 @@ export class CityFabric {
       root.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (!mesh.isMesh || !mesh.geometry) return;
+        // Many small things drawn as one (a row of trees, the pools of lamp light): what stands of them is counted by its foot
+        if (mesh.userData.scattered) return;
         if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
         box.copy(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
 

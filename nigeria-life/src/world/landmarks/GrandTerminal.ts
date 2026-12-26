@@ -26,7 +26,6 @@ export const DECK = { top: 6, edge: -96, rampFoot: -181 };
 export const CAR_PARK = { west: -181, east: -155, north: -92, south: -68, levels: 4, storey: 3.1 };
 
 const GLASS = 0x16324a;
-const LIT = 0x6d8494;
 const WHITE = 0xf8fafc;
 const GREEN = 0x0b7a43;
 const STONE = 0xd6d3d1;
@@ -152,19 +151,19 @@ export function buildGrandTerminal(b: Builder, rows: 1 | 2): void {
 
   // The glass front, lit from within: a curtain wall of tall panes between slim white mullions
   b.box(GLASS, width - 1, T.height - 0.6, 0.12, T.mid, 0.2, T.front + 0.08, { solid: false });
-  b.windows(LIT, 35, 2, width - 2, 0.4, T.height - 1.2, T.mid, T.front + 0.16, 0, { glow: true });
+  b.windows(35, 2, width - 2, 0.4, T.height - 1.2, T.mid, T.front + 0.16, 0, 'glass');
   for (let x = T.west + 0.6; x <= T.east - 0.6; x += 2.4) b.box(WHITE, 0.16, T.height - 0.3, 0.32, x, 0.1, T.front + 0.2, { solid: false });
   for (const y of [4.2, 8.6]) b.box(WHITE, width - 1, 0.18, 0.3, T.mid, y, T.front + 0.22, { solid: false });
   // The back, onto the apron, the same
   b.box(GLASS, width - 1, T.height - 0.6, 0.12, T.mid, 0.2, T.back - 0.08, { solid: false });
-  b.windows(LIT, 35, 2, width - 2, 0.4, T.height - 1.2, T.mid, T.back - 0.16, Math.PI, { glow: true });
+  b.windows(35, 2, width - 2, 0.4, T.height - 1.2, T.mid, T.back - 0.16, Math.PI, 'glass');
   for (let x = T.west + 0.6; x <= T.east - 0.6; x += 2.4) b.box(WHITE, 0.16, T.height - 0.3, 0.3, x, 0.1, T.back - 0.2, { solid: false });
 
   // The ends: glass as well, between their stone piers
   const midZ = (T.front + T.back) / 2;
   for (const [x, face, out] of [[T.east + 0.56, Math.PI / 2, 1], [T.west - 0.56, -Math.PI / 2, -1]] as const) {
     b.box(GLASS, 0.1, T.height - 3.4, depth - 1.6, x, 0.2, midZ, { solid: false });
-    b.windows(LIT, 5, 2, depth - 2.4, 0.5, T.height - 4.4, x + out * 0.07, midZ, face, { glow: true });
+    b.windows(5, 2, depth - 2.4, 0.5, T.height - 4.4, x + out * 0.07, midZ, face, 'glass');
   }
 
   // A fascia above the glass, for the name

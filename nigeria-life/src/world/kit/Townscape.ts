@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Builder, signBoard } from './ArchKit';
+import type { WindowKind } from '../../materials/WindowPictures';
 import type { Obstruction } from '../plan/CityPlan';
 
 /**
@@ -32,8 +33,6 @@ export interface TownBuilding {
   name?: string;
 }
 
-const LIT_GLASS = 0xfef08a;
-const DARK_GLASS = 0x1e3a5f;
 const DOOR = 0x1f2937;
 const STOREY = 3.2;
 
@@ -57,10 +56,13 @@ export function buildTownscape(name: string, buildings: TownBuilding[]): { group
     const box = (hex: number, across: number, height: number, out: number, atAcross: number, baseY: number, atOut: number, options: { glow?: boolean; solid?: boolean } = {}) =>
       b.box(hex, alongX ? across : out, height, alongX ? out : across, X(atAcross, atOut), baseY, Z(atAcross, atOut), options);
     /** Panes on a wall that faces the street (`side` 1), the back (-1), or an end (`end` ±1) */
-    const panes = (hex: number, columns: number, rows: number, wallWidth: number, baseY: number, wallHeight: number, side: 1 | -1, options: { glow?: boolean } = {}) =>
-      b.windows(hex, columns, rows, wallWidth, baseY, wallHeight, X(0, side * (one.depth / 2 + 0.02)), Z(0, side * (one.depth / 2 + 0.02)), side === 1 ? front.yaw : front.yaw + Math.PI, options);
-    const endPanes = (hex: number, columns: number, rows: number, baseY: number, wallHeight: number, end: 1 | -1, options: { glow?: boolean } = {}) =>
-      b.windows(hex, columns, rows, one.depth - 1, baseY, wallHeight, X(end * (one.width / 2 + 0.02), 0), Z(end * (one.width / 2 + 0.02), 0), front.yaw + (end * Math.PI) / 2, options);
+    const panes = (kind: WindowKind, columns: number, rows: number, wallWidth: number, baseY: number, wallHeight: number, side: 1 | -1) =>
+      b.windows(columns, rows, wallWidth, baseY, wallHeight, X(0, (side * one.depth) / 2), Z(0, (side * one.depth) / 2), side === 1 ? front.yaw : front.yaw + Math.PI, kind);
+    const endPanes = (kind: WindowKind, columns: number, rows: number, baseY: number, wallHeight: number, end: 1 | -1) =>
+      b.windows(columns, rows, one.depth - 1, baseY, wallHeight, X((end * one.width) / 2, 0), Z((end * one.width) / 2, 0), alongX ? (end * Math.PI) / 2 : end === 1 ? 0 : Math.PI, kind);
+    /** One window, shutter or shop display on the street front */
+    const picture = (kind: WindowKind, width: number, height: number, atAcross: number, baseY: number, out = 0.06) =>
+      b.picture(kind, width, height, X(atAcross, one.depth / 2), baseY, Z(atAcross, one.depth / 2), front.yaw, out);
 
     const floors = Math.max(1, one.floors ?? 1);
     const colour = one.colour ?? 0xe7e5e4;
@@ -72,14 +74,15 @@ export function buildTownscape(name: string, buildings: TownBuilding[]): { group
       box(colour, one.width, height, one.depth, 0, 0, 0, { solid: true });
       // A darker ground floor with a glazed front, a canopy over the door
       box(trim, one.width + 0.1, 3.4, 0.14, 0, 0, reach + 0.03);
-      box(DARK_GLASS, one.width * 0.7, 2.4, 0.08, 0, 0.5, reach + 0.12);
-      box(DOOR, 2.2, 2.6, 0.1, 0, 0, reach + 0.17);
+      for (const side of [-1, 1]) picture('glass', one.width * 0.28, 2.4, side * one.width * 0.22, 0.5, 0.12);
+      picture('door', 2.4, 2.7, 0, 0.05, 0.13);
       box(trim, 4.4, 0.22, 1.8, 0, 3.3, reach + 0.9);
       // Windows floor by floor, front and back and both ends
       const columns = Math.max(3, Math.round(one.width / 2.6));
-      panes(one.kind === 'hotel' ? 0xfef3c7 : LIT_GLASS, columns, floors, one.width - 1, 3.8, floors * STOREY - 2.8, 1, { glow: true });
-      panes(LIT_GLASS, columns, floors, one.width - 1, 3.8, floors * STOREY - 2.8, -1, { glow: true });
-      for (const end of [-1, 1] as const) endPanes(LIT_GLASS, Math.max(2, Math.round(one.depth / 3)), floors, 3.8, floors * STOREY - 2.8, end, { glow: true });
+      const kind: WindowKind = one.kind === 'hotel' ? 'home' : 'office';
+      panes(kind, columns, floors, one.width - 1, 3.8, floors * STOREY - 2.8, 1);
+      panes(kind, columns, floors, one.width - 1, 3.8, floors * STOREY - 2.8, -1);
+      for (const end of [-1, 1] as const) endPanes(kind, Math.max(2, Math.round(one.depth / 3)), floors, 3.8, floors * STOREY - 2.8, end);
       // Bands between the floors of a hotel, a parapet, and what sits on the roof
       if (one.kind === 'hotel') for (let floor = 1; floor <= floors; floor++) box(trim, one.width + 0.16, 0.2, one.depth + 0.16, 0, 0.6 + floor * STOREY, 0);
       box(trim, one.width + 0.3, 0.5, one.depth + 0.3, 0, height, 0);
@@ -102,13 +105,13 @@ export function buildTownscape(name: string, buildings: TownBuilding[]): { group
       }
       box(0x1e293b, one.width * 0.75, 0.5, 1.2, 0, 6.5, reach + 1.2);
       // Glazed banking hall entrance and ATM recess
-      box(DARK_GLASS, one.width * 0.5, 3.2, 0.08, -one.width * 0.1, 0.4, reach + 0.04);
-      box(DOOR, 2.0, 2.6, 0.1, -one.width * 0.1, 0, reach + 0.08);
+      picture('glass', one.width * 0.5, 3.2, -one.width * 0.1, 0.4);
+      picture('door', 2.2, 2.7, -one.width * 0.1, 0.05, 0.08);
       // 24/7 ATM Bay alcove with illuminated canopy
       box(0x0284c7, 2.4, 3.0, 0.8, one.width * 0.32, 0, reach + 0.2);
       box(0x38bdf8, 1.8, 0.8, 0.1, one.width * 0.32, 2.4, reach + 0.62, { glow: true });
       // Upper glazed floor
-      box(LIT_GLASS, one.width * 0.6, 1.8, 0.08, 0, 4.2, reach + 0.04, { glow: true });
+      picture('glass', one.width * 0.6, 1.8, 0, 4.2);
       if (one.name) {
         const sign = signBoard([one.name.toUpperCase(), 'COMMERCIAL BANK & 24/7 ATM'], Math.min(one.width - 1.2, 10), 1.2, '#0f172a', '#38bdf8');
         sign.position.set(X(0, reach + 0.8), 5.4, Z(0, reach + 0.8));
@@ -144,15 +147,15 @@ export function buildTownscape(name: string, buildings: TownBuilding[]): { group
       // Front entrance porch
       box(trim, 3.0, 0.25, 1.6, 0, 0, reach + 0.8);
       box(DOOR, 1.4, 2.4, 0.1, 0, 0, reach + 0.04);
-      box(LIT_GLASS, 1.8, 1.4, 0.08, -one.width * 0.28, 1.0, reach + 0.04, { glow: true });
-      box(LIT_GLASS, 1.8, 1.4, 0.08, one.width * 0.28, 1.0, reach + 0.04, { glow: true });
+      picture('home', 1.8, 1.4, -one.width * 0.28, 1.0);
+      picture('home', 1.8, 1.4, one.width * 0.28, 1.0);
       // First floor cantilevered balcony with steel balustrade
       box(trim, one.width * 0.6, 0.18, 1.4, 0, 3.2, reach + 0.7);
       box(trim, one.width * 0.6, 0.9, 0.06, 0, 3.38, reach + 1.35);
-      box(DARK_GLASS, 2.0, 2.2, 0.08, 0, 3.2, reach + 0.04);
+      picture('door', 2.0, 2.2, 0, 3.3);
       // Windows on first floor
-      box(LIT_GLASS, 1.6, 1.4, 0.08, -one.width * 0.32, 4.0, reach + 0.04, { glow: true });
-      box(LIT_GLASS, 1.6, 1.4, 0.08, one.width * 0.32, 4.0, reach + 0.04, { glow: true });
+      picture('home', 1.6, 1.4, -one.width * 0.32, 4.0);
+      picture('home', 1.6, 1.4, one.width * 0.32, 4.0);
       // Terracotta pitched roof
       const roof = one.trim ?? 0x9a3412;
       const slope = 0.45;
@@ -172,7 +175,7 @@ export function buildTownscape(name: string, buildings: TownBuilding[]): { group
       box(trim, 0.3, 3.2, 0.3, one.width * 0.35, 0.3, reach + 1.4);
       box(trim, one.width * 0.8, 0.2, 1.6, 0, 3.4, reach + 0.8);
       box(DOOR, 1.2, 2.3, 0.1, 0, 0, reach + 0.04);
-      for (const side of [-1, 1]) box(LIT_GLASS, 1.5, 1.2, 0.08, side * one.width * 0.3, 1.1, reach + 0.04, { glow: true });
+      for (const side of [-1, 1]) picture('home', 1.5, 1.2, side * one.width * 0.3, 1.1);
       const roof = one.trim ?? 0x7c2d12;
       const slope = 0.45;
       const half = one.width / 2 + 0.4;
@@ -191,7 +194,7 @@ export function buildTownscape(name: string, buildings: TownBuilding[]): { group
       const AWNINGS = [0xb91c1c, 0x15803d, 0x1d4ed8, 0xca8a04, 0x7c3aed];
       for (let unit = 0; unit < units; unit++) {
         const at = -one.width / 2 + (unit + 0.5) * each;
-        box(unit % 2 ? DARK_GLASS : 0x52525b, each - 1, 2.6, 0.1, at, 0.1, reach + 0.03);
+        picture(unit % 3 === 1 ? 'shutter' : 'display', each - 1, 2.6, at, 0.1);
         box(AWNINGS[unit % AWNINGS.length], each - 0.5, 0.14, 1.5, at, 2.9, reach + 0.75);
         box(AWNINGS[(unit + 2) % AWNINGS.length], each - 0.7, 0.7, 0.08, at, 3.3, reach + 0.04);
       }
@@ -206,12 +209,12 @@ export function buildTownscape(name: string, buildings: TownBuilding[]): { group
           const at = -one.width / 2 + ((column + 0.5) * one.width) / columns;
           box(trim, one.width / columns - 0.9, 0.14, 1.1, at, floor * STOREY, reach + 0.55);
           box(trim, one.width / columns - 0.9, 0.9, 0.06, at, floor * STOREY + 0.14, reach + 1.07);
-          box(DARK_GLASS, 1.3, 2.1, 0.08, at, floor * STOREY + 0.14, reach + 0.03);
+          picture('home', 1.5, 2.0, at, floor * STOREY + 0.2);
         }
       }
-      panes(LIT_GLASS, columns, 1, one.width - 1, 0.9, 1.6, 1, { glow: true });
-      panes(LIT_GLASS, columns, floors, one.width - 1, 0.8, height - 1.2, -1, { glow: true });
-      for (const end of [-1, 1] as const) endPanes(LIT_GLASS, 2, floors, 0.8, height - 1.2, end, { glow: true });
+      panes('home', columns, 1, one.width - 1, 0.6, 2.4, 1);
+      panes('home', columns, floors, one.width - 1, 0.8, height - 1.2, -1);
+      for (const end of [-1, 1] as const) endPanes('home', 2, floors, 0.8, height - 1.2, end);
       // A flat roof with a parapet and the water tanks every such block has
       box(trim, one.width + 0.24, 0.4, one.depth + 0.24, 0, height, 0);
       for (const side of [-1, 1]) b.cylinder(0x111827, 0.8, 1.5, X(side * one.width * 0.25, -one.depth * 0.2), height + 0.4, Z(side * one.width * 0.25, -one.depth * 0.2));
@@ -219,7 +222,7 @@ export function buildTownscape(name: string, buildings: TownBuilding[]): { group
       // A house: one floor under a pitched roof, a door and two windows to the street, a low wall round its yard
       box(colour, one.width, 3.2, one.depth, 0, 0, 0, { solid: true });
       box(DOOR, 1.1, 2.2, 0.1, 0, 0, reach + 0.04);
-      for (const side of [-1, 1]) box(LIT_GLASS, 1.4, 1.1, 0.08, side * one.width * 0.3, 1.2, reach + 0.04, { glow: true });
+      for (const side of [-1, 1]) picture('home', 1.4, 1.1, side * one.width * 0.3, 1.2);
       const roof = one.trim ?? 0x9a3412;
       const slope = 0.5;
       const half = one.width / 2 + 0.4;

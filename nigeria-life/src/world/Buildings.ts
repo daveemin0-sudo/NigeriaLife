@@ -6,6 +6,8 @@ import type { InteractiveObject } from './World';
 import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { SignageLibrary } from '../materials/SignageLibrary';
 import { dressBuilding } from './FacadeKit';
+import { Builder } from './kit/ArchKit';
+import { plantAlmond, plantPalm } from './kit/Trees';
 import { createCashMachine } from './kit/CashMachine';
 
 /** A door on the street that leads into a building's interior. */
@@ -1124,51 +1126,36 @@ export class Buildings {
   // 8. Tropical Palm Trees
   // =========================================================================
   private buildPalmTrees(): void {
-    const treePositions = [
-      { x: 18, z: -14 },
-      { x: 18, z: 38 },
-      { x: -18, z: -26 },
-      { x: -18, z: 38 },
-      { x: 19, z: -40 },
+    // Along the back of Broad Street's pavements, on the open ground between one building and the next
+    // (two of the five that stood here grew up through a roof)
+    const trees: Array<{ x: number; z: number; almond?: boolean }> = [
+      { x: -14.6, z: -92 },
+      { x: -14.6, z: -77, almond: true },
+      { x: -14.7, z: 14.6, almond: true },
+      { x: -14.7, z: 57 },
+      { x: 15, z: -71.6 },
+      { x: 15, z: -13, almond: true },
+      { x: 15, z: 4 },
+      { x: 14.9, z: 57, almond: true },
+      { x: 14.9, z: 89.5 },
+      { x: 15, z: 106, almond: true },
     ];
-
-    const trunkMat = new THREE.MeshStandardMaterial({
-      color: 0x78563a,
-      roughness: 0.88,
-      metalness: 0.05,
-    });
-
-    const frondMat = new THREE.MeshStandardMaterial({
-      color: 0x15803d,
-      roughness: 0.55,
-      metalness: 0.05,
-    });
-
-    for (const pos of treePositions) {
-      const palmGroup = new THREE.Group();
-      palmGroup.position.set(pos.x, 0, pos.z);
-
-      // Curved segmented trunk
-      const trunkGeo = new THREE.CylinderGeometry(0.22, 0.35, 7.5, 8);
-      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-      trunk.position.y = 3.75;
-      trunk.castShadow = true;
-      trunk.receiveShadow = true;
-      palmGroup.add(trunk);
-
-      // Palm fronds canopy
-      const frondGeo = new THREE.ConeGeometry(2.4, 1.6, 6);
-      for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 3) {
-        const frond = new THREE.Mesh(frondGeo, frondMat);
-        frond.position.set(Math.cos(angle) * 1.2, 7.4, Math.sin(angle) * 1.2);
-        frond.rotation.z = Math.cos(angle) * 0.45;
-        frond.rotation.x = Math.sin(angle) * 0.45;
-        frond.castShadow = true;
-        frond.receiveShadow = true;
-        palmGroup.add(frond);
-      }
-
-      this.group.add(palmGroup);
+    // Drawn by halves of the street, so the half behind the player is left out
+    for (const south of [true, false]) {
+      const b = new Builder();
+      trees.forEach((t, n) => {
+        if (t.z > 0 !== south) return;
+        if (t.almond) plantAlmond(b, t.x, t.z, n, 1.12);
+        else plantPalm(b, t.x, t.z, n, 6.6 + (n % 3) * 0.6);
+      });
+      this.group.add(b.build(`Broad Street trees ${south ? 'south' : 'north'}`, { roughness: 0.8, scattered: true }));
+    }
+    // What of each tree is walked round: its trunk
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 2.6, 6), new THREE.MeshStandardMaterial({ color: 0x78563a, roughness: 0.88, metalness: 0.05 }));
+    for (const t of trees) {
+      const foot = trunk.clone();
+      foot.position.set(t.x, 1.3, t.z);
+      this.group.add(foot);
     }
   }
 

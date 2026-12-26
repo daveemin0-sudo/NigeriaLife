@@ -5,6 +5,7 @@ import type { InteractiveObject } from '../world/World';
 import { createAirport, type AirportLandmark } from '../world/landmarks/Airport';
 import { createMotorPark, type MotorParkLandmark } from '../world/landmarks/MotorPark';
 import { createRefinery, type RefineryLandmark } from '../world/landmarks/Refinery';
+import { DecemberLights } from '../world/street/DecemberLights';
 import { buildTownscape } from '../world/kit/Townscape';
 import { createCashMachine } from '../world/kit/CashMachine';
 import { PORT_HARCOURT_BUILDINGS } from './Townscapes';
@@ -36,6 +37,7 @@ export class PortHarcourtCity implements CityInstance {
   /** Traffic on Aba Road and people on its pavements */
   public life: CityLife;
 
+  private december: DecemberLights;
   private animTime: number = 0;
   /** The places Port Harcourt is known for, with their doors on the street */
   public places: CityPlace[] = [];
@@ -50,6 +52,11 @@ export class PortHarcourtCity implements CityInstance {
     const groundMat = new THREE.MeshStandardMaterial({
       color: 0x166534, // Lush Niger Delta greenery
       roughness: 0.85,
+      // Always behind what is laid on it: the roads lie a centimetre above it, and over a sheet this wide
+      // that was not enough for the depth buffer (from some spots the avenue was drawn as grass)
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 40,
     });
     this.groundMesh = new THREE.Mesh(groundGeo, groundMat);
     this.groundMesh.rotation.x = -Math.PI / 2;
@@ -61,6 +68,8 @@ export class PortHarcourtCity implements CityInstance {
     // 2. The roads: Aba Road and Ikwerre Road, Trans-Amadi beyond the creek, three roads across over its bridges
     const roads = buildGrid('Port Harcourt roads', PH_ROADS, PH_STYLE);
     this.group.add(roads.group);
+    this.december = new DecemberLights('PORT HARCOURT', { x: 0, at: [-58, -28, 2, 32, 62, 92, 122], greet: [32, -28], half: 12.8, height: 8.2 });
+    this.group.add(this.december.group);
 
     // 4. Trans-Amadi Petrochemical Refinery built with the building kit
     this.refinery = createRefinery({ id: 'ph-refinery-complex', x: 37, z: -46 });
@@ -309,6 +318,7 @@ export class PortHarcourtCity implements CityInstance {
       cullTiles(this.tiles, viewer, 230);
     }
     this.animTime += delta;
+    this.december.update(delta);
     this.refinery.update?.(delta, 12);
     this.airport.update?.(delta, 12);
     this.motorPark.update?.(delta, 12);

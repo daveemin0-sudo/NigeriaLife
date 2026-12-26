@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Builder } from '../world/kit/ArchKit';
 import type { Obstruction } from '../world/plan/CityPlan';
 import { between, junctionsOf, strip, type GridRoad } from '../world/plan/GridRoads';
+import { lampHalos, lampPools, lightAtNight, poolMaterial, type GroundPatch, type LampSpot } from '../world/street/NightGlow';
 
 export type { GridRoad } from '../world/plan/GridRoads';
 
@@ -39,6 +40,7 @@ export function buildGrid(name: string, roads: readonly GridRoad[], style: GridS
   const ground = new Builder();
   const things = new Builder();
   const glow = new Builder();
+  const lamps: LampSpot[] = [];
   const group = new THREE.Group();
   group.name = name;
   // A part along a road: `a` to `b` along it, `c` to `d` across, `y` up, `h` high
@@ -104,6 +106,7 @@ export function buildGrid(name: string, roads: readonly GridRoad[], style: GridS
             const arm = road.axis === 'z' ? { x: p.x - side * 0.9, z: p.z } : { x: p.x, z: p.z - side * 0.9 };
             things.box(0x6b7280, road.axis === 'z' ? 1.9 : 0.1, 0.1, road.axis === 'z' ? 0.1 : 1.9, (p.x + arm.x) / 2, style.top + 7.4, (p.z + arm.z) / 2);
             glow.box(0xfff3c4, 0.6, 0.12, 0.3, arm.x, style.top + 7.32, arm.z, { glow: true });
+            lamps.push({ x: arm.x, y: style.top + 7.25, z: arm.z });
           }
         }
       }
@@ -119,6 +122,7 @@ export function buildGrid(name: string, roads: readonly GridRoad[], style: GridS
             const head = road.axis === 'z' ? { x: p.x + s * 2.2, z: p.z } : { x: p.x, z: p.z + s * 2.2 };
             things.box(0x64748b, road.axis === 'z' ? 4.4 : 0.14, 0.14, road.axis === 'z' ? 0.14 : 4.4, p.x, 9.9, p.z);
             glow.box(0xfffbeb, road.axis === 'z' ? 0.8 : 0.4, 0.2, road.axis === 'z' ? 0.4 : 0.8, head.x, 9.72, head.z, { glow: true });
+            lamps.push({ x: head.x, y: 9.65, z: head.z });
           }
         }
       }
@@ -141,7 +145,21 @@ export function buildGrid(name: string, roads: readonly GridRoad[], style: GridS
     }
   }
   group.add(ground.build(`${name} asphalt`, { roughness: 0.92 }), things.build(`${name} kerbs and lamps`, { roughness: 0.8 }), glow.build(`${name} lamps lit`));
+  // After dark: a glow about every lamp, and its pool on the road and the pavements it stands over
+  const lit: GroundPatch[] = [];
+  for (const road of roads) {
+    if (road.drawn) continue;
+    lit.push({ ...strip(road, road.from, road.to, -road.halfRoad, road.halfRoad), y: 0.03 });
+    for (const [a, b] of between(road, junctions)) for (const side of [-1, 1]) lit.push({ ...strip(road, a, b, side * road.halfRoad, side * (road.halfRoad + road.walk)), y: style.top + 0.045 });
+  }
+  const pool = poolMaterial();
+  const pools = lampPools(lamps, 10.5, lit, pool);
+  if (pools) {
+    lightAtNight(pools, pool, 0.42);
+    group.add(pools);
+  }
+  if (lamps.length) group.add(lampHalos(lamps, 3.6, 0xffc98a));
   const obstructions = [...things.obstructions(name, 0, 0)];
-  for (const mesh of group.children) mesh.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).receiveShadow = true; });
+  for (const mesh of group.children) mesh.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.name !== 'lamp pools') (o as THREE.Mesh).receiveShadow = true; });
   return { group, obstructions };
 }
