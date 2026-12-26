@@ -205,10 +205,17 @@ export class InteriorManager {
     }
   }
 
-  /** Builds the airport's terminal in the game's idle time, once it can be played. False when there is nothing left to build. */
+  /**
+   * Builds one room that is built on demand (the airport's terminal first, then the hospital, bank and the
+   * rest) in the game's idle time, once it can be played. False when there is nothing left to build.
+   */
   public prepareIdleStep(): boolean {
-    if (this.layered.has(this.airport.def.id)) return false;
-    this.ready(this.airport);
+    const next = [this.airport, ...this.templates].find((t) => {
+      const lazy = t as { ensureBuilt?: () => boolean };
+      return !!lazy.ensureBuilt && !this.layered.has(t.def.id);
+    });
+    if (!next) return false;
+    this.ready(next);
     return true;
   }
 
