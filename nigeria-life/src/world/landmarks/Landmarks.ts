@@ -53,6 +53,8 @@ export class Landmarks {
       z: LAGOS_AIRPORT.z,
       ownDoor: true,
       approach: { alongZ: -70, toX: -42 },
+      // Six kilometres from where a life starts: its parked cars are made in idle time once the game is playable
+      carsLater: true,
     });
     this.club = createClub({ id: 'quilox-club', name: CLUB.name, x: 24, z: 103, hours: CLUB.hours, gateFee: CLUB.gateFee });
     // Jibowu Motor Park, on the north side of Martins Street: where the coaches to Abuja and Port Harcourt leave from

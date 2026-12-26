@@ -459,7 +459,7 @@ export function parkedFootprints(rows: 1 | 2): Array<{ minX: number; maxX: numbe
  * the front, the Departures and Arrivals signs, and the cars (real models, one batch per model).
  * `local` turns a drawn point into the group's own space.
  */
-export function grandTerminalExtras(name: string, code: string, local: (x: number, y: number, z: number) => THREE.Vector3, rows: 1 | 2, welcome: string[], more: SignSpec[] = []): THREE.Group {
+export function grandTerminalExtras(name: string, code: string, local: (x: number, y: number, z: number) => THREE.Vector3, rows: 1 | 2, welcome: string[], more: SignSpec[] = [], carsNow = true): THREE.Group {
   const group = new THREE.Group();
   group.name = 'grand terminal';
 
@@ -540,32 +540,63 @@ export function grandTerminalExtras(name: string, code: string, local: (x: numbe
   ];
   group.add(signSheet(signs));
 
-  // The cars, real models in their own paint, all in one mesh (each model made once, copied to each bay)
+  // The cars in the car parks: made now, or a little at a time later (carsNow false: see parkedCarSteps)
+  if (carsNow) {
+    const step = parkedCarSteps(local, rows, group);
+    while (step());
+  }
+  return group;
+}
+
+/**
+ * The cars in the airport's car parks, real models in their own paint (each model made once, copied to
+ * each bay), added to `into` a little at a time: each call of the returned step makes one model, or
+ * joins one batch of cars into a mesh. False once all are in. Made all at once with the city, they
+ * were most of a second of a fast computer's start, for cars few players see in their first minutes.
+ */
+export function parkedCarSteps(local: (x: number, y: number, z: number) => THREE.Vector3, rows: 1 | 2, into: THREE.Object3D): () => boolean {
+  const bays = parked(rows);
   const made = new Map<string, THREE.BufferGeometry | null>();
-  const cars: THREE.BufferGeometry[] = [];
+  const keys = [...new Set(bays.map((p) => `${p.car}|${p.paint}`))];
   const turn = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
   const one = new THREE.Vector3(1, 1, 1);
-  for (const p of parked(rows)) {
-    const key = `${p.car}|${p.paint}`;
-    if (!made.has(key)) {
-      const model = p.car === 'taxi' ? buildKitCar('corolla_2008', undefined, { taxi: true, light: true }) : buildKitCar(p.car, p.paint, { light: true });
+  const BATCH = 48;
+  let nextKey = 0;
+  let nextBay = 0;
+  let material: THREE.MeshStandardMaterial | null = null;
+  return () => {
+    if (nextKey < keys.length) {
+      const key = keys[nextKey++];
+      const [car, paint] = key.split('|');
+      const model = car === 'taxi' ? buildKitCar('corolla_2008', undefined, { taxi: true, light: true }) : buildKitCar(car, Number(paint), { light: true });
       made.set(key, bakeToGeometry(model.group));
+      return true;
     }
-    const geo = made.get(key);
-    if (!geo) continue;
-    const copy = geo.clone();
-    copy.applyMatrix4(new THREE.Matrix4().compose(local(p.x, p.y ?? 0, p.z), turn.setFromAxisAngle(up, p.yaw), one));
-    cars.push(copy);
-  }
-  if (cars.length) {
-    const lot = new THREE.Mesh(mergeGeometries(cars, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.35 }));
-    lot.name = 'parked cars';
-    // Measured for the city plan through each car's own footprint, not through the box round them all
-    lot.userData.surface = true;
-    lot.castShadow = true;
-    lot.receiveShadow = true;
-    group.add(lot);
-  }
-  return group;
+    if (nextBay >= bays.length) return false;
+    const cars: THREE.BufferGeometry[] = [];
+    for (const p of bays.slice(nextBay, nextBay + BATCH)) {
+      const geo = made.get(`${p.car}|${p.paint}`);
+      if (!geo) continue;
+      const copy = geo.clone();
+      copy.applyMatrix4(new THREE.Matrix4().compose(local(p.x, p.y ?? 0, p.z), turn.setFromAxisAngle(up, p.yaw), one));
+      cars.push(copy);
+    }
+    nextBay += BATCH;
+    if (cars.length) {
+      material ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.35 });
+      const lot = new THREE.Mesh(mergeGeometries(cars, false), material);
+      lot.name = 'parked cars';
+      // Measured for the city plan through each car's own footprint, not through the box round them all
+      lot.userData.surface = true;
+      lot.castShadow = true;
+      lot.receiveShadow = true;
+      // Made after the rest, so the layer the rest of the landmark is drawn on is passed on
+      lot.layers.mask = into.layers.mask;
+      into.add(lot);
+      lot.updateMatrixWorld(true);
+      for (const copy of cars) copy.dispose();
+    }
+    return nextBay < bays.length;
+  };
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildGrandTerminal, grandTerminalExtras, parkedFootprints, parkRows, raisedParked, raisedSurfaces, TERMINAL } from './GrandTerminal';
+import { buildGrandTerminal, grandTerminalExtras, parkedCarSteps, parkedFootprints, parkRows, raisedParked, raisedSurfaces, TERMINAL } from './GrandTerminal';
 import { Decks } from '../plan/Decks';
 import { flyingAirliner, parkedAirliners } from './OutdoorAirliner';
 import { LIVERIES } from '../../interiors/airport/Airliner';
@@ -201,6 +201,23 @@ export interface AirportOptions {
   ownDoor?: boolean;
   /** A road of its own from the forecourt: south to this z, then east to this x (both as drawn) */
   approach?: { alongZ: number; toX: number };
+  /** Its car parks' cars are made in the game's idle time, a little at a time (see stepLaterAirportCars), not with the city */
+  carsLater?: boolean;
+}
+
+/** Car parks still to be filled, one small step at a time */
+const laterCars: Array<() => boolean> = [];
+
+/**
+ * Makes one more piece of an airport's parked cars (one model, or one batch joined into a mesh) for an
+ * airport built with `carsLater`. False when there is nothing left to make.
+ */
+export function stepLaterAirportCars(): boolean {
+  while (laterCars.length) {
+    if (laterCars[0]()) return true;
+    laterCars.shift();
+  }
+  return false;
 }
 
 export interface AirportLandmark extends Landmark {
@@ -393,7 +410,9 @@ export function createAirport(options: AirportOptions): AirportLandmark {
   marshal.rotation.y = Math.PI;
   const porter = figure(0x1d4ed8, 0x1f2937, 0x6b4226);
   porter.position.copy(local(-77.6, 0, -100.6));
-  group.add(marshal, porter, grandTerminalExtras(name, code, local, rows, WELCOME[options.city] ?? [`WELCOME TO ${AIRPORTS[options.city].city.toUpperCase()}`], [hangarSign]));
+  const extras = grandTerminalExtras(name, code, local, rows, WELCOME[options.city] ?? [`WELCOME TO ${AIRPORTS[options.city].city.toUpperCase()}`], [hangarSign], !options.carsLater);
+  group.add(marshal, porter, extras);
+  if (options.carsLater) laterCars.push(parkedCarSteps(local, rows, extras));
 
   // The radar turns
   const radar = new Builder().box(0xf97316, 3.2, 0.5, 0.14, 0, 0.5, 0).box(0x94a3b8, 0.14, 0.5, 0.14, 0, 0, 0).build('radar');

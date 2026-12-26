@@ -31,6 +31,7 @@ import { HomeStaff } from '../housing/HomeStaff';
 import { HomePower } from '../housing/HomePower';
 import { TradeDesk } from '../travel/TradeDesk';
 import { motorParkTrade } from '../world/landmarks/MotorPark';
+import { stepLaterAirportCars } from '../world/landmarks/Airport';
 import { Police } from '../life/Police';
 import { BusLine } from '../life/BusLine';
 import { showKiosks } from '../life/Kiosks';
@@ -2054,6 +2055,12 @@ export class Game {
       });
     };
     scheduleDeferredExpressway();
+
+    // The cars in Murtala Muhammed's car parks: made a model at a time once the game can be played
+    const airportCars = (): void => {
+      if (stepLaterAirportCars()) this.idleShaderTasks.push(airportCars);
+    };
+    this.idleShaderTasks.push(airportCars);
 
     // The airport's terminal: built once the game can be played, before anyone flies (or on the way in)
     if (!this.buildTripsOnDemand) {
