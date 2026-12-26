@@ -33,6 +33,19 @@ export function noteLoad(details: Pick<LoadRecord, 'programs'>): void {
   Object.assign(current, details);
 }
 
+/**
+ * Runs a download that the start does not need (a picture for a room nobody is in yet) once the game is
+ * playable, so it does not share the phone's line with what the street needs while the splash is up
+ */
+export function afterStart(run: () => void): void {
+  const started = performance.now();
+  const check = (): void => {
+    if (current.stages.playable !== undefined || performance.now() - started > 60_000) setTimeout(run, 1500);
+    else setTimeout(check, 500);
+  };
+  check();
+}
+
 /** Watches for the first second with ten frames drawn in it, then marks the game playable */
 export function watchPlayable(): void {
   const times: number[] = [];

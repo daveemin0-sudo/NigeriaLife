@@ -14,6 +14,7 @@ import { RENDER_LAYERS } from '../../interiors/InteriorTypes';
 import { buildFurniture } from '../FurnitureModels';
 import { hasRealFurniture, REAL_SPECS, resolveRealSpec } from './RealFurniture';
 import { applyDecorMaps, dressWallPbr, loadDecorSurface } from './RoomMaterials';
+import { afterStart } from '../../app/LoadTimes';
 
 export const PARLOUR_W = 11;
 export const PARLOUR_D = 9;
@@ -745,6 +746,8 @@ function buildGardenView(shell: THREE.Group): void {
   sky.name = 'mansion-sky-dome';
   garden.add(sky);
 
+  // The garden and night pictures (2.5 MB) are fetched once the street is playable, not during the splash
+  afterStart(() => {
   const loader = new RGBELoader();
   loader.load(
     assetUrl('textures/decor/suburban_garden_1k.hdr'),
@@ -768,6 +771,7 @@ function buildGardenView(shell: THREE.Group): void {
     undefined,
     () => {},
   );
+  });
 
   // Soft lawn under the dome so the sill reads garden
   const lawn = new THREE.Mesh(

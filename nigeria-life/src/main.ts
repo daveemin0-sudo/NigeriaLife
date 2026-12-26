@@ -24,6 +24,23 @@ import { installSafeInsets } from './ui/SafeInsets';
 
 // How long each part of starting takes on this device: shown in Settings, under Graphics
 markLoad('script');
+
+/** The splash says what is being done and fills its bar as each part of starting finishes */
+let splashPart = 0.12;
+function splashStep(text: string | null, part: number): void {
+  splashPart = Math.max(splashPart, part);
+  const splash = document.getElementById('nl-splash');
+  if (!splash) return;
+  if (text) {
+    const line = splash.querySelector('.s-line');
+    if (line) line.textContent = text;
+  }
+  const fill = document.getElementById('nl-splash-fill');
+  if (fill) fill.style.width = `${Math.round(splashPart * 100)}%`;
+}
+/** Waits until the browser has drawn the page once more, so the splash shows the new step */
+const nextPaint = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+splashStep('Getting the people and cars ready…', 0.15);
 // Light or dark, as chosen last time, before anything is drawn
 startTheme();
 // Phone Back/Home bar and Display-size scaling: keep HUD above the system chrome
@@ -37,19 +54,25 @@ const fontsReady = Promise.race([
 
 // The character models load alongside: everyone the world makes at start-up (diners, riders, a congregation)
 // is made as them, never the old figures (at most a few seconds' wait on a slow line)
-const peopleReady = Promise.race([BakedPeople.prepare(), new Promise((resolve) => setTimeout(resolve, 8000))]).catch(() => undefined);
+const peopleReady = Promise.race([BakedPeople.prepare(), new Promise((resolve) => setTimeout(resolve, 8000))]).catch(() => undefined)
+  .finally(() => splashStep(null, splashPart + 0.12));
 
 // The real cars' light models, for the traffic and the parked cars (the old shapes if the line is too slow)
-const carsReady = Promise.race([prepareFarCars(), new Promise((resolve) => setTimeout(resolve, 6000))]).catch(() => undefined);
+const carsReady = Promise.race([prepareFarCars(), new Promise((resolve) => setTimeout(resolve, 6000))]).catch(() => undefined)
+  .finally(() => splashStep(null, splashPart + 0.08));
 
 // Initialize the Nigeria Life Engine
-void Promise.all([fontsReady, peopleReady, carsReady]).then(() => {
+void Promise.all([fontsReady, peopleReady, carsReady]).then(async () => {
   markLoad('fonts');
+  // Building the city holds the page for a while: the splash says so first
+  splashStep('Building Lagos…', 0.4);
+  await nextPaint();
   try {
     // Things that do not move are not placed again every frame (a third of the processor's work on the street)
     installStillMatrices();
     const game = new Game();
     markLoad('world');
+    splashStep('Getting the graphics ready…', 0.75);
     (window as any).game = game;
     console.log('[NIGERIA LIFE] Game successfully initialized!');
     // Every shader the city needs is compiled while the splash is still up (in parallel where the
@@ -64,6 +87,7 @@ void Promise.all([fontsReady, peopleReady, carsReady]).then(() => {
     }));
     void game.warmShaders(12_000).finally(() => {
       markLoad('shaders');
+      splashStep('Ready', 1);
       noteLoad({ programs: game.renderer.info.programs?.length ?? 0 });
       lift();
     });
