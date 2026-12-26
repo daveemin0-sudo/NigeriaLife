@@ -32,6 +32,7 @@ import { Landmarks } from './landmarks/Landmarks';
 import type { AirportLandmark } from './landmarks/Airport';
 import type { MotorParkLandmark } from './landmarks/MotorPark';
 import { wireStallTrade } from './street/StallTrade';
+import { wireMoneyRun } from '../games/MoneyRun';
 import { lagosZones, obstructionsUnder, obstructionsOf, validatePlan, type Obstruction, type PlanInput, type Violation } from './plan/CityPlan';
 import { DestinationRegistry } from '../destinations/DestinationRegistry';
 import { LAGOS_PLOTS } from '../realestate/PlotCatalogue';
@@ -287,6 +288,7 @@ export class World {
         parent: fabric.group,
       });
       this.interactiveObjects.push(...stallCards);
+      this.interactiveObjects.push(...wireMoneyRun('lagos', fabric.group));
     }
 
     if (this.atmosphere.generatorMesh) {

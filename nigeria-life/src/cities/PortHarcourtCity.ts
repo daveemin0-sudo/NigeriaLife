@@ -11,6 +11,7 @@ import { PORT_HARCOURT_BUILDINGS } from './Townscapes';
 import type { Obstruction } from '../world/plan/CityPlan';
 import { PlaceActions } from '../destinations/PlaceActions';
 import { WorldMapPrefabs } from '../world/map/WorldMapPrefabs';
+import { wireMoneyRun } from '../games/MoneyRun';
 import { CityLife } from './CityLife';
 import { buildGrid, type GridStyle } from './CityGrid';
 import { PH_CREEK, PH_ROADS } from '../world/plan/GridRoads';
@@ -135,6 +136,7 @@ export class PortHarcourtCity implements CityInstance {
     // Its roadside stalls' tables stand on the pavement: walked round, not through
     this.standing.push(...this.life.obstructions());
     this.interactiveList.push(...this.life.stallCards);
+    this.interactiveList.push(...wireMoneyRun('port_harcourt', this.group));
 
     this.registerCityActions();
   }
