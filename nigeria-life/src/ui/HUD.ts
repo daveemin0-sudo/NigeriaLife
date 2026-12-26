@@ -1858,7 +1858,9 @@ export class HUD {
       btnEl.textContent = `${obj.exitLabel ?? '🚪 Exit to Street'} [E]`;
       bizBtn.style.display = 'none';
     } else if (obj.id === 'hosp_reception') {
-      btnEl.textContent = '📋 Register & Check Vitals (₦500)';
+      // An emergency bill owed is settled here first
+      const owed = this.backend.hospitalBill;
+      btnEl.textContent = owed > 0 ? `🧾 Settle your emergency bill (₦${owed.toLocaleString()})` : '📋 Register & Check Vitals (₦500)';
       bizBtn.style.display = 'none';
     } else if (obj.id === 'hosp_doctor_desk') {
       btnEl.textContent = '🩺 Full Medical Diagnosis & Treatment (₦2,500)';
@@ -2869,6 +2871,20 @@ export class HUD {
         soundType: 'cheer',
         dialogueText: 'Woof woof! Bingo wags his tail happily and nuzzles your palm! Your mood surges to maximum joy.',
         rewards: { streetCred: 5, energy: 10 },
+      });
+      return;
+    } else if (id === 'hosp_reception' && this.backend.hospitalBill > 0) {
+      // The emergency bill (a collapse, an ambulance), handed over at the desk
+      const owed = this.backend.hospitalBill;
+      const paid = this.backend.payHospitalBill('St. Nicholas Hospital');
+      this.showDialogueModal({
+        speakerName: 'Nurse Chidinma',
+        speakerRole: 'Senior Triage Nurse • St. Nicholas Hospital',
+        speakerAvatar: paid ? '🧾' : '⚠️',
+        soundType: paid ? 'medical' : undefined,
+        dialogueText: paid
+          ? `₦${owed.toLocaleString()} received for your emergency treatment. Here is your receipt. Take care of yourself o.`
+          : `Your emergency bill is ₦${owed.toLocaleString()}, and you do not have it on you. It stays on your file: come back and settle it when you can.`,
       });
       return;
     } else if (id === 'hosp_reception') {

@@ -1422,12 +1422,12 @@ export class Game {
     this.loop();
   }
 
-  /** Where the player is, as far as a driver, a rider or an ambulance is concerned. */
   /**
-   * Health has reached 0: the player collapses and comes round outside the nearest hospital in the city
-   * they are in. Out of the car first (it stays parked where it stopped), and out of a room first. The bill
-   * and health back at 50 are the account's (BackendService.updateVitals). It used to move the player to
-   * the middle of the map, (0, 0, 0), in any city, from inside a room or the driver's seat, leaving the car.
+   * Health has reached 0: the player collapses and comes round inside the nearest hospital in the city they
+   * are in, treated, with health back at 50. Out of the car first (it stays parked where it stopped), and out of
+   * any room first. The bill is owed, not taken: it is paid in person at the hospital's desk (BackendService.owe,
+   * payHospitalBill), as every payment in the game is handed over where it is made. It used to move the player
+   * to the middle of the map, (0, 0, 0), in any city, from inside a room or the driver's seat, leaving the car.
    */
   private collapsing = false;
   /** The game's sound (for tests and the console) */
@@ -1437,38 +1437,51 @@ export class Game {
   private collapse(cause: 'hunger' | 'injury'): void {
     if (this.collapsing) return;
     const why = cause === 'hunger' ? 'from hunger' : 'from your injuries';
+    const owed = BackendService.getInstance().hospitalBill;
+    const bill = `₦${owed.toLocaleString()}`;
     // On a flight or a ride: treated on arrival, nobody is moved
     if (this.whereabouts() === 'transit') {
-      showGameToast(`🚑 You passed out ${why}. You were seen to (₦2,500) and your health is back to 50%.`, 'error', 6000);
+      showGameToast(`🚑 You passed out ${why}. You were seen to on arrival and your health is back to 50%. Settle the ${bill} bill at a hospital desk.`, 'error', 6500);
       return;
     }
     this.collapsing = true;
     if (this.player.isDriving) this.exitVehicle();
     const rooms = this.world.interiorManager;
     const hospital = this.hospitalHere();
-    const done = (): void => {
+    const treated = (inside: boolean): void => {
       this.collapsing = false;
-      // Still inside (the cell, or a room that would not let them go): treated where they are
-      if (rooms.isPlayerInside() || !hospital) {
-        showGameToast(`🚑 You collapsed ${why}. You were treated where you were (₦2,500) and your health is back to 50%.`, 'error', 6000);
-        return;
+      this.saveWorldState();
+      if (inside && hospital) {
+        showGameToast(`🚑 You collapsed ${why} and were brought to ${hospital.name}. They treated you: health back to 50%. Settle the ${bill} bill at the desk.`, 'error', 7000);
+      } else if (hospital) {
+        showGameToast(`🚑 You collapsed ${why} and were brought to ${hospital.name}. Health back to 50%. Settle the ${bill} bill at the desk inside.`, 'error', 7000);
+      } else {
+        showGameToast(`🚑 You collapsed ${why}. You were treated where you were: health back to 50%. Settle the ${bill} bill at a hospital desk.`, 'error', 7000);
+      }
+    };
+    // Into the hospital, through its own door (leaving it, they come out on its steps)
+    const intoHospital = async (): Promise<void> => {
+      if (!hospital) return treated(false);
+      if (rooms.isPlayerInside()) {
+        await rooms.exitCurrentInterior(this.player, this.cameraManager, this.hud, this.world, { emergeAt: hospital.at.clone(), emergeYaw: 0 });
+        // Still inside (held in a cell): treated where they are
+        if (rooms.isPlayerInside()) return treated(false);
       }
       this.player.stopMoving();
-      this.player.mesh.position.set(hospital.at.x, 0, hospital.at.z);
-      this.player.position.copy(this.player.mesh.position);
-      this.cameraManager.snapToPlayer(this.player, 'street');
-      this.saveWorldState();
-      showGameToast(`🚑 You collapsed ${why} and were taken to ${hospital.name}. Treated (₦2,500), health back to 50%.`, 'error', 6500);
+      const entered = await rooms.enterInterior(hospital.id, this.player, this.cameraManager, this.hud, this.world, { returnTo: hospital.at.clone(), returnYaw: 0 });
+      if (!entered) {
+        // A hospital with no room to go into: at its door
+        this.player.mesh.position.set(hospital.at.x, 0, hospital.at.z);
+        this.player.position.copy(this.player.mesh.position);
+        this.cameraManager.snapToPlayer(this.player, 'street');
+      }
+      treated(entered);
     };
-    if (rooms.isPlayerInside()) {
-      void Promise.resolve(rooms.exitCurrentInterior(this.player, this.cameraManager, this.hud, this.world, hospital ? { emergeAt: hospital.at.clone(), emergeYaw: 0 } : {})).then(done, done);
-    } else {
-      done();
-    }
+    intoHospital().catch(() => treated(false));
   }
 
   /** The door of the nearest hospital in the city the player is in, if it has one */
-  private hospitalHere(): { name: string; at: THREE.Vector3 } | null {
+  private hospitalHere(): { id: string; name: string; at: THREE.Vector3 } | null {
     const me = this.player.position;
     let best: InteractiveObject | null = null;
     let bestDistance = Infinity;
@@ -1476,18 +1489,21 @@ export class Game {
       // The street's doors only: not a ward, a desk or a person inside one
       if (/^(interior_|hosp_)/.test(o.id) || !o.interactionPoint) continue;
       if (!/hospital|lasuth/i.test(`${o.name ?? ''} ${o.category ?? ''}`)) continue;
-      const distance = Math.hypot(o.interactionPoint.x - me.x, o.interactionPoint.z - me.z);
+      // A door that leads into the hospital's room first (a place can have a sign-only marker beside its door)
+      const leadsIn = !!this.world.interiorManager.getInteriorByBuildingId(o.id);
+      const distance = Math.hypot(o.interactionPoint.x - me.x, o.interactionPoint.z - me.z) + (leadsIn ? 0 : 1e6);
       if (distance < bestDistance) {
         bestDistance = distance;
         best = o;
       }
     }
-    if (best) return { name: best.name, at: best.interactionPoint };
+    if (best) return { id: best.id, name: best.name, at: best.interactionPoint.clone() };
     // Lagos's general hospital from the places list, if its door is not among the street's things
     const dest = DestinationRegistry.getInstance().getAllForCity(this.world.cityManager.currentCityId).find((d) => d.interiorId === 'hospital');
-    return dest ? { name: dest.name, at: new THREE.Vector3(dest.streetPosition.x, 0, dest.streetPosition.z) } : null;
+    return dest ? { id: 'hospital', name: dest.name, at: new THREE.Vector3(dest.streetPosition.x, 0, dest.streetPosition.z) } : null;
   }
 
+  /** Where the player is, as far as a driver, a rider or an ambulance is concerned. */
   private whereabouts(): 'street' | 'inside' | 'driving' | 'transit' {
     if (this.flightExperience.isActive || this.roadRideExperience.isActive) return 'transit';
     if (this.player.isDriving) return 'driving';
@@ -3022,12 +3038,13 @@ export class Game {
     const city = this.world.cityManager.currentCityId;
     const hospital = city === 'lagos' ? 'hospital' : city === 'abuja' ? 'roadside-national-hospital-abuja' : 'roadside-upth';
     const backend = BackendService.getInstance();
-    backend.processTransaction({ type: 'MEDICAL_BILL', amount: 3500, description: 'Ambulance and emergency treatment' });
+    // Treated first; the ambulance and the treatment are paid for at the hospital's desk
+    backend.owe(3500);
     backend.treatEmergency();
     this.world.worldMap.deactivate();
     void this.world.interiorManager.enterInterior(hospital, this.player, this.cameraManager, this.hud, this.world);
     const ward = city === 'lagos' ? 'St. Nicholas' : city === 'abuja' ? 'the National Hospital' : 'UPTH';
-    showGameToast(`The ambulance brought you to ${ward}. You have been treated: ₦3,500.`, 'success', 5200);
+    showGameToast(`The ambulance brought you to ${ward} and you have been treated. Settle the ₦${backend.hospitalBill.toLocaleString()} bill at the desk.`, 'success', 6000);
     return true;
   }
 

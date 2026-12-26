@@ -99,7 +99,8 @@ export async function run(browser, check) {
   await leave(page);
 
   // The doctor at LASUTH: tested and well there and then
-  await S(() => { const be = window.game.hud.backend; be.modifyNeed('health', -40); window.game.modules.Sickness.get().fallIll('malaria', 2); });
+  // Weak, not at 0: health at 0 is a collapse, and the player would wake in the nearest hospital instead
+  await S(() => { const be = window.game.hud.backend; be.modifyNeed('health', -Math.min(40, be.getData().stats.health - 15)); window.game.modules.Sickness.get().fallIll('malaria', 2); });
   await enter(page, 'lasuth');
   const h0 = await S(() => window.game.hud.backend.getData().stats.health);
   const m2 = await money(page);

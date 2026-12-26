@@ -43,6 +43,9 @@ const REVENUE_CYCLE_MS = 45000;
 /** Milliseconds between getData's looks at the stored copy of the account (see getData) */
 const LOOK_AGAIN_MS = 250;
 
+/** What a collapse's emergency treatment costs, paid at the hospital's desk */
+export const COLLAPSE_BILL = 2500;
+
 export class BackendService {
   /** What the law adds to every business's takings (a tax cut), set by the game */
   public static revenueBoost: () => number = () => 1;
@@ -854,6 +857,29 @@ export class BackendService {
   /** Why the player last collapsed: hunger, or an injury (a crash) */
   public lastCollapseCause: 'hunger' | 'injury' = 'hunger';
 
+  /** Naira owed to a hospital for emergency treatment, paid at a hospital's desk (payHospitalBill) */
+  public get hospitalBill(): number {
+    return this.data.hospitalBill ?? 0;
+  }
+
+  /** Emergency treatment given now, paid for later at a hospital's desk */
+  public owe(amount: number): void {
+    this.data.hospitalBill = (this.data.hospitalBill ?? 0) + Math.round(amount);
+    this.saveData();
+    this.notifyListeners();
+  }
+
+  /** The bill paid at the desk, as the money is handed over. False (still owed) if the wallet and bank cannot cover it. */
+  public payHospitalBill(where: string): boolean {
+    const owed = this.hospitalBill;
+    if (owed <= 0) return true;
+    if (!this.pay(owed, `Emergency treatment, ${where}`, 'MEDICAL_BILL')) return false;
+    delete this.data.hospitalBill;
+    this.saveData();
+    this.notifyListeners();
+    return true;
+  }
+
   public updateVitals(delta: number, isSprinting: boolean, isDriving: boolean): { collapsed: boolean; stats: PlayerStats; starvedWarning: boolean; bladderWarning: boolean; bladderAccident: boolean } {
     this.vitalsAccumulator += delta;
     if (this.vitalsAccumulator < 1.0) {
@@ -926,8 +952,8 @@ export class BackendService {
       this.data.stats.health = 50;
       this.data.stats.hunger = Math.max(this.data.stats.hunger, 40);
       this.data.stats.energy = Math.max(this.data.stats.energy, 50);
-      // Treated on credit if the patient cannot pay
-      this.processTransaction({ type: 'MEDICAL_BILL', amount: 2500, description: 'Emergency hospital treatment' });
+      // Treated first; the bill is paid at the hospital's desk, in person (owe), not taken from the account here
+      this.owe(COLLAPSE_BILL);
     }
 
     this.notifyListeners();

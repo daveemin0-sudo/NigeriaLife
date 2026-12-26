@@ -265,6 +265,7 @@ export function teachingHospital(opts: { key: string; name: string; district: st
     staff: people,
     stations: [
       { id: 'records', name: '🗂️ Records', at: [-11.5, 4.5], stand: [-11.5, 5.7], who: s.records, role: `Records · ${opts.name}`, text: 'Good day! New patient or old? Your hospital card, please. If you don\'t have one, we will open a folder for you.', choices: [
+        { label: 'Settle my emergency bill', bill: true, note: 'Paid here', arms: 'reach', seconds: 2.5, said: 'You count out the money and hand it over. A receipt, stamped. "Thank you. Take care of yourself."' },
         { label: 'Open a folder and get a hospital card', price: 2000, note: 'Into your bag', arms: 'reach', seconds: 2, item: { id: `${opts.key}_card`, name: `${opts.name} hospital card`, icon: '🪪', price: 2000, category: 'document', usable: false, description: `Your patient card at ${opts.name}.` }, said: 'Your name in the big book, a folder with a number, and the card in your hand.' },
         { label: 'Ask how long the wait is', note: 'Directions', arms: 'rest', seconds: 1.5, said: '"Not long today. Triage first, then the doctor will call your number."' },
       ] },
