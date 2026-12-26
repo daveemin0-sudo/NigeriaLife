@@ -106,6 +106,7 @@ export class FurnitureThumbs {
     scene.remove(piece);
     // Its geometry was made for this picture; materials may be shared with the room, so they stay
     piece.traverse((child) => (child as THREE.Mesh).geometry?.dispose());
+    (piece.userData.dispose as (() => void) | undefined)?.();
     return url;
   }
 }

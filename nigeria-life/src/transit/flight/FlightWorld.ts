@@ -561,6 +561,11 @@ export class FlightWorld {
     if (water) water.visible = toCoastal;
   }
 
+  /** A private jet stands clear of the terminal's bridge: it is folded away while she is there */
+  public setPrivate(own: boolean): void {
+    this.bridge.visible = !own;
+  }
+
   /** Pulls the jet bridge back from the door (1 on the door, 0 back) and puts the tug at the nose */
   public setGround(bridge: number, tug: boolean, nose: THREE.Vector3, yaw: number): void {
     const tube = (this.bridge.children[0].userData.tube as THREE.Group);
