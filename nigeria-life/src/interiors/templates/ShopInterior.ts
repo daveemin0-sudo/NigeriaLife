@@ -82,7 +82,19 @@ export class ShopInterior {
       ],
     };
 
+    // The room itself is built the first time it is needed (see ensureBuilt)
+  }
+
+  private isBuilt = false;
+  /**
+   * Builds the room the first time it is needed: on the way in (behind the fade), or in the game's idle
+   * time on a phone that has it to spare. Built with the city, every room was a share of a phone's start.
+   */
+  public ensureBuilt(): boolean {
+    if (this.isBuilt) return false;
+    this.isBuilt = true;
     this.build3DInterior();
+    return true;
   }
 
   /** Floor map used to walk characters around the shelves and the till. */
