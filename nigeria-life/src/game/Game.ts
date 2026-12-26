@@ -2062,11 +2062,13 @@ export class Game {
     };
     this.idleShaderTasks.push(airportCars);
 
-    // The airport's terminal: built once the game can be played, before anyone flies (or on the way in)
+    // The airport's terminal and the rooms built on demand (hospital, bank, buka and the rest): built one
+    // at a time once the game can be played, before anyone goes in (or on the way in, behind the fade)
     if (!this.buildTripsOnDemand) {
-      this.idleShaderTasks.push(() => {
-        this.world.interiorManager.prepareIdleStep();
-      });
+      const buildRoom = (): void => {
+        if (this.world.interiorManager.prepareIdleStep()) this.idleShaderTasks.push(buildRoom);
+      };
+      this.idleShaderTasks.push(buildRoom);
     }
 
     this.scheduleNextIdleShaderStep();

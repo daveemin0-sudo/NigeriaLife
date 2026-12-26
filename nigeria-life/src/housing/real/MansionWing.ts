@@ -4,6 +4,7 @@
  * Room centres match `planFor` of Banana Island 6-bed villa (house:6:c:2s:v3).
  */
 import * as THREE from 'three';
+import { afterStart } from '../../app/LoadTimes';
 import { mergeStatic } from '../../graphics/MergeStatic';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { assetUrl } from '../../assets/assetUrl';
@@ -1121,6 +1122,11 @@ let wingHdriLoaded = false;
 function attachWingHdri(root: THREE.Group): void {
   if (wingHdriLoaded) return;
   wingHdriLoaded = true;
+  // Fetched once the street is playable, not during the splash (2.5 MB a phone does not need to start)
+  afterStart(() => loadWingHdri(root));
+}
+
+function loadWingHdri(root: THREE.Group): void {
   const loader = new RGBELoader();
   loader.load(assetUrl('textures/decor/suburban_garden_1k.hdr'), (tex) => {
     tex.mapping = THREE.EquirectangularReflectionMapping;

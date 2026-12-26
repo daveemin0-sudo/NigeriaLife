@@ -39,6 +39,7 @@
         content: ''; position: absolute; top: 0; bottom: 0; width: 40%; border-radius: 99px;
         background: linear-gradient(90deg, rgba(242, 207, 107, 0), #f2cf6b, rgba(242, 207, 107, 0)); animation: s-run 1.3s ease-in-out infinite;
       }
+      #nl-splash .s-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 6%; border-radius: 99px; background: rgba(242, 207, 107, 0.85); transition: width 0.6s ease; }
       #nl-splash .s-tip { position: absolute; left: 24px; right: 24px; bottom: calc(env(safe-area-inset-bottom, 0px) + 30px); font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, 0.6); }
       #nl-splash .s-city { position: absolute; left: 0; right: 0; bottom: 0; height: 30vh; opacity: 0.14; pointer-events: none; }
       #nl-splash .s-fail { display: none; max-width: 300px; font-size: 13px; color: #ffe3e8; }
@@ -57,11 +58,31 @@
       <div class="s-mark"><b>NL</b><i></i></div>
       <div class="s-word">Nigeria<span>Life</span></div>
       <div class="s-line">Lagos is waking up…</div>
-      <div class="s-bar"></div>
+      <div class="s-bar"><div class="s-fill" id="nl-splash-fill"></div></div>
       <div class="s-fail" id="nl-splash-fail">The city could not start. Reload the page to try again.</div>
-      <div class="s-tip">Tip: tap anyone on the street to greet them. A good name opens doors.</div>
+      <div class="s-tip" id="nl-splash-tip">Tip: tap anyone on the street to greet them. A good name opens doors.</div>
     </div>
     <div id="app"></div>
+    <script>
+      // The game's code could not be downloaded: say so, rather than load for ever
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (!t || t.tagName !== 'SCRIPT') return;
+        var splash = document.getElementById('nl-splash');
+        var fail = document.getElementById('nl-splash-fail');
+        if (!splash || !fail) return;
+        splash.classList.add('is-failed');
+        fail.textContent = 'The game could not be downloaded. Check your connection and reload the page.';
+      }, true);
+      // A slow line or phone: say it is still loading, so a long first start never looks stuck
+      setTimeout(function () {
+        var tip = document.getElementById('nl-splash-tip');
+        var splash = document.getElementById('nl-splash');
+        if (tip && splash && !splash.classList.contains('is-gone') && !splash.classList.contains('is-failed')) {
+          tip.textContent = 'Still loading. The first start on a phone can take a minute or two.';
+        }
+      }, 15000);
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
