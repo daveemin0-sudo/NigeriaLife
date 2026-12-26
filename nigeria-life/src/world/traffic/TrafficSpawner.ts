@@ -169,6 +169,46 @@ function amberGlowMaterial(): THREE.MeshBasicMaterial {
 }
 
 /** The glow of a lit brake light, seen from behind */
+/**
+ * The soft dark patch under a car where the light cannot get (contact shadow), one texture for every car:
+ * darkest under the middle, fading out past the wheels. It keeps cars standing on the road, most of all on
+ * the levels with no sun shadow, where they looked as if they floated.
+ */
+let contactTexture: THREE.CanvasTexture | null = null;
+export function contactShadowTexture(): THREE.CanvasTexture {
+  if (contactTexture) return contactTexture;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  // A rounded box, soft at its edges (a car is longer than it is wide; the mesh is stretched to fit)
+  const grad = g.createRadialGradient(32, 32, 6, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(0,0,0,1)');
+  grad.addColorStop(0.55, 'rgba(0,0,0,0.75)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  contactTexture = new THREE.CanvasTexture(c);
+  contactTexture.colorSpace = THREE.SRGBColorSpace;
+  return contactTexture;
+}
+
+/** A flat patch on the ground for a contact shadow, 1 m square, a few millimetres up (stretched to each car) */
+export function contactShadowGeometry(): THREE.PlaneGeometry {
+  const geo = new THREE.PlaneGeometry(1, 1);
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, 0.035, 0);
+  return geo;
+}
+
+/**
+ * The contact shadows' one material, shared by every city's traffic and the player's car: darker where there is
+ * no sun shadow to ground the car (its opacity only, so nothing compiles again)
+ */
+let contactMat: THREE.MeshBasicMaterial | null = null;
+export function contactShadowMaterial(): THREE.MeshBasicMaterial {
+  return (contactMat ??= new THREE.MeshBasicMaterial({ map: contactShadowTexture(), color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false }));
+}
+
 function brakeGlowMaterial(): THREE.MeshBasicMaterial {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -289,6 +329,12 @@ export class TrafficSpawner {
   private brakeLit = 0;
   /** Blinking indicators: a car going round a U-turn signals into it, a bus pulling in signals to the kerb */
   private readonly ambers: THREE.InstancedMesh;
+  /** The contact shadow under every car drawn (see contactShadowTexture) */
+  private readonly contact: THREE.InstancedMesh;
+  private contactDrawn = 0;
+  private readonly contactScale = new THREE.Matrix4();
+  private readonly contactMatrix = new THREE.Matrix4();
+
   private amberLit = 0;
   private readonly lampDummy = new THREE.Object3D();
 
@@ -306,6 +352,12 @@ export class TrafficSpawner {
     this.ambers.count = 0;
     this.ambers.renderOrder = 2;
     this.group.add(this.ambers);
+    this.contact = new THREE.InstancedMesh(contactShadowGeometry(), contactShadowMaterial(), 400);
+    this.contact.name = 'traffic contact shadows';
+    this.contact.frustumCulled = false;
+    this.contact.count = 0;
+    this.contact.renderOrder = 1;
+    this.group.add(this.contact);
     this.plan = plan ?? null;
     if (plan?.seed) this.rand = seededRandom(plan.seed);
     if (plan?.cycle) {
@@ -700,6 +752,12 @@ export class TrafficSpawner {
     if (!batch.body) return;
     const slot = batch.drawn++;
     batch.body.setMatrixAt(slot, matrix);
+    // Its contact shadow: the patch stretched to the car, a little past its sides and ends
+    if (this.contactDrawn < 400) {
+      this.contactScale.makeScale(batch.width * 1.2, 1, batch.length * 1.08);
+      this.contactMatrix.multiplyMatrices(matrix, this.contactScale);
+      this.contact.setMatrixAt(this.contactDrawn++, this.contactMatrix);
+    }
     if (batch.paint) {
       batch.paint.setMatrixAt(slot, matrix);
       batch.paint.setColorAt(slot, paint);
@@ -880,6 +938,7 @@ export class TrafficSpawner {
     this.signalTime += delta;
     this.updateLamps();
     for (const batch of this.batches) batch.drawn = 0;
+    this.contactDrawn = 0;
     this.brakeLit = 0;
     this.amberLit = 0;
     // The indicators blink together, on for a little more than half the beat
@@ -1092,6 +1151,9 @@ export class TrafficSpawner {
       }
     }
     this.drawnNow = drawn;
+    this.contact.count = this.contactDrawn;
+    this.contact.visible = this.contactDrawn > 0;
+    if (this.contactDrawn > 0) this.contact.instanceMatrix.needsUpdate = true;
     this.ambers.count = this.amberLit;
     this.ambers.visible = this.amberLit > 0;
     if (this.amberLit > 0) this.ambers.instanceMatrix.needsUpdate = true;

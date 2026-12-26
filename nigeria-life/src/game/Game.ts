@@ -131,7 +131,7 @@ import { FurnishBar } from '../ui/FurnishBar';
 import { StoreyButton } from '../ui/StoreyButton';
 import { Racing } from '../racing/Racing';
 import * as RaceRules from '../racing/RaceRules';
-import { Bodies, bodyOf, type CarBody } from '../world/Bodies';
+import { Bodies, bodyOf, outlineOf, type CarBody } from '../world/Bodies';
 import { MusicSheet } from '../ui/MusicSheet';
 import { FleetSheet } from '../ui/FleetSheet';
 import { PumpSheet } from '../ui/PumpSheet';
@@ -203,7 +203,7 @@ import { CloudSyncService } from '../backend/CloudSyncService';
 import { Qualifications } from '../life/Qualifications';
 import { Wayfinder, type Way } from '../world/plan/Wayfinder';
 import { AutoDrive } from '../world/AutoDrive';
-import { TrafficSpawner } from '../world/traffic/TrafficSpawner';
+import { TrafficSpawner, contactShadowGeometry, contactShadowMaterial } from '../world/traffic/TrafficSpawner';
 import { DrivableVehicle } from '../world/DrivableVehicle';
 import { showHornTag } from '../ui/HornTag';
 import { buildingType } from '../realestate/BuildingCatalogue';
@@ -2601,6 +2601,7 @@ export class Game {
     DrivableVehicle.solids = () => this.solidsHere();
     DrivableVehicle.kerbs = () => this.kerbsHere();
     // A crash hurts the driver: health goes, and they are told where to be seen to
+    DrivableVehicle.onKnock = (blow) => this.cameraManager.shake(blow);
     DrivableVehicle.onDriverHurt = (by, blow) => {
       const be = BackendService.getInstance();
       be.modifyNeed('health', -by);
@@ -2749,6 +2750,8 @@ export class Game {
             if (city?.life?.traffic) city.life.traffic.drawDistance = trafficDraw;
           }
           this.world.weather.wetMetalnessMax = wetMetalnessMax;
+          // Cars' contact shadows: the only thing grounding them where there is no sun shadow, so darker there
+          contactShadowMaterial().opacity = this.renderer.shadowMap.enabled ? 0.32 : 0.58;
         },
         tell: (text) => showGameToast(text, 'info', 7000),
       },
@@ -4969,6 +4972,30 @@ export class Game {
   }
   private autoWanted = false;
 
+  /** The soft dark patch on the road under the car being driven (see contactShadowTexture) */
+  private carContact: THREE.Mesh | null = null;
+  private placeCarContact(): void {
+    const car = this.player.isDriving ? this.player.currentVehicle : null;
+    if (!car || /okada|keke|bicycle/.test(String(car.type))) {
+      if (this.carContact) this.carContact.visible = false;
+      return;
+    }
+    if (!this.carContact) {
+      this.carContact = new THREE.Mesh(contactShadowGeometry(), contactShadowMaterial());
+      this.carContact.name = 'driven car contact shadow';
+      this.carContact.renderOrder = 1;
+      this.scene.add(this.carContact);
+    }
+    const o = outlineOf(car.mesh);
+    const p = car.mesh.position;
+    const yaw = car.mesh.rotation.y;
+    this.carContact.visible = true;
+    // Under the middle of the car's outline, on the ground it stands on (the body may dip and lean above it)
+    this.carContact.position.set(p.x + o.cx * Math.cos(yaw) + o.cz * Math.sin(yaw), p.y, p.z - o.cx * Math.sin(yaw) + o.cz * Math.cos(yaw));
+    this.carContact.rotation.y = yaw;
+    this.carContact.scale.set(o.w * 1.15, 1, o.l * 1.06);
+  }
+
   private enterVehicle(vehicle: any): void {
     // The door: opened, got in, shut (a bike or a keke has none)
     const doors = !/okada|keke|bicycle/.test(String(vehicle.type));
@@ -5383,6 +5410,9 @@ export class Game {
       const district = this.world.getDistrictAtPosition(this.player.position);
       this.hud.updateLocation(district.name, district.sub);
     }
+
+    // The contact shadow under the car the player is driving (traffic's are drawn by the traffic)
+    this.placeCarContact();
 
     // The engine of what the player is driving: heard while at the wheel, quiet once out of it
     if (this.player.isDriving && this.player.currentVehicle) {

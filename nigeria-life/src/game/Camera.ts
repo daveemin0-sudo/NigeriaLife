@@ -207,6 +207,34 @@ export class GameCamera {
     return this.portraitScaledFov(STREET_FOV, PORTRAIT_MIN_HORIZ_STREET, 95);
   }
 
+  /**
+   * A knock felt through the camera: a short shudder, smooth (a few overlapping slow waves, not random jumps),
+   * gone in under half a second. `blow` 0 to 1; the biggest moves the view about 15 cm.
+   */
+  private shakeLeft = 0;
+  private shakeSize = 0;
+  private shakeTime = 0;
+  public shake(blow: number): void {
+    const size = Math.min(0.15, 0.04 + blow * 0.16);
+    if (size < this.shakeSize * this.shakeLeft) return;
+    this.shakeSize = size;
+    this.shakeLeft = 1;
+  }
+
+  private applyShake(delta: number): void {
+    if (this.shakeLeft <= 0) return;
+    this.shakeTime += delta;
+    this.shakeLeft = Math.max(0, this.shakeLeft - delta / 0.45);
+    const a = this.shakeSize * this.shakeLeft * this.shakeLeft;
+    const t = this.shakeTime;
+    const dx = (Math.sin(t * 37) + 0.5 * Math.sin(t * 61 + 1.3)) * a;
+    const dy = (Math.sin(t * 43 + 0.7) + 0.5 * Math.sin(t * 71)) * a * 0.7;
+    this.camera.position.x += dx;
+    this.camera.position.y += dy;
+    this.currentLookAt.x += dx * 0.4;
+    this.currentLookAt.y += dy * 0.4;
+  }
+
   private setFov(fov: number, instant = false): void {
     this.fovTarget = fov;
     if (instant || Math.abs(this.camera.fov - fov) < 0.01) {
@@ -780,6 +808,7 @@ export class GameCamera {
       );
       const lookAhead = Math.min(Math.max(vehSpeed * 0.18, 1.8), 7.5);
       this.currentLookAt.set(vehPos.x + Math.sin(yaw) * lookAhead, vehPos.y + 1.65, vehPos.z + Math.cos(yaw) * lookAhead);
+      this.applyShake(delta);
       this.camera.lookAt(this.currentLookAt);
       return;
     } else {
