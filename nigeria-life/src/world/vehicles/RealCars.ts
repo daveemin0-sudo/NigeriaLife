@@ -103,18 +103,7 @@ export function ambulanceMarks(): THREE.Group {
   for (const side of [-1, 1]) {
     add(0.012, 0.16, 3.2, side * VAN_FLANK, 1.02, -0.5, 0x15803d);
     add(0.012, 0.07, 3.2, side * VAN_FLANK, 0.88, -0.5, 0xfacc15);
-    const sign = document.createElement('canvas');
-    sign.width = 512;
-    sign.height = 96;
-    const c = sign.getContext('2d')!;
-    c.fillStyle = '#b91c1c';
-    c.font = '800 62px sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText('LASAMBUS 112', 256, 50);
-    const map = new THREE.CanvasTexture(sign);
-    map.colorSpace = THREE.SRGBColorSpace;
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.36), new THREE.MeshBasicMaterial({ map, transparent: true }));
+    const plate = new THREE.Mesh(ambulanceSign().geometry, ambulanceSign().material);
     plate.position.set(side * (VAN_FLANK + 0.01), 1.42, -0.9);
     plate.rotation.y = side * (Math.PI / 2);
     group.add(plate);
@@ -125,6 +114,25 @@ export function ambulanceMarks(): THREE.Group {
   return group;
 }
 const VAN_FLANK = 1.052;
+
+/** The LASAMBUS lettering is drawn once and shared by every ambulance (drawn per van, it took half a second at start) */
+let sign: { geometry: THREE.PlaneGeometry; material: THREE.MeshBasicMaterial } | null = null;
+function ambulanceSign(): { geometry: THREE.PlaneGeometry; material: THREE.MeshBasicMaterial } {
+  if (sign) return sign;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 96;
+  const c = canvas.getContext('2d')!;
+  c.fillStyle = '#b91c1c';
+  c.font = '800 62px sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText('LASAMBUS 112', 256, 50);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  sign = { geometry: new THREE.PlaneGeometry(1.9, 0.36), material: new THREE.MeshBasicMaterial({ map, transparent: true }) };
+  return sign;
+}
 
 export const farHeight = (specId: string): number => far.get(REAL[specId]?.file ?? '')?.box.max.y ?? 1.5;
 
