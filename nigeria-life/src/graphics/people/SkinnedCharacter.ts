@@ -10,6 +10,7 @@ import type { Pattern } from './Fabrics';
 import { fabricMaterial, setGarmentLines, type FabricKind } from './GarmentFabrics';
 import { CONDITION_LOOK, FABRIC_CHOICES, SLOT_FABRIC, styleKey, type ClothingStyles, type GarmentSlot } from '../../player/ClothingStyle';
 import type { PoseState } from '../../interactions/Poses';
+import { wearLook } from './real/RealPerson';
 
 /** Is this part of someone whose shadow a plain shape casts (see SkinnedCrowd)? */
 function plainShadowed(part: THREE.Object3D): boolean {
@@ -27,6 +28,7 @@ function plainShadowed(part: THREE.Object3D): boolean {
 
 export type SkinnedAnimState =
   | 'idle' | 'walk' | 'run' | 'sprint' | 'sit' | 'sit_talk' | 'drive' | 'dance' | 'talk' | 'phone_call'
+  | 'wave' | 'clap' | 'laugh' | 'listen' | 'text' | 'dance2'
   | 'interact' | 'pickup' | 'push' | 'kneel' | 'fix' | 'lie' | 'crouch_walk' | 'walk_formal'
   /** Knocked down: the fall from its start, held lying where it ends; lying so already; getting up (the fall backwards) */
   | 'knocked' | 'down' | 'rise';
@@ -44,6 +46,10 @@ export interface SkinnedCharacterHandle {
   dispose: () => void;
   /** Approximate height after normalize (metres) */
   height: number;
+  /** Says how fast they are going (metres a second), so the walk's feet keep to the ground */
+  pace?: (speed: number) => void;
+  /** Done once everything they were last dressed in has loaded and is on them */
+  settled?: () => Promise<void>;
 }
 
 const ANIM_ALIASES: Record<SkinnedAnimState, string[]> = {
@@ -67,6 +73,12 @@ const ANIM_ALIASES: Record<SkinnedAnimState, string[]> = {
   down: ['fall'],
   rise: ['fall'],
   crouch_walk: ['crouch_walk', 'walk'],
+  wave: ['wave', 'interact'],
+  clap: ['clap', 'talk'],
+  laugh: ['laugh', 'talk'],
+  listen: ['listen', 'idle'],
+  text: ['text', 'idle'],
+  dance2: ['dance2', 'dance'],
   walk_formal: ['walk_formal', 'walk'],
 };
 
@@ -94,7 +106,9 @@ export function clipForPose(pose: PoseState): SkinnedAnimState {
       return 'dance';
     default:
       if (pose.arms === 'carry') return 'push';
-      if (pose.arms === 'reach' || pose.arms === 'shake' || pose.arms === 'wave') return 'interact';
+      if (pose.arms === 'wave') return 'wave';
+      if (pose.arms === 'clap') return 'clap';
+      if (pose.arms === 'reach' || pose.arms === 'shake') return 'interact';
       if (talking) return 'talk';
       return 'idle';
   }
@@ -247,6 +261,8 @@ export interface StreetLook {
   bottom?: string;
   hat?: string;
   hatColor?: number;
+  /** The cloth's second colour, where the item has one */
+  secondColor?: number;
   /** Footwear style (sneakers, oxfords, loafers, boots, sandals) */
   shoes?: string;
   /** Customised colours, cloth, patterns, thread and condition per slot */
@@ -283,7 +299,8 @@ export function playerGarments(cfg: CharacterConfig): { top: string; bottom: str
 }
 
 /** Dresses a skinned model as a street person looks (their outfit style and colours) */
-export function applyStreetLook(scene: THREE.Object3D, look: StreetLook): void {
+export function applyStreetLook(scene: THREE.Object3D, look: StreetLook, id?: number): void {
+  if (wearLook(scene, look, id)) return;
   applyGarments(scene, streetGarments(look), look.gender);
 }
 
@@ -573,45 +590,19 @@ function wholeBodyBounds(root: THREE.Object3D, scene: THREE.Object3D): void {
   }
 }
 
-/**
- * Load a gender-specific skinned human GLB. Returns null if the asset is missing
- * (caller should keep PersonBuilder visible).
- */
-export async function loadSkinnedCharacter(
-  gender: 'male' | 'female',
-  config: CharacterConfig,
-): Promise<SkinnedCharacterHandle | null> {
-  const url = assetUrl(`models/characters/human_${gender}.glb`);
-  const scene = await AssetManager.getInstance().instantiate(url);
-  if (!scene) return null;
+/** What moves a person: their clips, the posture and cloth over them, and how poses and seats are met */
+export interface Movement {
+  root: THREE.Group;
+  scene: THREE.Group;
+  height: number;
+  posture: ReturnType<typeof makePosture> | null;
+  clothRig: ReturnType<typeof ClothRig.attach> | null;
+  applyAppearance: (config: CharacterConfig) => void;
+  /** Goes over the movement each frame (a blink, a word) */
+  after?: (delta: number, state: string) => void;
+}
 
-  const root = new THREE.Group();
-  root.name = `skinned_${gender}`;
-  root.add(scene);
-
-  // Strip pack props (guns, bats, etc.) — keep only the skinned body. The far-away copies (LOD_) are
-  // never drawn on a model: BakedPeople bakes them into posed frames.
-  scene.traverse((obj) => {
-    if (obj.name.startsWith('LOD_')) {
-      obj.visible = false;
-      return;
-    }
-    const mesh = obj as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    if (mesh.type === 'SkinnedMesh') return;
-    const n = mesh.name.toLowerCase();
-    if (/axe|guitar|knife|pistol|rifle|shotgun|smg|spear|bat|gun|weapon|sword|shield/.test(n)) {
-      mesh.visible = false;
-    }
-  });
-
-  // An everyday posture (shoulders and hips brought in, set before the body is measured)
-  const posture = makePosture(root, scene, POSTURE[gender === 'female' ? 'female' : 'male']);
-  // Hanging cloth (skirts, gowns, tunics, the agbada) follows the legs through its own bones, after the posture
-  const clothRig = ClothRig.attach(scene);
-  const height = normalizeGroundAndScale(root, gender === 'female' ? 1.68 : 1.78);
-  wholeBodyBounds(root, scene);
-
+export function movement({ root, scene, height, posture, clothRig, applyAppearance, after }: Movement): SkinnedCharacterHandle {
   const mixer = new THREE.AnimationMixer(scene);
   const actions = new Map<string, THREE.AnimationAction>();
   const clips: THREE.AnimationClip[] = scene.userData.animations || [];
@@ -689,6 +680,100 @@ export async function loadSkinnedCharacter(
     sitForward = sitting ? SIT_FORWARD / root.scale.x : 0;
   };
 
+  // Moved over the seat as the clip fades in, whoever is driving the mixer (the player drives it directly)
+  const tick = mixer.update.bind(mixer);
+  mixer.update = (delta: number) => {
+    if (!lying && scene.position.z !== sitForward) {
+      const step = sitForward - scene.position.z;
+      scene.position.z = Math.abs(step) < 0.002 ? sitForward : scene.position.z + step * Math.min(1, delta * 9);
+    }
+    return tick(delta);
+  };
+
+  play('idle', 0);
+
+  return {
+    root,
+    mixer,
+    play: (state: SkinnedAnimState, fade?: number) => {
+      // The game's own movement takes the body back from a pose: standing on the ground again
+      root.position.y = groundY;
+      sitForward = 0;
+      play(state, fade);
+    },
+    applyPose,
+    update: (delta: number) => {
+      posture?.restore();
+      mixer.update(delta);
+      posture?.apply(currentState);
+      clothRig?.apply(delta);
+      after?.(delta, currentState);
+    },
+    poseAt: (seconds: number) => {
+      // This action alone, at this moment (no fade from the last one), before the posture goes over it
+      posture?.restore();
+      if (current) {
+        mixer.stopAllAction();
+        current.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
+        current.time = seconds;
+        mixer.update(0);
+      }
+      posture?.apply(currentState);
+      clothRig?.apply();
+    },
+    applyAppearance,
+    dispose: () => {
+      mixer.stopAllAction();
+      root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          m.geometry?.dispose?.();
+        }
+      });
+    },
+    height,
+  };
+}
+
+/**
+ * Load a gender-specific skinned human GLB. Returns null if the asset is missing
+ * (caller should keep PersonBuilder visible).
+ */
+export async function loadSkinnedCharacter(
+  gender: 'male' | 'female',
+  config: CharacterConfig,
+): Promise<SkinnedCharacterHandle | null> {
+  const url = assetUrl(`models/characters/human_${gender}.glb`);
+  const scene = await AssetManager.getInstance().instantiate(url);
+  if (!scene) return null;
+
+  const root = new THREE.Group();
+  root.name = `skinned_${gender}`;
+  root.add(scene);
+
+  // Strip pack props (guns, bats, etc.) — keep only the skinned body. The far-away copies (LOD_) are
+  // never drawn on a model: BakedPeople bakes them into posed frames.
+  scene.traverse((obj) => {
+    if (obj.name.startsWith('LOD_')) {
+      obj.visible = false;
+      return;
+    }
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    if (mesh.type === 'SkinnedMesh') return;
+    const n = mesh.name.toLowerCase();
+    if (/axe|guitar|knife|pistol|rifle|shotgun|smg|spear|bat|gun|weapon|sword|shield/.test(n)) {
+      mesh.visible = false;
+    }
+  });
+
+  // An everyday posture (shoulders and hips brought in, set before the body is measured)
+  const posture = makePosture(root, scene, POSTURE[gender === 'female' ? 'female' : 'male']);
+  // Hanging cloth (skirts, gowns, tunics, the agbada) follows the legs through its own bones, after the posture
+  const clothRig = ClothRig.attach(scene);
+  const height = normalizeGroundAndScale(root, gender === 'female' ? 1.68 : 1.78);
+  wholeBodyBounds(root, scene);
+
   const applyAppearance = (cfg: CharacterConfig) => {
     // Universal Base Characters build (body pieces + garment shells on one skeleton): its own path
     if (scene.getObjectByName('Outfit_Top_Short')) {
@@ -754,57 +839,6 @@ export async function loadSkinnedCharacter(
     });
   };
 
-  // Moved over the seat as the clip fades in, whoever is driving the mixer (the player drives it directly)
-  const tick = mixer.update.bind(mixer);
-  mixer.update = (delta: number) => {
-    if (!lying && scene.position.z !== sitForward) {
-      const step = sitForward - scene.position.z;
-      scene.position.z = Math.abs(step) < 0.002 ? sitForward : scene.position.z + step * Math.min(1, delta * 9);
-    }
-    return tick(delta);
-  };
-
   applyAppearance(config);
-  play('idle', 0);
-
-  return {
-    root,
-    mixer,
-    play: (state: SkinnedAnimState, fade?: number) => {
-      // The game's own movement takes the body back from a pose: standing on the ground again
-      root.position.y = groundY;
-      sitForward = 0;
-      play(state, fade);
-    },
-    applyPose,
-    update: (delta: number) => {
-      posture.restore();
-      mixer.update(delta);
-      posture.apply(currentState);
-      clothRig?.apply(delta);
-    },
-    poseAt: (seconds: number) => {
-      // This action alone, at this moment (no fade from the last one), before the posture goes over it
-      posture.restore();
-      if (current) {
-        mixer.stopAllAction();
-        current.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
-        current.time = seconds;
-        mixer.update(0);
-      }
-      posture.apply(currentState);
-      clothRig?.apply();
-    },
-    applyAppearance,
-    dispose: () => {
-      mixer.stopAllAction();
-      root.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh) {
-          m.geometry?.dispose?.();
-        }
-      });
-    },
-    height,
-  };
+  return movement({ root, scene, height, posture, clothRig, applyAppearance });
 }

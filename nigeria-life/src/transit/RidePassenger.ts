@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CharacterConfig } from '../player/CharacterCustomization';
-import { loadSkinnedCharacter, type SkinnedCharacterHandle } from '../graphics/people/SkinnedCharacter';
+import { type SkinnedCharacterHandle } from '../graphics/people/SkinnedCharacter';
+import { loadSelf } from '../graphics/people/real/RealPerson';
 import type { RideVehicle } from './RideModels';
 import { flattenFoot, reachTwoBone, type TwoBone } from './RideDriver';
 
@@ -58,7 +59,7 @@ export class RidePassenger {
     }
     this.gender = gender;
     const wanted = config;
-    this.loading = loadSkinnedCharacter(gender, wanted).then((handle) => {
+    this.loading = loadSelf(gender, wanted).then((handle) => {
       if (!handle || this.config !== wanted) return;
       this.handle = handle;
       this.holder.add(handle.root);

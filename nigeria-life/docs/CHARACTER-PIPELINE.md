@@ -1,5 +1,17 @@
 # NigeriaLife — Production Character Pipeline
 
+## Since 26 December 2026: lifelike people
+
+Everybody in the game, the player too, is now one of the people in `public/models/people/`, made from Microsoft's Rocketbox avatars (MIT licence) by `tools/people` (its README says how).
+
+- **A person** is a head and a body in its clothes on one shared skeleton (`src/graphics/people/real/Cast.ts` picks them from a look). Skin and cloth colours, Ankara, stripes and chest prints are put on by one material (`PeopleMaterial.ts`).
+- **The player:** `loadSelf` in `RealPerson.ts`. Making a character, the player picks a face with its hair from portraits; body type, skin tone and clothes work as before.
+- **The crowd** is posed on the graphics chip from a picture of recorded poses, so a street of people costs a few draws.
+- **Shadows on the ground:** `src/graphics/PersonShadow.ts` lays a person's shape away from the sun, one flat square each, where the phone draws no real sun shadows.
+- **On a bike or keke in traffic** the rider is part of the light vehicle model (`tools/vehicles/rider`).
+
+What follows is how it was before; the older bodies are still the stand-in until a model has loaded.
+
 ## Decision (2026-11-19)
 
 **Stop iterating the procedural mannequin as the player hero.**  

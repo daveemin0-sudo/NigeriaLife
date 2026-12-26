@@ -263,13 +263,67 @@ export class SkyEnvironmentManager {
     return t;
   }
 
+  private photo: THREE.Texture | null = null;
+
+  /** The photographed sky, over everybody's head and in every car's paint (public/models/street/sky.webp) */
+  public usePhotoSky(t: THREE.Texture): void {
+    this.photo = t;
+    this.dome.usePhoto(t);
+    for (const [period, env] of this.envByPeriod) {
+      if (period !== 'morning' && period !== 'midday') continue;
+      this.envByPeriod.delete(period);
+      env?.dispose();
+    }
+    this.applyMode(this.currentPeriod);
+  }
+
+  /** What a car standing in the street has round it: that sky, a row of buildings, and the road */
+  private makeStreetTexture(photo: THREE.Texture): THREE.CanvasTexture {
+    const [w, h] = [1024, 512];
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d')!;
+    g.drawImage(photo.image as CanvasImageSource, 0, 0, w, h / 2);
+    const haze = g.createLinearGradient(0, h * 0.2, 0, h * 0.5);
+    haze.addColorStop(0, 'rgba(226,232,236,0.15)');
+    haze.addColorStop(1, 'rgba(236,236,232,0.95)');
+    g.fillStyle = haze;
+    g.fillRect(0, 0, w, h / 2);
+    let seed = 23;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const walls = ['#a59a86', '#8d8576', '#b8ab90', '#7e7a72', '#9a8f82', '#c0b49c'];
+    for (let x = 0; x < w; ) {
+      const wide = 18 + rand() * 50;
+      // (along the street, two gaps where the sky comes down to the road)
+      const gap = Math.min(Math.abs(x - w * 0.25), Math.abs(x - w * 0.75)) < 34;
+      const tall = gap ? 6 : 26 + rand() * 62;
+      g.fillStyle = walls[Math.floor(rand() * walls.length)];
+      g.fillRect(x, h / 2 - tall, wide, tall + 2);
+      g.fillStyle = 'rgba(40,44,50,0.55)';
+      if (!gap) for (let y = h / 2 - tall + 6; y < h / 2 - 8; y += 13) for (let q = 4; q < wide - 6; q += 11) g.fillRect(x + q, y, 6, 7);
+      x += wide;
+    }
+    const road = g.createLinearGradient(0, h / 2, 0, h);
+    road.addColorStop(0, '#8f887b');
+    road.addColorStop(0.35, '#6f6a61');
+    road.addColorStop(1, '#4a4742');
+    g.fillStyle = road;
+    g.fillRect(0, h / 2, w, h / 2);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.mapping = THREE.EquirectangularReflectionMapping;
+    return t;
+  }
+
   public applyMode(period: TimePeriod): void {
     this.currentPeriod = period;
     const m = MODES[period];
 
     // Reflections for this part of the day: made the first time it comes round, then kept
     if (!this.envByPeriod.has(period)) {
-      const sky = this.makeSkyTexture(m.top, m.mid, m.hor, m.glow);
+      const day = period === 'morning' || period === 'midday';
+      const sky = this.photo && day ? this.makeStreetTexture(this.photo) : this.makeSkyTexture(m.top, m.mid, m.hor, m.glow);
       let env: THREE.Texture | null = null;
       try {
         env = this.pmrem.fromEquirectangular(sky).texture;
@@ -557,6 +611,12 @@ export class SkyEnvironmentManager {
 
       const baseDensity = THREE.MathUtils.lerp(k0.fogDensity, k1.fogDensity, t);
       this.scene.fog.density = baseDensity * this.weatherFogDensityMultiplier;
+      if (this.streetHaze > 0) {
+        // White harmattan and exhaust by day; by night the dark is enough
+        const day = THREE.MathUtils.clamp(Math.min(h - 6.6, 17.8 - h) / 1.2, 0, 1) * this.streetHaze;
+        this.scene.fog.color.lerp(this.tempColorA.setHex(0xd3d8dc), day * 0.8);
+        this.scene.fog.density *= 1 + 0.6 * day;
+      }
     }
 
     // 5. Tone Mapping Exposure
@@ -626,6 +686,8 @@ export class SkyEnvironmentManager {
    * the forced bright fill is skipped so room lamps + hour sky drive exposure.
    */
   public indoorResidence = false;
+  /** 0 to 1: how far the player is into the real street, whose air is as thick as it is in Lagos */
+  public streetHaze = 0;
   /** The world map is open: fog density is zeroed without removing the fog object (avoiding shader recompiles) */
   public mapView = false;
   /** The player is in their home and it has no power (src/housing/HomePower.ts): lit dimmer and warmer */

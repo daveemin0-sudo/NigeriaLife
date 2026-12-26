@@ -116,7 +116,7 @@ async function inspect(page, label) {
     let garments = 0;
     v.passenger.traverse((o) => {
       if (!o.isSkinnedMesh || !o.visible) return;
-      if (/Outfit_|Cloth_|Shoes|Hat|Body/.test(o.name)) garments++;
+      if (/Outfit_|Cloth_|Shoes|Hat|body/i.test(o.name)) garments++;
     });
 
     return {

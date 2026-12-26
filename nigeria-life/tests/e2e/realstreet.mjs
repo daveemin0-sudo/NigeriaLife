@@ -1,0 +1,85 @@
+// Broad Street made from photographs (src/world/street/real): that it comes, costs little, keeps every door and
+// pavement open, is lit by the hour, and that a phone which cannot fetch it keeps the street it had.
+import { closeDialogs, newPlayer, open, wait } from './lib.mjs';
+
+const VERY_LOW = `try{localStorage.setItem('nigerialife.graphics',JSON.stringify({level:'veryLow',chosen:true,version:2}))}catch{}`;
+const settled = "window.game.world.realStreet.ready && window.game.world.realStreet.group.visible || window.game.world.realStreet.failed";
+
+export async function run(browser, check) {
+  const ctx = await newPlayer(browser);
+  const { page } = await open(ctx, { w: 360, h: 780, before: VERY_LOW });
+  await closeDialogs(page).catch(() => {});
+  const gl = [];
+  page.on('console', (m) => /GL_INVALID|Shader Error/.test(m.text()) && gl.push(m.text().slice(0, 160)));
+  await page.waitForFunction(settled, { timeout: 90000 });
+  await wait(1500);
+
+  const cost = await page.evaluate(() => {
+    const s = window.game.world.realStreet;
+    let triangles = 0;
+    s.group.children.forEach((m) => (triangles += m.geometry.index.count / 3));
+    return { ready: s.ready, failed: s.failed, meshes: s.group.children.length, triangles, inScene: s.group.children.every((m) => m.visible) };
+  });
+  check('realstreet: the photographed Broad Street comes once the game is open, in at most a dozen draws and 150,000 triangles', cost.ready && !cost.failed && cost.meshes <= 12 && cost.triangles < 150000, cost);
+
+  const same = await page.evaluate(() => {
+    const w = window.game.world;
+    const inside = (o) => o.minX > -14 && o.maxX < 14 && o.minZ > -46 && o.maxZ < 42;
+    const now = w.standingOnTheGround().filter((o) => inside(o) && !/^Broad Street #/.test(o.owner));
+    // What was taken out of sight, counted again as if nothing had been: the solids must be the same
+    const hidden = [];
+    w.scene.traverse((o) => { if (o.userData?.redrawn) { hidden.push(o); o.visible = true; } });
+    const then = w.standingOnTheGround().filter((o) => inside(o) && !/^Broad Street #/.test(o.owner));
+    hidden.forEach((o) => (o.visible = false));
+    return { hidden: hidden.length, now: now.length, then: then.length };
+  });
+  check('realstreet: the street drawn before is out of sight, and everything solid in it is solid still', same.hidden > 100 && same.now === same.then && same.now > 10, same);
+
+  const doors = await page.evaluate(() => {
+    const w = window.game.world;
+    const list = w.planInput().doors.filter((d) => Math.abs(d.x) < 14 && d.z > -46 && d.z < 42);
+    const mine = w.realStreet.obstructions();
+    const shut = list.filter((d) => mine.some((o) => d.x > o.minX - 0.35 && d.x < o.maxX + 0.35 && d.z > o.minZ - 0.35 && d.z < o.maxZ + 0.35));
+    // The lane people walk in, both sides
+    const lane = mine.filter((o) => o.height > 0.4 && ((o.minX < 11.6 && o.maxX > 9.2) || (o.maxX > -11.6 && o.minX < -9.2)));
+    return { doors: list.length, shut: shut.map((d) => d.name), lane: lane.length };
+  });
+  check('realstreet: nothing new stands in front of a door or in the lane people walk', doors.doors >= 8 && !doors.shut.length && !doors.lane, doors);
+
+  const light = await page.evaluate(async () => {
+    const g = window.game;
+    const at = async (hour) => {
+      g.world.skyEnvironment.setHour(hour);
+      await new Promise((r) => setTimeout(r, 900));
+      const m = g.world.realStreet.group.children.find((c) => c.name.startsWith('main'));
+      const u = g.renderer.properties.get(m.material).uniforms;
+      return { night: u.uNight.value, lift: u.uSkyLift.value.r, shade: u.uSunShade.value };
+    };
+    return { noon: await at(13), night: await at(22) };
+  });
+  check('realstreet: sunlit with shade at one, its windows and shops lit at ten', light.noon.night === 0 && light.noon.shade > 0.9 && light.noon.lift > 1.5 && light.night.night === 1 && light.night.lift < 1.05, light);
+
+  const drawn = await page.evaluate(async () => {
+    const g = window.game;
+    g.world.skyEnvironment.setHour(13);
+    g.player.mesh.position.set(9, 0.28, -10);
+    await new Promise((r) => setTimeout(r, 2500));
+    let shadow = null;
+    g.player.mesh.traverse((o) => { if (o.name === 'person shadow' && o.material.type === 'ShaderMaterial') shadow = o; });
+    return { shadow: !!shadow, drawn: shadow?.visible, calls: g.renderer.info.render.calls };
+  });
+  check('realstreet: the player throws a shadow there, and nothing on the way failed to draw', drawn.shadow && drawn.drawn && !gl.length, { ...drawn, gl: gl.slice(0, 2) });
+  await page.close();
+
+  // A phone that cannot fetch it
+  const poor = await newPlayer(browser);
+  const second = await open(poor, { w: 360, h: 780, before: `${VERY_LOW};{const f=window.fetch;window.fetch=(u,...a)=>/models\\/street\\//.test(String(u.url??u))?Promise.reject(new TypeError('offline')):f(u,...a);window.Worker=undefined}` });
+  await second.page.waitForFunction(settled, { timeout: 90000 }).catch(() => {});
+  const kept = await second.page.evaluate(() => {
+    const w = window.game.world;
+    let hidden = 0;
+    w.scene.traverse((o) => { if (o.userData?.redrawn) hidden += 1; });
+    return { failed: w.realStreet.failed, shown: w.realStreet.group.visible, hidden, extra: w.realStreet.obstructions().length };
+  });
+  check('realstreet: a phone that cannot fetch it keeps the street as it was, with nothing hidden and nothing in the way', kept.failed && !kept.hidden && !kept.extra, kept);
+}

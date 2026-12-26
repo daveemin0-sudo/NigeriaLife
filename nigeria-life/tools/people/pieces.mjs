@@ -1,0 +1,3 @@
+import fs from 'fs';import {HEADS,BODIES,HATS} from './cast.mjs';import {build,write} from './piece.mjs';
+const [,,k=0,n=1,only='']=process.argv;fs.mkdirSync('out',{recursive:true});const all=[...HEADS.map(s=>[s,'head']),...BODIES.map(s=>[s,'body']),...HATS.map(s=>[s,'hat'])].filter(([s],i)=>only?only.split(',').includes(s.id):i%n==k);
+for(const [s,kind] of all){try{const b=await build(s,kind);const z=await write(b,s.id,`out/${s.id}.glb`);console.log(s.id,kind,JSON.stringify(b.stat),'neck',s.neck||'',(z/1024|0)+'KB')}catch(e){console.log(s.id,'FAILED',e.stack.split('\n').slice(0,3).join(' '))}}

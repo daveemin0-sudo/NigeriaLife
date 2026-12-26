@@ -544,6 +544,8 @@ export interface CharacterConfig {
   /** The look editor: the head's shape, the hair (worn under any hat), its colour, a beard, the build */
   headShape?: 'round' | 'oval' | 'long' | 'square' | 'heart' | 'diamond';
   hair?: string;
+  /** The face chosen (Cast.ts, FACES), its hair with it */
+  face?: string;
   hairColor?: string;
   beard?: 'none' | 'stubble' | 'moustache' | 'goatee' | 'full' | 'chinstrap';
   build?: 'slim' | 'average' | 'broad';

@@ -1,3 +1,4 @@
+import { underStreetSun } from '../street/real/StreetSun';
 import * as THREE from 'three';
 import { bakeToGeometry, seededRandom } from '../../graphics/MeshBaker';
 import type { Vehicles } from '../Vehicles';
@@ -7,7 +8,7 @@ import { isAbroad } from '../StreetLife';
 import { EXPRESS } from '../expressway/layout';
 import type { CarBody, Shove } from '../Bodies';
 import { buildKitCar } from '../vehicles/KitCar';
-import { farCar } from '../vehicles/RealCars';
+import { farCab, farCar } from '../vehicles/RealCars';
 
 export type VehicleKind =
   | 'danfo' | 'keke' | 'okada' | 'sedan' | 'suv' | 'taxi' | 'police'
@@ -457,10 +458,81 @@ export class TrafficSpawner {
     return out;
   }
 
+  /** A lorry with a real cab: planked sides and sacks of cement, or a fuel tank with its rings and ladder */
+  private buildLorry(kind: 'truck' | 'tanker'): THREE.Group | null {
+    const cab = farCab(kind === 'truck' ? 0x8f3b1e : 0xc9c5ba);
+    if (!cab) return null;
+    const group = new THREE.Group();
+    const front = 2.35;
+    cab.position.z = front;
+    group.add(cab);
+    const mats = new Map<number, THREE.MeshStandardMaterial>();
+    const add = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, roughness = 0.8): THREE.Mesh => {
+      let m = mats.get(color);
+      if (!m) mats.set(color, (m = new THREE.MeshStandardMaterial({ color, roughness })));
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.position.set(x, y, z);
+      group.add(mesh);
+      return mesh;
+    };
+    const lamp = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0xb91c1c, emissiveIntensity: 1.2 });
+    const back = -3.9;
+    const long = front - 0.15 - back;
+    const mid = (front - 0.15 + back) / 2;
+    for (const x of [-0.45, 0.45]) add(new THREE.BoxGeometry(0.14, 0.24, long + 0.4), 0x26231f, x, 0.86, mid);
+    for (const side of [-1, 1]) {
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.06), lamp);
+      tail.position.set(side * 0.92, 0.86, back - 0.05);
+      group.add(tail);
+      add(new THREE.BoxGeometry(0.5, 0.36, 0.02), 0x1b1a18, side * 0.92, 0.52, back + 0.35);
+      for (const z of [back + 0.95, back + 2.05]) {
+        for (const [r, wide, colour] of [[0.5, 0.46, 0x171614], [0.27, 0.48, 0x8a7f70], [0.11, 0.54, 0x4a443c]] as const) {
+          add(new THREE.CylinderGeometry(r, r, wide, 18), colour, side * 0.95, 0.5, z).rotation.z = Math.PI / 2;
+        }
+      }
+    }
+    if (kind === 'truck') {
+      add(new THREE.BoxGeometry(2.3, 0.1, long), 0x4d3a28, 0, 1.03, mid, 0.9);
+      const paints = [0xb0482a, 0xa8432a, 0xb9512f, 0x9c3d26];
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.05, 0.24, long), paints[i], side * 1.14, 1.24 + i * 0.27, mid, 0.85);
+        for (let z = back + 0.15; z < front - 0.2; z += 0.98) add(new THREE.BoxGeometry(0.07, 1.2, 0.09), 0x6d5b2c, side * 1.18, 1.62, z, 0.9);
+      }
+      for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(2.24, 0.24, 0.05), paints[3 - i], 0, 1.24 + i * 0.27, back, 0.85);
+      // Sacks of cement, thrown on rather than stacked
+      let seed = 5;
+      const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const sack = new THREE.SphereGeometry(0.5, 8, 6).scale(0.86, 0.3, 0.56);
+      for (let layer = 0; layer < 3; layer++) {
+        for (let z = back + 0.45 + layer * 0.3; z < front - 0.5 - layer * 0.5; z += 0.55) {
+          for (const x of [-0.7, 0, 0.7]) {
+            const m = add(sack, [0xb9b2a0, 0xa9a290, 0xc4bdac][Math.floor(rand() * 3)], x + (rand() - 0.5) * 0.12, 1.75 + layer * 0.2, z + (rand() - 0.5) * 0.12, 0.95);
+            m.rotation.set((rand() - 0.5) * 0.2, (rand() - 0.5) * 0.5, (rand() - 0.5) * 0.2);
+          }
+        }
+      }
+    } else {
+      const r = 1.06;
+      const profile = [[0, -long / 2], [r * 0.7, -long / 2 + 0.03], [r * 0.95, -long / 2 + 0.13], [r, -long / 2 + 0.28], [r, long / 2 - 0.28], [r * 0.95, long / 2 - 0.13], [r * 0.7, long / 2 - 0.03], [0, long / 2]].map(([x, y]) => new THREE.Vector2(x, y));
+      const tank = add(new THREE.LatheGeometry(profile, 24), 0xc8c6bf, 0, 2.08, mid, 0.35);
+      tank.rotation.x = Math.PI / 2;
+      tank.scale.x = 1.08;
+      for (let i = 0; i < 5; i++) add(new THREE.TorusGeometry(r + 0.005, 0.025, 6, 24), 0x9c988e, 0, 2.08, back + 0.5 + (i * (long - 1)) / 4, 0.5).scale.x = 1.08;
+      add(new THREE.CylinderGeometry(r + 0.012, r + 0.012, 0.5, 24, 1, true), 0x1d6b3a, 0, 2.08, mid, 0.5).rotation.x = Math.PI / 2;
+      for (const z of [mid - 1.4, mid + 1.4]) add(new THREE.CylinderGeometry(0.24, 0.28, 0.16, 12), 0x77736a, 0, 3.2, z, 0.6);
+      for (const x of [-0.2, 0.2]) add(new THREE.BoxGeometry(0.035, 2.1, 0.035), 0x3c3a36, x, 2.05, back - 0.12);
+      for (let y = 1.15; y < 3.1; y += 0.32) add(new THREE.BoxGeometry(0.4, 0.03, 0.03), 0x3c3a36, 0, y, back - 0.12);
+      add(new THREE.BoxGeometry(2.1, 0.12, long), 0x3a3733, 0, 1.02, mid);
+    }
+    return group;
+  }
+
   /** Large commercial vehicles that the drivable garage does not model */
   private buildHeavyVehicle(kind: VehicleKind): THREE.Group {
     const real = kind === 'delivery_van' ? farCar('van', 0xf8fafc) : kind === 'brt' ? farCar('bus', 0xffffff) : null;
     if (real) return real;
+    const lorry = kind === 'truck' || kind === 'tanker' ? this.buildLorry(kind) : null;
+    if (lorry) return lorry;
     const group = new THREE.Group();
     const add = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, mat?: THREE.MeshStandardMaterial) => {
       const mesh = new THREE.Mesh(geo, mat ?? new THREE.MeshStandardMaterial({ color }));
@@ -706,6 +778,8 @@ export class TrafficSpawner {
       clearcoatRoughness: 0.1,
       envMapIntensity: 1.45,
     }));
+    underStreetSun(bodyMat);
+    underStreetSun(paintMat);
     const lightsMat = (TrafficSpawner.lightsMat ??= new THREE.MeshBasicMaterial({
       vertexColors: true,
       toneMapped: false,

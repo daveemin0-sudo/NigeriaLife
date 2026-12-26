@@ -134,6 +134,9 @@ export class StreetStalls {
     this.glowPart = this.part(unitBox, new THREE.MeshBasicMaterial({ color: 0xff8a3d }), glows, glows.map(() => null), false);
   }
 
+  /** Stalls that something else draws (the real street has its own) */
+  public elsewhere?: (x: number, z: number) => boolean;
+
   public get count(): number {
     return this.stalls.length;
   }
@@ -151,6 +154,7 @@ export class StreetStalls {
     const st = this.stalls[i];
     if (!st || st.open === open) return;
     st.open = open;
+    if (this.elsewhere?.(st.spot.x, st.spot.z)) return;
     const { x, z, yaw } = st.spot;
     const c = this.canopyPart;
     const t = this.topPart;

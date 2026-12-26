@@ -405,9 +405,12 @@ export class AtmosphereManager {
     }
   }
 
+  /** Less where the air itself is hazy already (over the real street, dust in blobs looked like snow) */
+  public dustShare = 1;
+
   public setDustIntensity(opacity: number): void {
     if (this.dustPoints && this.dustPoints.material) {
-      (this.dustPoints.material as THREE.PointsMaterial).opacity = opacity;
+      (this.dustPoints.material as THREE.PointsMaterial).opacity = opacity * this.dustShare;
     }
   }
 

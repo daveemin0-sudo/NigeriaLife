@@ -1,136 +1,81 @@
 import * as THREE from 'three';
-import type { CharacterConfig } from '../../player/CharacterCustomization';
-import { garmentOf, loadSkinnedCharacter, streetDress, wears, type Dress, type SkinnedAnimState, type SkinnedCharacterHandle, type StreetLook } from './SkinnedCharacter';
+import type { StreetLook } from './SkinnedCharacter';
 import { buildOf } from './SkinnedCrowd';
 import { RigRegistry } from './RigRegistry';
 import { SIT_FORWARD } from './SitFit';
 import { setPersonBaker } from '../MeshBaker';
-import type { PatternStyle } from '../../player/ClothingStyle';
+import { castFor, rollOf, underHat, FIRST, type CastMember } from './real/Cast';
+import { PeopleLibrary, SIZE, STRIDE, type Clip, type Gender, type Moves, type Piece } from './real/PeopleLibrary';
+import { crowdMaterial } from './real/PeopleMaterial';
 
 /**
- * People further off than the nearest few, drawn as the same character models (not the old figures):
- * the model's low-detail copy (the LOD_ meshes, about a thousand triangles) is posed at a few frames
- * of each action, in the same everyday posture as a full model, and each frame is baked once into a
- * plain mesh. Everyone at the same frame of the same action, in the same cut of clothes, is drawn
- * in one go, each in their own skin, hair and clothes colours. So a person looks the same at every
- * distance: only the detail drops as they go.
+ * The crowd: everyone who has no skeleton of their own (see SkinnedCrowd), drawn as the lifelike people
+ * and moved by recorded movements. The movements are held in one picture on the graphics card, which poses
+ * each person itself; the processor only says who, where, and at what moment of which movement. Everyone
+ * in the same clothes is drawn in one go, and so is everyone with the same face: in full close to the
+ * camera, and in about a thousand triangles further off, with the same picture on both.
  */
 export type BakedMode = 'walk' | 'idle' | 'talk' | 'dance' | 'sit' | 'down' | 'kneel';
 
-/** Frames baked for each action (a walk needs enough for the legs to read as walking) */
-const FRAMES: Record<BakedMode, number> = { walk: 8, idle: 1, talk: 2, dance: 4, sit: 1, down: 1, kneel: 1 };
-/** The clip each action is baked from, where it is not the action's own name (lying in the road is the fall's end) */
-const CLIP: Partial<Record<BakedMode, string>> = { down: 'fall' };
-/** Parts of the body by material, as the colour each takes */
-const PART: Record<string, number> = { Skin_Body: 0, Hair: 1, Cloth_Top: 2, Cloth_Bottom: 3, Cloth_Shoes: 4, Sole: 4, Cloth_Hat: 5, Cloth_Trim: 2 };
-const TINTS = ['tSkin', 'tHair', 'tTop', 'tBottom', 'tShoes', 'tHat'] as const;
-const MODES: BakedMode[] = ['walk', 'idle', 'talk', 'dance', 'sit', 'down', 'kneel'];
-/** Garment cuts that read the same far off, each as the one baked for it */
-const FAR_TOP: Record<string, string> = { tee_oversized: 'tee', polo: 'tee', shirt: '' };
-const FAR_SKIRT: Record<string, string> = { pleated: 'knee', iro: 'maxi' };
-const FAR_HAT: Record<string, string> = { fila: 'kufi' };
-const FAR_BOTTOM: Record<string, string> = { jeans_slim: 'jeans_straight', jeans_baggy: 'jeans_straight', chinos: 'jeans_straight', cargo: 'jeans_straight', cargo_shorts: 'shorts' };
-
-/** A printed cloth seen from far off: too small to draw, so it is the colour its print comes to */
-const printColour = (base: THREE.Color, pattern?: PatternStyle): THREE.Color => {
-  if (!pattern?.colour2) return base;
-  const second = new THREE.Color(pattern.colour2);
-  const third = pattern.colour3 ? new THREE.Color(pattern.colour3) : second;
-  return base.clone().multiplyScalar(0.62).add(second.multiplyScalar(0.26)).add(third.clone().multiplyScalar(0.12));
-};
-
-interface Model {
-  handle: SkinnedCharacterHandle;
-  durations: Map<string, number>;
-}
+/** The movements each action is taken from: people doing the same thing are not doing it alike */
+const MOVES: Record<BakedMode, string[]> = { walk: ['walk', 'walk', 'walk2'], idle: ['idle', 'idle', 'idle3', 'idle2', 'phone', 'text'], talk: ['talk', 'talk2', 'listen', 'talk3', 'laugh'], dance: ['dance', 'dance2'], sit: ['sit', 'sit', 'sit_talk'], down: ['fall'], kneel: ['kneel'] };
+const COLOURS = ['P_SKIN', 'P_TOP', 'P_BOTTOM', 'P_SECOND', 'P_THIRD'] as const;
 
 interface Batch {
   mesh: THREE.InstancedMesh;
-  tints: THREE.InstancedBufferAttribute[];
+  pose: THREE.InstancedBufferAttribute;
+  colours: THREE.InstancedBufferAttribute[];
   count: number;
-  /** Whose colours each slot holds (only rewritten when someone else takes the slot) */
+  /** Whose colours each slot holds (only written when someone else takes the slot) */
   keys: Array<string | number | undefined>;
-  tintsDirty: boolean;
+  dirty: boolean;
 }
 
-/** One material for every baked person: the colour of each vertex is its part's colour for that person */
-let sharedMaterial: THREE.MeshStandardMaterial | null = null;
-const material = (): THREE.MeshStandardMaterial => {
-  if (sharedMaterial) return sharedMaterial;
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0 });
-  m.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-attribute float part;
-${TINTS.map((t) => `attribute vec3 ${t};`).join('\n')}
-varying vec3 vTint;`,
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-vTint = part < 0.5 ? tSkin : part < 1.5 ? tHair : part < 2.5 ? tTop : part < 3.5 ? tBottom : part < 4.5 ? tShoes : tHat;`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTint;')
-      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse * vTint, opacity );');
-  };
-  m.customProgramCacheKey = () => 'baked-people';
-  sharedMaterial = m;
-  return m;
-};
+const UP = new THREE.Vector3(0, 1, 0);
 
 export class BakedPeople {
-  private static models: Partial<Record<'male' | 'female', Model>> = {};
-  private static loading: Promise<void> | null = null;
-  private static frames = new Map<string, THREE.BufferGeometry>();
-  /** Each cut of clothes (Dress.key) as a small number, for the batch keys */
-  private static cuts = new Map<string, number>();
-  /**
-   * Milliseconds between two new frames baked, once the game is being played (0: as many as are needed,
-   * while it loads behind the splash). Baking one is a few milliseconds of a fast processor's time and
-   * many more of a slow phone's; driving into a new street could ask for a dozen in one frame, and the
-   * frame stalled. Now they come one at a time, and anyone whose frame is not ready yet is drawn at
-   * another frame of the same action, or a moment later.
-   */
-  public static bakeGapMs = 0;
-  private static lastBakeAt = -Infinity;
+  /** Within this many metres of the camera people are drawn in full (set by the graphics setting) */
+  public static fullWithin = 9;
+  /** Where the camera is, for that */
+  public static readonly eye = new THREE.Vector3(0, 1e6, 0);
+  private static baking = false;
+  private static materials = new Map<string, THREE.MeshStandardMaterial>();
 
-  /** Loads the two models once, for every BakedPeople there is */
+  /** Loads the movements and the first people once, for every crowd there is */
   public static prepare(): Promise<void> {
-    if (!BakedPeople.loading) {
-      BakedPeople.loading = Promise.all(
-        (['male', 'female'] as const).map(async (gender) => {
-          const handle = await loadSkinnedCharacter(gender, { gender } as CharacterConfig);
-          if (!handle) return;
-          const durations = new Map<string, number>();
-          const clips: THREE.AnimationClip[] = (handle.root.children[0]?.userData.animations as THREE.AnimationClip[]) ?? [];
-          for (const clip of clips) durations.set(clip.name.toLowerCase(), clip.duration);
-          BakedPeople.models[gender] = { handle, durations };
-        }),
-      ).then(() => {
-        // From now on a procedural person baked into a still mesh anywhere is baked as the model
-        if (BakedPeople.ready) setPersonBaker((obj, alone, congregation) => BakedPeople.statueFor(obj, alone, congregation));
-      });
-    }
-    return BakedPeople.loading;
+    return PeopleLibrary.prepare().then(() => {
+      // From now on a procedural person baked into a still mesh anywhere is baked as one of these
+      if (BakedPeople.ready && !BakedPeople.baking) {
+        BakedPeople.baking = true;
+        setPersonBaker((obj, alone) => BakedPeople.statueFor(obj, alone));
+      }
+    });
   }
 
   public static get ready(): boolean {
-    return !!BakedPeople.models.male && !!BakedPeople.models.female;
+    return PeopleLibrary.ready;
   }
 
-  /** By a number made of gender, cut of clothes, action and frame (no string built per person per frame) */
-  private readonly batches = new Map<number, Batch>();
-  private readonly dresses = new Map<string | number, Dress & { cut: number }>();
+  /** Milliseconds between two new people brought in, once the game is being played (0: as fast as they come) */
+  public static set bakeGapMs(ms: number) {
+    PeopleLibrary.gapMs = ms;
+  }
+
+  public static get bakeGapMs(): number {
+    return PeopleLibrary.gapMs;
+  }
+
+  private readonly batches = new Map<string, Batch>();
+  private readonly cast = new Map<string | number, CastMember>();
   private readonly m = new THREE.Matrix4();
   private readonly p = new THREE.Vector3();
   private readonly q = new THREE.Quaternion();
   private readonly s = new THREE.Vector3();
-  private static readonly UP = new THREE.Vector3(0, 1, 0);
+  private readonly at = new THREE.Vector3();
 
   public readonly group: THREE.Group;
+  /** People drawn this frame (each is a body, a head and perhaps a hat) */
+  public drawn = 0;
 
   constructor(group: THREE.Group) {
     this.group = group;
@@ -140,84 +85,82 @@ export class BakedPeople {
   /** Before drawing a frame's people */
   public begin(): void {
     for (const b of this.batches.values()) b.count = 0;
+    this.drawn = 0;
+    this.group.worldToLocal(this.at.copy(BakedPeople.eye));
   }
 
   /**
-   * Draws one person standing at (x, y, z) facing `yaw`, `cycle` turns into what they are doing (a walk's
-   * stride: 1 is one full stride of both legs).
-   * `lookKey` names the look (the same key, the same look). False until the models have loaded.
+   * Draws one person standing at (x, y, z) facing `yaw`, `cycle` turns into their stride (1 is one full
+   * stride of both legs, 1.2 m at their height). Everything else runs on the clock.
+   * `lookKey` names the look (the same key, the same look). False until the people have loaded.
    */
   public draw(id: number, look: StreetLook, lookKey: string | number, x: number, y: number, z: number, yaw: number, scale: number, mode: BakedMode, cycle: number): boolean {
-    const model = BakedPeople.models[look.gender];
-    if (!model) return false;
-    let dress = this.dresses.get(lookKey);
-    if (!dress) {
-      const near = streetDress(look);
-      // Far away a sneaker, a formal shoe and a boot look alike: one shoe shape for all (bare feet in slides
-      // still show), so shoe styles do not multiply the frames baked (their colour still comes per person).
-      // So do the cuts of a tee, a polo and an oversized tee, a shirt and a plain long top, and slim, straight
-      // and baggy jeans, chinos and cargo trousers: one of each far off (the hood, shorts and hats still show).
-      const v = near.variants;
-      const variants = { ...v, top: FAR_TOP[v.top] ?? v.top, bottom: FAR_BOTTOM[v.bottom] ?? v.bottom, shoes: v.feet ? '' : 'sneaker' };
-      const skirt = FAR_SKIRT[v.skirt] ?? v.skirt;
-      const hat = FAR_HAT[v.hat] ?? v.hat;
-      variants.skirt = skirt;
-      variants.hat = hat;
-      const d = { ...near, variants, key: `${near.mask}|${variants.top}|${variants.bottom}|${hat}|${variants.shoes}|${variants.feet}|${skirt}|${v.dress}|${v.robe}` };
-      let cut = BakedPeople.cuts.get(d.key);
-      if (cut === undefined) {
-        cut = BakedPeople.cuts.size;
-        BakedPeople.cuts.set(d.key, cut);
-      }
-      dress = { ...d, cut, top: printColour(near.top, look.styles?.top?.pattern), bottom: printColour(near.bottom, look.styles?.bottom?.pattern) };
-      // Everyone has their own look now (and a new one when they change): the oldest are let go
-      if (this.dresses.size > 4000) this.dresses.clear();
-      this.dresses.set(lookKey, dress);
+    const gender: Gender = look.gender === 'female' ? 'female' : 'male';
+    const moves = PeopleLibrary.movesOf(gender);
+    if (!moves) return false;
+    let who = this.cast.get(lookKey);
+    if (!who) {
+      who = castFor(look, id);
+      // Everyone has their own look (and a new one when they change): the oldest are let go
+      if (this.cast.size > 4000) this.cast.clear();
+      this.cast.set(lookKey, who);
     }
-    const frames = FRAMES[mode];
-    const duration = model.durations.get(CLIP[mode] ?? mode) ?? 1;
-    const frame = frames === 1 ? 0 : Math.floor((((cycle % 1) + 1) % 1) * frames) % frames;
-    const key = (((look.gender === 'female' ? 1 : 0) * 4096 + dress.cut) * 8 + MODES.indexOf(mode)) * 8 + frame;
-    let batch = this.batches.get(key);
-    if (!batch && BakedPeople.bakeGapMs > 0 && !BakedPeople.frames.has(`${look.gender}|${dress.key}|${mode}|${frame}`)
-      && performance.now() - BakedPeople.lastBakeAt < BakedPeople.bakeGapMs) {
-      // Not baked yet and another was baked a moment ago: drawn at a frame of the same action that is ready, if any
-      const first = key - frame;
-      for (let f = 0; f < frames && !batch; f++) {
-        const other = this.batches.get(first + f);
-        if (other && other.count < other.mesh.instanceMatrix.count) batch = other;
-      }
-      if (!batch) return false;
-    }
-    // Lying is the fall's last moment; every other action at the middle of its frame
-    if (!batch || batch.count >= batch.mesh.instanceMatrix.count) batch = this.grow(key, model, look.gender, dress, mode, frame, mode === 'down' ? duration : (frame + 0.5) / frames * duration, batch);
+    const body = pieceOf(who.body, gender, 'bodies', id), head = pieceOf(who.head, gender, 'heads', id);
+    if (!body || !head) return false;
+    this.drawn += 1;
+
+    const list = MOVES[mode];
+    const name = list[Math.floor(rollOf(id, 11) * list.length)];
+    const clip = moves.baked.get(name) ?? moves.baked.get('idle')!;
+    const [row, next, mix] = moment(clip, mode, name, gender, cycle, id);
 
     const [width] = buildOf(id);
+    const size = scale * SIZE[gender];
     this.p.set(x, y, z);
-    this.q.setFromAxisAngle(BakedPeople.UP, yaw);
-    this.s.set(scale * width, scale, scale * width);
-    this.m.compose(this.p, this.q, this.s);
-    const i = batch.count++;
-    batch.mesh.setMatrixAt(i, this.m);
-    if (batch.keys[i] !== lookKey) {
-      batch.keys[i] = lookKey;
-      const colours = [dress.skin, dress.hair, dress.top, dress.bottom, dress.shoes, dress.hatColour];
-      for (let t = 0; t < 6; t++) batch.tints[t].setXYZ(i, colours[t].r, colours[t].g, colours[t].b);
-      batch.tintsDirty = true;
+    if (mode === 'sit') {
+      this.p.x += Math.sin(yaw) * SIT_FORWARD * scale;
+      this.p.z += Math.cos(yaw) * SIT_FORWARD * scale;
     }
+    const near = this.p.distanceToSquared(this.at) < BakedPeople.fullWithin * BakedPeople.fullWithin;
+    this.q.setFromAxisAngle(UP, yaw);
+    this.s.set(size * width, size, size * width);
+    this.m.compose(this.p, this.q, this.s);
+    this.put(body, near, moves, who, lookKey, row, next, mix, who.print);
+    const hat = who.hat ? PeopleLibrary.get(who.hat.piece) : null;
+    this.put(head, near, moves, who, lookKey, row, next, mix, hat ? underHat(who) : 0);
+    if (hat) this.put(hat, near, moves, who.hat!.who, lookKey, row, next, mix, 0);
     return true;
   }
 
-  /** After drawing: meshes nobody stands in this frame are hidden (no draw call) */
+  private put(piece: Piece, near: boolean, moves: Moves, who: CastMember, lookKey: string | number, row: number, next: number, mix: number, print: number): void {
+    const key = near ? piece.id : `${piece.id}|far`;
+    let b = this.batches.get(key);
+    if (!b || b.count >= b.mesh.instanceMatrix.count) b = this.grow(key, near ? piece.near : piece.far, piece, moves, b);
+    const i = b.count++;
+    b.mesh.setMatrixAt(i, this.m);
+    b.pose.setXYZW(i, row, next, mix, print);
+    if (b.keys[i] !== lookKey) {
+      b.keys[i] = lookKey;
+      const colours = [who.skin, who.top, who.bottom, who.second, who.third];
+      for (let c = 0; c < 5; c++) b.colours[c].setXYZ(i, colours[c].r, colours[c].g, colours[c].b);
+      b.dirty = true;
+    }
+  }
+
+  /** After drawing: what nobody wears this frame is hidden (no draw call) */
   public end(): void {
     for (const b of this.batches.values()) {
       b.mesh.count = b.count;
       b.mesh.visible = b.count > 0;
-      if (b.count > 0) {
-        b.mesh.instanceMatrix.needsUpdate = true;
-        if (b.tintsDirty) for (const t of b.tints) t.needsUpdate = true;
-        b.tintsDirty = false;
-      }
+      if (!b.count) continue;
+      b.mesh.instanceMatrix.clearUpdateRanges();
+      b.mesh.instanceMatrix.addUpdateRange(0, b.count * 16);
+      b.mesh.instanceMatrix.needsUpdate = true;
+      b.pose.clearUpdateRanges();
+      b.pose.addUpdateRange(0, b.count * 4);
+      b.pose.needsUpdate = true;
+      if (b.dirty) for (const c of b.colours) c.needsUpdate = true;
+      b.dirty = false;
     }
   }
 
@@ -227,220 +170,192 @@ export class BakedPeople {
     this.end();
   }
 
-  /** A batch for this frame, made (or made bigger, keeping who is in it) */
-  private grow(key: number, model: Model, gender: 'male' | 'female', dress: Dress, mode: BakedMode, frame: number, at: number, old?: Batch): Batch {
-    const frameKey = `${gender}|${dress.key}|${mode}|${frame}`;
-    let geometry = BakedPeople.frames.get(frameKey);
-    if (!geometry) {
-      geometry = this.bake(model, dress, mode, at);
-      BakedPeople.lastBakeAt = performance.now();
-      BakedPeople.frames.set(frameKey, geometry);
-    }
-    const capacity = old ? old.mesh.instanceMatrix.count * 2 : 16;
-    // Each batch has its own copy of the frame (the colours per person live on the geometry)
-    const geo = geometry.clone();
-    const tints = TINTS.map((name) => {
-      const attr = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
-      attr.setUsage(THREE.DynamicDrawUsage);
-      geo.setAttribute(name, attr);
-      return attr;
+  /** A batch for this piece, made (or made bigger, keeping who is in it) */
+  private grow(key: string, shape: THREE.BufferGeometry, piece: Piece, moves: Moves, old?: Batch): Batch {
+    const room = old ? old.mesh.instanceMatrix.count * 2 : 8;
+    // The shape is shared; each batch only has its own people's numbers beside it
+    const geo = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(shape.attributes)) geo.setAttribute(name, attribute);
+    geo.setIndex(shape.index);
+    const pose = new THREE.InstancedBufferAttribute(new Float32Array(room * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+    geo.setAttribute('pose', pose);
+    const colours = COLOURS.map((name) => {
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(room * 3), 3);
+      a.setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute(name, a);
+      return a;
     });
-    const mesh = new THREE.InstancedMesh(geo, material(), capacity);
+    let material = BakedPeople.materials.get(piece.id);
+    if (!material) {
+      material = crowdMaterial(piece, moves.poses);
+      BakedPeople.materials.set(piece.id, material);
+    }
+    const mesh = new THREE.InstancedMesh(geo, material, room);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.castShadow = false;
     mesh.receiveShadow = true;
-    mesh.name = `baked_people_${key}`;
+    mesh.name = `crowd_${key}`;
     mesh.layers.mask = this.group.layers.mask;
-    const batch: Batch = { mesh, tints, count: 0, keys: [], tintsDirty: true };
+    const batch: Batch = { mesh, pose, colours, count: 0, keys: [], dirty: true };
     if (old) {
-      // Those already drawn this frame move across
-      for (let i = 0; i < old.count; i++) {
-        old.mesh.getMatrixAt(i, this.m);
-        mesh.setMatrixAt(i, this.m);
-        for (let t = 0; t < TINTS.length; t++) tints[t].setXYZ(i, old.tints[t].getX(i), old.tints[t].getY(i), old.tints[t].getZ(i));
-      }
+      (mesh.instanceMatrix.array as Float32Array).set(old.mesh.instanceMatrix.array as Float32Array);
+      (pose.array as Float32Array).set(old.pose.array as Float32Array);
+      colours.forEach((c, i) => (c.array as Float32Array).set(old.colours[i].array as Float32Array));
       batch.count = old.count;
       batch.keys = old.keys.slice();
       this.group.remove(old.mesh);
-      old.mesh.geometry.dispose();
       old.mesh.dispose();
+      // (the shape's own numbers stay on the card: the new batch draws with them)
+      for (const name of Object.keys(shape.attributes)) old.mesh.geometry.deleteAttribute(name);
+      old.mesh.geometry.setIndex(null);
+      old.mesh.geometry.dispose();
     }
     this.group.add(mesh);
     this.batches.set(key, batch);
     return batch;
   }
 
-  private static statues = new Map<string, { geometry: THREE.BufferGeometry; hip: number }>();
+  private static pictures = new Map<string, { px: Uint8ClampedArray; size: number }>();
+  private static posed = new Map<string, { position: Float32Array; normal: Float32Array; hip: number }>();
 
   /**
-   * A procedural person (a rig's group) about to be baked into a still mesh, as the character model: standing,
-   * or seated (legs raised) with its hips where the rig's are, so whatever lowers it onto a seat still does.
-   * Full detail for one person baked on their own; less for one among many (a carriage). A congregation's figures keep
-   * their full body and face, with their hanging garments in the light copies.
+   * A procedural person (a rig's group) about to be baked into a still mesh, as one of these people: standing,
+   * or seated (legs raised) with their hips where the rig's are, so whatever lowers it onto a seat still does.
+   * Full detail for one person baked on their own; less for one among many (a carriage, a congregation).
    */
-  public static statueFor(obj: THREE.Object3D, alone: boolean, congregation = false): THREE.BufferGeometry | null {
+  public static statueFor(obj: THREE.Object3D, alone: boolean): THREE.BufferGeometry | null {
     const entry = RigRegistry.entryOfGroup(obj);
     const rig = entry?.rig.deref();
     if (!entry || !rig) return null;
     const look = entry.look as StreetLook;
-    const gender = look.gender === 'female' ? 'female' : 'male';
-    const model = BakedPeople.models[gender];
-    if (!model) return null;
+    const gender: Gender = look.gender === 'female' ? 'female' : 'male';
+    const moves = PeopleLibrary.movesOf(gender);
+    if (!moves) return null;
     const seated = (rig.leftLeg.rotation.x + rig.rightLeg.rotation.x) / 2 < -0.9;
-    const dress = streetDress({ ...look, gender });
-    const key = `${gender}|${dress.key}|${seated ? 'sit' : 'stand'}|${alone ? 'full' : 'lod'}${congregation ? '|congregation' : ''}`;
-    let statue = BakedPeople.statues.get(key);
-    if (!statue) {
-      statue = BakedPeople.pose(model, dress, seated ? 'sit' : 'idle', !alone, congregation);
-      BakedPeople.statues.set(key, statue);
-    }
-    const geometry = statue.geometry.clone();
-    // Seated: hips at the rig's own hip height (in the rig's space), as the rig would have sat
+    const who = castFor({ ...look, gender }, entry.id);
+    const body = pieceOf(who.body, gender, 'bodies', entry.id), head = pieceOf(who.head, gender, 'heads', entry.id);
+    if (!body || !head) return null;
+    const hat = who.hat ? PeopleLibrary.get(who.hat.piece) : null;
+    const parts = [body, head, ...(hat ? [hat] : [])].map((piece) => {
+      const key = `${piece.id}|${seated}|${alone}`;
+      let still = BakedPeople.posed.get(key);
+      if (!still) {
+        still = pose(alone ? piece.near : piece.far, moves, seated ? 'sit' : 'idle', SIZE[gender]);
+        BakedPeople.posed.set(key, still);
+      }
+      return { still, shape: alone ? piece.near : piece.far, piece };
+    });
+    let n = 0;
+    for (const p of parts) n += p.shape.index!.count;
+    const position = new Float32Array(n * 3), normal = new Float32Array(n * 3), colour = new Float32Array(n * 3);
+    let lift = 0, forward = 0;
     if (seated) {
       obj.updateWorldMatrix(true, true);
       const hip = obj.worldToLocal(rig.leftLeg.getWorldPosition(new THREE.Vector3())).y;
+      lift = hip - parts[0].still.hip;
       // In a vehicle's seat the figure is fitted by the vehicle, from the clip as it is
-      geometry.translate(0, hip - statue.hip, rig.group.userData.vehicleSeat ? -SIT_FORWARD : 0);
+      forward = rig.group.userData.vehicleSeat ? 0 : SIT_FORWARD;
     }
-    // Each part in this person's colours
-    const part = geometry.getAttribute('part');
-    const colours = [dress.skin, dress.hair, dress.top, dress.bottom, dress.shoes, dress.hatColour];
-    const colour = new Float32Array(part.count * 3);
-    for (let i = 0; i < part.count; i++) {
-      const c = colours[part.getX(i)] ?? dress.skin;
-      colour[i * 3] = c.r;
-      colour[i * 3 + 1] = c.g;
-      colour[i * 3 + 2] = c.b;
+    let k = 0;
+    const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const white = new THREE.Color(1, 1, 1);
+    for (const { still, shape, piece } of parts) {
+      const tints = [white, who.skin, piece === hat ? who.hat!.who.top : who.top, who.bottom];
+      const index = shape.index!, uv = shape.getAttribute('uv'), part = shape.getAttribute('part');
+      const picture = this.pictureOf(piece);
+      for (let i = 0; i < index.count; i++, k += 3) {
+        const v = index.getX(i);
+        position[k] = still.position[v * 3];
+        position[k + 1] = still.position[v * 3 + 1] + lift;
+        position[k + 2] = still.position[v * 3 + 2] + forward;
+        normal.set(still.normal.subarray(v * 3, v * 3 + 3), k);
+        const px = Math.min(picture.size - 1, Math.floor(uv.getX(v) * picture.size)), py = Math.min(picture.size - 1, Math.floor(uv.getY(v) * picture.size));
+        const at = (py * picture.size + px) * 4;
+        const tint = tints[Math.round(part.getX(v))];
+        colour[k] = linear(picture.px[at] / 255) * tint.r;
+        colour[k + 1] = linear(picture.px[at + 1] / 255) * tint.g;
+        colour[k + 2] = linear(picture.px[at + 2] / 255) * tint.b;
+      }
     }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
-    geometry.deleteAttribute('part');
     return geometry;
   }
 
-  /** The model (full detail, or its low-detail copy) in a cut of clothes, posed still, not indexed */
-  private static pose(model: Model, dress: Dress, mode: BakedMode, lod: boolean, lightCloth = false): { geometry: THREE.BufferGeometry; hip: number } {
-    const { handle } = model;
-    handle.play(mode as SkinnedAnimState, 0);
-    handle.poseAt((model.durations.get(mode) ?? 1) * 0.5);
-    handle.root.updateMatrixWorld(true);
-    const shown = dress.shown;
-    const positions: number[] = [];
-    const parts: number[] = [];
-    /** Smooth normals of the light garments (they have few faces, so face normals would show them) */
-    const smooth: number[] = [];
-    const v = new THREE.Vector3();
-    handle.root.traverse((o) => {
-      const mesh = o as THREE.SkinnedMesh;
-      if (!mesh.isSkinnedMesh) return;
-      // In a congregation, what hangs on the cloth rig comes from its light copy and everything else as asked
-      const isLight = o.name.startsWith('LOD_') || !!o.parent?.name.startsWith('LOD_');
-      const onClothRig = lightCloth && !!mesh.skeleton.getBoneByName('cloth_front');
-      if (onClothRig ? !isLight : o.name.startsWith('LOD_') !== lod) return;
-      const name = o.name.startsWith('LOD_') ? o.name.slice(4) : o.name;
-      const garment = garmentOf(o);
-      if (garment && !wears(dress, garment)) return;
-      if (/^Hair/.test(name) && dress.variants.hat) return;
-      const piece = /^Body_c([01]{5})$/.exec(name);
-      if (piece && [...piece[1]].some((bit, i) => bit === '1' && shown[i])) return;
-      const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-      const part = PART[(material?.name ?? '').split(':')[0]] ?? (material?.name === 'Eyes' ? 1 : 0);
-      const pos = mesh.geometry.getAttribute('position');
-      const idx = mesh.geometry.getIndex();
-      const count = idx ? idx.count : pos.count;
-      const normals = onClothRig ? BakedPeople.smoothNormals(mesh) : null;
-      for (let k = 0; k < count; k++) {
-        const i = idx ? idx.getX(k) : k;
-        mesh.getVertexPosition(i, v); // skinned, with the seated shape of hanging cloth
-        v.applyMatrix4(mesh.matrixWorld);
-        positions.push(v.x, v.y, v.z);
-        parts.push(part);
-        if (lightCloth) smooth.push(normals?.[i * 3] ?? 0, normals?.[i * 3 + 1] ?? 0, normals?.[i * 3 + 2] ?? 0);
-      }
-    });
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('part', new THREE.Float32BufferAttribute(parts, 1));
-    geometry.computeVertexNormals();
-    if (lightCloth) {
-      const normal = geometry.getAttribute('normal');
-      for (let i = 0; i < normal.count; i++) {
-        if (smooth[i * 3] || smooth[i * 3 + 1] || smooth[i * 3 + 2]) normal.setXYZ(i, smooth[i * 3], smooth[i * 3 + 1], smooth[i * 3 + 2]);
-      }
+  /** A piece's picture, small, for its colours (a still figure is coloured point by point) */
+  private static pictureOf(piece: Piece): { px: Uint8ClampedArray; size: number } {
+    let hit = this.pictures.get(piece.id);
+    if (!hit) {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const c = canvas.getContext('2d', { willReadFrequently: true })!;
+      c.drawImage(piece.map.image as CanvasImageSource, 0, 0, size, size);
+      hit = { px: c.getImageData(0, 0, size, size).data, size };
+      this.pictures.set(piece.id, hit);
     }
-    if (mode === 'sit') geometry.translate(0, 0, SIT_FORWARD);
-    const pelvis = handle.root.getObjectByName('pelvis');
-    const hip = pelvis ? pelvis.getWorldPosition(new THREE.Vector3()).y : 0.9;
-    return { geometry, hip };
+    return hit;
   }
+}
 
-  /** A posed mesh's normals, averaged where its faces meet */
-  private static smoothNormals(mesh: THREE.SkinnedMesh): Float32Array {
-    const pos = mesh.geometry.getAttribute('position');
-    const idx = mesh.geometry.getIndex();
-    const at = new Float32Array(pos.count * 3), out = new Float32Array(pos.count * 3);
-    const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-    for (let i = 0; i < pos.count; i++) {
-      mesh.getVertexPosition(i, v);
-      v.applyMatrix4(mesh.matrixWorld).toArray(at, i * 3);
-    }
-    const faces = idx ? idx.count : pos.count;
-    for (let t = 0; t + 2 < faces; t += 3) {
-      const [i, j, k] = idx ? [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)] : [t, t + 1, t + 2];
-      a.fromArray(at, i * 3);
-      b.fromArray(at, j * 3).sub(a);
-      c.fromArray(at, k * 3).sub(a);
-      b.cross(c);
-      for (const n of [i, j, k]) { out[n * 3] += b.x; out[n * 3 + 1] += b.y; out[n * 3 + 2] += b.z; }
-    }
-    for (let i = 0; i < pos.count; i++) {
-      const l = Math.hypot(out[i * 3], out[i * 3 + 1], out[i * 3 + 2]) || 1;
-      out[i * 3] /= l; out[i * 3 + 1] /= l; out[i * 3 + 2] /= l;
-    }
+/** Someone's own head or clothes, or until those have come, one of the first there were */
+function pieceOf(id: string, gender: Gender, kind: 'heads' | 'bodies', who: number): Piece | null {
+  const own = PeopleLibrary.get(id);
+  if (own) return own;
+  const list = FIRST[gender][kind];
+  return PeopleLibrary.get(list[who % list.length]) ?? PeopleLibrary.get(list[0]);
+}
+
+/** The two rows of poses either side of this moment, and how far between them it is */
+const out: [number, number, number] = [0, 0, 0];
+function moment(clip: Clip, mode: BakedMode, name: string, gender: Gender, cycle: number, id: number): [number, number, number] {
+  let turn: number;
+  if (mode === 'down') {
+    out[0] = out[1] = clip.row + clip.frames - 1;
+    out[2] = 0;
     return out;
   }
+  // A walk by the way made (so feet stay where they are put); the rest by the clock, each in their own time
+  if (mode === 'walk') turn = (cycle * 1.2) / STRIDE[gender][name];
+  else turn = (performance.now() / 1000 / clip.seconds) * (0.92 + rollOf(id, 12) * 0.16) + rollOf(id, 13);
+  turn -= Math.floor(turn);
+  const f = turn * clip.frames;
+  const a = Math.min(clip.frames - 1, Math.floor(f));
+  out[0] = clip.row + a;
+  out[1] = clip.row + ((a + 1) % clip.frames);
+  out[2] = f - a;
+  return out;
+}
 
-  /** The low-detail model in this cut of clothes, posed `at` seconds into the action, as one plain mesh */
-  private bake(model: Model, dress: Dress, mode: BakedMode, at: number): THREE.BufferGeometry {
-    const { handle } = model;
-    handle.play(mode as SkinnedAnimState, 0);
-    handle.poseAt(at); // the clip at this moment, with the everyday posture over it, as on a full model
-    handle.root.updateMatrixWorld(true);
-
-    const shown = dress.shown;
-    const positions: number[] = [];
-    const parts: number[] = [];
-    const index: number[] = [];
-    const v = new THREE.Vector3();
-    handle.root.traverse((o) => {
-      const mesh = o as THREE.SkinnedMesh;
-      if (!mesh.isSkinnedMesh || !o.name.startsWith('LOD_')) return;
-      const name = o.name.slice(4);
-      const garment = garmentOf(o);
-      if (garment && !wears(dress, garment)) return;
-      if (/^Hair/.test(name) && dress.variants.hat) return;
-      const piece = /^Body_c([01]{5})$/.exec(name);
-      if (piece && [...piece[1]].some((bit, i) => bit === '1' && shown[i])) return;
-      const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-      const part = PART[(material?.name ?? '').split(':')[0]] ?? 0;
-      const pos = mesh.geometry.getAttribute('position');
-      const base = positions.length / 3;
-      for (let i = 0; i < pos.count; i++) {
-        mesh.getVertexPosition(i, v); // skinned, with the seated shape of hanging cloth
-        v.applyMatrix4(mesh.matrixWorld);
-        positions.push(v.x, v.y, v.z);
-        parts.push(part);
+/** A shape posed in the middle of a clip, in metres */
+function pose(shape: THREE.BufferGeometry, moves: Moves, name: string, size: number): { position: Float32Array; normal: Float32Array; hip: number } {
+  const clip = moves.baked.get(name)!;
+  const row = (clip.row + Math.floor(clip.frames / 2)) * moves.joints.length * 12;
+  const p = shape.getAttribute('position'), n = shape.getAttribute('normal'), si = shape.getAttribute('skinIndex'), sw = shape.getAttribute('skinWeight');
+  const position = new Float32Array(p.count * 3), normal = new Float32Array(p.count * 3);
+  const d = moves.data;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = n.getX(i), b = n.getY(i), c = n.getZ(i);
+    for (let k = 0; k < 4; k++) {
+      const w = sw.getComponent(i, k);
+      if (!w) continue;
+      const j = row + si.getComponent(i, k) * 12;
+      for (let r = 0; r < 3; r++) {
+        const e = j + r * 4;
+        position[i * 3 + r] += w * (d[e] * x + d[e + 1] * y + d[e + 2] * z + d[e + 3]) * size;
+        normal[i * 3 + r] += w * (d[e] * a + d[e + 1] * b + d[e + 2] * c);
       }
-      const idx = mesh.geometry.getIndex();
-      if (idx) for (let i = 0; i < idx.count; i++) index.push(base + idx.getX(i));
-      else for (let i = 0; i < pos.count; i++) index.push(base + i);
-    });
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('part', new THREE.Float32BufferAttribute(parts, 1));
-    geometry.setIndex(index);
-    if (mode === 'sit') geometry.translate(0, 0, SIT_FORWARD);
-    geometry.computeVertexNormals();
-    return geometry;
+    }
+    const l = Math.hypot(normal[i * 3], normal[i * 3 + 1], normal[i * 3 + 2]) || 1;
+    normal[i * 3] /= l;
+    normal[i * 3 + 1] /= l;
+    normal[i * 3 + 2] /= l;
   }
+  // The hips' own height in this pose
+  const rest = moves.inverses[0].clone().invert().elements;
+  const hip = (d[row + 4] * rest[12] + d[row + 5] * rest[13] + d[row + 6] * rest[14] + d[row + 7]) * size;
+  return { position, normal, hip };
 }

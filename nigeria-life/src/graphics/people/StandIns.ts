@@ -93,6 +93,7 @@ export class StandIns {
     const excluded = this.exclude();
     this.viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.viewProj);
+    BakedPeople.eye.setFromMatrixPosition(camera.matrixWorld);
     const seen = this.seen;
     seen.length = 0;
 
