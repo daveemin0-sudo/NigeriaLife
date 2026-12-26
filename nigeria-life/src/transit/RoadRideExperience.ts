@@ -86,6 +86,22 @@ export class RoadRideExperience {
     this.buildCoachCabin();
   }
 
+  /**
+   * On a phone: one small piece of a ride made in idle time (a shared street shape, or a vehicle that can be
+   * ridden), never a whole street, which is built as the first ride starts. False when nothing is left.
+   */
+  public prepareSmallIdleStep(): boolean {
+    if (RideStreet.prepareShapeStep()) return true;
+    for (const kind of ['taxi', 'keke', 'okada'] as const) {
+      if (this.rides.has(kind)) continue;
+      const v = kind === 'taxi' ? buildRideCar('corolla_2008', undefined, true, 0) : kind === 'keke' ? buildRideKeke() : buildRideOkada();
+      v.body.visible = false;
+      this.rides.set(kind, v);
+      return true;
+    }
+    return false;
+  }
+
   /** Incrementally pre-builds one ride asset (city road or vehicle) during idle time and returns it for shader warming. */
   public prepareIdleStep(cityId: string): THREE.Object3D | null {
     const city = String(cityId || 'lagos');

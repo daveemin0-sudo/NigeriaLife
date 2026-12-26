@@ -454,17 +454,49 @@ export class RideStreet {
     return tile;
   }
 
-  /** People on the pavements: baked to one mesh each, as the city's crowd is */
-  private people(): THREE.Group {
-    const group = new THREE.Group();
-    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
-    const geos = LOOKS.map((look) => {
+  /**
+   * Baked shapes made once for every city's street: the people on the pavements and the danfo, keke and okada
+   * in the traffic (with their riders). Building and baking those figures was most of a ride street's cost
+   * (about 1 s of 1.2 s on a laptop), and they are the same in every city. Each can be made on its own,
+   * a small piece at a time, in the game's idle time (prepareShapeStep).
+   */
+  private static readonly shapes = new Map<string, THREE.BufferGeometry | null>();
+  private static readonly SHAPE_KEYS = [...LOOKS.map((_, i) => `look:${i}`), 'danfo', 'keke', 'okada'];
+
+  private static shape(key: string): THREE.BufferGeometry | null {
+    if (!RideStreet.shapes.has(key)) RideStreet.shapes.set(key, RideStreet.makeShape(key));
+    return RideStreet.shapes.get(key) ?? null;
+  }
+
+  private static makeShape(key: string): THREE.BufferGeometry | null {
+    if (key.startsWith('look:')) {
+      const look = LOOKS[Number(key.slice(5))];
       const rig = HumanMeshBuilder.createHuman({ username: '', lod: 'street', ...look } as HumanConfig);
       rig.nameTag.visible = false;
       const geo = bakeToGeometry(rig.group);
       // Seen from a moving vehicle: a lighter copy is enough
       return geo ? simplifyByClustering(geo, 0.035) : null;
-    });
+    }
+    if (key === 'danfo') {
+      const danfo = new DrivableVehicle({ id: 'ride-danfo', name: 'Danfo', type: 'danfo', maxSpeed: 1, reverseSpeed: 1, acceleration: 1, braking: 1, turnSpeed: 1, friction: 1, hornText: '' }, new THREE.Vector3());
+      return bakeToGeometry(danfo.mesh);
+    }
+    return bakeToGeometry(key === 'keke' ? buildRideKeke().body : buildRideOkada().body);
+  }
+
+  /** Makes one of the shared shapes not made yet. False when all are made. */
+  public static prepareShapeStep(): boolean {
+    const key = RideStreet.SHAPE_KEYS.find((k) => !RideStreet.shapes.has(k));
+    if (!key) return false;
+    RideStreet.shape(key);
+    return true;
+  }
+
+  /** People on the pavements: baked to one mesh each, as the city's crowd is */
+  private people(): THREE.Group {
+    const group = new THREE.Group();
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+    const geos = LOOKS.map((_, i) => RideStreet.shape(`look:${i}`));
     const spots: Array<[number, number, number]> = [
       [OUR_KERB - 2.0, -71.5, 0.4], [OUR_KERB - 1.4, -69.6, -0.6], [OUR_KERB - 2.4, -67.8, 1.2], [OUR_KERB - 1.2, -66, 0.2],
       [OUR_KERB - 2.8, -10, 0], [OUR_KERB - 1.6, 12, Math.PI], [OUR_KERB - 3.0, 64, 0], [OUR_KERB - 1.8, 96, Math.PI],
@@ -503,10 +535,15 @@ export class RideStreet {
     const made: Array<{ geo: THREE.BufferGeometry; length: number } | null> = [];
     cars.forEach((id) => made.push(bake(buildKitCar(id, PAINTS[Math.floor(r() * PAINTS.length)], { light: true }).group)));
     for (let i = 0; i < 2; i++) made.push(bake(buildKitCar('corolla_2008', undefined, { taxi: true, light: true }).group));
-    const danfo = new DrivableVehicle({ id: 'ride-danfo', name: 'Danfo', type: 'danfo', maxSpeed: 1, reverseSpeed: 1, acceleration: 1, braking: 1, turnSpeed: 1, friction: 1, hornText: '' }, new THREE.Vector3());
-    const danfoGeo = bake(danfo.mesh);
-    const keke = bake(buildRideKeke().body);
-    const okada = bake(buildRideOkada().body);
+    const shared = (key: string): { geo: THREE.BufferGeometry; length: number } | null => {
+      const geo = RideStreet.shape(key);
+      if (!geo) return null;
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      return { geo, length: geo.boundingBox!.max.z - geo.boundingBox!.min.z };
+    };
+    const danfoGeo = shared('danfo');
+    const keke = shared('keke');
+    const okada = shared('okada');
     const pool = made.filter(Boolean) as Array<{ geo: THREE.BufferGeometry; length: number }>;
 
     const add = (shape: { geo: THREE.BufferGeometry; length: number } | null, x: number, z: number, oncoming: boolean) => {
