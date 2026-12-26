@@ -454,7 +454,8 @@ export class World {
       if (this.cityDensity.fabric.stallSet) this.cityDensity.fabric.stallSet.elsewhere = covers;
       this.realStreet.replace(
         [this.roads.group, this.buildings.group, this.cityDensity.group, this.atmosphere.group, this.districts.group],
-        (o) => (o as THREE.Mesh).material === glow || o.userData.streetLife === 'moving' || o.name === 'checkpoint'
+        // These stay: they smoke, are bought from or are started, and the new street has none of its own
+        (o) => (o as THREE.Mesh).material === glow || o.userData.streetLife === 'moving' || ['checkpoint', 'suya grill', 'generator'].includes(o.name)
       );
     } catch (e) {
       this.realStreet.failed = true;
