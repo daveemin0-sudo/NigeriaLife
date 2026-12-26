@@ -5,7 +5,7 @@ import type { StreetSpot } from '../density/CityFabric';
 import { CROSS_STREET_Z, MAIN_CORRIDOR_HALF, MAIN_ROAD, SIDE_STREETS } from '../density/StreetLayout';
 import { isAbroad } from '../StreetLife';
 import { EXPRESS } from '../expressway/layout';
-import type { CarBody } from '../Bodies';
+import type { CarBody, Shove } from '../Bodies';
 import { buildKitCar } from '../vehicles/KitCar';
 import { farCar } from '../vehicles/RealCars';
 
@@ -155,7 +155,24 @@ interface Car {
   braking?: boolean;
   /** Seconds not yet stepped, for a car far from the player stepped only now and then (see update) */
   owed?: number;
+  /**
+   * It has been hit (see shove): how fast it is still being pushed along its lane and across the road, and
+   * turned; how far off its line and off straight that has put it; and how long its driver sits there, hazards
+   * on, before they straighten up and go
+   */
+  hit?: { along: number; over: number; spin: number; side: number; turned: number; wait: number };
 }
+
+/** About what each weighs, tonnes: a keke is thrown, a tanker hardly moves */
+const TONNES: Record<VehicleKind, number> = {
+  okada: 0.3, keke: 0.6, sedan: 1.4, taxi: 1.4, suv: 2.2, police: 2.2, pickup: 2.1, danfo: 2.6, delivery_van: 2.8, brt: 13, truck: 12, tanker: 18,
+};
+/** How hard the road holds a car being pushed over it, m/s² */
+const SCRUB = 7.5;
+/** How long a driver who has been hit sits there before they drive on, seconds */
+const SHAKEN = 3.2;
+/** The furthest off its line a car is ever knocked, metres (so it stays on its own road) */
+const MOST_SIDE = 1.6;
 
 /** How many brake lights at most are lit at once (two to a car), and how near they are drawn */
 const BRAKE_LAMPS = 240;
@@ -1052,6 +1069,7 @@ export class TrafficSpawner {
           car.dwell -= dt;
           target = 0;
         }
+        if (car.hit) target = this.recover(car, lane, ci, dt, leaderRear, car.u + car.length / 2 <= playerU + 0.5 ? playerU - this.playerHalfLength : Infinity, target);
 
         // Brake lights: on while it slows for what is ahead, and while it stands in the queue or at the light
         car.braking = target < car.v - 0.25 || (car.v < 0.3 && target < 0.5);
@@ -1105,19 +1123,23 @@ export class TrafficSpawner {
       const yaw = lane.axis === 'z' ? (lane.dir > 0 ? 0 : Math.PI) : lane.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
       this.dummy.rotation.set(0, yaw, 0);
       for (const car of lane.cars) {
+        const hit = car.hit;
         // Off the road at this hour: it keeps its place in the lane, and is not seen
         car.place ??= this.places++;
         if (!isAbroad(car.place, this.abroad)) continue;
         const along = car.u * lane.dir;
         // Pulled over toward the kerb, away from the middle of the road
-        const x = lane.axis === 'z' ? lane.fixed + (car.asideDir ?? Math.sign(lane.fixed)) * (car.aside ?? 0) : along;
-        const z = lane.axis === 'z' ? along : lane.fixed;
+        const x = lane.axis === 'z' ? lane.fixed + (car.asideDir ?? Math.sign(lane.fixed)) * (car.aside ?? 0) + (hit?.side ?? 0) : along;
+        const z = lane.axis === 'z' ? along : lane.fixed + (hit?.side ?? 0);
         // Too far off for its body or its lamps to be drawn: no placing worked out for it
         if (playerPos && (x - playerPos.x) ** 2 + (z - playerPos.z) ** 2 > seenReach2) continue;
         this.dummy.position.set(x, 0, z);
+        this.dummy.rotation.y = yaw + (hit?.turned ?? 0);
         this.dummy.updateMatrix();
         this.draw(car.kind, this.dummy.matrix, car.paint, x, z, playerPos, frustum);
-        if (car.braking) this.lightBrakes(car, x, z, yaw, playerPos);
+        if (car.braking) this.lightBrakes(car, x, z, this.dummy.rotation.y, playerPos);
+        // Hit: its hazards going, both sides at once
+        if (hit && this.blinkOn) for (const side of [-1, 1]) this.blinkTo(car, x, z, this.dummy.rotation.y, side, playerPos);
         // Pulling in at a stop: signalling to the kerb side
         if (car.dwell > 0 && this.blinkOn) this.blinkTo(car, x, z, yaw, Math.sign(lane.fixed) || 1, playerPos);
       }
@@ -1160,6 +1182,95 @@ export class TrafficSpawner {
     this.brakeLamps.count = this.brakeLit;
     this.brakeLamps.visible = this.brakeLit > 0;
     if (this.brakeLit > 0) this.brakeLamps.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * A car that has been hit: pushed on along its lane (into the one ahead, which is then pushed too) and
+   * across it, turning as it goes, until the road has stopped it. Then its driver sits there a moment, and
+   * straightens up as they drive on. Returns how fast it may go.
+   */
+  private recover(car: Car, lane: Lane, index: number, dt: number, leaderRear: number, player: number, target: number): number {
+    const h = car.hit!;
+    const slow = (v: number, by: number) => Math.sign(v) * Math.max(0, Math.abs(v) - by * dt);
+    if (h.along !== 0) {
+      const to = car.u + h.along * dt;
+      const half = car.length / 2;
+      const behind = lane.cars[index + 1];
+      // Never on into the player's car, which has already had its share of the blow
+      const most = Math.min(leaderRear, player) - half - 0.1;
+      const least = behind ? behind.u + behind.length / 2 + half + 0.1 : -Infinity;
+      if (to > most || to < least) {
+        // Shunted into the next one in the queue: it takes most of the blow on
+        const next = to > most ? (player < leaderRear ? undefined : lane.cars[index - 1]) : behind;
+        if (next && Math.abs(h.along) > 1) this.strike(next, h.along * 0.6 * Math.min(1.4, this.weightOfCar(car) / this.weightOfCar(next)), 0, 0);
+        car.u = to > most ? Math.max(car.u, most) : Math.min(car.u, least);
+        h.along *= 0.15;
+      } else car.u = to;
+      h.along = slow(h.along, SCRUB);
+    }
+    if (h.over !== 0) {
+      const to = h.side + h.over * dt;
+      h.side = THREE.MathUtils.clamp(to, -MOST_SIDE, MOST_SIDE);
+      h.over = h.side === to ? slow(h.over, SCRUB) : 0;
+    }
+    if (h.spin !== 0) {
+      h.turned = THREE.MathUtils.clamp(h.turned + h.spin * dt, -0.85, 0.85);
+      h.spin = Math.abs(h.spin) < 0.05 ? 0 : h.spin * Math.exp(-3.4 * dt);
+    }
+    if (h.along !== 0 || h.over !== 0 || h.wait > 0) {
+      if (h.along === 0 && h.over === 0) h.wait -= dt;
+      return 0;
+    }
+    // Off again: straight and back on its line over the next ten metres or so
+    const back = Math.exp(-0.32 * car.v * dt);
+    h.side *= back;
+    h.turned *= Math.exp(-0.5 * car.v * dt);
+    if (Math.abs(h.side) < 0.04 && Math.abs(h.turned) < 0.02) car.hit = undefined;
+    return Math.min(target, 4);
+  }
+
+  private weightOfCar(car: Car): number {
+    return TONNES[this.batches[car.kind]?.spec.kind ?? 'sedan'];
+  }
+
+  /** The blow itself, in the lane's own terms: along it (the way it runs), across it (the world's +x or +z) and round */
+  private strike(car: Car, along: number, over: number, spin: number): void {
+    const h = (car.hit ??= { along: 0, over: 0, spin: 0, side: 0, turned: 0, wait: 0 });
+    // What it was doing it carries on doing, as something being pushed
+    h.along = THREE.MathUtils.clamp(h.along + car.v + along, -14, 22);
+    h.over = THREE.MathUtils.clamp(h.over + over, -7, 7);
+    h.spin = THREE.MathUtils.clamp(h.spin + spin, -3, 3);
+    h.wait = SHAKEN;
+    car.v = 0;
+    car.dwell = 0;
+    car.hooted = 0;
+  }
+
+  /** How many cars are off their line or standing there after a crash (for tests) */
+  public get shaken(): number {
+    return this.lanes.reduce((n, l) => n + l.cars.filter((c) => c.hit).length, 0);
+  }
+
+  /** Hit by another vehicle: see CarBody.shoved */
+  public shove(ref: unknown, blow: Shove): void {
+    for (const lane of this.lanes) {
+      if (!lane.cars.includes(ref as Car)) continue;
+      const car = ref as Car;
+      const z = lane.axis === 'z';
+      const side = car.hit?.side ?? 0;
+      const aside = z ? (car.asideDir ?? Math.sign(lane.fixed)) * (car.aside ?? 0) : 0;
+      const cx = z ? lane.fixed + aside + side : car.u * lane.dir;
+      const cz = z ? car.u * lane.dir : lane.fixed + side;
+      // Hit off its middle, it is turned as well as pushed
+      const turn = (blow.atZ - cz) * blow.x - (blow.atX - cx) * blow.z;
+      this.strike(car, (z ? blow.z : blow.x) * lane.dir, z ? blow.x : blow.z, (turn * 2.2) / (car.length * car.length * 0.25 + 1));
+      // Pulled over for a siren or a horn when it was hit: that is where it is pushed from
+      if (aside) {
+        car.hit!.side = THREE.MathUtils.clamp(side + aside, -MOST_SIDE, MOST_SIDE);
+        car.aside = 0;
+      }
+      return;
+    }
   }
 
   private blinkOn = false;
@@ -1312,6 +1423,9 @@ export class TrafficSpawner {
       body.parked = parked;
       body.yielding = false;
       body.speed = 0;
+      body.weight = undefined;
+      body.shoved = undefined;
+      body.ref = undefined;
       out.push(body);
       return body;
     };
@@ -1324,10 +1438,14 @@ export class TrafficSpawner {
         const along = car.u * lane.dir;
         // Where it is drawn, pulled over or not: its body is there too, never left behind in the lane
         const aside = lane.axis === 'z' ? (car.asideDir ?? Math.sign(lane.fixed)) * (car.aside ?? 0) : 0;
-        const body = add(car.kind, lane.axis === 'z' ? lane.fixed + aside : along, lane.axis === 'z' ? along : lane.fixed, yaw, false);
+        const side = car.hit?.side ?? 0;
+        const body = add(car.kind, lane.axis === 'z' ? lane.fixed + aside + side : along, lane.axis === 'z' ? along : lane.fixed + side, yaw + (car.hit?.turned ?? 0), false);
         if (body) {
+          body.weight = this.weightOfCar(car);
+          body.shoved = this;
+          body.ref = car;
           body.yielding = (car.aside ?? 0) > 0.3;
-          body.speed = car.v;
+          body.speed = car.v + (car.hit?.along ?? 0);
         }
       }
     }

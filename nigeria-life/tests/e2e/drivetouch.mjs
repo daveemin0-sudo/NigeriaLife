@@ -168,7 +168,7 @@ export async function run(browser, check) {
   await lift();
   const back = { speedKmh: +(r[r.length - 1][4] * 3.6).toFixed(1), wentBack: +(r[r.length - 1][2] - stopRow[2]).toFixed(1), afterStop: +((await gameTime()) - tStop).toFixed(1) };
   check('drivetouch: BRAKE kept down after the stop backs the car up, at no more than 35 km/h', back.speedKmh < -2 && back.speedKmh > -35 && back.wentBack < -0.5, back);
-  await play(2.5);
+  await play(3); // (from 32 km/h backwards it takes three seconds)
   const rolled = await page.evaluate(() => window.game.player.currentVehicle.currentSpeed);
   check('drivetouch: with every finger off, the car rolls to rest', Math.abs(rolled) < 1.5, { speed: +rolled.toFixed(2) });
 

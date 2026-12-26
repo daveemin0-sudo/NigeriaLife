@@ -26,6 +26,18 @@ export interface CarBody {
   yielding?: boolean;
   /** Metres a second along its heading (traffic only; unknown is taken as standing) */
   speed?: number;
+  /** It gives way when it is hit: how heavy it is, tonnes, and who moves it. Without it, it stands like a wall */
+  weight?: number;
+  shoved?: { shove(ref: unknown, hit: Shove): void };
+  ref?: unknown;
+}
+
+/** A blow to a vehicle: the change in its speed it gives (m/s, along x and z), and where it landed */
+export interface Shove {
+  x: number;
+  z: number;
+  atX: number;
+  atZ: number;
 }
 
 export interface BodySource {

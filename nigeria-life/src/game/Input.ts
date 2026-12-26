@@ -182,6 +182,12 @@ export class InputManager {
         return;
       }
 
+      // The handbrake: not a press of whichever button was clicked last, nor a scroll of the page
+      if (k === ' ' && this.player.isDriving) {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur?.();
+      }
+
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         this.pendingInteraction = null;
       }

@@ -246,13 +246,17 @@ export class GameCamera {
     }
   }
 
+  /** How much wider than usual the view is for the speed of the car being driven, degrees */
+  private speedView = 0;
+
   /** Ease FOV toward the active mode/preset target (photo mode sets FOV instantly). */
   private easeFov(delta: number): void {
     if (this.mode === 'photo') return;
-    const next = this.camera.fov + (this.fovTarget - this.camera.fov) * this.ease(7.5, delta);
+    const wanted = this.fovTarget + (this.mode === 'street' ? this.speedView : 0);
+    const next = this.camera.fov + (wanted - this.camera.fov) * this.ease(this.speedView > 0 ? 3 : 7.5, delta);
     if (Math.abs(next - this.camera.fov) < 0.02) {
-      if (Math.abs(this.camera.fov - this.fovTarget) >= 0.02) {
-        this.camera.fov = this.fovTarget;
+      if (Math.abs(this.camera.fov - wanted) >= 0.02) {
+        this.camera.fov = wanted;
         this.camera.updateProjectionMatrix();
       }
       return;
@@ -746,6 +750,8 @@ export class GameCamera {
       const vehPos = player.currentVehicle.mesh.position;
       const vehRot = player.currentVehicle.mesh.rotation.y;
       const vehSpeed = Math.abs(player.currentVehicle.currentSpeed || 0);
+      // Speed is seen at the edges of the picture: the view opens out from about 40 km/h
+      this.speedView = 11 * THREE.MathUtils.smoothstep(vehSpeed, 11, 48);
 
       if (!this.hasInitializedVehCam) {
         this.cameraVehYaw = vehRot;
@@ -758,7 +764,9 @@ export class GameCamera {
       } else {
         // Smoothly track vehicle heading to decouple visual camera rotation from high-frequency wheel inputs
         const smoothMultiplier = Math.max(0.2, DrivableVehicle.cameraSmoothing);
-        const angleDiff = THREE.MathUtils.euclideanModulo(vehRot - this.cameraVehYaw + Math.PI, Math.PI * 2) - Math.PI;
+        // In a slide it looks about half way between where the car points and where it is going, so the car is seen sideways
+        const facing = vehRot - player.currentVehicle.slip * 0.55;
+        const angleDiff = THREE.MathUtils.euclideanModulo(facing - this.cameraVehYaw + Math.PI, Math.PI * 2) - Math.PI;
         // Slightly softer heading filter for cinematic chase without lagging corners
         this.cameraVehYaw += angleDiff * this.ease(4.1 / smoothMultiplier, delta);
       }
@@ -813,6 +821,7 @@ export class GameCamera {
       return;
     } else {
       this.hasInitializedVehCam = false;
+      this.speedView = 0;
     }
 
     if (this.isStreetEye()) {

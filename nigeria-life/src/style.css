@@ -10265,6 +10265,20 @@ body[data-ui-mode="driving"] .music-fab {
     color: #fff;
     font: 800 11px var(--nl-font);
   }
+  .drive-drift {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    background: linear-gradient(180deg, #fbbf24, #b45309);
+    color: #fff;
+    font: 800 11px var(--nl-font);
+    touch-action: none;
+  }
+  .drive-drift.is-down {
+    transform: scale(0.94);
+    filter: brightness(1.15);
+  }
   .drive-out {
     height: 46px;
     padding: 0 16px;

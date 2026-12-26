@@ -143,24 +143,58 @@ export function wheelAngle(wheel: number, speed: number, handling: number): numb
  * plain wheel the outer half of the slider did nothing and the inner half was a hair trigger.
  * Here the whole slider spans what the tyres can hold at this speed: the same hardest turn at the
  * end of it, and twice the room (four times at 100 km/h) for a lane change.
+ * `loose` is as for yawRate.
  */
-export function sliderAngle(kind: HandlingKind, wheel: number, speed: number, handling: number): number {
+export function sliderAngle(kind: HandlingKind, wheel: number, speed: number, handling: number, loose = 1): number {
   const lock = (LOCK * handling) / Math.sqrt(1 + (speed / LOCK_FADE_SPEED) ** 2);
   const v = Math.abs(speed);
-  const held = v > 1 ? Math.atan((GRIP[kind] * WHEELBASE[kind]) / (v * v)) : lock;
+  const held = v > 1 ? Math.atan((GRIP[kind] * loose * WHEELBASE[kind]) / (v * v)) : lock;
   return Math.sign(wheel) * Math.pow(Math.abs(wheel), 1.3) * Math.min(lock, held);
 }
 
-/** How fast the vehicle turns, rad/s (positive = to the left), for a front-wheel angle at a speed (negative in reverse). */
-export function yawRate(kind: HandlingKind, angle: number, speed: number): number {
+/**
+ * How fast the vehicle turns, rad/s (positive = to the left), for a front-wheel angle at a speed (negative in
+ * reverse). `loose` is how much faster than its grip it may swing round: 1 on gripping tyres, more in a slide.
+ */
+export function yawRate(kind: HandlingKind, angle: number, speed: number, loose = 1): number {
   const rate = (speed * Math.tan(angle)) / WHEELBASE[kind];
-  const most = GRIP[kind] / Math.max(Math.abs(speed), 0.1);
+  const most = (GRIP[kind] * loose) / Math.max(Math.abs(speed), 0.1);
   return clamp(rate, -most, most);
 }
 
 /** Handling from a vehicle's old `turnSpeed` setting (3 = standard), so nimble vehicles stay nimble. */
 export function handlingOf(turnSpeed: number, sensitivity: number): number {
   return clamp(turnSpeed / 3, 0.75, 1.35) * sensitivity;
+}
+
+/** About what each weighs, tonnes: what gives way to what in a crash */
+const WEIGHT: Record<HandlingKind, number> = {
+  danfo: 2.6, keke: 0.6, okada: 0.3, suv: 2.2, gwagon: 2.5, sedan: 1.4, luxury_sedan: 1.8, sports_car: 1.5, electric_car: 1.9, ambulance: 3.2,
+};
+export function weightOf(kind: HandlingKind): number {
+  return WEIGHT[kind] ?? 1.5;
+}
+
+/** The furthest a car's nose comes round from the way it is going, radians (about 50 degrees): it slides, it does not spin */
+export const MOST_SLIP = 0.88;
+/** Below this the handbrake just stops the car, m/s */
+export const SLIDE_SPEED = 5;
+
+/**
+ * How loose the back of the car is after `dt` seconds, 0 (gripping) to 1 (sliding). The handbrake lets it go
+ * at once; with the handbrake off it takes about a second to grip again, twice that with the power on and
+ * the wheel still over, so a slide can be held on the pedal.
+ */
+export function slideAfter(slide: number, dt: number, handbrake: boolean, holding: boolean, speed: number): number {
+  if (handbrake && Math.abs(speed) > SLIDE_SPEED) return slide + (1 - slide) * Math.min(1, dt * 8);
+  if (slide <= 0) return 0;
+  const grip = Math.abs(speed) < SLIDE_SPEED * 0.7 ? 4 : holding ? 0.6 : 1.25;
+  return Math.max(0, slide - grip * dt);
+}
+
+/** How fast the way a car is going comes round to where it points, a second: at once on gripping tyres, slowly in a slide */
+export function followRate(slide: number): number {
+  return 12 * Math.pow(0.11, slide);
 }
 
 /** Speed after `dt` seconds. Pulls away briskly and tails off near top speed; coasting slows gradually. */
