@@ -67,6 +67,8 @@ export async function run(browser, check) {
     g.cameraManager.setMode('street');
     g.world.skyEnvironment.setHour(22.0);
     for (let i = 0; i < 10; i++) g.world.skyEnvironment.update(0.25, g.player.position);
+    // (There are evenings NEPA takes the light: this one it does not)
+    g.world.roads.powered = true;
     g.world.roads.setLampIntensityForHour(22);
     g.render();
     const glow = g.world.roads.streetGlowMaterial;
