@@ -335,7 +335,7 @@ export interface CrowdPlan {
 
 /** Places along the long road where people stand about, and how many of those there they draw */
 const CROWDS: Record<string, number> = { 'balogun-market': 0.6, 'computer-village': 0.6, 'oshodi-interchange': 0.85, 'ladipo-auto': 0.45, 'amala-shitta': 0.35, 'viewing-centre': 0.35, 'polling-unit': 0.35, 'lagoon-beach': 0.6, 'afrika-shrine': 0.35, 'ikeja-city-mall': 0.25, 'central-mosque': 0.2, 'faith-arena': 0.2 };
-const BUSY = [...ROADSIDE.filter((p) => (CROWDS[p.id] ?? 0) >= 0.35).map((p) => ({ z: p.z, reach: p.length / 2 + 25 })), ...STATIONS.map(({ z }) => ({ z, reach: 90 }))];
+const BUSY = [...ROADSIDE.filter((p) => !p.at && (CROWDS[p.id] ?? 0) >= 0.35).map((p) => ({ z: p.z, reach: p.length / 2 + 25 })), ...STATIONS.map(({ z }) => ({ z, reach: 90 }))];
 
 const LAGOS_CROWD: CrowdPlan = {
   avenue: { halfRoad: MAIN_ROAD.halfRoad, walk: MAIN_ROAD.walk, from: MAIN_ROAD.zMin, to: MAIN_ROAD.zMax, top: MAIN_ROAD.sidewalkTop },
@@ -354,10 +354,10 @@ const LAGOS_CROWD: CrowdPlan = {
     streets: SIDE_ROADS.map((r) => ({ side: r.side, z: r.z, from: EXPRESS.half + EXPRESS.walk + 3, to: EXPRESS.half + EXPRESS.walk + r.length - 4, near: r.half + 0.5, far: r.half + SIDE_WALK - 1.15 })),
     kerb: EXPRESS.half,
     back: EXPRESS.half + EXPRESS.walk,
-    open: (z) => z > 172 && z < EXPRESS.to - 4 && (z < EXPRESS.lagoonFrom - 8 || z > EXPRESS.lagoonTo + 8),
+    open: (z) => z < -172 && z > EXPRESS.from + 4 && (z < EXPRESS.lagoonFrom - 8 || z > EXPRESS.lagoonTo + 8),
     // Thickest by a market, a station or a footbridge; thin where there is nothing to stop for
     busy: (z) => (BUSY.some((b) => Math.abs(b.z - z) < b.reach) ? 1 : EXPRESS_BRIDGES.some((b) => Math.abs(b - z) < 40) ? 0.85 : 0.55),
-    crowds: ROADSIDE.filter((p) => CROWDS[p.id]).map((p) => {
+    crowds: ROADSIDE.filter((p) => !p.at && CROWDS[p.id]).map((p) => {
       const front = EXPRESS.half + EXPRESS.walk;
       const [a, b] = [p.side * (front + 0.8), p.side * (front + p.depth * 0.55)];
       return { minX: Math.min(a, b), maxX: Math.max(a, b), z: p.z, long: p.length * 0.9, people: CROWDS[p.id] };
@@ -2593,8 +2593,7 @@ export class CityPopulation {
       tz = a.fz ?? 0;
     } else {
       if (a.axis === 'z') {
-        if (a.x > 9.0 && a.z > 97 && a.z < 109) tx -= 0.8; // Quilox VIP Red Carpet
-        else if (a.x > 9.5 && a.z > -27 && a.z < -19) tx -= 0.75; // Eko Commercial Bank
+        if (a.x > 9.5 && a.z > -27 && a.z < -19) tx -= 0.75; // Eko Commercial Bank
         else if (a.x < -9.5 && a.z > -8 && a.z < 0) tx += 0.75; // Everyday Supermarket
         else if (a.x < -9.5 && a.z > -60 && a.z < -52) tx += 0.75; // Chop Life Buka
       }

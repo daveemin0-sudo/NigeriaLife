@@ -20,7 +20,7 @@ let flat = false;
  * bands and frames of a sheet that also holds the windows (`window`), or as the open ground between plots (`earth`).
  * `kept` is paint that somebody looks after (a bank, a hotel, a school); `panes` is a wall of glass
  */
-type Way = 'paint' | 'kept' | 'panes' | 'over' | 'plaster' | 'window' | 'earth';
+type Way = 'paint' | 'kept' | 'panes' | 'over' | 'plaster' | 'window' | 'earth' | 'sand' | 'town' | 'lawn';
 
 const HEAD = `
 uniform mediump sampler2DArray uColour;
@@ -46,6 +46,22 @@ float paneOf = 0.0;
   diffuseColor.rgb = mix(dry * vec3(1.1, 1.0, 0.86), red * vec3(1.0, 0.92, 0.82), smoothstep(0.42, 0.62, patchy) * 0.75);
 }`;
 
+/** The same for open ground of other kinds: what it is coloured with */
+const open = (colour: string) => EARTH.replace(/\{\n  float patchy[\s\S]*\}$/, `{
+  float patchy = texture(uColour, vec3(vStreetAt.xz * 0.027, 4.0)).g;
+  float fine = texture(uColour, vec3(vStreetAt.xz / 1.7, 4.0)).g;
+  ${colour}
+}`).replace('vec3 skin = texture(uSurface, vec3(wearAt, 21.0)).rgb;', 'vec3 skin = vec3(0.5, 0.5, 0.95);');
+const GRASS = 'texture(uColour, vec3(vStreetAt.xz / 2.6, 24.0)).rgb * vec3(1.05, 1.12, 0.95) * (0.7 + 0.7 * patchy)';
+const OPEN: Partial<Record<Way, string>> = {
+  earth: EARTH,
+  sand: open('diffuseColor.rgb = vec3(0.56, 0.44, 0.27) * (0.72 + 0.5 * patchy) * (0.82 + 0.4 * fine);'),
+  town: open(`vec3 swept = vec3(0.27, 0.23, 0.175) * (0.6 + 0.8 * patchy) * (0.7 + 0.7 * fine);
+  float grown = smoothstep(0.36, 0.5, texture(uColour, vec3(vStreetAt.zx * 0.041 + 0.37, 4.0)).g);
+  diffuseColor.rgb = mix(swept, ${GRASS}, grown * 0.85);`),
+  lawn: open(`diffuseColor.rgb = ${GRASS};`),
+};
+
 /** A wall of glass: panes and mullions from a photograph, in the colour of its glass, some rooms lit after dark */
 const PANES = `
 vec3 wearOut = normalize(vWearOut);
@@ -65,7 +81,7 @@ vec3 wearLit = vec3(0.0);
   wearLit = step(who, 0.34) * uNight * mix(vec3(1.0, 0.78, 0.48), vec3(0.85, 0.93, 1.0), step(0.2, who)) * smoothstep(0.02, 0.16, photo.g) * 0.85;
 }`;
 
-const LOOK = (way: Way) => way === 'earth' ? EARTH : way === 'panes' ? PANES : `
+const LOOK = (way: Way) => OPEN[way] ? OPEN[way]! : way === 'panes' ? PANES : `
 vec3 wearOut = normalize(vWearOut);
 vec2 wearAt;
 vec3 skin;
@@ -188,6 +204,7 @@ function wayFor(o: THREE.Mesh, m: THREE.Material, plaster: ReadonlyMap<THREE.Mat
   if (plaster.has(m)) return 'plaster';
   if (s === windowMaterial()) return 'window';
   if (s.name === 'open ground') return 'earth';
+  if (s.name === 'open sand' || s.name === 'open town' || s.name === 'open lawn') return s.name.slice(5) as Way;
   if (o.name === 'panes') return 'panes';
   if (NOT_THESE.test(`${s.name} ${o.name} ${o.parent?.name ?? ''}`)) return null;
   if (s.emissiveIntensity > 0 && s.emissive.getHex() !== 0 && !s.map) return null;

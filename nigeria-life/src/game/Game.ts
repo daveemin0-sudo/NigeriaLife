@@ -186,7 +186,10 @@ import { CrowdWardrobe, NpcWardrobeStore } from '../world/population/CrowdWardro
 import { fabricUniforms } from '../graphics/people/GarmentFabrics';
 import { printsHeld } from '../graphics/people/GarmentPrints';
 import { Billboards } from '../world/expressway/Billboards';
-import { BARRIER_FROM, EXPRESS, ROADSIDE, SIDE_ROADS } from '../world/expressway/layout';
+import { EXPRESS, ROADSIDE, SIDE_ROADS } from '../world/expressway/layout';
+import { carryLagosSpot } from '../backend/LagosMoves';
+import { parseSavedAccount } from '../backend/SaveSchema';
+import { placeMouth } from '../world/expressway/PlaceFrame';
 import { kerbsFrom, wayIn, type KerbSet } from '../world/plan/Kerbs';
 import { estateRoads } from '../world/BananaEstate';
 import { isRushHour } from '../world/StreetLife';
@@ -224,10 +227,10 @@ const QUIET_ESTATES = [{ minX: 100, maxX: 330, minZ: -160, maxZ: 160 }];
 
 /** Broad Street's carriageway, away from the crossings at the Martins Street junction: not to be walked onto */
 const NO_CROSSING = [
-  { minX: -MAIN_ROAD.halfRoad + 0.2, maxX: MAIN_ROAD.halfRoad - 0.2, minZ: MAIN_ROAD.zMin, maxZ: CROSS_STREET_Z - 9 },
+  { minX: -MAIN_ROAD.halfRoad + 0.2, maxX: MAIN_ROAD.halfRoad - 0.2, minZ: MAIN_ROAD.zMin + 2, maxZ: CROSS_STREET_Z - 9 },
   { minX: -MAIN_ROAD.halfRoad + 0.2, maxX: MAIN_ROAD.halfRoad - 0.2, minZ: CROSS_STREET_Z + 9, maxZ: MAIN_ROAD.zMax },
-  // and the whole expressway beyond it
-  { minX: -EXPRESS.half + 0.2, maxX: EXPRESS.half - 0.2, minZ: MAIN_ROAD.zMax, maxZ: EXPRESS.to },
+  // and the whole expressway north of the crossing at Nnamdi Azikiwe Street
+  { minX: -EXPRESS.half + 0.2, maxX: EXPRESS.half - 0.2, minZ: EXPRESS.from, maxZ: EXPRESS.junction },
 ];
 
 export class Game {
@@ -362,7 +365,7 @@ export class Game {
   /** Scripted interactions, exposed for the browser tests and for debugging in the console */
   public interactions = InteractionDirector.get();
   /** Game data the browser tests read, reachable the same way from a dev server and from a built game */
-  public readonly modules = { groundAt, Billboards, SkinnedCharacterApi: { applyStreetLook, loadPerson, loadSelf, loadSkinnedCharacter, playerGarments, garmentMaterialsKept, fabricUniforms, printsHeld, LookPreview }, NpcWardrobeApi: { ...NpcWardrobe, ...FashionDistricts, CrowdWardrobe, NpcWardrobeStore }, ClothingStyleApi, WorldDataManager, HouseDecorationSystem, CATALOGUE_ITEMS, SoundEngine, DestinationRegistry, zonesFor, ServerLink, OnlineAccount, CloudSyncService, Fleet, Qualifications, THREE, Activity, Hustles, Album, Ladder, GistTimes, Cases, Stories, BrassTrail, Sickness, Nollywood, HomeStaff, Spark, Owambe, Studio, Marriage, Chieftaincy, Motors, CAR_SPECS, buildCarBody, Garden, Pets, ShiftSkill, InteractionDirector, Worship, HotelStay, HotelState, niconStay, NiconState, TownStay, Fridge, Bodies, HumanMeshBuilder, Bets, League: LeagueRules, Adverts, RichList, Dues, QuitNotice, Tax, Employment, HomePower, Grid, LagosStreetLifeSystem, Hours: HoursRules, Police, BuildBar, TradeDesk, Shifts, Racing, RaceRules, MoneyRun, Games: { Ayo: AyoRules, Whot: WhotRules, Ludo: LudoRules, session: gameSession }, showGameToast, abujaIdentity, phIdentity };
+  public readonly modules = { groundAt, saves: { carryLagosSpot, parseSavedAccount }, Billboards, SkinnedCharacterApi: { applyStreetLook, loadPerson, loadSelf, loadSkinnedCharacter, playerGarments, garmentMaterialsKept, fabricUniforms, printsHeld, LookPreview }, NpcWardrobeApi: { ...NpcWardrobe, ...FashionDistricts, CrowdWardrobe, NpcWardrobeStore }, ClothingStyleApi, WorldDataManager, HouseDecorationSystem, CATALOGUE_ITEMS, SoundEngine, DestinationRegistry, zonesFor, ServerLink, OnlineAccount, CloudSyncService, Fleet, Qualifications, THREE, Activity, Hustles, Album, Ladder, GistTimes, Cases, Stories, BrassTrail, Sickness, Nollywood, HomeStaff, Spark, Owambe, Studio, Marriage, Chieftaincy, Motors, CAR_SPECS, buildCarBody, Garden, Pets, ShiftSkill, InteractionDirector, Worship, HotelStay, HotelState, niconStay, NiconState, TownStay, Fridge, Bodies, HumanMeshBuilder, Bets, League: LeagueRules, Adverts, RichList, Dues, QuitNotice, Tax, Employment, HomePower, Grid, LagosStreetLifeSystem, Hours: HoursRules, Police, BuildBar, TradeDesk, Shifts, Racing, RaceRules, MoneyRun, Games: { Ayo: AyoRules, Whot: WhotRules, Ludo: LudoRules, session: gameSession }, showGameToast, abujaIdentity, phIdentity };
   private lastStepDelta: number = 0;
   /** How much is drawn on this device (Phone › Life › Settings) */
   public graphics!: GraphicsQuality;
@@ -4197,9 +4200,9 @@ export class Game {
     if (!craft || !owned || this.ride || this.boarding) return;
     const home = (craft.userData.home as THREE.Vector3).clone();
     const length = (craft.userData.length as number) ?? 15;
-    const centre = { x: 280, z: 1760 };
+    const centre = { x: 280, z: -1760 };
     const radius = 190;
-    const into = { x: centre.x, z: centre.z - radius };
+    const into = { x: centre.x, z: centre.z + radius };
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
     showGameToast(`🛥️ All aboard "${owned.name}"! Out on the lagoon.`, 'info', 3500);
     this.ride = {
@@ -4211,7 +4214,7 @@ export class Game {
         }
         if (p < 0.88) {
           const a = ((p - 0.12) / 0.76) * Math.PI * 2;
-          return { x: centre.x + Math.sin(a) * radius, y: home.y + Math.sin(a * 6) * 0.08, z: centre.z - Math.cos(a) * radius, dx: Math.cos(a), dz: Math.sin(a), pitch: Math.sin(a * 5) * 0.02 };
+          return { x: centre.x + Math.sin(a) * radius, y: home.y + Math.sin(a * 6) * 0.08, z: centre.z + Math.cos(a) * radius, dx: Math.cos(a), dz: -Math.sin(a), pitch: Math.sin(a * 5) * 0.02 };
         }
         const t = (p - 0.88) / 0.12;
         return { x: lerp(into.x, home.x, t), y: home.y, z: lerp(into.z, home.z, t), dx: home.x - into.x, dz: home.z - into.z, pitch: 0 };
@@ -4254,7 +4257,7 @@ export class Game {
       }
     }
     // Entering the expressway at rush hour
-    if (before < MAIN_ROAD.zMax && z >= MAIN_ROAD.zMax && isRushHour(this.world.skyEnvironment.currentHour) && this.world.skyEnvironment.day !== this.rushToldAt) {
+    if (before > MAIN_ROAD.zMin && z <= MAIN_ROAD.zMin && isRushHour(this.world.skyEnvironment.currentHour) && this.world.skyEnvironment.day !== this.rushToldAt) {
       this.rushToldAt = this.world.skyEnvironment.day;
       showGameToast('🚗 Rush hour! Third Mainland is packed. Na Lagos be this: hold your patience.', 'warning', 4200);
     }
@@ -4445,8 +4448,11 @@ export class Game {
       const W = EXPRESS.walk;
       const across = (side: number, z0: number, z1: number): Rect => (side < 0 ? { minX: -(H + W + 4), maxX: -H + 0.5, minZ: z0, maxZ: z1 } : { minX: H - 0.5, maxX: H + W + 4, minZ: z0, maxZ: z1 });
       const takesCars = /^station-|motors|auto|airfield|marina|terminal|interchange|mall|hotel|village|police|lasuth|chop-express|chevron|estate-1004|bonny-camp|lekki-phase-1|chrisland-school|greensprings-school/;
-      for (const place of ROADSIDE) if (takesCars.test(place.id)) ways.push(across(place.side, place.z - place.length / 2, place.z + place.length / 2));
+      // (from its own street's kerb where it stands elsewhere, to 4 m in)
+      for (const place of ROADSIDE) if (takesCars.test(place.id)) ways.push(place.at ? placeMouth(place) : across(place.side, place.z - place.length / 2, place.z + place.length / 2));
       for (const road of SIDE_ROADS) ways.push(across(road.side, road.z - road.half - 2, road.z + road.half + 2));
+      // The forecourts of Victoria Island's offices, and Quilox's car park
+      ways.push(...this.world.south.mouths());
       // Broad Street: the NaijaPetro forecourt (its pad 18 m along the road) and God's Grace Auto Works
       ways.push(wayIn(-13.5, 78.2, 1, 0, 17), wayIn(-13.5, 109, 1, 0, 10));
     }
@@ -5044,7 +5050,7 @@ export class Game {
         for (const p of Bodies.peopleNear(x, z, range)) if (DrivableVehicle.onRoad?.(p.x, p.z) ?? true) out.push({ x: p.x, z: p.z, yaw: 0, halfWidth: p.r, halfLength: p.r });
       },
       onRoad: (x, z) => DrivableVehicle.onRoad?.(x, z) ?? true,
-      divided: () => (this.world.cityManager.currentCityId === 'lagos' ? { from: BARRIER_FROM, to: EXPRESS.to, half: EXPRESS.half, gaps: EXPRESS.uTurns, ring: { z: EXPRESS.ring.z, r: (EXPRESS.ring.island + EXPRESS.ring.road) / 2 } } : null),
+      divided: () => (this.world.cityManager.currentCityId === 'lagos' ? { from: EXPRESS.from, to: EXPRESS.junction, half: EXPRESS.half, gaps: EXPRESS.uTurns, ring: { z: EXPRESS.ring.z, r: (EXPRESS.ring.island + EXPRESS.ring.road) / 2 } } : null),
       limitAt: (x, z) => {
         const point = this.world.cityManager.currentCityId === 'lagos' ? this.world.interactiveObjects.find((o) => o.id === 'street-checkpoint')?.interactionPoint : null;
         return point && Math.hypot(x - point.x, z - point.z) < 45 ? 8.5 : Infinity;

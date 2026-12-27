@@ -1,7 +1,8 @@
+import { LAGOS_LAYOUT, carryLagosSpot } from '../backend/LagosMoves';
 import { BackendService } from '../backend/BackendService';
 import { PROFILE_ID } from '../backend/Profile';
 import { ServerLink, NETWORK_PLAYER_ID, RefusedByServer } from './ServerLink';
-import { emptyRegistry, type RegistryState } from './types';
+import { emptyRegistry, type RegistryState, type VehicleRecord } from './types';
 
 /**
  * The record of who owns what.
@@ -24,6 +25,7 @@ import { emptyRegistry, type RegistryState } from './types';
  */
 
 const STORAGE_KEY = 'nigeria_life_world_registry_v1';
+const OLD_LAGOS_KEY = 'nigeria_life_world_registry_v1__backup_old_lagos';
 const LOCK_NAME = 'nigeria_life_world_registry';
 
 /**
@@ -108,6 +110,19 @@ const OFFLINE = { ok: false, reason: 'The world server cannot be reached, so not
 
 type Listener = (state: RegistryState) => void;
 
+/** Cars parked in an earlier layout of Lagos, put where that spot is now (each says which layout its spot is in) */
+function carryVehicles(vehicles: Record<string, VehicleRecord>): Record<string, VehicleRecord> {
+  for (const v of Object.values(vehicles)) {
+    const at = v?.parkedAt;
+    if (!at || (at.city ?? 'lagos') !== 'lagos' || (at.map ?? 1) >= LAGOS_LAYOUT || !Number.isFinite(at.x) || !Number.isFinite(at.z)) continue;
+    v.parkedAt = { ...at, ...carryLagosSpot({ x: at.x, z: at.z, yaw: Number.isFinite(at.yaw) ? at.yaw : 0 }, at.map ?? 1), map: LAGOS_LAYOUT };
+  }
+  return vehicles;
+}
+
+/** Any car still in an earlier layout of Lagos? (Then the text is kept as it was, once, before it is written over) */
+const fromOldLagos = (text: string): boolean => text.split('"parkedAt":{').length > text.split(`"map":${LAGOS_LAYOUT}`).length;
+
 function sanitise(raw: unknown): RegistryState {
   const base = emptyRegistry();
   if (!raw || typeof raw !== 'object') return base;
@@ -125,7 +140,7 @@ function sanitise(raw: unknown): RegistryState {
     payouts: record(from.payouts),
     buildings: record(from.buildings),
     tenancies: record(from.tenancies),
-    vehicles: record(from.vehicles),
+    vehicles: carryVehicles(record(from.vehicles)),
     fittings: record(from.fittings),
     politics: from.politics && typeof from.politics === 'object' ? from.politics : undefined,
   };
@@ -190,6 +205,13 @@ export class Registry {
       text = localStorage.getItem(STORAGE_KEY);
     } catch (error) {
       console.warn('Browser storage is not available', error);
+    }
+    if (text && fromOldLagos(text)) {
+      try {
+        if (localStorage.getItem(OLD_LAGOS_KEY) === null) localStorage.setItem(OLD_LAGOS_KEY, text);
+      } catch {
+        // No room for a second copy
+      }
     }
     this.cachedText = text;
     return parse(text);

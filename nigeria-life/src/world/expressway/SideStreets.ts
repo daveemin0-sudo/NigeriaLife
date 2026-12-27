@@ -8,7 +8,7 @@ import { StreetStalls, lagosStallSells, type StallSpot } from '../street/StreetS
 import { PARK_IN } from '../density/StreetLayout';
 import { PlaceActions } from '../../destinations/PlaceActions';
 import { seededRandom } from '../../graphics/MeshBaker';
-import { EXPRESS, SIDE_ROADS, SIDE_PLACES, SIDE_WALK, sideFront } from './layout';
+import { EXPRESS, SIDE_ROADS, SIDE_PLACES, SIDE_WALK, metresUp, sideFront } from './layout';
 
 /**
  * Side streets off Ikorodu Road: Allen Avenue and Obafemi Awolowo Way, each its own carriageway
@@ -40,7 +40,7 @@ function lampAt(e: number, d: number): number {
 export function sideParking(): Array<{ x: number; z: number; yaw: number; lift: number; roll: number }> {
   const out: Array<{ x: number; z: number; yaw: number; lift: number; roll: number }> = [];
   for (const road of SIDE_ROADS) {
-    const rand = seededRandom(Math.round(road.z) + 19);
+    const rand = seededRandom(metresUp(road.z) + 19);
     const places = SIDE_PLACES.filter((p) => p.road === road.id);
     for (const e of [-1, 1]) for (let d = 15; d < road.length - 8; d += 6.2 + rand() * 1.6) {
       if (rand() < 0.3 || lampAt(e, d) < 2.9 || places.some((p) => p.side === e && Math.abs(p.at - d) < 5.2)) continue;
@@ -119,7 +119,7 @@ export class SideStreets {
 
     // Shops, offices and houses along both sides, facing the street, round the places
     const front = half + SIDE_WALK;
-    let seed = road.z;
+    let seed = metresUp(road.z);
     const rand = () => {
       seed = (seed * 9301 + 49297) % 233280;
       return seed / 233280;
@@ -173,7 +173,7 @@ export class SideStreets {
   private liven(road: (typeof SIDE_ROADS)[number], group: THREE.Group, b: Builder): void {
     const s = road.side;
     const start = EXPRESS.half + EXPRESS.walk;
-    const rand = seededRandom(Math.round(road.z) + 77);
+    const rand = seededRandom(metresUp(road.z) + 77);
     const places = SIDE_PLACES.filter((p) => p.road === road.id);
     // Traders on the pavement with their backs to the shops
     const spots: StallSpot[] = [];
@@ -186,7 +186,7 @@ export class SideStreets {
     set.group.name = 'side street stalls';
     group.add(set.group);
     for (const box of set.boxes) this.solid('Trader on the pavement', box.minX, box.maxX, box.minZ, box.maxZ, 1, false);
-    // Poles along the north pavement, wires sagging from one to the next and over the road into the houses
+    // Poles along one pavement, wires sagging from one to the next and over the road into the houses
     const z = road.z + road.half + SIDE_WALK - 0.25;
     const at: number[] = [];
     for (let d = 7; d < road.length; d += 32) {

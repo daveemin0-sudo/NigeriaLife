@@ -130,7 +130,7 @@ export async function run(browser, check) {
   // What it does is in the ways suite.
   await page.evaluate(() => { const p = window.game.player; window.__wayfinder = p.wayfinder; p.wayfinder = null; });
   const bank = await page.evaluate(() => {
-    const all = window.game.world.standingOnTheGround().filter((o) => /Eko Commercial Bank/.test(o.owner) && o.structure && o.maxZ < 500);
+    const all = window.game.world.standingOnTheGround().filter((o) => /Eko Commercial Bank/.test(o.owner) && o.structure && Math.abs(o.minZ) < 120);
     return { minX: Math.min(...all.map((o) => o.minX)), maxX: Math.max(...all.map((o) => o.maxX)), minZ: Math.min(...all.map((o) => o.minZ)), maxZ: Math.max(...all.map((o) => o.maxZ)), solids: window.game.solidsHere().count };
   });
   const midZ = (bank.minZ + bank.maxZ) / 2;

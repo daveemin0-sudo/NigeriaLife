@@ -817,7 +817,7 @@ const SPECS: PlaceSpec[] = [
       { label: 'Ask where to change money', note: 'Free', arms: 'talk' as const, seconds: 2, effect: () => {}, said: '"Victoria Island bureau de change, near here. Change naira for dollars or pounds, then come spray."' },
     ] },
   ], [{ at: [2, 2.2], facing: Math.PI, outfit: 0xf8fafc, sit: true, gender: 'female' }, { at: [-2, 2.2], facing: Math.PI, outfit: 0xdc2626, sit: true }]),
-  venue('the-library', 'The Library', 'Ikoyi · fine dining', 'Speakeasy · Private dining', '#78350f', 0x3f2a1d, 0x1c1917, (b) => {
+  venue('the-library', 'The Library', 'Victoria Island · fine dining', 'Speakeasy · Private dining', '#78350f', 0x3f2a1d, 0x1c1917, (b) => {
     // Leave the east bay clear for the customers' toilet door on the back wall
     for (const x of [-8, -4, 0, 4]) { b.box(0x3b2416, 3.4, 3.6, 0.5, x, 0, -8.6); for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) b.box([0x7f1d1d, 0x1e3a8a, 0x14532d, 0xa16207][(i + r) % 4], 0.3, 0.6, 0.3, x - 1.4 + i * 0.35, 0.3 + r * 0.85, -8.4); }
     for (const [x, z] of [[-5, -2], [0, -2], [5, -2], [-2.5, 3], [2.5, 3]]) table(b, x, z, 0x1c1917, 2, 0x7f1d1d);
@@ -983,7 +983,7 @@ const SPECS: PlaceSpec[] = [
     { at: [9, 1], facing: -1.1, outfit: 0x1e3a8a },
     { at: [0, 6.5], facing: Math.PI, outfit: 0xfacc15 },
   ], [24, 20]),
-  venue('eko-grand-hotel', 'Eko Grand Hotel', 'Mainland · hotel', '★★★★★ · Rooms · Restaurant', '#b45309', 0xf5f5f4, 0xe7d3b3, (b) => {
+  venue('eko-grand-hotel', 'Eko Grand Hotel', 'Victoria Island · hotel', '★★★★★ · Rooms · Restaurant', '#b45309', 0xf5f5f4, 0xe7d3b3, (b) => {
     ekoGrandHotelLobby(b, 0xb45309);
   }, [
     { name: 'Front desk', title: 'Receptionist', at: [-5, -7], facing: 0, outfit: 0xb45309, gender: 'female', says: 'Welcome to Eko Grand. How can we help?' },
@@ -1051,7 +1051,7 @@ const SPECS: PlaceSpec[] = [
       { label: 'Take the capture photo', note: 'Free · Fun −2', arms: 'reach', seconds: 2, effect: need({ fun: -2 }), said: 'Flash. The machine beeps. "Okay, go back to the desk."' },
     ] },
   ], [{ at: [-5, 3], facing: Math.PI, outfit: 0xf97316, sit: true }, { at: [-3, 3], facing: Math.PI, outfit: 0x2563eb, sit: true }], [20, 16]),
-  venue('consular-visa', 'Visa & Consular Desk', 'Lagos Island · consular', 'Travel visas · Stamps', '#1e3a8a', 0xf1f5f9, 0xe2e8f0, (b) => {
+  venue('consular-visa', 'Visa & Consular Desk', 'Victoria Island · consular', 'Travel visas · Stamps', '#1e3a8a', 0xf1f5f9, 0xe2e8f0, (b) => {
     counter(b, 0, -5, 7, 0x1e3a8a, 0xf8fafc);
     desk(b, -6, 2, 0xe2e8f0); desk(b, 6, 2, 0xe2e8f0);
     waitingRow(b, 0, 4.4, 8, Math.PI, 0x1e3a8a);

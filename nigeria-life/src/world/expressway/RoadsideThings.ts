@@ -84,7 +84,7 @@ function room(side: number, z: number, bays: ReadonlyArray<{ side: number; z: nu
   if (board && board.side === side && Math.abs(board.z - z) < 10) return false;
   if (Math.abs(z - EXPRESS.toll) < 14) return false;
   if (SIDE_ROADS.some((r) => r.side === side && Math.abs(r.z - z) < r.half + SIDE_WALK + 1)) return false;
-  return !ROADSIDE.some((p) => p.side === side && /^station-|terminal|mall|village|interchange|marina|beach|airfield/.test(p.id) && Math.abs(p.z - z) < p.length / 2);
+  return !ROADSIDE.some((p) => !p.at && p.side === side && /^station-|terminal|mall|village|interchange|marina|beach|airfield/.test(p.id) && Math.abs(p.z - z) < p.length / 2);
 }
 
 /** Concrete poles along the back of both pavements with their cross-arms and wires, a transformer now and then. Says where they stand */
@@ -94,9 +94,9 @@ export function powerLines(b: Builder, z0: number, z1: number, bays: ReadonlyArr
     const x = side * POLE;
     // The ends of a piece hold a pole each side of the join, so that the wires never stop in the air
     const at: number[] = [];
-    for (const want of [z0 + 25, z0 + 75]) for (const off of [0, 4, -4, 8, -8, 12, -12]) {
+    for (const want of [z1 - 75, z1 - 25]) for (const off of [0, 4, -4, 8, -8, 12, -12]) {
       const z = want + off;
-      if (z < 178 || z > Math.min(z1, EXPRESS.to) - 2 || !room(side, z, bays, board)) continue;
+      if (z > -178 || z < Math.max(z0, EXPRESS.from) + 2 || !room(side, z, bays, board)) continue;
       at.push(z);
       break;
     }
@@ -115,8 +115,8 @@ export function powerLines(b: Builder, z0: number, z1: number, bays: ReadonlyArr
     }
     // The wires hang to the next pole, and on to the ends of the piece where the next one takes them up
     // (where the next piece has none, by the water, the bridge or the roundabout, the last pole is the end of the line)
-    const bare = (z: number) => z < 178 || z > EXPRESS.to - 60 || (z > EXPRESS.lagoonFrom - 90 && z < EXPRESS.lagoonTo + 10) || ROADSIDE.some((p) => p.side === side && /^station-|terminal|mall|village|interchange|marina|beach|airfield/.test(p.id) && Math.abs(p.z - z) < p.length / 2 + 14);
-    const ends = [...(bare(z0 - 25) ? [] : [Math.max(z0, 178)]), ...at, ...(bare(z1 + 25) ? [] : [Math.min(z1, EXPRESS.to)])];
+    const bare = (z: number) => z > -178 || z < EXPRESS.from + 60 || (z < EXPRESS.lagoonTo + 90 && z > EXPRESS.lagoonFrom - 10) || ROADSIDE.some((p) => !p.at && p.side === side && /^station-|terminal|mall|village|interchange|marina|beach|airfield/.test(p.id) && Math.abs(p.z - z) < p.length / 2 + 14);
+    const ends = [...(bare(z0 - 25) ? [] : [Math.max(z0, EXPRESS.from)]), ...at, ...(bare(z1 + 25) ? [] : [Math.min(z1, -178)])];
     if (!at.length) continue;
     for (let i = 0; i + 1 < ends.length; i++) {
       const [a, c] = [ends[i], ends[i + 1]];

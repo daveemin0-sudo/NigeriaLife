@@ -99,7 +99,7 @@ export async function run(browser, check) {
     b.owned = true;
     g.hud.backend.saveData();
     const before = Adverts.get().lift(b.id);
-    const second = Adverts.get().boards().find((s) => !s.rental && s.face.z > 2000).face.id;
+    const second = Adverts.get().boards().find((s) => !s.rental && s.face.z < -2000).face.id;
     const why = await Adverts.get().rent(second, 7, { headline: 'Shop with us', line: '', colour: '#0b7a43', business: b.id });
     return { before, after: Adverts.get().lift(b.id), why, other: Adverts.get().lift('nobody') };
   });

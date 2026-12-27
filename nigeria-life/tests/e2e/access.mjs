@@ -80,7 +80,7 @@ const reach = (page) => page.evaluate(() => {
   const kerbs = g.kerbsHere();
   const solids = g.solidsHere();
   const D = g.player.currentVehicle.constructor;
-  const roads = D.roads().filter((z) => z.kind === 'carriageway' && z.maxZ <= 400);
+  const roads = D.roads().filter((z) => z.kind === 'carriageway');
   const B = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
   for (const r of roads) { B.minX = Math.min(B.minX, r.minX - 20); B.maxX = Math.max(B.maxX, r.maxX + 20); B.minZ = Math.min(B.minZ, r.minZ - 20); B.maxZ = Math.max(B.maxZ, r.maxZ + 20); }
   const seedRoad = roads.reduce((a, r) => (Math.max(r.maxX - r.minX, r.maxZ - r.minZ) > Math.max(a.maxX - a.minX, a.maxZ - a.minZ) ? r : a));
@@ -89,19 +89,19 @@ const reach = (page) => page.evaluate(() => {
   const cx = (i) => B.minX + i + 0.5;
   const cz = (j) => B.minZ + j + 0.5;
   const inWay = (x, z) => kerbs.openings.some((o) => x >= o.minX && x <= o.maxX && z >= o.minZ && z <= o.maxZ);
-  const blocked = new Uint8Array(W * H);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) blocked[j * W + i] = solids.at(cx(i), cz(j), 0.95) || !(D.onRoad(cx(i), cz(j)) || inWay(cx(i), cz(j))) ? 1 : 0;
+  // (Looked up as the car gets there: the whole city is over 40 million squares, the roads a small part of them)
+  const known = new Uint8Array(W * H);
+  const blocked = (k) => (known[k] ||= solids.at(cx(k % W), cz(Math.floor(k / W)), 0.95) || !(D.onRoad(cx(k % W), cz(Math.floor(k / W))) || inWay(cx(k % W), cz(Math.floor(k / W)))) ? 2 : 1) === 2;
   const W2 = 2 * W;
   const H2 = 2 * H;
   const kerb = new Uint8Array(W2 * H2);
-  for (let j = 0; j < H2; j++) for (let i = 0; i < W2; i++) kerb[j * W2 + i] = kerbs.at(B.minX + (i + 0.5) / 2, B.minZ + (j + 0.5) / 2, 0.33) ? 1 : 0;
-  const kAt = (x, z) => { const i = Math.floor((x - B.minX) * 2); const j = Math.floor((z - B.minZ) * 2); return i >= 0 && j >= 0 && i < W2 && j < H2 ? kerb[j * W2 + i] : 0; };
+  const kAt = (x, z) => { const i = Math.floor((x - B.minX) * 2); const j = Math.floor((z - B.minZ) * 2); return i >= 0 && j >= 0 && i < W2 && j < H2 ? (kerb[j * W2 + i] ||= kerbs.at(B.minX + (i + 0.5) / 2, B.minZ + (j + 0.5) / 2, 0.33) ? 2 : 1) - 1 : 0; };
   const points = (x, z, di, dj) => kAt(x, z) + kAt(x + di * 1.6, z + dj * 1.6) + kAt(x - di * 1.6, z - dj * 1.6);
   const seen = new Uint8Array(W * H);
   const q = [];
   for (let x = Math.max(seedRoad.minX, B.minX) + 0.5; x < Math.min(seedRoad.maxX, B.maxX); x += 1) for (let z = Math.max(seedRoad.minZ, B.minZ) + 0.5; z < Math.min(seedRoad.maxZ, B.maxZ); z += 1) {
     const k = Math.floor(z - B.minZ) * W + Math.floor(x - B.minX);
-    if (!seen[k] && !blocked[k]) { seen[k] = 1; q.push(k); }
+    if (!seen[k] && !blocked(k)) { seen[k] = 1; q.push(k); }
   }
   while (q.length) {
     const k = q.pop();
@@ -112,7 +112,7 @@ const reach = (page) => page.evaluate(() => {
       const nj = j + dj;
       if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue;
       const n = nj * W + ni;
-      if (seen[n] || blocked[n] || points(cx(ni), cz(nj), di, dj) > points(cx(i), cz(j), di, dj)) continue;
+      if (seen[n] || blocked(n) || points(cx(ni), cz(nj), di, dj) > points(cx(i), cz(j), di, dj)) continue;
       seen[n] = 1;
       q.push(n);
     }

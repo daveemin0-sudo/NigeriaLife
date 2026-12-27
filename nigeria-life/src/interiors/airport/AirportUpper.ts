@@ -335,7 +335,7 @@ export const AIRPORT_UPPER: PlaceSpec = {
   name: 'Upper Level · Food Court, Duty Free & Viewing Gallery',
   district: 'Airport · upper level',
   streetId: 'airport-upper-level',
-  comeOut: [-53, 0, 6268.8],
+  comeOut: [-53, 0, -6255.2],
   room: { width: UPPER_ROOM.width, length: UPPER_ROOM.length, height: UPPER_ROOM.height, floor: 0xe8e4dc, wall: 0xf2efe9, finish: 'terrazzo' },
   sign: { text: 'UPPER LEVEL', sub: 'Food Court · Duty Free · Viewing Gallery', bg: '#0b7a43' },
   door: { name: 'Stairs down to the main hall', category: 'Airport · Upper level', description: 'Down to check-in, security, the gates and arrivals.' },

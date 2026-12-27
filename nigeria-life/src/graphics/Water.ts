@@ -97,6 +97,8 @@ export function waterMaterial(colour = 0x1f6f8b, options: { opacity?: number } =
   normal = normalize( tbn * mapN );
 #endif`,
       )
+      // The picture that things shine with was taken in a street: water mirrors the sky over it, not the house fronts
+      .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );\n\t\t\treflectVec = normalize( vec3( reflectVec.x, abs( reflectVec.y ) + 0.9, reflectVec.z ) );'))
       .replace(
         '#include <opaque_fragment>',
         `// Looking along the water it mirrors the bright sky; straight down into it, it is deep and dark

@@ -67,7 +67,7 @@ export function openLongRoad(road: Expressway, blocks: RealBlocks, pics: StreetP
   });
   const round = new Ground();
   layRing(round, EXPRESS.ring);
-  road.put(EXPRESS.ring.z - EXPRESS.ring.road, [mesh(round, 'real road'), land(520, 420, 0, EXPRESS.to + 210)]);
+  road.put(EXPRESS.ring.z, [mesh(round, 'real road'), land(520, 420, 0, EXPRESS.from - 210)]);
   // Allen Avenue and Awolowo Way: tarmac, its paint, and pavements cut into flags as the island's are
   for (const { road: r, x0, x1, group } of road.sideStreets.laid) {
     const [w, x] = [x1 - x0, (x0 + x1) / 2];

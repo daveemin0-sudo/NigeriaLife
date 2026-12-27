@@ -6,16 +6,19 @@ import { PlaceActions } from '../../destinations/PlaceActions';
 import { createStadium, type StadiumLandmark } from './Stadium';
 import { createPort } from './Port';
 import { createAirport, type AirportLandmark } from './Airport';
+import { AIRPORT_KERB_AT, AIRPORT_ROAD_Z } from '../expressway/layout';
 
 /** Where the Lagos airport's drawing goes: Ikeja, west of Ikorodu Road at Murtala Muhammed (drawn at -100, -125) */
-export const LAGOS_AIRPORT = { x: -73, z: 6245 };
+export const LAGOS_AIRPORT = { x: -73, z: AIRPORT_ROAD_Z - 55 };
 /** Its kerb, outside the terminal's front door, where the drawing put it at (-80, -101.2) */
-export const LAGOS_AIRPORT_KERB = { x: -80 + 27, z: -101.2 + 6370 };
+export const LAGOS_AIRPORT_KERB = AIRPORT_KERB_AT;
 import { createClub } from './Club';
 import { createMotorPark, type MotorParkLandmark } from './MotorPark';
 import { createBuildingSite } from './BuildingSite';
 import { CLUB } from '../../interiors/club/ClubService';
 import type { StreetDoor } from '../Buildings';
+import { QUILOX_AT } from '../south/SouthLayout';
+import { INFILL } from '../south/SouthTown';
 
 /**
  * The great places of Lagos: the stadium, the port, the airport, the nightclub and the motor park. Each is
@@ -56,7 +59,8 @@ export class Landmarks {
       // Six kilometres from where a life starts: its parked cars are made in idle time once the game is playable
       carsLater: true,
     });
-    this.club = createClub({ id: 'quilox-club', name: CLUB.name, x: 24, z: 103, hours: CLUB.hours, gateFee: CLUB.gateFee });
+    // Quilox, on Ozumba Mbadiwe Avenue, Victoria Island
+    this.club = createClub({ id: 'quilox-club', name: CLUB.name, ...QUILOX_AT, faces: 'north', hours: CLUB.hours, gateFee: CLUB.gateFee });
     // Jibowu Motor Park, on the north side of Martins Street: where the coaches to Abuja and Port Harcourt leave from
     this.motorPark = createMotorPark({ id: 'jibowu-park', city: 'lagos', x: 92.5, z: -69.6, faces: 'south' });
     // The yard of the Eko Mega Plaza site on Broad Street, where the block work is done
@@ -72,7 +76,7 @@ export class Landmarks {
 
   /** The ground they stand on, which the generated city leaves alone. */
   public zones(): Rect[] {
-    return this.list.map((landmark) => landmark.zone);
+    return [...this.list.map((landmark) => landmark.zone), ...INFILL.map(({ minX, maxX, minZ, maxZ }) => ({ minX: minX - 3, maxX: maxX + 3, minZ: minZ - 1, maxZ: maxZ + 1 }))];
   }
 
   public obstructions(): Obstruction[] {

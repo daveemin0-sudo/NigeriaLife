@@ -142,6 +142,19 @@ export const LAND_PRICE_PER_SQM: Record<string, number> = {
 };
 export const DEFAULT_LAND_PRICE_PER_SQM = 160_000;
 
+/**
+ * What a Lagos plot is priced as. The plots were priced by the neighbourhoods as the first map of
+ * Lagos had them; the neighbourhoods have since gone where they really are, and what somebody's
+ * land is worth, how it rises and who comes asking for a levy on it did not move with them.
+ */
+export const PRICED_AS: Readonly<Record<string, string>> = {
+  'lag-kakawa-e1': 'lekki', 'lag-kakawa-e2': 'lekki', 'lag-kakawa-e3': 'lekki', 'lag-kakawa-e4': 'jibowu', 'lag-kakawa-e5': 'jibowu',
+  'lag-kakawa-w1': 'lagos_island', 'lag-kakawa-w2': 'yaba', 'lag-kakawa-w3': 'victoria_island',
+  'lag-odunlami-w1': 'mainland', 'lag-odunlami-w2': 'mainland', 'lag-odunlami-w3': 'airport',
+  'lag-martins-n1': 'jibowu', 'lag-martins-s1': 'jibowu', 'lag-martins-n2': 'airport', 'lag-azikiwe-s1': 'jibowu', 'lag-azikiwe-s2': 'jibowu',
+  'lag-banana-e1': 'banana_island', 'lag-banana-e2': 'banana_island', 'lag-banana-w1': 'banana_island', 'lag-banana-w2': 'lekki',
+};
+
 /** Land the law lets businesses use is worth a little more than land for homes only. */
 export const COMMERCIAL_PREMIUM = 1.15;
 

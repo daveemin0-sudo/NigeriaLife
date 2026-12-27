@@ -5,8 +5,8 @@
  *
  * A course is a line driven along the middle of the racing lanes, from the start line to the
  * finish, round U-turns where it turns back; checkpoints are gates across the carriageway at
- * points along it. World coordinates, metres; +z is north, and a car heading north keeps to the
- * west (-x) side of a divided road.
+ * points along it. World coordinates, metres; in Lagos north is -z and east is +x, and a car
+ * heading north keeps to the east (+x) side of a divided road.
  */
 
 export type RaceCity = 'lagos' | 'abuja' | 'port_harcourt';
@@ -50,7 +50,7 @@ function uTurn(cz: number, fromX: number, toX: number, north: boolean, limit = 9
     const a = (Math.PI * i) / steps;
     // From the start side round the bulge (north of the gap when going north) to the other side
     const x = mid + (fromX < toX ? -1 : 1) * r * Math.cos(a);
-    const z = cz + (north ? 1 : -1) * r * Math.sin(a);
+    const z = cz + (north ? -1 : 1) * r * Math.sin(a);
     // The last point begins the straight after the turn: no limit from there
     pts.push(i < steps ? { x, z, limit } : { x, z });
   }
@@ -70,9 +70,9 @@ const join = (...parts: CoursePoint[][]): CoursePoint[] => {
   return out;
 };
 
-/** The expressway's middle northbound lane is at -4.9, the southbound at +4.9; the lanes 3.1 m apart */
-const NORTH = -4.9;
-const SOUTH = 4.9;
+/** The expressway's middle northbound lane is at +4.9, the southbound at -4.9; the lanes 3.1 m apart */
+const NORTH = 4.9;
+const SOUTH = -4.9;
 const EXPRESS_LANES = [-3.1, 0, 3.1];
 
 export const COURSES: Course[] = [
@@ -83,7 +83,7 @@ export const COURSES: Course[] = [
     blurb: 'Flat out over the lagoon, under the bridge tower, to the mainland: 1.5 km',
     kind: 'sprint',
     laps: 1,
-    lap: straight(NORTH, 1150, 2650),
+    lap: straight(NORTH, -1150, -2650),
     gates: [500, 1000, 1500],
     lanes: EXPRESS_LANES,
     reach: [4.0, 6.4],
@@ -95,7 +95,7 @@ export const COURSES: Course[] = [
     blurb: 'Past Computer Village, Ikeja City Mall, Oshodi and LASUTH: 1.5 km',
     kind: 'sprint',
     laps: 1,
-    lap: straight(NORTH, 4150, 5650),
+    lap: straight(NORTH, -4150, -5650),
     gates: [400, 800, 1150, 1500],
     lanes: EXPRESS_LANES,
     reach: [4.0, 6.4],
@@ -108,11 +108,11 @@ export const COURSES: Course[] = [
     kind: 'circuit',
     laps: 2,
     lap: join(
-      straight(NORTH, 4760, 5800),
-      uTurn(5800, NORTH, SOUTH, true),
-      straight(SOUTH, 5800, 4700),
-      uTurn(4700, SOUTH, NORTH, false),
-      straight(NORTH, 4700, 4760),
+      straight(NORTH, -4760, -5800),
+      uTurn(-5800, NORTH, SOUTH, true),
+      straight(SOUTH, -5800, -4700),
+      uTurn(-4700, SOUTH, NORTH, false),
+      straight(NORTH, -4700, -4760),
     ),
     // Up to Ladipo, back past the mall, round the south turn; the finish is the start line
     gates: [520, 1060, 1600, 2160, 2230.8],
@@ -126,8 +126,8 @@ export const COURSES: Course[] = [
     blurb: 'From Broad Street over the bridge and up Ikorodu Road to Murtala Muhammed: 6.3 km',
     kind: 'sprint',
     laps: 1,
-    // Broad Street's northbound lanes (1.8 and 5.0 west of the middle) become the expressway's
-    lap: join([{ x: -3.4, z: -30 }, { x: -3.4, z: 110 }], [{ x: NORTH, z: 170 }, { x: NORTH, z: 6260 }]),
+    // Broad Street's northbound lanes (1.8 and 5.0 east of the middle) become the expressway's
+    lap: join([{ x: 3.4, z: 30 }, { x: 3.4, z: -110 }], [{ x: NORTH, z: -170 }, { x: NORTH, z: -6260 }]),
     gates: [900, 1900, 2900, 3900, 4900, 6291],
     lanes: [-1.6, 1.6],
     reach: [4.0, 6.4],
