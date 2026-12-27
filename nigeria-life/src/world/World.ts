@@ -487,6 +487,7 @@ export class World {
       plots.receiveShadow = true;
       await this.realStreet.wear([...rest, this.expressway.group, this.groundMesh, plots], detail, plaster, compile);
       this.realStreet.openRoad(this.expressway);
+      this.lagoon.wear(this.realStreet.surface());
       await this.realStreet.shadeCity(rest, detail);
     } catch (e) {
       console.warn('The rest of Lagos stays as drawn:', e);

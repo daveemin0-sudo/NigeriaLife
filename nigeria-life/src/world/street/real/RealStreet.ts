@@ -182,7 +182,7 @@ export class RealStreet {
     layBroad(ground, gap[1], STRETCH.from);
     layBroad(ground, STRETCH.to, MAIN_ROAD.zMax);
     await nextFrame();
-    const paving = new THREE.Mesh(ground.shape(), surfaceMaterial(this.pics!));
+    const paving = new THREE.Mesh(ground.shape(), this.surface());
     paving.name = 'real ground';
     paving.receiveShadow = true;
     city.add(paving, this.blocks.group);
@@ -243,6 +243,12 @@ export class RealStreet {
     if (this.boards) road.group.add(this.boards);
     openLongRoad(road, this.blocks, this.pics!);
   }
+
+  /** The photographs themselves, for shapes made with `Ground` */
+  public surface(): THREE.Material {
+    return (this.photographs ??= surfaceMaterial(this.pics!));
+  }
+  private photographs: THREE.Material | null = null;
 
   /** Everything else that stands in the city keeps its shape and wears the photographs */
   public wear(roots: THREE.Object3D[], detail: 'phone' | 'full', plaster: ReadonlyMap<THREE.Material, THREE.Color>, compile: (group: THREE.Object3D) => Promise<unknown>): Promise<number> {

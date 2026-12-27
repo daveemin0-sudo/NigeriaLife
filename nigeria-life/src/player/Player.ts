@@ -277,8 +277,12 @@ export class Player {
     if (solids) this.keepClearOfBodies(cameFrom, solids);
     // Nobody walks on the lagoon or the sea: the step onto open water is not taken
     if (this.pavements?.() && onWater(p.x, p.z) && !onWater(cameFrom.x, cameFrom.z)) {
-      p.x = cameFrom.x;
-      p.z = cameFrom.z;
+      // (along the edge of a boardwalk they carry on, on the boards)
+      if (!onWater(p.x, cameFrom.z)) p.z = cameFrom.z;
+      else {
+        if (onWater(cameFrom.x, p.z)) p.z = cameFrom.z;
+        p.x = cameFrom.x;
+      }
     }
   }
 

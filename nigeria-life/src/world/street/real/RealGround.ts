@@ -6,7 +6,7 @@ import * as THREE from 'three';
  */
 
 /** Which photo, and how many metres of ground it shows (tools/street/layers.mjs) */
-const PHOTOS = { pavers: [0, 1.7], asphalt: [1, 3], slabs: [2, 2.4], concrete: [3, 3], dirtyConcrete: [4, 2.6], chipped: [6, 4], laterite: [20, 3], earth: [21, 2.6], plain: [23, 1] } as const;
+const PHOTOS = { pavers: [0, 1.7], asphalt: [1, 3], slabs: [2, 2.4], concrete: [3, 3], dirtyConcrete: [4, 2.6], chipped: [6, 4], laterite: [20, 3], earth: [21, 2.6], plain: [23, 1], roof: [9, 2], rustRoof: [10, 2], metal: [13, 2], planks: [14, 1.6], grass: [24, 2.6] } as const;
 export type Photo = keyof typeof PHOTOS;
 export type Shade = (x: number, z: number, colour: THREE.Color) => void;
 
@@ -35,6 +35,7 @@ export const patches = (x: number, z: number): number => noise(x, z) * 0.55 + no
 
 const DUST = new THREE.Color(0.62, 0.52, 0.39);
 const c = new THREE.Color();
+const PIECE = new THREE.Vector3();
 
 /** Flat pieces gathered into one shape that `surfaceMaterial` can draw */
 export class Ground {
@@ -95,6 +96,21 @@ export class Ground {
     c.setHex(tint).multiplyScalar(0.75 + 0.5 * patches(x0 * 0.7, z0 * 0.7));
     for (const [px, pz, u] of [[x0, z0, 0], [x1, z1, long]]) for (const py of [y0, y1]) this.corner(photo, px, py, pz, nx, 0, nz, u + x0 + z0, py, open * (py === y0 ? 0.75 : 1));
     this.index.push(base, base + 1, base + 3, base, base + 3, base + 2);
+  }
+
+  /** A flat piece anywhere: one corner, and the two edges that leave it (it looks the way `u` turning to `v` points). `spin`: the photograph on its side */
+  public piece(photo: Photo, o: THREE.Vector3, u: THREE.Vector3, v: THREE.Vector3, tint: number, { open = 0.85, low = open, spin = false }: { open?: number; low?: number; spin?: boolean } = {}): void {
+    const n = PIECE.crossVectors(u, v).normalize();
+    const [lu, lv] = [u.length(), v.length()];
+    const base = this.layer.length;
+    c.setHex(tint);
+    // (the photograph starts somewhere else on every piece)
+    const [ju, jv] = [hash(o.x, o.z) * 7, hash(o.y, o.x) * 7];
+    for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      const [s, t] = [ju + a * lu, jv + b * lv];
+      this.corner(photo, o.x + u.x * a + v.x * b, o.y + u.y * a + v.y * b, o.z + u.z * a + v.z * b, n.x, n.y, n.z, spin ? t : s, spin ? s : t, b ? open : low);
+    }
+    this.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
 
   private corner(photo: Photo, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, open: number): void {

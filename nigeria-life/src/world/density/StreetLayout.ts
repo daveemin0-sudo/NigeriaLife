@@ -112,6 +112,7 @@ export function frontAt(x: number, z: number): number {
  * Whoever stands, parks or is put here stands on it, not sunk into it.
  */
 export function groundAt(x: number, z: number): number {
+  for (const l of LOW_WAYS) if (x >= l.minX && x <= l.maxX && z >= l.minZ && z <= l.maxZ) return l.y(x, z);
   let top = 0;
   const ax = Math.abs(x);
   if (ax >= MAIN_ROAD.halfRoad && ax <= MAIN_ROAD.halfRoad + MAIN_ROAD.walk && z >= MAIN_ROAD.zMin && z <= MAIN_ROAD.zMax && !isInJunctionGap(z)) top = MAIN_ROAD.sidewalkTop;
@@ -129,6 +130,12 @@ export function addWater(minX: number, maxX: number, minZ: number, maxZ: number)
 }
 export function addWayOverWater(minX: number, maxX: number, minZ: number, maxZ: number): void {
   OVER_WATER.push([minX, maxX, minZ, maxZ]);
+}
+/** Ways over the water that run lower than the shore (Makoko's boardwalks), and how high each is along its length */
+const LOW_WAYS: Array<{ minX: number; maxX: number; minZ: number; maxZ: number; y: (x: number, z: number) => number }> = [];
+export function addLowWay(minX: number, maxX: number, minZ: number, maxZ: number, y: (x: number, z: number) => number): void {
+  addWayOverWater(minX, maxX, minZ, maxZ);
+  LOW_WAYS.push({ minX, maxX, minZ, maxZ, y });
 }
 /** Is this spot open water (not a bridge or a jetty over it)? Nobody steps onto it */
 export function onWater(x: number, z: number): boolean {
