@@ -140,6 +140,8 @@ export async function run(browser, check) {
   const fares = () => page.evaluate(() => window.game.hud.backend.getData().transactionHistory.filter((t) => t.type === 'TRAVEL_COST').reduce((sum, t) => sum + t.amount, 0));
   // Fares are earnable (Lagos to Port Harcourt is ₦85,000): the player is given the money for it
   await page.evaluate(() => window.game.hud.backend.performGig(10_000_000, 0, 'test: travelling money'));
+  // (and the passport every flight asks for)
+  await page.evaluate(() => { const b = window.game.hud.backend; b.data.inventory.push({ id: 'ng_passport', name: 'Nigerian passport', type: 'document', quantity: 1 }); b.saveData(); });
   const beforeFlight = await fares();
   await page.evaluate(() => window.game.hud.interstateModal.open('lagos'));
   await wait(500);
