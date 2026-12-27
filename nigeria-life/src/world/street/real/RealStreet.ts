@@ -25,6 +25,55 @@ export function covers(x: number, z: number): boolean {
   return x < 0 ? x > -30 && z > -45 && z < STRETCH.to : x < 23.5 && z > -39.3 && z < 41.4;
 }
 
+/** A mesh's shape with the stretch between two lines across the city (z) cut out of it, cut clean where it crosses them */
+export function without(mesh: THREE.Mesh, from: number, to: number): THREE.BufferGeometry {
+  const flat = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+  const names = Object.keys(flat.attributes);
+  const at = new THREE.Vector3();
+  type Corner = { z: number; v: Record<string, number[]> };
+  const position = flat.getAttribute('position');
+  const corner = (i: number): Corner => ({
+    z: at.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).z,
+    v: Object.fromEntries(names.map((n) => [n, Array.from({ length: flat.getAttribute(n).itemSize }, (_, k) => flat.getAttribute(n).getComponent(i, k))])),
+  });
+  /** What of a piece lies on one side of a line */
+  const side = (piece: Corner[], line: number, sign: number): Corner[] => {
+    const out: Corner[] = [];
+    piece.forEach((a, i) => {
+      const b = piece[(i + 1) % piece.length];
+      const da = (a.z - line) * sign;
+      const db = (b.z - line) * sign;
+      if (da >= 0) out.push(a);
+      if (da * db < 0) {
+        const t = da / (da - db);
+        out.push({ z: line, v: Object.fromEntries(names.map((n) => [n, a.v[n].map((q, k) => q + (b.v[n][k] - q) * t)])) });
+      }
+    });
+    return out;
+  };
+  const kept: Record<string, number[]> = Object.fromEntries(names.map((n) => [n, []]));
+  const old = (Array.isArray(mesh.material) ? mesh.geometry.groups : []).slice();
+  const groups: Array<{ start: number; count: number; materialIndex?: number }> = [];
+  let count = 0;
+  for (const g of old.length ? old : [{ start: 0, count: position.count, materialIndex: 0 }]) {
+    const start = count;
+    for (let i = g.start; i < g.start + g.count; i += 3) {
+      const piece = [corner(i), corner(i + 1), corner(i + 2)];
+      for (const part of [side(piece, from, -1), side(piece, to, 1)]) {
+        for (let k = 1; k + 1 < part.length; k++) {
+          for (const c of [part[0], part[k], part[k + 1]]) for (const n of names) kept[n].push(...c.v[n]);
+          count += 3;
+        }
+      }
+    }
+    groups.push({ start, count: count - start, materialIndex: g.materialIndex });
+  }
+  const cut = new THREE.BufferGeometry();
+  for (const n of names) cut.setAttribute(n, new THREE.Float32BufferAttribute(kept[n], flat.getAttribute(n).itemSize, false));
+  if (old.length) for (const g of groups) cut.addGroup(g.start, g.count, g.materialIndex);
+  return cut;
+}
+
 export class RealStreet {
   public readonly group = new THREE.Group();
   /** How much brighter than the open sky alone the shade of the street is at midday */
@@ -118,13 +167,13 @@ export class RealStreet {
       } else if (mesh.isMesh) {
         box.setFromObject(mesh);
         box.getCenter(at);
-        const long = box.max.z - box.min.z >= 60 && box.max.y < 1 && box.min.x < 13.5 && box.max.x > -13.5;
-        if (long && !Array.isArray(mesh.material)) {
-          // The old road and pavements run on past the ends: where both lie at one height, the new one shows
-          const under = mesh.material as THREE.Material;
-          under.polygonOffset = true;
-          under.polygonOffsetFactor = 2;
-          under.polygonOffsetUnits = 8;
+        // The old road, kerbs and pavements run on past the ends of the new street: only the part it covers goes
+        const long = box.max.z - box.min.z >= 60 && box.max.y < 1 && box.min.x >= -13.7 && box.max.x <= 13.7;
+        if (long) {
+          mesh.geometry = without(mesh, STRETCH.from, STRETCH.to);
+          gone++;
+          for (const child of o.children) visit(child);
+          return;
         }
         if (covers(at.x, at.z) && box.max.x - box.min.x < 40 && box.max.z - box.min.z < 60) {
           mesh.visible = false;
