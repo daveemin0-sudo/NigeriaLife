@@ -7,7 +7,7 @@ import { seededRandom } from '../../graphics/MeshBaker';
 import { markStillGroup } from '../../graphics/StillMatrices';
 import type { Obstruction, Rect } from '../plan/CityPlan';
 import { EXPRESS_BRIDGE, EXPRESS_BRIDGES } from '../density/StreetLayout';
-import { EXPRESS, ROADSIDE, SIDE_ROADS, SIDE_WALK, roadsideAt } from './layout';
+import { BARRIER_FROM, EXPRESS, ROADSIDE, SIDE_ROADS, SIDE_WALK, roadsideAt } from './layout';
 import { lampHalos, lampPools, lightAtNight, poolMaterial, type GroundPatch, type LampSpot } from '../street/NightGlow';
 import { fences, powerLines } from './RoadsideThings';
 import { SideStreets } from './SideStreets';
@@ -159,7 +159,9 @@ export class Expressway {
     this.roadside.interactive.push(...this.sideStreets.interactive);
     this.lightRoad();
     // Build only the chunks near the start at boot; create lightweight group shells and median barrier for the rest
-    this.solid('Expressway median', -0.35, 0.35, EXPRESS.from, EXPRESS.to, 0.9);
+    // The barrier is there for its whole length whatever is drawn of it, but open where cars turn back
+    const opens = [...EXPRESS.uTurns].sort((a, b) => a - b);
+    [BARRIER_FROM, ...opens.map((u) => u + 12)].forEach((from, i) => this.solid('Expressway median', -0.35, 0.35, from, i < opens.length ? opens[i] - 12 : EXPRESS.to, 0.9));
     for (let z = EXPRESS.from; z < EXPRESS.to; z += CHUNK) {
       const z1 = z + CHUNK >= EXPRESS.to ? MEETS_RING : z + CHUNK;
       const shell = new THREE.Group();

@@ -25,6 +25,9 @@ export const EXPRESS = {
 };
 
 
+/** Where the barrier down the middle begins, at the island end */
+export const BARRIER_FROM = EXPRESS.from + 12;
+
 /** Places along the expressway, each on one side (-1 west, 1 east), centred at z, so long along the road and so deep */
 export const ROADSIDE: Array<{ id: string; side: -1 | 1; z: number; length: number; depth: number }> = [
   { id: 'sankofa-motors', side: 1, z: 450, length: 42, depth: 24 },
