@@ -22,8 +22,10 @@ export async function run(browser, check) {
       g.player.mesh.position.copy(v.mesh.position);
       g.enterVehicle(v);
       const V = v.constructor;
-      const savedSolids = V.solids;
-      V.solids = null;
+      // (on a flat empty field, wherever the city has put its kerbs and barriers)
+      const names = ['solids', 'kerbs', 'water'];
+      const saved = names.map((n) => V[n]);
+      names.forEach((n) => { V[n] = null; });
       V.ignoreBodies = true;
       const dt = 1 / 60;
       const reset = (speed) => {
@@ -85,7 +87,7 @@ export async function run(browser, check) {
       for (let i = 0; i < 20; i++) { v.update(dt, {}); thrown = Math.max(thrown, Math.abs(v.pitch - before)); }
       const shook = g.cameraManager.shakeLeft > camBefore;
 
-      V.solids = savedSolids;
+      names.forEach((n, i) => { V[n] = saved[i]; });
       V.ignoreBodies = false;
       return { stopAfter, dip, settled, wheelMove, bend, thrown, shook };
     }, kind);

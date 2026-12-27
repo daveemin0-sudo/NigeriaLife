@@ -106,7 +106,7 @@ export async function run(browser, check) {
       const ahead = lane.cars[i - 1];
       const clear = (!behind || c.u - behind.u > 24) && (!ahead || ahead.u - c.u > 26);
       const kind = t.batches[c.kind].spec.kind;
-      if (!pick && clear && !c.hit && c.u < -500 && c.u > -2600 && /sedan|taxi|suv|pickup|danfo/.test(kind)) pick = c;
+      if (!pick && clear && !c.hit && !c.off && !c.dwell && c.u < -500 && c.u > -2600 && /sedan|taxi|suv|pickup|danfo/.test(kind)) pick = c;
     });
     if (!pick) return null;
     window.__put(lane.fixed + off, pick.u - pick.length / 2 - 5, 0, speed);
@@ -126,7 +126,7 @@ export async function run(browser, check) {
       if (hit && i === 150) window.__put(-8.4, pick.u - 30, 0, 0);
       most = Math.max(most, pick.hit?.along ?? 0);
       turned = Math.max(turned, Math.abs(pick.hit?.turned ?? 0));
-      if (i < 150 && Math.abs(p.x - lane.fixed) < 1.2 && p.z + 1.2 > pick.u - pick.length / 2) inside += 1;
+      if (i < 150 && Math.abs(p.x - lane.fixed - (pick.off || 0)) < 1.2 && p.z + 1.2 > pick.u - pick.length / 2) inside += 1;
       slowest = Math.min(slowest, v.currentSpeed);
       if (hit && !pick.hit && gone === null) gone = +(i / 30).toFixed(1);
     }
@@ -135,7 +135,9 @@ export async function run(browser, check) {
   const square = await crash(0, 24);
   check('drifting: run into from behind, a car in the traffic is pushed off faster than it was going, and the one that hit it goes on slower instead of stopping dead',
     !!square?.hit && square.hit.theirs > square.theirs + 3 && square.hit.mine > 1 && square.hit.mine < 20 && square.inside === 0, square);
-  const offset = await crash(1.0, 26);
+  // (a driver who saw it coming and moved over in time was not hit: the next one, then)
+  let offset = null;
+  for (let i = 0; i < 4 && !offset?.hit; i++) offset = await crash(1.0, 26);
   check('drifting: hit on one corner it is turned as well, and never driven through', !!offset?.hit && offset.turned > 0.1 && offset.inside === 0, offset);
   check('drifting: a shaken driver sits there a moment, then straightens up and drives on', square?.gone > 3 && offset?.gone > 3 && square.v > 1, { square: square?.gone, offset: offset?.gone });
 
