@@ -69,6 +69,32 @@ export async function run(browser, check) {
     return { shadow: !!shadow, drawn: shadow?.visible, calls: g.renderer.info.render.calls };
   });
   check('realstreet: the player throws a shadow there, and nothing on the way failed to draw', drawn.shadow && drawn.drawn && !gl.length, { ...drawn, gl: gl.slice(0, 2) });
+  // Seen by somebody standing in the road past either end of the new street: tarmac, not the bare ground under it
+  const ends = await page.evaluate(() => {
+    const g = window.game;
+    const T = g.modules.THREE;
+    g.world.skyEnvironment.setHour(13);
+    const target = new T.WebGLRenderTarget(8, 8);
+    const cam = new T.PerspectiveCamera(3, 1, 0.1, 900);
+    cam.layers.mask = g.cameraManager.camera.layers.mask;
+    const px = new Uint8Array(8 * 8 * 4);
+    return [-105, -98, 70, 90].map((z) => {
+      const seen = [-4.6, -2.6, 2.6, 4.6].map((x) => {
+        cam.position.set(x, 1.7, z);
+        cam.lookAt(x, 0, z + 12);
+        cam.updateMatrixWorld();
+        g.renderer.setRenderTarget(target);
+        g.renderer.render(g.scene, cam);
+        g.renderer.readRenderTargetPixels(target, 0, 0, 8, 8, px);
+        g.renderer.setRenderTarget(null);
+        let warm = 0;
+        for (let i = 0; i < px.length; i += 4) warm += px[i] - px[i + 2];
+        return Math.round(warm / 64);
+      });
+      return { z, warm: seen.sort((a, b) => a - b)[1] };
+    });
+  });
+  check('realstreet: the road runs on past both ends of the new street', ends.every((e) => e.warm < 12), ends);
   await page.close();
 
   // A phone that cannot fetch it
