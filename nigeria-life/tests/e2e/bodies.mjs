@@ -1,7 +1,7 @@
 // Nothing in the street is see-through: a person on foot is stopped by parked cars, lamp posts
 // and other people, and walkers step round someone standing in their way; a car being driven is
 // stopped by other cars and by people, and a horn sends the people ahead to the side.
-import { open, newPlayer, closeDialogs, wait } from './lib.mjs';
+import { open, newPlayer, closeDialogs, advance, wait } from './lib.mjs';
 
 export async function run(browser, check) {
   const ctx = await newPlayer(browser);
@@ -89,7 +89,8 @@ export async function run(browser, check) {
       g.player.nearest = Infinity;
       g.player.sinceNearer = 0;
     }, pole);
-    await wait(2500);
+    // (played on by the game's own clock: on a busy machine 2.5 real seconds are not enough to get there)
+    for (let i = 0; i < 12; i++) await advance(page, 0.25);
     const d = await page.evaluate((p) => Math.hypot(window.game.player.position.x - p.pole.x, window.game.player.position.z - p.pole.z), pole);
     check('bodies: walking straight at a lamp post brings the player up against it, and no further', d >= 0.4 && d < 0.85, { distance: +d.toFixed(2) });
   }
