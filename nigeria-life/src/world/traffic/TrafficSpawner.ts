@@ -12,6 +12,7 @@ import { SOUTH_LANES, SOUTH_SIGNALS, stopsOn } from '../south/SouthTraffic';
 import type { CarBody, Shove } from '../Bodies';
 import { buildKitCar } from '../vehicles/KitCar';
 import { farCab, farCar, lampsOf } from '../vehicles/RealCars';
+import { headlightPool, headlightPoolShape } from '../vehicles/CarLights';
 
 export type VehicleKind =
   | 'danfo' | 'keke' | 'okada' | 'sedan' | 'suv' | 'taxi' | 'police'
@@ -267,6 +268,7 @@ interface Car {
 const TONNES: Record<VehicleKind, number> = {
   okada: 0.3, keke: 0.6, sedan: 1.4, taxi: 1.4, suv: 2.2, police: 2.2, pickup: 2.1, danfo: 2.6, delivery_van: 2.8, brt: 13, truck: 12, tanker: 18,
 };
+const UNLIT = new THREE.Matrix4().makeScale(0, 0, 0);
 /** How hard the road holds a car being pushed over it, m/s² */
 const SCRUB = 7.5;
 /** How long a driver who has been hit sits there before they drive on, seconds */
@@ -278,14 +280,6 @@ const MOST_SIDE = 1.6;
 const BRAKE_LAMPS = 240;
 const BRAKE_REACH = 90;
 
-/** The glow of a blinking indicator: amber */
-function amberGlowMaterial(): THREE.MeshBasicMaterial {
-  const m = brakeGlowMaterial();
-  m.color.setHex(0xffb020);
-  return m;
-}
-
-/** The glow of a lit brake light, seen from behind */
 /**
  * The soft dark patch under a car where the light cannot get (contact shadow), one texture for every car:
  * darkest under the middle, fading out past the wheels. It keeps cars standing on the road, most of all on
@@ -326,19 +320,29 @@ export function contactShadowMaterial(): THREE.MeshBasicMaterial {
   return (contactMat ??= new THREE.MeshBasicMaterial({ map: contactShadowTexture(), color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false }));
 }
 
-function brakeGlowMaterial(): THREE.MeshBasicMaterial {
+/** How far off traffic's headlights are drawn on the road, metres; and how many cars' at most */
+const POOL_REACH = 65;
+const HEADLIT = 60;
+
+/** The glow of a lit lamp, in its own colour */
+let glowPicture: THREE.CanvasTexture | null = null;
+function glowMaterial(color: number): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({ map: (glowPicture ??= glowTexture()), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
+}
+
+function glowTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d')!;
   const grad = g.createRadialGradient(32, 32, 2, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,120,110,1)');
-  grad.addColorStop(0.3, 'rgba(255,30,20,0.7)');
-  grad.addColorStop(1, 'rgba(255,0,0,0)');
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.3, 'rgba(255,255,255,0.65)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
+  return t;
 }
 
 interface Batch {
@@ -351,6 +355,8 @@ interface Batch {
   lightsGeo: THREE.BufferGeometry | null;
   count: number;
   tail?: { x: number; y: number; size: number };
+  /** Its headlamps' glow and the light they throw, in its own frame */
+  heads?: { glows: THREE.Matrix4[]; pool: THREE.Matrix4 };
   /** Instances written this frame (only vehicles in view are drawn) */
   drawn: number;
   body?: THREE.InstancedMesh;
@@ -466,22 +472,37 @@ export class TrafficSpawner {
   private readonly contactMatrix = new THREE.Matrix4();
 
   private amberLit = 0;
+  /** After dark: the glow of each oncoming car's headlamps, and what they light of the road */
+  private readonly headGlows: THREE.InstancedMesh;
+  private readonly pools: THREE.InstancedMesh;
+  private headsLit = 0;
+  private poolsLit = 0;
   private readonly lampDummy = new THREE.Object3D();
 
   constructor(vehicles: Vehicles | null, parkingSpots: StreetSpot[] = [], plan?: TrafficPlan) {
     this.group = new THREE.Group();
-    this.brakeLamps = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), brakeGlowMaterial(), BRAKE_LAMPS);
+    this.brakeLamps = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMaterial(0xff3a2a), BRAKE_LAMPS);
     this.brakeLamps.name = 'traffic brake lights';
     this.brakeLamps.frustumCulled = false;
     this.brakeLamps.count = 0;
     this.brakeLamps.renderOrder = 2;
     this.group.add(this.brakeLamps);
-    this.ambers = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), amberGlowMaterial(), 120);
+    this.ambers = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMaterial(0xff9a12), 120);
     this.ambers.name = 'traffic indicators';
     this.ambers.frustumCulled = false;
     this.ambers.count = 0;
     this.ambers.renderOrder = 2;
     this.group.add(this.ambers);
+    this.headGlows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMaterial(0xfff0cf), HEADLIT * 2);
+    this.headGlows.name = 'traffic headlights';
+    this.pools = new THREE.InstancedMesh(headlightPoolShape(), headlightPool(), HEADLIT);
+    this.pools.name = 'traffic headlights on the road';
+    for (const lit of [this.headGlows, this.pools]) {
+      lit.frustumCulled = false;
+      lit.count = 0;
+      lit.renderOrder = 2;
+      this.group.add(lit);
+    }
     this.contact = new THREE.InstancedMesh(contactShadowGeometry(), contactShadowMaterial(), 400);
     this.contact.name = 'traffic contact shadows';
     this.contact.frustumCulled = false;
@@ -1107,13 +1128,16 @@ export class TrafficSpawner {
     x: number,
     z: number,
     playerPos?: THREE.Vector3,
-    frustum?: THREE.Frustum
+    frustum?: THREE.Frustum,
+    driven = true
   ): void {
+    let away2 = 0;
     if (playerPos) {
       const dx = x - playerPos.x;
       const dz = z - playerPos.z;
       const reach = this.drawDistance;
-      if (dx * dx + dz * dz > reach * reach) return;
+      away2 = dx * dx + dz * dz;
+      if (away2 > reach * reach) return;
     }
     if (frustum) {
       this.sphere.center.set(x, 1.4, z);
@@ -1135,9 +1159,27 @@ export class TrafficSpawner {
       batch.paint.setColorAt(slot, paint);
     }
     if (batch.lights && this.nightLights > 0.05) {
-      batch.lights.setMatrixAt(slot, matrix);
+      // (a parked car stands dark)
+      batch.lights.setMatrixAt(slot, driven ? matrix : UNLIT);
+      if (driven && this.nightLights > 0.5) this.lightHeads(batch, matrix, away2);
     }
   }
+
+  /** Its headlamps shining, and the road lit in front of it */
+  private lightHeads(batch: Batch, matrix: THREE.Matrix4, away2: number): void {
+    batch.heads ??= (() => {
+      const kind = batch.spec.kind;
+      const own = lampsOf(batch.spec.body ?? (kind === 'delivery_van' ? 'van' : kind === 'brt' ? 'bus' : kind))?.head;
+      const front = batch.bodyGeo.boundingBox!.max.z;
+      const [x, y, size] = kind === 'okada' ? [0, 0.96, 0.5] : own ? [own.x, own.y, Math.max(own.w, own.h) * 2] : [batch.width * 0.34, kind === 'keke' ? 0.75 : 1.05, 0.55];
+      const glow = (side: number) => new THREE.Matrix4().makeScale(size, size, 1).setPosition(side * x, y, front + 0.04);
+      const pool = new THREE.Matrix4().makeScale(Math.max(2.4, batch.width * 2.4), 1, 12).setPosition(0, 0.05, front + 0.1);
+      return { glows: x ? [glow(-1), glow(1)] : [glow(1)], pool };
+    })();
+    if (away2 < BRAKE_REACH * BRAKE_REACH) for (const at of batch.heads.glows) if (this.headsLit < HEADLIT * 2) this.headGlows.setMatrixAt(this.headsLit++, this.lampMatrix.multiplyMatrices(matrix, at));
+    if (away2 < POOL_REACH * POOL_REACH && this.poolsLit < HEADLIT) this.pools.setMatrixAt(this.poolsLit++, this.lampMatrix.multiplyMatrices(matrix, batch.heads.pool));
+  }
+  private readonly lampMatrix = new THREE.Matrix4();
 
   // =========================================================================
   // TRAFFIC SIGNALS
@@ -1314,7 +1356,7 @@ export class TrafficSpawner {
     for (const batch of this.batches) batch.drawn = 0;
     this.contactDrawn = 0;
     this.brakeLit = 0;
-    this.amberLit = 0;
+    this.amberLit = this.headsLit = this.poolsLit = 0;
     // The indicators blink together, on for a little more than half the beat
     this.blinkOn = this.signalTime % 0.8 < 0.45;
 
@@ -1549,9 +1591,9 @@ export class TrafficSpawner {
         if (car.braking) this.lightBrakes(car, x, z, this.dummy.rotation.y, playerPos);
         // Hit: its hazards going, both sides at once
         if (hit && this.blinkOn) for (const side of [-1, 1]) this.blinkTo(car, x, z, this.dummy.rotation.y, side, playerPos);
-        if ((car.flash ?? 0) > 0 && this.blinkOn) for (const side of [-1, 1]) this.blinkTo(car, x, z, yaw, side, playerPos);
+        if ((car.flash ?? 0) > 0 && this.blinkOn) for (const side of [-1, 1]) this.blinkTo(car, x, z, this.dummy.rotation.y, side, playerPos);
         // Moving over: signalling the way it goes
-        if (car.off && this.blinkOn) this.blinkTo(car, x, z, yaw, -Math.sign(car.off), playerPos);
+        if (car.off && this.blinkOn) this.blinkTo(car, x, z, this.dummy.rotation.y, -Math.sign(car.off), playerPos);
         this.talk.follow(car, x, z, this.batches[car.kind].spec.kind);
         // Pulling in at a stop: signalling to the kerb side
         if (car.dwell > 0 && this.blinkOn) this.blinkTo(car, x, z, yaw, Math.sign(lane.fixed) || 1, playerPos);
@@ -1561,7 +1603,7 @@ export class TrafficSpawner {
     this.talk.update(delta);
     this.heldForWalkers = held;
     this.turnBack(delta, playerPos, frustum);
-    for (const car of this.parked) if (!car.cleared) this.draw(car.kind, car.matrix, car.paint, car.x, car.z, playerPos, frustum);
+    for (const car of this.parked) if (!car.cleared) this.draw(car.kind, car.matrix, car.paint, car.x, car.z, playerPos, frustum, false);
 
     let drawn = 0;
     for (const batch of this.batches) {
@@ -1593,6 +1635,11 @@ export class TrafficSpawner {
     this.ambers.count = this.amberLit;
     this.ambers.visible = this.amberLit > 0;
     if (this.amberLit > 0) this.ambers.instanceMatrix.needsUpdate = true;
+    for (const [lit, count] of [[this.headGlows, this.headsLit], [this.pools, this.poolsLit]] as const) {
+      lit.count = count;
+      lit.visible = count > 0;
+      if (count > 0) lit.instanceMatrix.needsUpdate = true;
+    }
     this.brakeLamps.count = this.brakeLit;
     this.brakeLamps.visible = this.brakeLit > 0;
     if (this.brakeLit > 0) this.brakeLamps.instanceMatrix.needsUpdate = true;
