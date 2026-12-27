@@ -148,7 +148,7 @@ export class Vehicles {
         friction: 2.1,
         hornText: '📢 PEEP-PEEP! RIDE-HAILING ARRIVED!',
       },
-      new THREE.Vector3(8.4, 0, -8.5),
+      new THREE.Vector3(8.4, 0, -4.4),
       0
     );
 
