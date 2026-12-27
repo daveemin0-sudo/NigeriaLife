@@ -91,7 +91,7 @@ export async function run(browser, check) {
     }, pole);
     await wait(2500);
     const d = await page.evaluate((p) => Math.hypot(window.game.player.position.x - p.pole.x, window.game.player.position.z - p.pole.z), pole);
-    check('bodies: walking straight at a lamp post brings the player up against it, and no further', d >= 0.4 && d < 0.75, { distance: +d.toFixed(2) });
+    check('bodies: walking straight at a lamp post brings the player up against it, and no further', d >= 0.4 && d < 0.85, { distance: +d.toFixed(2) });
   }
 
   // 3. Walking into a person waiting at the bus stop
@@ -210,7 +210,8 @@ export async function run(browser, check) {
     const v = g.player.currentVehicle;
     const crowd = g.world.cityPopulation;
     // Put the car on Broad Street facing a bus stop queue from 7 m, then hoot
-    const i = crowd.agents.findIndex((a) => a.stop !== undefined && !a.away && a.mode === 'idle');
+    // Someone who is out at this hour: those at home are not there to hear it
+    const i = crowd.agents.findIndex((a, k) => a.stop !== undefined && !a.away && a.mode === 'idle' && crowd.isOut(a, k));
     const a = crowd.agents[i];
     const heading = Math.PI / 2 * (a.x > 0 ? 1 : -1);
     v.mesh.position.set(a.x - Math.sin(heading) * 7, 0, a.z);

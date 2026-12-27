@@ -103,10 +103,14 @@ export function waterMaterial(colour = 0x1f6f8b, options: { opacity?: number } =
   float facing = clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 );
   float fresnel = pow( 1.0 - facing, 4.0 );
   outgoingLight = mix( outgoingLight * 0.85, outgoingLight + vec3( 0.32, 0.4, 0.46 ) * uWaterSky, fresnel * 0.55 );
+  // Water keeps some of its own cold colour, however red the evening
+  outgoingLight = mix( outgoingLight, vec3( 0.74, 0.9, 1.0 ) * dot( outgoingLight, vec3( 0.36, 0.4, 0.24 ) ), 0.55 );
 #include <opaque_fragment>`,
-      );
+      )
+      // Far water goes into a blue-grey mist, not the dust that hangs over the land
+      .replace('#include <fog_fragment>', '#ifdef USE_FOG\n  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * vec3( 0.64, 0.75, 0.82 ), 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth ) );\n#endif');
   };
-  m.customProgramCacheKey = () => `water-${options.opacity ?? 1}`;
+  m.customProgramCacheKey = () => `water-cold-${options.opacity ?? 1}`;
   materials.set(key, m);
   return m;
 }

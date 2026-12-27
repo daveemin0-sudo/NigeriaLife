@@ -275,3 +275,18 @@ varying float vShade;${SKY_PARS}`)
   m.customProgramCacheKey = () => `street-${kind}`;
   return m;
 }
+
+/** Shop boards and painted walls hung on the buildings: seen from the front only, and lit after dark like the shops' own */
+export function boardMaterial(map: THREE.Texture): THREE.MeshStandardMaterial {
+  const m = sheetMaterial(map, 'cut');
+  m.name = 'shop boards';
+  m.side = THREE.FrontSide;
+  m.roughness = 0.62;
+  const day = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    day.call(m, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uNight * 0.5 * smoothstep(2.3, 2.7, vStreetAt.y) * step(vStreetAt.y, 6.8);');
+  };
+  m.customProgramCacheKey = () => 'street-board';
+  return m;
+}

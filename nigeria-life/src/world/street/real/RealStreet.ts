@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { shopBoards } from './ShopBoards';
 import type { Obstruction } from '../../plan/CityPlan';
 import { assetUrl } from '../../../assets/assetUrl';
 import { nextFrame, sheetMaterial, streetPictures, surfaceMaterial } from './StreetSurfaces';
@@ -160,13 +161,20 @@ export class RealStreet {
   }
 
   /** The rest of Lagos in the same look: its other buildings and streets, once Broad Street itself is up */
-  public async openCity(fabric: CityFabric, more: { bodies: Body[]; trees: Grown[] }, trees: THREE.Object3D[], detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): Promise<THREE.Object3D> {
+  public async openCity(fabric: CityFabric, more: { bodies: Body[]; trees: Grown[]; shops: (x: number, z: number) => 'shops' | 'quiet' | null }, trees: THREE.Object3D[], detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): Promise<THREE.Object3D> {
     const city = new THREE.Group();
     city.name = 'real city';
     const grown = trees.flatMap((o) => (o.userData.trees as TreeAt[]).map((t) => ({ ...t, at: o.localToWorld(new THREE.Vector3(t.x, 0, t.z)) }))).filter((t) => !covers(t.at.x, t.at.z));
     await this.blocks.load(`${BASE}blocks.glb`, { pics: this.pics!, signs: this.signs!, leaves: this.leaves! }, [...fabric.bodies.filter((b) => !covers((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2)), ...more.bodies], [...grown, ...more.trees]);
     this.blocks.reach = detail === 'full' ? 85 : 42;
     this.blocks.hang(fabric.boards);
+    // Along the long road every shop has its board
+    const shops = await new THREE.TextureLoader().loadAsync(assetUrl('textures/street/shops.webp'));
+    shops.colorSpace = THREE.SRGBColorSpace;
+    shops.flipY = false;
+    shops.anisotropy = detail === 'full' ? 8 : 2;
+    this.renderer.initTexture(shops);
+    city.add(shopBoards(this.blocks.fronts, shops, more.shops));
     const ground = layStreets(fabric.laid(), covers);
     const [gap] = MAIN_JUNCTION_GAPS;
     layBroad(ground, MAIN_ROAD.zMin, gap[0]);

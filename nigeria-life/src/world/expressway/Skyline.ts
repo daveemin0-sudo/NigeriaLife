@@ -17,6 +17,8 @@ const BELOW = 0.05;
 /** How long the change from one to the other takes, metres of road either side of the water's edge */
 const FADE = 110;
 
+const MIST = new THREE.Color();
+
 export class Skyline {
   public readonly group = new THREE.Group();
   private readonly land: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -107,7 +109,8 @@ export class Skyline {
     this.shore.material.opacity = 0.82 * out;
     this.land.visible = out < 0.99;
     this.shore.visible = out > 0.01;
-    this.haze.material.color.copy(haze);
+    // (over the water it is a blue-grey mist, as the far water is)
+    this.haze.material.color.copy(haze).multiply(MIST.setRGB(1 - 0.36 * out, 1 - 0.25 * out, 1 - 0.18 * out));
     // As light as the day is: the haze has the colour of it
     const light = THREE.MathUtils.clamp(Math.max(haze.r, haze.g, haze.b) * 1.15, 0.015, 1);
     for (const m of [this.land, this.shore]) m.material.color.setRGB(light, light, light).lerp(haze, 0.25);

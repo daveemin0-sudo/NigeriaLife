@@ -7,7 +7,7 @@ import { BakedPeople, type BakedMode } from '../../graphics/people/BakedPeople';
 import { bakeToGeometry, seededRandom, simplifyByClustering } from '../../graphics/MeshBaker';
 import type { StreetSpot, WalkRun } from '../density/CityFabric';
 import { CROSS_STREET_Z, EXPRESS_BRIDGES, MAIN_JUNCTION_GAPS, MAIN_ROAD, frontAt, groundAt, isInJunctionGap } from '../density/StreetLayout';
-import { EXPRESS, ROADSIDE } from '../expressway/layout';
+import { EXPRESS, ROADSIDE, SIDE_ROADS, SIDE_WALK } from '../expressway/layout';
 import { STATIONS } from '../expressway/RedLine';
 import { isAbroad } from '../StreetLife';
 import { Bodies, depthIntoCar, type CarBody, type PersonBody } from '../Bodies';
@@ -118,6 +118,8 @@ interface Roaming {
   party: number;
   /** One of the crowd at a market or a stop, not on the pavement */
   at: boolean;
+  /** Which side street they are on (-1: along the road itself) */
+  street: number;
   /** Stops and talks; the others walk */
   stands: boolean;
 }
@@ -332,7 +334,7 @@ export interface CrowdPlan {
 }
 
 /** Places along the long road where people stand about, and how many of those there they draw */
-const CROWDS: Record<string, number> = { 'balogun-market': 0.6, 'computer-village': 0.6, 'oshodi-interchange': 0.6, 'ladipo-auto': 0.45, 'amala-shitta': 0.35, 'viewing-centre': 0.35, 'polling-unit': 0.35, 'lagoon-beach': 0.6, 'afrika-shrine': 0.35, 'ikeja-city-mall': 0.25, 'central-mosque': 0.2, 'faith-arena': 0.2 };
+const CROWDS: Record<string, number> = { 'balogun-market': 0.6, 'computer-village': 0.6, 'oshodi-interchange': 0.85, 'ladipo-auto': 0.45, 'amala-shitta': 0.35, 'viewing-centre': 0.35, 'polling-unit': 0.35, 'lagoon-beach': 0.6, 'afrika-shrine': 0.35, 'ikeja-city-mall': 0.25, 'central-mosque': 0.2, 'faith-arena': 0.2 };
 const BUSY = [...ROADSIDE.filter((p) => (CROWDS[p.id] ?? 0) >= 0.35).map((p) => ({ z: p.z, reach: p.length / 2 + 25 })), ...STATIONS.map(({ z }) => ({ z, reach: 90 }))];
 
 const LAGOS_CROWD: CrowdPlan = {
@@ -348,7 +350,8 @@ const LAGOS_CROWD: CrowdPlan = {
   // The footbridge stairs and the doorways on Broad Street
   keepClear: (cx, cz) => isInJunctionGap(cz) || (cx > 8.0 && cz > 98 && cz < 108) || (cx > 8.0 && cz > -28 && cz < -18) || (cx < -8.0 && cz > -62 && cz < -50) || (cx < -8.0 && cz > -8 && cz < 2),
   roadwalk: {
-    people: 66,
+    people: 78,
+    streets: SIDE_ROADS.map((r) => ({ side: r.side, z: r.z, from: EXPRESS.half + EXPRESS.walk + 3, to: EXPRESS.half + EXPRESS.walk + r.length - 4, near: r.half + 0.5, far: r.half + SIDE_WALK - 1.15 })),
     kerb: EXPRESS.half,
     back: EXPRESS.half + EXPRESS.walk,
     open: (z) => z > 172 && z < EXPRESS.to - 4 && (z < EXPRESS.lagoonFrom - 8 || z > EXPRESS.lagoonTo + 8),
@@ -374,6 +377,8 @@ export interface Roadwalk {
   busy: (z: number) => number;
   /** Markets, stops and yards where people stand about: the ground they stand on, and how many */
   crowds: ReadonlyArray<{ minX: number; maxX: number; z: number; long: number; people: number }>;
+  /** Streets that leave the road: which side, where, how far they run, and their pavement either side of the middle */
+  streets: ReadonlyArray<{ side: number; z: number; from: number; to: number; near: number; far: number }>;
 }
 
 /** The shapes of the crowd's looks, baked once (by Lagos's crowd, the first) and shared by every city's */
@@ -973,7 +978,9 @@ export class CityPopulation {
   }
 
   /** Would this step take someone off their pavement onto the carriageway beside it? */
-  private offKerb(a: Agent, x: number): boolean {
+  private offKerb(a: Agent, x: number, z: number): boolean {
+    const street = a.roam && this.plan.roadwalk!.streets[a.roam.street];
+    if (street) return Math.abs(z - street.z) < street.near + 0.1;
     if (a.roam) return !a.roam.at && Math.abs(x) < this.plan.roadwalk!.kerb + 0.35;
     return a.onMainWalk && Math.abs(x) < MAIN_ROAD.halfRoad + 0.65;
   }
@@ -991,7 +998,7 @@ export class CityPopulation {
         a.min = -Infinity;
         a.max = Infinity;
         if (together > 1) a.mode = 'talk';
-        a.roam = { none: true, top: 0.2, look: 0, lane: 0, party, at: false, stands: together > 1 };
+        a.roam = { none: true, top: 0.2, look: 0, lane: 0, party, at: false, street: -1, stands: together > 1 };
         a.z = -1e6;
         this.roamers.push(a);
       }
@@ -1008,17 +1015,69 @@ export class CityPopulation {
     const going = Math.sign(focus.z - this.roamFrom) || 1;
     if (Math.abs(focus.z - this.roamFrom) > 1) this.roamFrom = focus.z;
     // (away from the road altogether, nobody has to be anywhere)
-    if (Math.abs(focus.x) > 140) return;
+    const by = road.streets.findIndex((s) => Math.abs(focus.z - s.z) < 75 && focus.x * s.side < s.to + 30);
+    const up = by >= 0 && focus.x * road.streets[by].side > road.back + 4 && Math.abs(focus.z - road.streets[by].z) < 30;
+    if (Math.abs(focus.x) > 140 && !up) return;
     for (let i = 0; i < this.roamers.length; i++) {
       const a = this.roamers[i];
       const r = a.roam!;
       const off = a.z - focus.z;
-      if (Math.abs(off) <= reach || a.down || a.watch || a.gone !== undefined) continue;
+      if (a.down || a.watch || a.gone !== undefined) continue;
       const first = this.roamers[i - 1]?.roam?.party === r.party ? this.roamers[i - 1] : null;
+      // By a side street some of them are up it, and once the player has turned into it most are
+      const street = by >= 0 && (r.party * 7) % 10 < (up ? 8 : 4) ? by : -1;
+      if (street !== r.street && (r.none || Math.hypot(a.x - focus.x, off) > 42)) {
+        if (first ? first.roam!.street === street : true) {
+          if (street >= 0) {
+            this.standOnStreet(a, r, first, street, focus, road);
+            continue;
+          }
+          r.street = -1;
+          a.z = -1e6;
+        }
+      }
+      if (Math.abs(a.z - focus.z) <= reach) continue;
       if (first && Math.abs(first.z - focus.z) > reach) continue;
       // Just out of sight on the way they are going; anywhere about when they have only now come here
+      a.axis = 'z';
+      a.min = -Infinity;
+      a.max = Infinity;
+      r.street = -1;
       const z = Math.abs(off) > reach + 60 ? focus.z + (this.rand() * 2 - 1) * reach : focus.z + (off > 0 ? -1 : 1) * (reach - this.rand() * 18);
       this.standOnRoad(a, r, first, Math.abs(off) > reach + 60 || Math.sign(-off) === going || this.rand() < 0.5 ? z : focus.z + going * (reach - this.rand() * 18), road);
+    }
+  }
+
+  /** Somewhere along a side street's pavements, not in front of the player's eyes */
+  private standOnStreet(a: Agent, r: Roaming, first: Agent | null, which: number, focus: THREE.Vector3, road: Roadwalk): void {
+    const s = road.streets[which];
+    a.fx = a.fz = a.ft = a.ox = a.oz = 0;
+    a.solidBlock = false;
+    a.solidStuck = 0;
+    r.look = 0;
+    r.at = false;
+    if (first) {
+      this.standOnRoad(a, r, first, a.z, road);
+      r.street = which;
+      return;
+    }
+    const solids = this.solids?.();
+    for (let k = 0; k < 8; k++) {
+      const x = s.side * (s.from + this.rand() * (s.to - s.from));
+      const e = this.rand() < 0.5 ? -1 : 1;
+      const z = s.z + e * (r.stands ? s.far - 0.1 : s.near + 0.3 + this.rand() * (s.far - s.near - 0.3));
+      if (Math.hypot(x - focus.x, z - focus.z) < 40 || solids?.at(x, z, 0.35)) continue;
+      a.x = x;
+      a.z = z;
+      a.axis = 'x';
+      a.min = Math.min(s.side * s.from, s.side * s.to);
+      a.max = Math.max(s.side * s.from, s.side * s.to);
+      a.yaw = this.rand() * Math.PI * 2;
+      if (!r.stands) a.mode = 'walk';
+      r.none = false;
+      r.street = which;
+      r.lane = z;
+      return;
     }
   }
 
@@ -1081,6 +1140,10 @@ export class CityPopulation {
     const top = groundAt(a.x, a.z);
     r.top = top > 0 ? top : 0.012;
     if (r.at || a.mode !== 'walk') return;
+    if (r.street >= 0) {
+      a.z += THREE.MathUtils.clamp(r.lane - a.z, -0.25, 0.25);
+      return;
+    }
     const road = this.plan.roadwalk!;
     const ahead = groundAt(r.lane, a.z + a.dir * 2.2);
     const want = ahead > 0 && top > 0 ? r.lane : Math.sign(r.lane) * (road.back - 0.5);
@@ -1153,10 +1216,10 @@ export class CityPopulation {
         const dist = spans[di];
         const lx = a.x + px * s * dist;
         const lz = a.z + pz * s * dist;
-        if (this.offKerb(a, lx)) continue;
+        if (this.offKerb(a, lx, lz)) continue;
         const alt = solids.step(a.x, a.z, lx, lz, 0.3, this.solidStep);
         if (alt.stopped) continue;
-        if (this.offKerb(a, alt.x)) continue;
+        if (this.offKerb(a, alt.x, alt.z)) continue;
         a.x = alt.x;
         a.z = alt.z;
         a.fx = px * s * 0.35;
@@ -1180,7 +1243,7 @@ export class CityPopulation {
       ];
       for (let ci = 0; ci < candidates.length; ci++) {
         const c = candidates[ci];
-        if (this.offKerb(a, c.x)) continue;
+        if (this.offKerb(a, c.x, c.z)) continue;
         if (blockedAt(c.x, c.z, 0.25)) continue;
         a.x = c.x;
         a.z = c.z;

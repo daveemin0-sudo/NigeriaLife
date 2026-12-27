@@ -33,4 +33,6 @@ Then raise `CACHE` in `public/sw.js`. If something is moved, run the `realstreet
 
 The layer numbers in `StreetSurfaces.ts` (`GLASS`, `GLASS_WALL`) follow the order of `LAYERS` in `layers.mjs`.
 
+`shops.mjs` draws the shops' boards, hanging signs and painted walls of the long road (made-up names, no real company's), stained from the ambientCG photograph `Leaking005` (CC0): run it where `fetch.sh` put the photographs, `node shops.mjs <folder>`, then `shops.webp` goes to `public/textures/street/` and `shops.json` (where each one is on the sheet) to `src/world/street/real/`, hung by `ShopBoards.ts`.
+
 `skyline.mjs` photographs the game's own Lagos from the side for the city on the horizon (`public/textures/street/skyline.webp`, drawn by `src/world/expressway/Skyline.ts`): serve a build, then `CHROME_PATH=... SHARP_FROM=<folder with sharp>/x.js node tools/street/skyline.mjs <url> public/textures/street/skyline.webp`. Run it again when the buildings change.

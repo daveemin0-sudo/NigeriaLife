@@ -20,6 +20,7 @@ import { CityDensityManager } from './density/CityDensityManager';
 import { TrafficSpawner } from './traffic/TrafficSpawner';
 import { CityPopulation } from './population/CityPopulation';
 import { Expressway } from './expressway/Expressway';
+import { sideParking } from './expressway/SideStreets';
 import { EXPRESS, SIDE_ROADS } from './expressway/layout';
 import { skyOnWater } from '../graphics/Water';
 import { MAIN_CORRIDOR_HALF, MAIN_ROAD } from './density/StreetLayout';
@@ -193,7 +194,7 @@ export class World {
     this.scene.add(this.cityDensity.group);
 
     // 6c. Instanced go-slow traffic on Broad Street & Martins Street, parked cars on back streets
-    this.trafficSpawner = new TrafficSpawner(this.vehicles, this.cityDensity.fabric.parkingSpots);
+    this.trafficSpawner = new TrafficSpawner(this.vehicles, [...this.cityDensity.fabric.parkingSpots, ...sideParking()]);
     this.scene.add(this.trafficSpawner.group);
 
     // 6d. Instanced street crowd (walkers, bus-stop queues, stall traders)
@@ -469,7 +470,7 @@ export class World {
       const { fabric } = this.cityDensity;
       const trees: THREE.Object3D[] = [];
       for (const root of [this.buildings.group, this.districts.group, this.landmarks.group]) root.traverse((o) => void (o.userData.trees && trees.push(o)));
-      await this.realStreet.openCity(fabric, { bodies: this.expressway.bodies(), trees: this.expressway.trees() }, trees, detail, compile);
+      await this.realStreet.openCity(fabric, { bodies: this.expressway.bodies(), trees: this.expressway.trees(), shops: Expressway.shopsAt }, trees, detail, compile);
       for (const old of [...trees, ...fabric.houses, ...fabric.paved, ...this.roads.paved]) {
         old.visible = false;
         old.userData.redrawn = true;

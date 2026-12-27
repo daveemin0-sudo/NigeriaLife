@@ -64,10 +64,20 @@ function unpacked(mesh: THREE.Mesh, names: string[]): THREE.BufferGeometry {
   return out;
 }
 
+/** What the sun has left of the paint on people's walls */
+const PAINTS = [[1, 1, 1], [1.06, 1, 0.84], [0.88, 0.98, 1.08], [1.08, 0.9, 0.85], [1.06, 0.93, 0.74], [0.92, 1.04, 0.9], [1, 1, 1], [1.1, 1.06, 1]].map(([r, g, b]) => new THREE.Color(r, g, b));
+
 /** Trees that places along the long road may still bring once they are drawn */
 const ROOM = 700;
 /** Buildings and trees further away than this along the ground are not drawn */
 const SEEN = 340;
+
+export interface Front {
+  body: Body;
+  dx: number;
+  dz: number;
+  out: number;
+}
 
 export class RealBlocks {
   public readonly group = new THREE.Group();
@@ -79,8 +89,8 @@ export class RealBlocks {
   private readonly stood: Stood[] = [];
   /** The simple shapes, for the shade they throw */
   private readonly plain: THREE.BufferGeometry[] = [];
-  /** Fronts with balconies over the shop */
-  private readonly ledges: Array<{ body: Body; front: { dx: number; dz: number }; out: number }> = [];
+  /** Every building's front, and how far a balcony hangs out over its shop */
+  public readonly fronts: Front[] = [];
   private readonly trees: Array<{ kind: TreeAt['kind']; matrix: THREE.Matrix4 }> = [];
   private crowns: THREE.BatchedMesh | null = null;
   private leaves: THREE.BufferGeometry | null = null;
@@ -132,6 +142,7 @@ export class RealBlocks {
     const up = new THREE.Vector3(0, 1, 0);
     const m = new THREE.Matrix4();
     const tint = new THREE.Color();
+    let last = -1;
     for (const b of bodies) {
       const w = b.maxX - b.minX;
       const d = b.maxZ - b.minZ;
@@ -144,7 +155,10 @@ export class RealBlocks {
       const alike = MODELS.map((_, i) => i).filter((i) => MODELS[i].kind === b.kind && MODELS[i].floors === b.floors);
       const best = Math.min(...alike.map(fits));
       const options = alike.filter((i) => fits(i) < best + 0.35);
-      const model = options[Math.floor(rand() * options.length)];
+      // (never the one that stands next to it, where there is another)
+      const others = options.filter((i) => i !== last);
+      const model = (others.length ? others : options)[Math.floor(rand() * (others.length || options.length))];
+      last = model;
       const it = MODELS[model];
       turn.setFromAxisAngle(up, Math.atan2(front.dz, -front.dx));
       m.compose(new THREE.Vector3(x, 0, z), turn, new THREE.Vector3(deep / it.d, b.height / it.h, along / it.w));
@@ -152,13 +166,15 @@ export class RealBlocks {
       const k = 0.82 + rand() * 0.3;
       const warm = (rand() - 0.5) * 0.16;
       tint.setRGB(k * (1 + warm), k, k * (1 - warm));
+      // On the mainland many are painted: cream, blue, pink, ochre, green, washed out by the sun
+      if (z > 170) tint.multiply(PAINTS[Math.floor(rand() * PAINTS.length)]);
       const id = this.walls!.addInstance(this.shapes[model].far);
       this.walls!.setMatrixAt(id, m);
       this.walls!.setColorAt(id, tint);
       const over = this.sheets!.addInstance(this.shapes[model].sheet);
       this.sheets!.setMatrixAt(over, m);
       this.sheets!.setVisibleAt(over, false);
-      if (it.balcony) this.ledges.push({ body: b, front, out: deep / it.d });
+      this.fronts.push({ body: b, dx: front.dx, dz: front.dz, out: it.balcony ? deep / it.d : 0 });
       this.stood.push({ model, x, z, reach: Math.max(w, d) / 2, near: false, shown: true });
     }
   }
@@ -171,9 +187,9 @@ export class RealBlocks {
     for (let i = 0; i < boards.count; i++) {
       boards.getMatrixAt(i, m);
       at.setFromMatrixPosition(m);
-      const on = this.ledges.find(({ body: b }) => at.x > b.minX - 0.8 && at.x < b.maxX + 0.8 && at.z > b.minZ - 0.8 && at.z < b.maxZ + 0.8);
+      const on = this.fronts.find(({ body: b, out }) => out > 0 && at.x > b.minX - 0.8 && at.x < b.maxX + 0.8 && at.z > b.minZ - 0.8 && at.z < b.maxZ + 0.8);
       if (!on) continue;
-      m.setPosition(at.x + on.front.dx * (on.out + 0.05), at.y + 0.1, at.z + on.front.dz * (on.out + 0.05));
+      m.setPosition(at.x + on.dx * (on.out + 0.05), at.y + 0.1, at.z + on.dz * (on.out + 0.05));
       boards.setMatrixAt(i, m);
     }
     boards.instanceMatrix.needsUpdate = true;
