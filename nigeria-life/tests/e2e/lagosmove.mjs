@@ -1,5 +1,5 @@
 // Lagos laid out afresh (the expressway now runs north off Broad Street): a save made anywhere in the
-// old Lagos opens at the same place in the new one, facing the same way along the road, and the save as
+// old Lagos opens at the same place in the new one (for a place that has gone to Victoria Island, there), facing the same way along the road, and the save as
 // it was is kept. The road, the maps and the south end of Broad Street agree with each other.
 import { open, reload, newPlayer, closeDialogs, advance } from './lib.mjs';
 
@@ -10,7 +10,7 @@ const REGISTRY_KEY = 'nigeria_life_world_registry_v1';
 const STOOD = [
   { area: 'Broad Street', x: 10, z: 20, yaw: 1, to: { x: 10, z: 20, yaw: 1 } },
   { area: 'the toll', x: 13, z: 700, yaw: 0, to: { x: 13, z: -700, yaw: Math.PI } },
-  { area: '1004 Estate', x: -13.5, z: 976, yaw: -Math.PI / 2, to: { x: -13.5, z: -976, yaw: -Math.PI / 2 } },
+  { area: '1004 Estate, now on Ozumba Mbadiwe', x: -13.5, z: 976, yaw: -Math.PI / 2, to: { x: 360, z: 327.5, yaw: 0 } },
   { area: 'Third Mainland Bridge', x: 13, z: 1900, yaw: Math.PI, to: { x: 13, z: -1900, yaw: 0 } },
   { area: 'the airfield', x: 40, z: 2810, yaw: 0, to: { x: 40, z: -2850, yaw: 0 } },
   { area: 'Lekki Phase 1', x: -13.5, z: 2950, yaw: 0, to: { x: -13.5, z: -2950, yaw: Math.PI } },
@@ -33,7 +33,7 @@ export async function run(browser, check) {
       const p = g.player.mesh;
       return { x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2), yaw: +p.rotation.y.toFixed(3), inside: g.solidsHere().at(p.position.x, p.position.z, 0.3), cash: g.hud.backend.getData().walletCash, version: g.hud.backend.getData().schemaVersion, old: localStorage.getItem(`${key}__backup_old_lagos`) };
     }, SAVE_KEY);
-    landed.push({ area: s.area, at, to: s.to, ok: Math.hypot(at.x - s.to.x, at.z - s.to.z) < 1 && turn(at.yaw, s.to.yaw) < 0.05 && !at.inside && at.cash === 4321 && at.version === 6 && at.old === text && !log.errors.length, errors: log.errors.slice(0, 2) });
+    landed.push({ area: s.area, at, to: s.to, ok: Math.hypot(at.x - s.to.x, at.z - s.to.z) < 1 && turn(at.yaw, s.to.yaw) < 0.05 && !at.inside && at.cash === 4321 && at.version === 7 && at.old === text && !log.errors.length, errors: log.errors.slice(0, 2) });
     // The last of them: closed and opened again, it is moved once only
     if (s === STOOD[STOOD.length - 1]) {
       await advance(page, 1);
@@ -67,17 +67,29 @@ export async function run(browser, check) {
     Math.abs(rest.cars.a?.z + 720) < 0.1 && Math.abs(rest.cars.b?.z - 10) < 0.1 && rest.cars.c?.z === 300 && rest.cars.d?.z === -500
       && Math.abs(rest.shop?.z + 500) < 0.1 && rest.shop.x === -18 && rest.old === JSON.stringify(registry) && !log.errors.length, { ...rest, errors: log.errors.slice(0, 2) });
 
-  // ------------------------------------------------------------------ One compass, and an end to Broad Street
+  // ------------------------------------------------------------------ One compass
   const lie = await page.evaluate(() => {
     const g = window.game;
     const at = (id) => g.rides.destinations().find((d) => d.id === id || new RegExp(id, 'i').test(d.name))?.streetPosition ?? null;
-    const solids = g.solidsHere();
-    const across = [];
-    for (let x = -16; x <= 16; x += 0.5) across.push([134, 135, 136, 137].some((z) => solids.at(x, z, 0.45)));
-    const lanes = g.world.trafficSpawner.lanes.filter((l) => l.axis === 'z' && l.uMin < -1000);
-    return { airport: at('murtala|mmia|airport'), across: across.every(Boolean), north: lanes.filter((l) => l.dir === -1).every((l) => l.fixed > 0), south: lanes.filter((l) => l.dir === 1).every((l) => l.fixed < 0), lanes: lanes.length };
+    const lanes = g.world.trafficSpawner.lanes.filter((l) => l.axis === 'z' && Math.min(l.uMin, -l.uMax) < -1000);
+    return { airport: at('murtala|mmia|airport'), north: lanes.filter((l) => l.dir === -1).every((l) => l.fixed > 0), south: lanes.filter((l) => l.dir === 1).every((l) => l.fixed < 0), lanes: lanes.length };
   });
-  check('new Lagos: the road runs north (the airport up at the -z end), traffic keeps right on it, and nobody walks or drives off the south end of Broad Street',
-    !!lie.airport && lie.airport.z < -6000 && lie.across && lie.lanes > 0 && lie.north && lie.south, lie);
+  check('new Lagos: the road runs north (the airport up at the -z end), and traffic keeps right on it',
+    !!lie.airport && lie.airport.z < -6000 && lie.lanes > 0 && lie.north && lie.south, lie);
+
+  // ------------------------------------------------------------------ Saved since the road was turned, before Victoria Island was built
+  const since = await page.evaluate(async () => {
+    const { carryLagosSpot, parseSavedAccount } = window.game.modules.saves ?? {};
+    if (!carryLagosSpot) return null;
+    const saved = JSON.parse(localStorage.getItem('nigeria_life_account_data_v1'));
+    const from = (x, z, yaw) => {
+      const w = parseSavedAccount(JSON.stringify({ ...saved, schemaVersion: 6, worldState: { cityId: 'lagos', x, z, rotationY: yaw } })).account.worldState;
+      return [+w.x.toFixed(1), +w.z.toFixed(1), +w.rotationY.toFixed(2)];
+    };
+    return { quilox: from(14.8, 103, Math.PI / 2), hotel: from(14, -3330, Math.PI / 2), library: from(14, -640, Math.PI / 2), broad: from(10, 20, 1), road: from(5, -1090, 0), again: carryLagosSpot({ x: 648, z: 331, yaw: 0 }, 3) };
+  });
+  check('new Lagos: a save made before Victoria Island was built opens at Quilox, the hotel and the library where they are now, facing their doors; one made on the road stays there',
+    !!since && Math.hypot(since.quilox[0] - 648, since.quilox[1] - 331.2) < 0.2 && Math.abs(since.quilox[2]) < 0.05 && Math.hypot(since.hotel[0] - 500, since.hotel[1] - 649.6) < 0.2
+      && Math.hypot(since.library[0] - 120, since.library[1] - 630.4) < 0.2 && since.broad.join() === '10,20,1' && since.road.join() === '5,-1090,0' && since.again.x === 648 && since.again.z === 331, since);
   await ctx.close();
 }

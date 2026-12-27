@@ -232,7 +232,7 @@ export class Expressway {
     const front = EXPRESS.half + EXPRESS.walk;
     const ax = Math.abs(x);
     if (z > -168) return null;
-    if (ROADSIDE.some((p) => p.side === Math.sign(x) && Math.abs(z - p.z) < p.length / 2 && ax < front + p.depth)) return null;
+    if (ROADSIDE.some((p) => !p.at && p.side === Math.sign(x) && Math.abs(z - p.z) < p.length / 2 && ax < front + p.depth)) return null;
     if (ax < front + 14 || SIDE_ROADS.some((r) => r.side === Math.sign(x) && ax < front + r.length && Math.abs(z - r.z) < r.half + SIDE_WALK + 12)) return 'shops';
     return 'quiet';
   }
@@ -273,10 +273,10 @@ export class Expressway {
   }
 
   /** Draws only the pieces near the player */
-  public update(playerZ: number): void {
+  public update({ x: playerX, z: playerZ }: { x: number; z: number }): void {
     if (this.pendingChunks.length || this.pendingExtras.length) this.ensureChunksNear(playerZ);
     for (const chunk of this.chunks) chunk.group.visible = Math.abs(chunk.z + CHUNK / 2 - playerZ) < DRAW;
-    this.roadside.update(playerZ);
+    this.roadside.update({ x: playerX, z: playerZ });
     this.sideStreets.update(playerZ);
   }
 

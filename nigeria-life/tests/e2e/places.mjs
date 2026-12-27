@@ -157,7 +157,7 @@ export async function run(browser, check) {
   await wait(600);
   const quilox = await page.evaluate(() => {
     const g = window.game;
-    return { inside: g.world.interiorManager.isPlayerInside(), mapOpen: g.world.worldMap.isActive, fromDoor: Math.hypot(g.player.position.x - 14.8, g.player.position.z - 103), told: /closed/i.test(document.body.innerText) };
+    return { inside: g.world.interiorManager.isPlayerInside(), mapOpen: g.world.worldMap.isActive, fromDoor: Math.hypot(g.player.position.x - 648, g.player.position.z - 331.2), told: /closed/i.test(document.body.innerText) };
   });
   check('Go on the nightclub in the afternoon arrives at its door, which is shut: the player is told so and stays outside',
     !quilox.inside && !quilox.mapOpen && quilox.fromDoor < 3 && quilox.told, quilox);

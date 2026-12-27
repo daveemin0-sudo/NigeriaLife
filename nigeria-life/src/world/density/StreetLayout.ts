@@ -93,12 +93,6 @@ export const MAIN_ROAD = {
 };
 
 /**
- * The south end of Broad Street: a turning head, then the fenced works where the bridge over Five
- * Cowries Creek to Victoria Island is going up, and the water. Nothing else is built there.
- */
-export const SOUTH_END = { halfWidth: 17, head: 132, fence: 136, to: 160 };
-
-/**
  * Raised ground in Lagos, recorded as it is built: the side streets' pavements, the expressway's, the
  * filling station forecourts and other pads (Broad Street's own pavements are known from MAIN_ROAD).
  * [minX, maxX, minZ, maxZ, top]

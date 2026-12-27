@@ -3,7 +3,7 @@ import { BackendService } from '../backend/BackendService';
 import { cannotBuild, type Rect, type Zone } from '../world/plan/CityPlan';
 import { AssetMarket, type AssetProvider } from './AssetMarket';
 import { BUILDING_TYPES, buildingType, demolitionCost, footprintAt, refundOnCancel, MAX_DAYS_HELD, type BuildingType } from './BuildingCatalogue';
-import { ALL_PLOTS, plotArea, priceOnDay, statePrice, LAND_GROWTH_PER_YEAR, DEFAULT_LAND_GROWTH, OMO_ONILE_CAP, OMO_ONILE_FLOOR, OMO_ONILE_SHARE, type PlotDef } from './PlotCatalogue';
+import { PRICED_AS, ALL_PLOTS, plotArea, priceOnDay, statePrice, LAND_GROWTH_PER_YEAR, DEFAULT_LAND_GROWTH, OMO_ONILE_CAP, OMO_ONILE_FLOOR, OMO_ONILE_SHARE, type PlotDef } from './PlotCatalogue';
 import { profileKey } from '../backend/Profile';
 import { Registry, MY_ID } from './Registry';
 import { daysHeld, hoursDone, isFinished, isLet, worldNow, MS_PER_RENT_WEEK } from './WorldClock';
@@ -107,10 +107,11 @@ export class Land {
     this.world = world;
     this.all = ALL_PLOTS.map((def) => {
       const district = world.districtAt(def.city, (def.rect.minX + def.rect.maxX) / 2, (def.rect.minZ + def.rect.maxZ) / 2);
-      const base = statePrice(def, district.id);
-      const plot = { ...def, districtId: district.id, neighbourhood: district.name, area: plotArea(def), basePrice: base, growth: LAND_GROWTH_PER_YEAR[district.id] ?? DEFAULT_LAND_GROWTH } as Plot;
+      const worth = PRICED_AS[def.id] ?? district.id;
+      const base = statePrice(def, worth);
+      const plot = { ...def, districtId: district.id, neighbourhood: district.name, area: plotArea(def), basePrice: base, growth: LAND_GROWTH_PER_YEAR[worth] ?? DEFAULT_LAND_GROWTH } as Plot;
       // Today's price, whenever it is read
-      Object.defineProperty(plot, 'statePrice', { get: () => priceOnDay(base, district.id, Land.today()), enumerable: true });
+      Object.defineProperty(plot, 'statePrice', { get: () => priceOnDay(base, worth, Land.today()), enumerable: true });
       return plot;
     });
   }
@@ -136,7 +137,7 @@ export class Land {
   /** What the family will ask before anything is built on this plot of the player's, or null (nobody comes, or it is settled) */
   public levyFor(plotId: string, typeCost = 0): Levy | null {
     const plot = this.plot(plotId);
-    const share = plot ? OMO_ONILE_SHARE[plot.districtId] : undefined;
+    const share = plot ? OMO_ONILE_SHARE[PRICED_AS[plot.id] ?? plot.districtId] : undefined;
     if (!plot || !share) return null;
     const mine = this.levies()[plotId];
     if (mine?.settled) return null;

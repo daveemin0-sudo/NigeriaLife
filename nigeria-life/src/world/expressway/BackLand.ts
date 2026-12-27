@@ -22,7 +22,7 @@ const ROWS = [
 const BESIDE = 74;
 
 /** Everything here is worked out in metres up the road (as `z`), and set down in the world at the end */
-const PLACES = ROADSIDE.map((p) => ({ ...p, z: metresUp(p.z) }));
+const PLACES = ROADSIDE.filter((p) => !p.at).map((p) => ({ ...p, z: metresUp(p.z) }));
 const STREETS = SIDE_ROADS.map((r) => ({ ...r, z: metresUp(r.z) }));
 const END = metresUp(EXPRESS.from);
 const SHORE = metresUp(EXPRESS.lagoonFrom);

@@ -187,6 +187,9 @@ import { fabricUniforms } from '../graphics/people/GarmentFabrics';
 import { printsHeld } from '../graphics/people/GarmentPrints';
 import { Billboards } from '../world/expressway/Billboards';
 import { EXPRESS, ROADSIDE, SIDE_ROADS } from '../world/expressway/layout';
+import { carryLagosSpot } from '../backend/LagosMoves';
+import { parseSavedAccount } from '../backend/SaveSchema';
+import { placeMouth } from '../world/expressway/PlaceFrame';
 import { kerbsFrom, wayIn, type KerbSet } from '../world/plan/Kerbs';
 import { estateRoads } from '../world/BananaEstate';
 import { isRushHour } from '../world/StreetLife';
@@ -362,7 +365,7 @@ export class Game {
   /** Scripted interactions, exposed for the browser tests and for debugging in the console */
   public interactions = InteractionDirector.get();
   /** Game data the browser tests read, reachable the same way from a dev server and from a built game */
-  public readonly modules = { groundAt, Billboards, SkinnedCharacterApi: { applyStreetLook, loadPerson, loadSelf, loadSkinnedCharacter, playerGarments, garmentMaterialsKept, fabricUniforms, printsHeld, LookPreview }, NpcWardrobeApi: { ...NpcWardrobe, ...FashionDistricts, CrowdWardrobe, NpcWardrobeStore }, ClothingStyleApi, WorldDataManager, HouseDecorationSystem, CATALOGUE_ITEMS, SoundEngine, DestinationRegistry, zonesFor, ServerLink, OnlineAccount, CloudSyncService, Fleet, Qualifications, THREE, Activity, Hustles, Album, Ladder, GistTimes, Cases, Stories, BrassTrail, Sickness, Nollywood, HomeStaff, Spark, Owambe, Studio, Marriage, Chieftaincy, Motors, CAR_SPECS, buildCarBody, Garden, Pets, ShiftSkill, InteractionDirector, Worship, HotelStay, HotelState, niconStay, NiconState, TownStay, Fridge, Bodies, HumanMeshBuilder, Bets, League: LeagueRules, Adverts, RichList, Dues, QuitNotice, Tax, Employment, HomePower, Grid, LagosStreetLifeSystem, Hours: HoursRules, Police, BuildBar, TradeDesk, Shifts, Racing, RaceRules, MoneyRun, Games: { Ayo: AyoRules, Whot: WhotRules, Ludo: LudoRules, session: gameSession }, showGameToast, abujaIdentity, phIdentity };
+  public readonly modules = { groundAt, saves: { carryLagosSpot, parseSavedAccount }, Billboards, SkinnedCharacterApi: { applyStreetLook, loadPerson, loadSelf, loadSkinnedCharacter, playerGarments, garmentMaterialsKept, fabricUniforms, printsHeld, LookPreview }, NpcWardrobeApi: { ...NpcWardrobe, ...FashionDistricts, CrowdWardrobe, NpcWardrobeStore }, ClothingStyleApi, WorldDataManager, HouseDecorationSystem, CATALOGUE_ITEMS, SoundEngine, DestinationRegistry, zonesFor, ServerLink, OnlineAccount, CloudSyncService, Fleet, Qualifications, THREE, Activity, Hustles, Album, Ladder, GistTimes, Cases, Stories, BrassTrail, Sickness, Nollywood, HomeStaff, Spark, Owambe, Studio, Marriage, Chieftaincy, Motors, CAR_SPECS, buildCarBody, Garden, Pets, ShiftSkill, InteractionDirector, Worship, HotelStay, HotelState, niconStay, NiconState, TownStay, Fridge, Bodies, HumanMeshBuilder, Bets, League: LeagueRules, Adverts, RichList, Dues, QuitNotice, Tax, Employment, HomePower, Grid, LagosStreetLifeSystem, Hours: HoursRules, Police, BuildBar, TradeDesk, Shifts, Racing, RaceRules, MoneyRun, Games: { Ayo: AyoRules, Whot: WhotRules, Ludo: LudoRules, session: gameSession }, showGameToast, abujaIdentity, phIdentity };
   private lastStepDelta: number = 0;
   /** How much is drawn on this device (Phone › Life › Settings) */
   public graphics!: GraphicsQuality;
@@ -4445,8 +4448,11 @@ export class Game {
       const W = EXPRESS.walk;
       const across = (side: number, z0: number, z1: number): Rect => (side < 0 ? { minX: -(H + W + 4), maxX: -H + 0.5, minZ: z0, maxZ: z1 } : { minX: H - 0.5, maxX: H + W + 4, minZ: z0, maxZ: z1 });
       const takesCars = /^station-|motors|auto|airfield|marina|terminal|interchange|mall|hotel|village|police|lasuth|chop-express|chevron|estate-1004|bonny-camp|lekki-phase-1|chrisland-school|greensprings-school/;
-      for (const place of ROADSIDE) if (takesCars.test(place.id)) ways.push(across(place.side, place.z - place.length / 2, place.z + place.length / 2));
+      // (from its own street's kerb where it stands elsewhere, to 4 m in)
+      for (const place of ROADSIDE) if (takesCars.test(place.id)) ways.push(place.at ? placeMouth(place) : across(place.side, place.z - place.length / 2, place.z + place.length / 2));
       for (const road of SIDE_ROADS) ways.push(across(road.side, road.z - road.half - 2, road.z + road.half + 2));
+      // The forecourts of Victoria Island's offices, and Quilox's car park
+      ways.push(...this.world.south.mouths());
       // Broad Street: the NaijaPetro forecourt (its pad 18 m along the road) and God's Grace Auto Works
       ways.push(wayIn(-13.5, 78.2, 1, 0, 17), wayIn(-13.5, 109, 1, 0, 10));
     }

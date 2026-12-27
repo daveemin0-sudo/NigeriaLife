@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MaterialLibrary } from '../../materials/MaterialLibrary';
 import { seededRandom } from '../../graphics/MeshBaker';
-import { MAIN_ROAD, MAIN_CORRIDOR_HALF, SIDE_STREETS, CROSS_STREET_Z, PARK_IN, SOUTH_END, addPavement, blocksCrossing, ZEBRA_STALL_CLEAR, type SideStreet } from './StreetLayout';
+import { MAIN_ROAD, MAIN_CORRIDOR_HALF, SIDE_STREETS, CROSS_STREET_Z, PARK_IN, addPavement, blocksCrossing, ZEBRA_STALL_CLEAR, type SideStreet } from './StreetLayout';
 import { EXPRESS } from '../expressway/layout';
 import { StreetStalls, lagosStallSells, type StallSpot } from '../street/StreetStalls';
 
@@ -166,10 +166,10 @@ export class CityFabric {
     for (const plot of plots) this.mark(plot.minX - 3.2, plot.maxX + 3.2, plot.minZ - 3.2, plot.maxZ + 3.2, NO_BUILD);
     for (const zone of reserved) this.mark(zone.minX, zone.maxX, zone.minZ, zone.maxZ, NO_BUILD);
     this.mark(-MAIN_CORRIDOR_HALF, MAIN_CORRIDOR_HALF, MAIN_ROAD.zMin - 2, MAIN_ROAD.zMax + 2, ROAD);
-    // North of Nnamdi Azikiwe Street the road carries on as the expressway, wider; south of Broad Street's end is the bridge works
+    // North of Nnamdi Azikiwe Street the road carries on as the expressway, wider; south of Broad Street's end is the way onto the bridge
     const wide = EXPRESS.half + EXPRESS.walk + 1;
     this.mark(-wide, wide, -WORLD_HALF, MAIN_ROAD.zMin - 2, NO_BUILD);
-    this.mark(-SOUTH_END.halfWidth, SOUTH_END.halfWidth, MAIN_ROAD.zMax, SOUTH_END.to, NO_BUILD);
+    this.mark(-wide, wide, MAIN_ROAD.zMax, WORLD_HALF, NO_BUILD);
 
     for (let i = 0; i < SIDE_STREETS.length; i++) this.layStreet(SIDE_STREETS[i], i);
     // Keep corridors ahead of all street ends and dead-ends clear so roads and walkways never terminate into building walls

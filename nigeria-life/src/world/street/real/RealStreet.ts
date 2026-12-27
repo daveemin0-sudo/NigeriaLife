@@ -7,7 +7,9 @@ import { assetUrl } from '../../../assets/assetUrl';
 import { nextFrame, sheetMaterial, streetPictures, surfaceMaterial } from './StreetSurfaces';
 import { StreetSun, streetSunIn } from './StreetSun';
 import { RealBlocks, type Grown } from './RealBlocks';
-import { openLongRoad } from './LongRoad';
+import { openLongRoad, uproot } from './LongRoad';
+import { openQuarter } from './RealQuarter';
+import type { Quarter } from '../../quarters/Quarter';
 import type { Expressway } from '../../expressway/Expressway';
 import { wearPhotos } from './Wear';
 import { layBroad, layStreets } from './RealGround';
@@ -242,6 +244,12 @@ export class RealStreet {
     // (made ready with the city, they belong to the road: a stretch of them is drawn when it is in view)
     if (this.boards) road.group.add(this.boards);
     openLongRoad(road, this.blocks, this.pics!);
+  }
+
+  /** Over the creek: the ground of Victoria Island, and the real buildings in the plain ones' place */
+  public async openQuarter(quarter: Quarter): Promise<void> {
+    this.blocks.plant(uproot(quarter.group));
+    await openQuarter(quarter, this.pics!);
   }
 
   /** Everything else that stands in the city keeps its shape and wears the photographs */

@@ -6,6 +6,8 @@ import type { StreetSpot } from '../density/CityFabric';
 import { CROSS_STREET_Z, MAIN_CORRIDOR_HALF, MAIN_ROAD, SIDE_STREETS } from '../density/StreetLayout';
 import { isAbroad } from '../StreetLife';
 import { EXPRESS } from '../expressway/layout';
+import { SOUTH_TURN } from '../south/SouthLayout';
+import { SOUTH_LANES, SOUTH_SIGNALS, stopsOn } from '../south/SouthTraffic';
 import type { CarBody, Shove } from '../Bodies';
 import { buildKitCar } from '../vehicles/KitCar';
 import { farCab, farCar } from '../vehicles/RealCars';
@@ -97,9 +99,83 @@ interface Lane {
    * deep toward -z, or toward +z where rz is below 0) into `into`, waiting there for room: nothing drives on into the buildings at a street's end
    */
   uTurn?: { into: Lane; cx: number; cz: number; rx: number; rz: number };
+  /** At its end the traffic turns into another street's lane (or back down its own street): a smooth bend from one lane's end to the other's start */
+  bend?: Bend;
   /** At its end (far off, out of sight) the traffic carries on as `loopTo`'s, from that lane's start */
   loopTo?: Lane;
 }
+
+/** A bend between two lanes: a curve leaving one along its line and joining the other along its */
+interface Bend {
+  into: Lane;
+  p: [number, number, number, number, number, number, number, number];
+  length: number;
+  /** Which way it goes: 1 to the right, -1 to the left */
+  hand: 1 | -1;
+  /** The other lanes it goes across, and from where to where along each */
+  crosses: Array<{ lane: Lane; from: number; to: number }>;
+  /** The lanes whose own bends come across this one */
+  clashes: Set<Lane>;
+}
+
+/** Works out what every bend goes across, once all the lanes are laid */
+function crossings(lanes: readonly Lane[]): void {
+  const turned = lanes.filter((l) => l.bend);
+  const path = new Map(turned.map((l) => [l, Array.from({ length: 25 }, (_, i) => bendPose(l.bend!, i / 24))]));
+  for (const lane of turned) {
+    const bend = lane.bend!;
+    for (const other of lanes) {
+      if (other !== lane && other !== bend.into) {
+        let [from, to] = [Infinity, -Infinity];
+        for (const [x, z] of path.get(lane)!) {
+          const u = (other.axis === 'z' ? z : x) * other.dir;
+          if (Math.abs((other.axis === 'z' ? x : z) - other.fixed) > 2.3 || u < other.uMin - 1 || u > other.uMax + 1) continue;
+          from = Math.min(from, u - 1.2);
+          to = Math.max(to, u + 1.2);
+        }
+        if (to > from) bend.crosses.push({ lane: other, from, to });
+      }
+      const across = other !== lane && path.get(other);
+      if (across && across.some(([x, z]) => path.get(lane)!.some(([p, q]) => Math.hypot(p - x, q - z) < 2.6))) bend.clashes.add(other);
+    }
+  }
+}
+
+/** Joins the end of one lane to the start of another */
+function bendInto(from: Lane, into: Lane): Bend {
+  const spot = (lane: Lane, u: number) => (lane.axis === 'z' ? [lane.fixed, u * lane.dir] : [u * lane.dir, lane.fixed]);
+  const way = (lane: Lane) => (lane.axis === 'z' ? [0, lane.dir] : [lane.dir, 0]);
+  const [x0, z0] = spot(from, from.uMax);
+  const [x3, z3] = spot(into, into.uMin);
+  const [ax, az] = way(from);
+  const [bx, bz] = way(into);
+  const far = Math.hypot(x3 - x0, z3 - z0);
+  // A quarter circle's handles, or a half circle's where it goes back the way it came
+  const h = far * (ax * bx + az * bz < -0.5 ? 2 / 3 : 0.39);
+  const bend: Bend = { into, p: [x0, z0, x0 + ax * h, z0 + az * h, x3 - bx * h, z3 - bz * h, x3, z3], length: 0, crosses: [], clashes: new Set(), hand: az * (x3 - x0) - ax * (z3 - z0) > 0 ? -1 : 1 };
+  let [px, pz] = [x0, z0];
+  for (let i = 1; i <= 12; i++) {
+    const [x, z] = bendPose(bend, i / 12);
+    bend.length += Math.hypot(x - px, z - pz);
+    [px, pz] = [x, z];
+  }
+  return bend;
+}
+
+function bendPose({ p }: Bend, t: number): [number, number, number] {
+  const s = 1 - t;
+  const [a, b, c, d] = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t];
+  const [e, f, g] = [s * s, 2 * s * t, t * t];
+  return [
+    a * p[0] + b * p[2] + c * p[4] + d * p[6],
+    a * p[1] + b * p[3] + c * p[5] + d * p[7],
+    Math.atan2(e * (p[2] - p[0]) + f * (p[4] - p[2]) + g * (p[6] - p[4]), e * (p[3] - p[1]) + f * (p[5] - p[3]) + g * (p[7] - p[5])),
+  ];
+}
+
+/** Where a car turning at a lane's end is, `t` of the way round, how long the way round is, and the lane it joins */
+const turnAt = (lane: Lane, t: number): [number, number, number] => (lane.bend ? bendPose(lane.bend, t) : turnPose(lane.uTurn!, t));
+const turnsFor = (lane: Lane): number => (lane.bend ? lane.bend.length : turnLength(lane.uTurn!));
 
 /** Where a car is on a U-turn, `t` of the way round (0 to 1): x, z and its heading */
 function turnPose(turn: NonNullable<Lane['uTurn']>, t: number): [number, number, number] {
@@ -152,6 +228,8 @@ interface Car {
   hooted?: number;
   /** Too near the stop line to stop when the light last changed: it goes on over the junction */
   committed?: boolean;
+  /** Seconds it has stood at the end of its lane, waiting for a gap to turn in */
+  waited?: number;
   /** Its brake lights are on: slowing down, or standing in the queue */
   braking?: boolean;
   /** Seconds not yet stepped, for a car far from the player stepped only now and then (see update) */
@@ -300,7 +378,7 @@ export class TrafficSpawner {
   /** Everyone on foot out on a carriageway (the crowd's own list): drivers stop short of them */
   public walkers: ReadonlyArray<{ x: number; z: number }> = [];
   /** Vehicles going round a U-turn from one lane into another, `t` of the way round */
-  private readonly turning: Array<{ car: Car; lane: Lane; t: number }> = [];
+  private readonly turning: Array<{ car: Car; lane: Lane; t: number; x: number; z: number; yaw: number; unseen: boolean }> = [];
   private readonly walkersAhead: number[] = [];
   /** How many vehicles are held up by someone crossing in front of them, this frame */
   public heldForWalkers = 0;
@@ -633,7 +711,8 @@ export class TrafficSpawner {
     const cross = SIDE_STREETS.find((s) => s.traffic)!;
     const stopBefore = cross.halfRoad + 5.2;
 
-    // Broad Street: 3 full lanes each way (6 lanes total) running from town to expressway
+    // Broad Street, two lanes each way: north of it the expressway, south of it the bridge and Ahmadu Bello Way
+    // to the ocean end of Victoria Island
     for (const x of [-5.0, -1.8, 1.8, 5.0]) {
       const dir: 1 | -1 = x < 0 ? 1 : -1;
       const outer = Math.abs(x) > 3.0;
@@ -641,27 +720,26 @@ export class TrafficSpawner {
         axis: 'z',
         fixed: x,
         dir,
-        // Going south (+z) from the far end of the expressway to the end of Broad Street; north, back again
-        uMin: dir > 0 ? EXPRESS.from + 20 : -(MAIN_ROAD.zMax + 6),
-        uMax: dir > 0 ? MAIN_ROAD.zMax + 6 : -(EXPRESS.from + 20),
-        stops: [{ u: dir * CROSS_STREET_Z - stopBefore, group: 'main' }],
+        // Going south (+z) from the far end of the expressway to Eko Boulevard; north, back again
+        uMin: dir > 0 ? EXPRESS.from + 20 : -SOUTH_TURN,
+        uMax: dir > 0 ? SOUTH_TURN : -(EXPRESS.from + 20),
+        stops: [{ u: dir * CROSS_STREET_Z - stopBefore, group: 'main' as const }, ...stopsOn('ahmadu-bello', dir)].sort((a, b) => a.u - b.u),
         busStops: outer ? (dir > 0 ? [-20, 60] : [-40, 90]) : [],
         heavy: outer,
         keke: outer,
         // Tighter go-slow packing on Broad Street (was 13)
         gap: 11,
-        // Out on the expressway the cars are further apart, until rush hour fills it
-        far: (u) => u * dir < MAIN_ROAD.zMin - 20,
+        // Out on the expressway, and over the bridge, the cars are further apart
+        far: (u) => u * dir < MAIN_ROAD.zMin - 20 || u * dir > MAIN_ROAD.zMax + 20,
         cars: [],
       });
     }
 
-    // At the south end of Broad Street the traffic coming down turns back: the kerb lanes round the end of
-    // the street, the fast lanes at a gap in the middle a little before it. Out at the far end of the
-    // expressway, out of sight, the traffic going up comes back down. So nothing drives into the works at
-    // the street's end, or comes out of them.
+    // At Eko Boulevard the traffic coming down turns back: the kerb lanes round the end of the street, the
+    // fast lanes a little before it. Out at the far end of the expressway, out of sight, the traffic going
+    // up comes back down.
     const broad = (x: number) => this.lanes.find((l) => l.axis === 'z' && l.fixed === x)!;
-    for (const [south, north, cz, rz] of [[-5.0, 5.0, MAIN_ROAD.zMax + 2, 5], [-1.8, 1.8, MAIN_ROAD.zMax - 8, 3.5]]) {
+    for (const [south, north, cz, rz] of [[-5.0, 5.0, SOUTH_TURN, 5], [-1.8, 1.8, SOUTH_TURN - 10, 3.5]]) {
       const s = broad(south);
       const n = broad(north);
       s.uMax = cz;
@@ -669,6 +747,18 @@ export class TrafficSpawner {
       s.uTurn = { into: n, cx: 0, cz, rx: south, rz: -rz };
       n.loopTo = s;
     }
+
+    // Victoria Island's own streets, each lane turning into the next
+    const south = new Map(SOUTH_LANES.map((l): [string, Lane] => {
+      const dir: 1 | -1 = l.end > l.start ? 1 : -1;
+      return [l.id, { axis: l.axis, fixed: l.fixed, dir, uMin: l.start * dir, uMax: l.end * dir, stops: l.stops, busStops: [], heavy: l.heavy, keke: l.heavy, gap: l.gap, cars: [] }];
+    }));
+    for (const l of SOUTH_LANES) {
+      const it = south.get(l.id)!;
+      it.bend = bendInto(it, south.get(l.into)!);
+      this.lanes.push(it);
+    }
+    crossings(this.lanes);
 
     // Expressway outer 3rd lanes (±8.0m) on the 6-lane carriageway
     for (const x of [-EXPRESS.lanes[2], EXPRESS.lanes[2]]) {
@@ -883,6 +973,7 @@ export class TrafficSpawner {
       { x: 7.7, z: CROSS_STREET_Z + cross.halfRoad + 4.4, yaw: 0, group: 'main' },
       { x: -(MAIN_CORRIDOR_HALF + 0.6), z: CROSS_STREET_Z + cross.halfRoad + 0.6, yaw: -Math.PI / 2, group: 'cross' },
       { x: MAIN_CORRIDOR_HALF + 0.6, z: CROSS_STREET_Z - cross.halfRoad - 0.6, yaw: Math.PI / 2, group: 'cross' },
+      ...SOUTH_SIGNALS,
     ];
 
     this.signalPosts = posts;
@@ -1086,6 +1177,16 @@ export class TrafficSpawner {
         // Furthest point this car may reach: behind its leader, the player, or a red stop line
         let limit = leaderRear - 1.8 - car.length / 2;
         if (car.u + car.length / 2 <= playerU) limit = Math.min(limit, playerU - this.playerHalfLength - 1.2 - car.length / 2);
+        // A vehicle turning across the lane ahead: wait short of it
+        for (const t of this.turning) {
+          if (t.car === car || t.unseen) continue;
+          const [cos, sin] = [Math.abs(Math.cos(t.yaw)), Math.abs(Math.sin(t.yaw))];
+          const [long, wide] = [t.car.length / 2, this.batches[t.car.kind].width / 2];
+          const [onX, onZ] = [sin * long + cos * wide, cos * long + sin * wide];
+          if (Math.abs((lane.axis === 'z' ? t.x : t.z) - lane.fixed) > (lane.axis === 'z' ? onX : onZ) + this.batches[car.kind].width / 2 + 0.25) continue;
+          const back = (lane.axis === 'z' ? t.z : t.x) * lane.dir - (lane.axis === 'z' ? onZ : onX);
+          if (back > car.u) limit = Math.min(limit, back - 1.2 - car.length / 2);
+        }
         // Someone crossing ahead: pull up short of them, and move off when they are over
         for (let w = 0; w < ahead.length; w += 2) {
           if (car.u + car.length / 2 > ahead[w] + 0.3) {
@@ -1125,7 +1226,7 @@ export class TrafficSpawner {
             if (ahead > -4 && ahead < 80) {
               yielding = true;
               // Consistently yield toward the outer kerb/shoulder, never swerving into the median or oncoming lanes
-              car.asideDir = Math.sign(lane.fixed) || 1;
+              car.asideDir = -lane.dir;
             }
           }
         }
@@ -1136,7 +1237,7 @@ export class TrafficSpawner {
           car.hooted! -= dt;
           hooted = true;
           if (room > 25 && car.dwell <= 0) target = Math.max(target, Math.min(car.cruise * 1.7, Math.sqrt(2 * 4.5 * room)));
-          car.asideDir = Math.sign(lane.fixed) || 1;
+          car.asideDir = -lane.dir;
         }
         const over = this.batches[car.kind].width < 1.3 ? 1.6 : 1.2;
         car.aside = THREE.MathUtils.clamp((car.aside ?? 0) + (yielding || hooted ? 2.4 : -1.6) * dt, 0, yielding ? 2.3 : hooted ? over : 2.3);
@@ -1170,16 +1271,18 @@ export class TrafficSpawner {
       // it is still close in the turn), on as another lane's traffic, or back to the far end of its own
       const lead = lane.cars[0];
       if (lead && lead.u > lane.uMax) {
-        if (lane.uTurn) {
-          const length = turnLength(lane.uTurn);
-          const busy = this.turning.some((t) => t.lane === lane && t.t * length < lead.length + 4);
-          if (busy) {
+        if (lane.uTurn || lane.bend) {
+          const length = turnsFor(lane);
+          const busy = this.turning.some((t) => t.lane === lane && t.t * length < (lead.length + t.car.length) / 2 + 2.5);
+          if (busy || (lane.bend && !this.wayClear(lane, lead, delta))) {
             lead.u = lane.uMax;
             lead.v = 0;
           } else {
+            lead.waited = 0;
             lane.cars.shift();
             lead.v = Math.min(lead.v, 4.5);
-            this.turning.push({ car: lead, lane, t: 0 });
+            const [x, z, yaw] = turnAt(lane, 0);
+            this.turning.push({ car: lead, lane, t: 0, x, z, yaw, unseen: !this.seen(lead) });
           }
         } else {
           const into = lane.loopTo ?? lane;
@@ -1205,7 +1308,7 @@ export class TrafficSpawner {
         if (!isAbroad(car.place, this.abroad)) continue;
         const along = car.u * lane.dir;
         // Pulled over toward the kerb, away from the middle of the road
-        const x = lane.axis === 'z' ? lane.fixed + (car.asideDir ?? Math.sign(lane.fixed)) * (car.aside ?? 0) + (hit?.side ?? 0) : along;
+        const x = lane.axis === 'z' ? lane.fixed + (car.asideDir ?? -lane.dir) * (car.aside ?? 0) + (hit?.side ?? 0) : along;
         const z = lane.axis === 'z' ? along : lane.fixed + (hit?.side ?? 0);
         // Too far off for its body or its lamps to be drawn: no placing worked out for it
         if (playerPos && (x - playerPos.x) ** 2 + (z - playerPos.z) ** 2 > seenReach2) continue;
@@ -1334,7 +1437,7 @@ export class TrafficSpawner {
       const car = ref as Car;
       const z = lane.axis === 'z';
       const side = car.hit?.side ?? 0;
-      const aside = z ? (car.asideDir ?? Math.sign(lane.fixed)) * (car.aside ?? 0) : 0;
+      const aside = z ? (car.asideDir ?? -lane.dir) * (car.aside ?? 0) : 0;
       const cx = z ? lane.fixed + aside + side : car.u * lane.dir;
       const cz = z ? car.u * lane.dir : lane.fixed + side;
       // Hit off its middle, it is turned as well as pushed
@@ -1400,6 +1503,38 @@ export class TrafficSpawner {
     }
   }
 
+  /** Is it on the road at this hour? (One that is not keeps its place, and nobody sees it) */
+  private seen(car: Car): boolean {
+    car.place ??= this.places++;
+    return isAbroad(car.place, this.abroad);
+  }
+
+  /**
+   * May the car at the end of a lane turn now? Not across somebody else who is turning, and not in front of
+   * those coming along the lanes it goes over. After a while at the line it goes in a smaller gap, and they wait for it.
+   */
+  private wayClear(lane: Lane, car: Car, dt: number): boolean {
+    if (!this.seen(car)) return true;
+    const bend = lane.bend!;
+    car.waited = (car.waited ?? 0) + dt;
+    if (this.turning.some((t) => !t.unseen && bend.clashes.has(t.lane))) return false;
+    // Nor onto the crossing with no room beyond it to drive off into
+    const tail = bend.into.cars[bend.into.cars.length - 1];
+    let ahead = 0;
+    for (const t of this.turning) if (t.lane.bend?.into === bend.into) ahead += t.car.length + 2.5;
+    if (tail && tail.u - tail.length / 2 - bend.into.uMin < ahead + car.length / 2 + 2.5) return false;
+    const takes = bend.length / 4 + 1;
+    const need = car.waited > 12 ? 1.5 : takes;
+    for (const c of bend.crosses) {
+      for (const other of c.lane.cars) {
+        if (other.u - other.length / 2 > c.to + 0.6 || !this.seen(other)) continue;
+        const short = c.from - (other.u + other.length / 2);
+        if (short < 2.5 || short < other.v * need) return false;
+      }
+    }
+    return true;
+  }
+
   /**
    * The vehicles going round a U-turn: slowly, keeping their distance, stopping for anyone on the road in
    * front of them; at the end of it into the other lane as soon as there is room at its start.
@@ -1407,9 +1542,8 @@ export class TrafficSpawner {
   private turnBack(delta: number, playerPos?: THREE.Vector3, frustum?: THREE.Frustum): void {
     for (let i = 0; i < this.turning.length; i++) {
       const tc = this.turning[i];
-      const turn = tc.lane.uTurn!;
-      const length = turnLength(turn);
-      const [x, z, yaw] = turnPose(turn, tc.t);
+      const length = turnsFor(tc.lane);
+      const [x, z, yaw] = turnAt(tc.lane, tc.t);
       let room = Infinity;
       for (const other of this.turning) {
         if (other !== tc && other.lane === tc.lane && other.t > tc.t) room = Math.min(room, (other.t - tc.t) * length - (other.car.length + tc.car.length) / 2);
@@ -1422,13 +1556,14 @@ export class TrafficSpawner {
         const dx = w.x - x;
         const dz = w.z - z;
         const ahead = dx * fx + dz * fz;
-        if (ahead > 0 && ahead < tc.car.length / 2 + 3 && Math.abs(dx * fz - dz * fx) < 1.6) blocked = true;
+        const mine = w === playerPos;
+        if (ahead > 0 && ahead < tc.car.length / 2 + 3 + (mine ? this.playerHalfLength : 0) && Math.abs(dx * fz - dz * fx) < 1.6 + (mine ? this.playerHalfWidth : 0)) blocked = true;
       }
       tc.car.v += THREE.MathUtils.clamp((blocked ? 0 : 4.5) - tc.car.v, -9 * delta, 3 * delta);
       if (tc.car.v < 0.02 && blocked) tc.car.v = 0;
       tc.t = Math.min(1, tc.t + (tc.car.v * delta) / length);
       if (tc.t >= 1) {
-        const into = turn.into;
+        const into = (tc.lane.bend ?? tc.lane.uTurn!).into;
         const tail = into.cars[into.cars.length - 1];
         if (!tail || tail.u - tail.length / 2 - tc.car.length / 2 - 2 >= into.uMin) {
           tc.car.u = into.uMin;
@@ -1440,13 +1575,15 @@ export class TrafficSpawner {
         }
         tc.car.v = 0;
       }
-      const [px, pz, pyaw] = turnPose(turn, tc.t);
+      const [px, pz, pyaw] = turnAt(tc.lane, tc.t);
+      [tc.x, tc.z, tc.yaw, tc.unseen] = [px, pz, pyaw, !this.seen(tc.car)];
+      if (tc.unseen) continue;
       this.dummy.position.set(px, 0, pz);
       this.dummy.rotation.set(0, pyaw, 0);
       this.dummy.updateMatrix();
       this.draw(tc.car.kind, this.dummy.matrix, tc.car.paint, px, pz, playerPos, frustum);
       // Round the U-turn: the indicator on the side it is turning to (toward the middle of the road)
-      if (this.blinkOn) this.blinkTo(tc.car, px, pz, pyaw, -(Math.sign(tc.lane.fixed) || 1), playerPos);
+      if (this.blinkOn) this.blinkTo(tc.car, px, pz, pyaw, tc.lane.bend ? (tc.lane.bend.hand > 0 ? -1 : 1) : -(Math.sign(tc.lane.fixed) || 1), playerPos);
     }
   }
 
@@ -1465,7 +1602,7 @@ export class TrafficSpawner {
       for (const car of lane.cars) {
         if (car.place !== undefined && !isAbroad(car.place, this.abroad)) continue;
         const along = car.u * lane.dir;
-        const aside = lane.axis === 'z' ? (car.asideDir ?? Math.sign(lane.fixed)) * (car.aside ?? 0) : 0;
+        const aside = lane.axis === 'z' ? (car.asideDir ?? -lane.dir) * (car.aside ?? 0) : 0;
         const cx = lane.axis === 'z' ? lane.fixed + aside : along;
         const cz = lane.axis === 'z' ? along : lane.fixed;
         const ahead = (cx - x) * dirX + (cz - z) * dirZ;
@@ -1513,7 +1650,7 @@ export class TrafficSpawner {
         if (car.place !== undefined && !isAbroad(car.place, this.abroad)) continue;
         const along = car.u * lane.dir;
         // Where it is drawn, pulled over or not: its body is there too, never left behind in the lane
-        const aside = lane.axis === 'z' ? (car.asideDir ?? Math.sign(lane.fixed)) * (car.aside ?? 0) : 0;
+        const aside = lane.axis === 'z' ? (car.asideDir ?? -lane.dir) * (car.aside ?? 0) : 0;
         const side = car.hit?.side ?? 0;
         const body = add(car.kind, lane.axis === 'z' ? lane.fixed + aside + side : along, lane.axis === 'z' ? along : lane.fixed + side, yaw + (car.hit?.turned ?? 0), false);
         if (body) {
@@ -1523,6 +1660,14 @@ export class TrafficSpawner {
           body.yielding = (car.aside ?? 0) > 0.3;
           body.speed = car.v + (car.hit?.along ?? 0);
         }
+      }
+    }
+    for (const t of this.turning) {
+      if (t.unseen) continue;
+      const body = add(t.car.kind, t.x, t.z, t.yaw, false);
+      if (body) {
+        body.weight = this.weightOfCar(t.car);
+        body.speed = t.car.v;
       }
     }
     for (const car of this.parked) if (!car.cleared) add(car.kind, car.x, car.z, car.yaw, true);

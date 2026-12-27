@@ -65,10 +65,20 @@ export function junctionsOf(roads: readonly GridRoad[]): Junction[] {
   return out;
 }
 
-/** The stretches of a road between the junctions on it, as [from, to] along it, leaving out each crossing carriageway */
-export function between(road: GridRoad, junctions: readonly Junction[], pad = 0): Array<[number, number]> {
+/** Does the other road at a junction carry on out on this side of `road`? (At a T it does on one side only) */
+export function reaches(road: GridRoad, j: Junction, side: number): boolean {
+  const other = j.ns === road ? j.ew : j.ns;
+  const edge = road.halfRoad + road.walk + 1;
+  return side > 0 ? Math.max(other.from, other.to) > road.fixed + edge : Math.min(other.from, other.to) < road.fixed - edge;
+}
+
+/**
+ * The stretches of a road between the junctions on it, as [from, to] along it, leaving out each crossing
+ * carriageway. With `side`, those of that side of it: its pavement goes on past the far side of a T.
+ */
+export function between(road: GridRoad, junctions: readonly Junction[], pad = 0, side = 0): Array<[number, number]> {
   const cuts = junctions
-    .filter((j) => j.ns === road || j.ew === road)
+    .filter((j) => (j.ns === road || j.ew === road) && (!side || reaches(road, j, side)))
     .map((j) => {
       const other = j.ns === road ? j.ew : j.ns;
       const at = road.axis === 'z' ? j.z : j.x;
@@ -95,8 +105,8 @@ export function strip(road: GridRoad, a: number, b: number, c: number, d: number
     : { minX: Math.min(a, b), maxX: Math.max(a, b), minZ: road.fixed + lo, maxZ: road.fixed + hi };
 }
 
-/** The city plan's zones: a carriageway for each road, its pavements cut where other roads cross */
-export function gridZones(roads: readonly GridRoad[]): Zone[] {
+/** The city plan's zones: a carriageway for each road, its pavements cut where other roads cross (`tees`: only on the side a road comes from) */
+export function gridZones(roads: readonly GridRoad[], tees = false): Zone[] {
   const junctions = junctionsOf(roads);
   const zones: Zone[] = [];
   for (const road of roads) {
@@ -106,26 +116,26 @@ export function gridZones(roads: readonly GridRoad[]): Zone[] {
     const hi = Math.max(road.from, road.to, ...reach);
     // A narrow road (an airport's own) keeps clear what it is wide, less a little
     zones.push({ id: `${road.id}:road`, kind: 'carriageway', street: road.name, axis: road.axis, clear: Math.min(CLEAR_LANE * 2, road.halfRoad * 2 - 0.4), lanes: road.lanes, ...strip(road, lo, hi, -road.halfRoad, road.halfRoad) });
-    between(road, junctions).forEach(([a, b], i) => {
-      for (const side of [-1, 1]) {
+    for (const side of [-1, 1]) {
+      between(road, junctions, 0, tees ? side : 0).forEach(([a, b], i) => {
         zones.push({
           id: `${road.id}:walk:${side < 0 ? 'a' : 'b'}:${i}`, kind: 'walkway', street: road.name, axis: road.axis, clear: CLEAR_WALKWAY,
           ...strip(road, a, b, side * road.halfRoad, side * (road.halfRoad + road.walk)),
         });
-      }
-    });
+      });
+    }
   }
   return zones;
 }
 
 /** Each pavement as a run for the crowd to walk, a walker every `every` metres */
-export function gridWalkRuns(roads: readonly GridRoad[], every: number, skip: (road: GridRoad) => boolean = () => false): WalkRun[] {
+export function gridWalkRuns(roads: readonly GridRoad[], every: number, skip: (road: GridRoad) => boolean = () => false, tees = false): WalkRun[] {
   const junctions = junctionsOf(roads);
   const runs: WalkRun[] = [];
   for (const road of roads) {
     if (skip(road) || road.drawn) continue;
-    for (const [a, b] of between(road, junctions, 1)) {
-      for (const side of [-1, 1]) runs.push({ axis: road.axis, fixed: road.fixed + side * (road.halfRoad + road.walk / 2), from: a, to: b, every });
+    for (const side of [-1, 1]) {
+      for (const [a, b] of between(road, junctions, 1, tees ? side : 0)) runs.push({ axis: road.axis, fixed: road.fixed + side * (road.halfRoad + road.walk / 2), from: a, to: b, every });
     }
   }
   return runs;

@@ -375,17 +375,38 @@ export class WalkNetwork {
       if (a !== b) this.addEdge(a, b, j.c, j.ka, j.kb, j.busy);
     }
     this.pendingJoins = null;
-    // The dead ends far out are where people come in from and go home to
-    const r = (n: NetNode) => Math.max(Math.abs(n.x), Math.abs(n.z));
-    let far = 0;
-    for (const n of this.nodes) far = Math.max(far, r(n));
-    this.nodes.forEach((n, i) => {
-      if (n.edges.length === 1 && r(n) > far * 0.55) this.homes.push(i);
-    });
+    // The dead ends far out are where people come in from and go home to: of each part of the city that is
+    // joined up on foot (Lagos Island, Victoria Island over its bridge), so nobody's home is out of reach of it
+    for (const part of this.parts()) {
+      const onAvenue = part.some((i) => this.nodes[i].main);
+      const span = (k: 'x' | 'z') => { const v = part.map((i) => this.nodes[i][k]); return (Math.min(...v) + Math.max(...v)) / 2; };
+      const [cx, cz] = onAvenue ? [0, 0] : [span('x'), span('z')];
+      const r = (i: number) => Math.max(Math.abs(this.nodes[i].x - cx), Math.abs(this.nodes[i].z - cz));
+      const far = Math.max(...part.map(r));
+      const ends = part.filter((i) => this.nodes[i].edges.length === 1 && r(i) > far * 0.55);
+      this.homes.push(...(ends.length || part.length < 12 ? ends : part.filter((i) => r(i) > far * 0.9)));
+    }
     const placed = new Map<number, number>();
     for (const p of this.pendingPlaces) placed.set(p.index, this.nodeAt(p.seg, p.u));
     this.pendingPlaces = [];
     return placed;
+  }
+
+  /** The network in its joined-up parts, by node */
+  private parts(): number[][] {
+    const seen = new Set<number>();
+    const out: number[][] = [];
+    this.nodes.forEach((_, start) => {
+      if (seen.has(start)) return;
+      seen.add(start);
+      const part = [start];
+      for (let k = 0; k < part.length; k++) for (const e of this.nodes[part[k]].edges) {
+        const next = this.other(e, part[k]);
+        if (!seen.has(next)) { seen.add(next); part.push(next); }
+      }
+      out.push(part);
+    });
+    return out;
   }
 
   /** The edge to take from `from` toward `to`; -1 when there, or when there is no way */

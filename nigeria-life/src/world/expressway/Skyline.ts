@@ -25,6 +25,8 @@ export class Skyline {
   private readonly shore: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly haze: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
+  private readonly lit: THREE.Points;
+
   constructor() {
     this.group.name = 'skyline';
     const picture = new THREE.TextureLoader().load(assetUrl('textures/street/skyline.webp'));
@@ -62,7 +64,8 @@ export class Skyline {
       m.matrixWorldAutoUpdate = false;
       this.group.add(m);
     }
-    this.group.add(this.windows(island));
+    this.lit = this.windows(island);
+    this.group.add(this.lit);
   }
 
   private band(picture: THREE.Texture, v0: number, v1: number, turn: number): Skyline['land'] {
@@ -101,6 +104,14 @@ export class Skyline {
     return points;
   }
 
+  /** South of the island, by the creek and the ocean: only the haze where the water ends */
+  public overWater(haze: THREE.Color): void {
+    this.land.visible = this.shore.visible = this.lit.visible = false;
+    // The colour of the sky low over the sea: as light as the haze is, without the dust of the streets
+    const light = Math.max(haze.r, haze.g, haze.b);
+    this.haze.material.color.setRGB(light * 0.88, light * 0.93, light);
+  }
+
   /** Where the player is along the road, and what colour the haze and the daylight are now */
   public update(z: number, haze: THREE.Color): void {
     const { lagoonFrom: a, lagoonTo: b } = EXPRESS;
@@ -109,6 +120,7 @@ export class Skyline {
     this.shore.material.opacity = 0.82 * out;
     this.land.visible = out < 0.99;
     this.shore.visible = out > 0.01;
+    this.lit.visible = true;
     // (over the water it is a blue-grey mist, as the far water is)
     this.haze.material.color.copy(haze).multiply(MIST.setRGB(1 - 0.36 * out, 1 - 0.25 * out, 1 - 0.18 * out));
     // As light as the day is: the haze has the colour of it

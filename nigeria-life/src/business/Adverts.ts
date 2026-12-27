@@ -193,6 +193,7 @@ const NAMES = new Map(PLACE_SPECS.map((p) => [p.key, p.name]));
 function nearTo(z: number): string {
   let best: { id: string; d: number } | null = null;
   for (const p of ROADSIDE) {
+    if (p.at) continue;
     const d = Math.abs(p.z - z);
     if (!best || d < best.d) best = { id: p.id, d };
   }
