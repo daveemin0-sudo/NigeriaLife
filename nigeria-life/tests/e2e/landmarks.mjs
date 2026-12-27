@@ -227,7 +227,7 @@ export async function run(browser, check) {
   }
 
   // ------------------------------------------------------------------ Looking at a map is not travelling
-  const start = await page.evaluate(() => { const g = window.game; g.player.mesh.position.set(10, 0, 0); return { city: g.world.cityManager.currentCityId, things: g.world.interactiveObjects.length }; });
+  const start = await page.evaluate(() => { const g = window.game; g.player.mesh.position.set(10, 0, 0); return { city: g.world.cityManager.currentCityId, things: (window.__things = [...g.world.interactiveObjects]).length }; });
   before = await money(page);
   await page.click('#nav-btn-map');
   await wait(1500);
@@ -275,7 +275,8 @@ export async function run(browser, check) {
     const g = window.game;
     return {
       city: g.world.cityManager.currentCityId,
-      things: g.world.interactiveObjects.length,
+      // (places far up the road are still being made ready: more may have come, none may have gone)
+      things: window.__things.filter((o) => g.world.interactiveObjects.includes(o)).length,
       header: document.getElementById('map-ui-city-name')?.textContent,
       here: [...document.querySelectorAll('.city-nav-tab')].find((tab) => /you are here/.test(tab.textContent))?.getAttribute('data-city'),
       x: g.player.mesh.position.x,

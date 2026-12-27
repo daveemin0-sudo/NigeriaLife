@@ -200,7 +200,7 @@ if (uNight > 0.0 && vStreetAt.y < 3.5) {
   // (Broad Street's shops stand nearer than the long road's do)
   float far = step(165.0, abs(vStreetAt.z)) * 2.7;
   float spill = smoothstep(8.4 + far, 12.8 + far, abs(vStreetAt.x)) * step(abs(vStreetAt.x), 14.2 + far * 2.2) * (0.45 + 0.55 * sin(vStreetAt.z * 0.7 + sign(vStreetAt.x) * 1.4) * sin(vStreetAt.z * 0.23 + 0.6));
-  totalEmissiveRadiance += diffuseColor.rgb * uNight * vec3(1.0, 0.8, 0.52) * (inside * 2.1 + max(0.0, spill) * mix(0.34, 0.12, smoothstep(0.4, 2.8, vStreetAt.y)));
+  totalEmissiveRadiance += diffuseColor.rgb * uNight * vec3(1.0, 0.8, 0.52) * (inside * 1.25 + max(0.0, spill) * mix(0.34, 0.12, smoothstep(0.4, 2.8, vStreetAt.y)));
 }`)
       .replace('#include <map_fragment>', `vec4 photo = texture(uColour, vec3(vPhoto, vLayer));
 diffuseColor.rgb = photo.rgb * mix(vec3(1.0), vPaint, photo.a);
