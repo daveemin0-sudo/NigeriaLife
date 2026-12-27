@@ -45,6 +45,7 @@ export const newPlayer = (browser) => browser.createBrowserContext();
 /** Opens the game and waits until it is running. `before` is script text run before the page loads; `url` overrides GAME_URL. */
 export async function open(ctx, opts = {}) {
   const page = await ctx.newPage();
+  page.setDefaultNavigationTimeout(120000); // (a test machine that draws without a graphics chip loads slowly)
   await page.setViewport({ width: opts.w || 1366, height: opts.h || 768 });
   const log = { errors: [] };
   page.on('pageerror', (e) => log.errors.push('PAGEERR ' + e.message.slice(0, 240)));
