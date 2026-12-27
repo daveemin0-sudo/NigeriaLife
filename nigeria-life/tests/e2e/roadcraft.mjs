@@ -18,7 +18,8 @@ export async function run(browser, check) {
   const sides = await page.evaluate(() => {
     const lanes = window.game.world.trafficSpawner.lanes;
     // Going +z the driver's right is -x; going +x it is +z (Martins Street runs along x at z = -62)
-    const wrong = lanes.filter((l) => (l.axis === 'z' ? Math.sign(l.fixed) !== -l.dir : Math.sign(l.fixed + 62) !== l.dir)).map((l) => `${l.axis} ${l.fixed} ${l.dir}`);
+    // (each street's middle is halfway between its lanes: a lane is judged against the nearest one that runs the other way)
+    const wrong = lanes.filter((l) => { const back = lanes.filter((o) => o.axis === l.axis && o.dir !== l.dir && o.uMax > -l.uMax && o.uMin < -l.uMin).sort((p, q) => Math.abs(p.fixed - l.fixed) - Math.abs(q.fixed - l.fixed))[0]; return back && Math.sign(l.fixed - back.fixed) !== (l.axis === 'z' ? -l.dir : l.dir); }).map((l) => `${l.axis} ${l.fixed} ${l.dir}`);
     return { lanes: lanes.length, wrong };
   });
   check('roads: every lane of traffic (Broad Street, the expressway, Martins Street) drives on the right-hand side', sides.lanes >= 10 && sides.wrong.length === 0, sides);

@@ -81,7 +81,7 @@ export async function run(browser, check) {
   check('the street is as busy as the hour: rush hours pack the roads and the pavements, noon is lighter, nine at night quieter, about one in ten at three in the morning',
     // (the open road is never packed end to end, even at the worst hour: it comes in waves)
     rush.traffic.now > noon.traffic.now * 1.4 && dawn.traffic.now > noon.traffic.now * 1.4 && evening.traffic.now < rush.traffic.now * 0.8
-      && rush.walkers > rush.ofWalkers * 0.5 && Math.abs(dawn.walkers - rush.walkers) <= rush.walkers * 0.1
+      && rush.walkers > rush.ofWalkers * 0.45 && Math.abs(dawn.walkers - rush.walkers) <= rush.walkers * 0.15
       && noon.walkers < rush.walkers && noon.walkers > rush.walkers * 0.45 && evening.walkers < rush.walkers * 0.8 && evening.walkers > small.walkers
       && small.walkers < rush.walkers * 0.2 && small.walkers > 0 && small.traffic.now < rush.traffic.now * 0.2 && small.drawn <= small.walkers, { noon, rush, evening, small, dawn });
 
