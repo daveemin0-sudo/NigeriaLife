@@ -31,7 +31,28 @@ function puffMap(): THREE.Texture | null {
   return puffTexture;
 }
 
-interface Edge { ax: number; az: number; bx: number; bz: number; y: number }
+/** Rubber on the road: two darker ribs, soft at the sides, and (up the picture) from nothing to as dark as it gets */
+function rubberMap(): THREE.Texture | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 16;
+  c.height = 32;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  const image = g.createImageData(16, 32);
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) {
+    const side = Math.abs((x - 7.5) / 8);
+    const across = Math.min(1, (1 - side) / 0.3) * (0.72 + 0.28 * Math.min(1, side / 0.5));
+    image.data.set([18, 18, 20, Math.round(across * (1 - y / 31) * 255)], (y * 16 + x) * 4);
+  }
+  g.putImageData(image, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** `dark`: how much rubber went down there, 0 to 1. `mark`: the last piece laid up to it */
+interface Edge { ax: number; az: number; bx: number; bz: number; y: number; dark: number; mark: number }
 
 export class TyreMarks {
   public readonly group = new THREE.Group();
@@ -42,6 +63,7 @@ export class TyreMarks {
 
   private mesh: THREE.Mesh | null = null;
   private position: THREE.BufferAttribute | null = null;
+  private shade: THREE.BufferAttribute | null = null;
   private next = 0;
   private used = 0;
   private still = 0;
@@ -60,9 +82,12 @@ export class TyreMarks {
     this.position = new THREE.BufferAttribute(new Float32Array(MARKS * 6 * 3), 3);
     this.position.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('position', this.position);
+    this.shade = new THREE.BufferAttribute(new Float32Array(MARKS * 6 * 2), 2);
+    this.shade.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('uv', this.shade);
     geometry.setDrawRange(0, 0);
-    // Written over the road, not lit: rubber is near black by day and by night
-    const material = new THREE.MeshBasicMaterial({ color: 0x15161a, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+    // Rubbed into the road, which shows through it: never a black strip laid on top
+    const material = new THREE.MeshBasicMaterial({ map: rubberMap(), transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.name = 'skid marks';
     this.mesh.frustumCulled = false;
@@ -77,7 +102,7 @@ export class TyreMarks {
   public lay(wheel: string, x: number, y: number, z: number, dirX: number, dirZ: number, width: number): void {
     this.ready();
     const w = width / 2;
-    const edge: Edge = { ax: x - dirZ * w, az: z + dirX * w, bx: x + dirZ * w, bz: z - dirX * w, y: y + 0.02 };
+    const edge: Edge = { ax: x - dirZ * w, az: z + dirX * w, bx: x + dirZ * w, bz: z - dirX * w, y: y + 0.02, dark: 0, mark: -1 };
     const last = this.edges.get(wheel);
     if (last) {
       const gap = Math.hypot((last.ax + last.bx) / 2 - x, (last.az + last.bz) / 2 - z);
@@ -88,6 +113,10 @@ export class TyreMarks {
         [[last.ax, last.y, last.az], [last.bx, last.y, last.bz], [edge.bx, edge.y, edge.bz], [last.ax, last.y, last.az], [edge.bx, edge.y, edge.bz], [edge.ax, edge.y, edge.az]]
           .forEach((v, i) => p.setXYZ(at + i, v[0], v[1], v[2]));
         p.needsUpdate = true;
+        // It comes on over the first metre or so
+        edge.dark = Math.min(1, last.dark + gap * 0.7);
+        edge.mark = this.next;
+        this.shadeAs(this.next, last.dark, edge.dark);
         this.next = (this.next + 1) % MARKS;
         this.used = Math.min(MARKS, this.used + 1);
         this.mesh!.geometry.setDrawRange(0, this.used * 6);
@@ -99,10 +128,20 @@ export class TyreMarks {
     this.edges.set(wheel, edge);
   }
 
-  /** The wheels of this car have gripped again: the next mark they make starts afresh */
+  private shadeAs(mark: number, from: number, to: number): void {
+    const s = this.shade!;
+    [[0, from], [1, from], [1, to], [0, from], [1, to], [0, to]].forEach((v, i) => s.setXY(mark * 6 + i, v[0], v[1]));
+    s.needsUpdate = true;
+  }
+
+  /** The wheels of this car have gripped again: the mark dies away there, and the next one starts afresh */
   public lift(car: string): void {
     if (this.edges.size === 0) return;
-    for (const key of this.edges.keys()) if (key.startsWith(car)) this.edges.delete(key);
+    for (const [key, edge] of this.edges) {
+      if (!key.startsWith(car)) continue;
+      if (edge.mark >= 0) this.shadeAs(edge.mark, edge.dark, 0);
+      this.edges.delete(key);
+    }
   }
 
   /** A puff of smoke off a tyre at (x, z) */
