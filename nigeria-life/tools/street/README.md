@@ -32,3 +32,5 @@ cp out/{solid,blocks}.json ../../src/world/street/real/
 Then raise `CACHE` in `public/sw.js`. If something is moved, run the `realstreet` suite: it checks that the doors are clear and that people can still walk the pavements.
 
 The layer numbers in `StreetSurfaces.ts` (`GLASS`, `GLASS_WALL`) follow the order of `LAYERS` in `layers.mjs`.
+
+`skyline.mjs` photographs the game's own Lagos from the side for the city on the horizon (`public/textures/street/skyline.webp`, drawn by `src/world/expressway/Skyline.ts`): serve a build, then `CHROME_PATH=... SHARP_FROM=<folder with sharp>/x.js node tools/street/skyline.mjs <url> public/textures/street/skyline.webp`. Run it again when the buildings change.

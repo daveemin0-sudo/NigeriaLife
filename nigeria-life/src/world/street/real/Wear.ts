@@ -92,6 +92,7 @@ float paneOf;
   float zinc = step(0.4, facing.y) * step(facing.y, 0.995) * step(0.0, wearOut.y) * step(bend.x + bend.y + bend.z, 0.002) * step(2.2, vStreetAt.y);
   if (level > 0.5) {
     if (green > 0.5 && vStreetAt.y < 1.2) { layer = 24.0; size = 2.6; grey = 0.3; }
+    else if (vStreetAt.y < 0.6 && lum > 0.45 && sc.r > sc.b * 1.8) { layer = 21.0; size = 3.6; grey = 0.45; }
     else if (vStreetAt.y < 0.6 && lum < 0.09) { layer = 1.0; size = 3.0; grey = 0.16; }
     else if (vStreetAt.y < 0.6) { layer = 2.0; size = 2.4; grey = 0.26; }
     else { layer = 4.0; size = 2.6; grey = 0.42; }

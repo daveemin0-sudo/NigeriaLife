@@ -21,6 +21,7 @@ import { TrafficSpawner } from './traffic/TrafficSpawner';
 import { CityPopulation } from './population/CityPopulation';
 import { Expressway } from './expressway/Expressway';
 import { EXPRESS, SIDE_ROADS } from './expressway/layout';
+import { skyOnWater } from '../graphics/Water';
 import { MAIN_CORRIDOR_HALF, MAIN_ROAD } from './density/StreetLayout';
 import { WorldMap } from './map/WorldMap';
 import { castPeopleFrom } from '../graphics/PersonShadow';
@@ -661,6 +662,7 @@ export class World {
     const city = this.cityManager.currentCityId;
     if (city === 'port_harcourt') return phWhere(pos.x, pos.z);
     if (city !== 'lagos') {
+      this.expressway.skyline.group.visible = false;
       return { name: city.charAt(0).toUpperCase() + city.slice(1), sub: 'City centre' };
     }
 
@@ -732,6 +734,7 @@ export class World {
 
     // If player is inside an interior, only update the active interior simulation
     if (this.interiorManager.isPlayerInside()) {
+      this.expressway.skyline.group.visible = false;
       this.interiorManager.update(delta, player);
       // The city carries on while the player is indoors: the match on the television is the one at the stadium
       this.landmarks.update(delta, this.skyEnvironment.currentHour);
@@ -740,6 +743,7 @@ export class World {
 
     // If World Map mode is currently active, update dedicated WorldMap presentations
     if (this.worldMap.isActive) {
+      this.expressway.skyline.group.visible = false;
       this.worldMap.update(delta);
       // Seen on the map too: the match goes on and the aircraft comes and goes
       if (this.worldMap.showingRealWorld) this.landmarks.update(delta, this.skyEnvironment.currentHour);
@@ -787,6 +791,13 @@ export class World {
     this.december.update(delta);
     this.trafficSpawner.update(delta, playerPos, frustum);
     if (playerPos) this.expressway.update(playerPos.z);
+    // The haze on the horizon and the sky on the water are the colour of the hour
+    if (playerPos && this.scene.fog) {
+      const haze = (this.scene.fog as THREE.FogExp2).color;
+      this.expressway.skyline.group.visible = playerPos.z > 172;
+      if (this.expressway.skyline.group.visible) this.expressway.skyline.update(playerPos.z, haze);
+      skyOnWater(haze);
+    }
 
     // Update ambient NPC walking & animations
     this.npcs.update(delta, playerPos);

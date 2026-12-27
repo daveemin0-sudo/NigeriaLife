@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Builder, signBoard } from '../kit/ArchKit';
+import type { LampSpot } from '../street/NightGlow';
 import type { Obstruction } from '../plan/CityPlan';
 import type { InteractiveObject } from '../World';
 import type { Body } from '../density/CityFabric';
@@ -35,6 +36,8 @@ export class SideStreets {
   public readonly bodies: Body[] = [];
   public readonly laid: Array<{ road: (typeof SIDE_ROADS)[number]; x0: number; x1: number; group: THREE.Group }> = [];
   public readonly drawn: THREE.Object3D[] = [];
+  /** The heads of the lamps down both sides */
+  public readonly lamps: LampSpot[] = [];
 
   constructor() {
     this.group.name = 'side streets';
@@ -76,6 +79,7 @@ export class SideStreets {
         const x = s * (start + d + (e > 0 ? 12 : 0));
         const z = road.z + e * (half + 0.6);
         b.cylinder(0x6b7280, 0.1, 7, x, 0.2, z).box(0x6b7280, 0.12, 0.12, 2, x, 7.1, z - e * 1).box(0xfff3c4, 0.4, 0.15, 0.6, x, 7.0, z - e * 1.8, { glow: true });
+        this.lamps.push({ x, y: 6.95, z: z - e * 1.8 });
         this.solid(`${road.name} lamp`, x - 0.12, x + 0.12, z - 0.12, z + 0.12, 7, false, true);
       }
     }
@@ -84,7 +88,7 @@ export class SideStreets {
     corner.position.set(s * (start + 1.2), 3, road.z - (half + 1.2));
     corner.rotation.y = s > 0 ? -Math.PI / 2 : Math.PI / 2;
     group.add(corner);
-    b.cylinder(0x6b7280, 0.06, 3.4, s * (start + 1.2), 0, road.z - (half + 1.2));
+    b.cylinder(0x6b7280, 0.06, 3.4, s * (start + 1.29), 0, road.z - (half + 1.2));
 
     // Shops, offices and houses along both sides, facing the street, round the places
     const front = half + SIDE_WALK;

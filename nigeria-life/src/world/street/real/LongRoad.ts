@@ -4,7 +4,7 @@ import { EXPRESS, SIDE_WALK } from '../../expressway/layout';
 import type { TreeAt } from '../../kit/Trees';
 import { bareEarth } from '../../../materials/OpenGround';
 import type { Grown, RealBlocks } from './RealBlocks';
-import { Ground, layExpress, layRing, layStreets } from './RealGround';
+import { Ground, layExpress, layRing, layStreets, patches } from './RealGround';
 import { surfaceMaterial, type StreetPictures } from './StreetSurfaces';
 import { wearLater } from './Wear';
 
@@ -76,6 +76,17 @@ export function openLongRoad(road: Expressway, blocks: RealBlocks, pics: StreetP
     for (const e of [-1, 1]) for (let at = x0 + 1; at < x1; at += 2) walk.push({ x: at, y: 0, z: r.z + e * (r.half + SIDE_WALK / 2), w: 2, d: SIDE_WALK });
     const paint = [];
     for (let d = 4; d < w - 2; d += 7) paint.push({ x: r.side * (EXPRESS.half + EXPRESS.walk + d), y: 0.024, z: r.z, w: 3.2, d: 0.13 });
-    group.add(mesh(layStreets({ road: [{ x, y: 0.012, z: r.z, w, d: r.half * 2 }, { x: mouth, y: 0.206, z: r.z, w: EXPRESS.walk + 0.2, d: r.half * 2 }], walk, paint, yard: [] }, () => false, 0.2), 'real side street'));
+    const g = layStreets({ road: [{ x, y: 0.012, z: r.z, w, d: r.half * 2 }, ], walk, paint, yard: [] }, () => false, 0.2);
+    // Its mouth: the kerbs turn the corner, people cross on a worn zebra, and cars give way behind a broken line
+    for (const e of [-1, 1]) {
+      const [a, b] = [r.side * EXPRESS.half, r.side * (EXPRESS.half + EXPRESS.walk)];
+      const z = r.z + e * r.half;
+      if (r.side * e > 0) g.side('chipped', b, z, a, z, 0, 0.22, 0xcfcabd, 0.7);
+      else g.side('chipped', a, z, b, z, 0, 0.22, 0xcfcabd, 0.7);
+    }
+    const faded = (px: number, pz: number, colour: THREE.Color) => void colour.multiplyScalar(0.55 + 0.45 * patches(px * 3, pz * 3));
+    for (let z = r.z - r.half + 0.6; z < r.z + r.half - 0.3; z += 1) g.flat('plain', { x: mouth + r.side * 0.5, y: 0.024, z, w: 2.4, d: 0.5 }, 0xcfcbbf, { step: 0.6, shade: faded });
+    for (let z = r.z - r.half + 0.4; z < r.z; z += 1) g.flat('plain', { x: mouth - r.side * 1.5, y: 0.024, z, w: 0.25, d: 0.6 }, 0xcfcbbf, { step: 0.6, shade: faded });
+    group.add(mesh(g, 'real side street'));
   }
 }

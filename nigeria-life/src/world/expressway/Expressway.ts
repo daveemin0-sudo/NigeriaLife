@@ -7,8 +7,11 @@ import { seededRandom } from '../../graphics/MeshBaker';
 import { markStillGroup } from '../../graphics/StillMatrices';
 import type { Obstruction, Rect } from '../plan/CityPlan';
 import { EXPRESS_BRIDGE, EXPRESS_BRIDGES } from '../density/StreetLayout';
-import { EXPRESS, roadsideAt } from './layout';
+import { EXPRESS, SIDE_ROADS, SIDE_WALK, roadsideAt } from './layout';
+import { lampHalos, lampPools, lightAtNight, poolMaterial, type GroundPatch, type LampSpot } from '../street/NightGlow';
+import { fences, powerLines } from './RoadsideThings';
 import { SideStreets } from './SideStreets';
+import { Skyline } from './Skyline';
 import { backLand } from './BackLand';
 import type { TreeAt } from '../kit/Trees';
 import { Roadside } from './Roadside';
@@ -32,13 +35,15 @@ import type { InteractiveObject } from '../World';
 export { EXPRESS };
 
 const CHUNK = 100;
+/** Where its tarmac runs into the roundabout's (both pavements reach the ring there) */
+const MEETS_RING = EXPRESS.ring.z - Math.sqrt(EXPRESS.ring.road ** 2 - (EXPRESS.half + EXPRESS.walk) ** 2) + 0.6;
 const DRAW = 320;
 
 const WALLS = [0xf1e4c8, 0xe7d3b3, 0xd9c1a0, 0xf5f5f4, 0xcbd5e1, 0xfde68a, 0xfed7aa, 0xbfdbfe, 0xbbf7d0, 0xe2e8f0, 0xfecaca, 0xd6d3d1];
 const ROOFS = [0x7f1d1d, 0x92400e, 0x475569, 0x9a3412, 0x57534e];
 const SIGNS = [0xdc2626, 0x16a34a, 0x2563eb, 0xf59e0b, 0x7c3aed, 0x0d9488, 0xdb2777];
 
-/** A flat sign with words on it, both faces */
+/** A flat sign with words on its face */
 function sign(text: string, sub: string, width: number, height: number, bg: string, fg = '#ffffff'): THREE.Mesh {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -60,7 +65,10 @@ function sign(text: string, sub: string, width: number, height: number, bg: stri
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false }));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
+  // Its back is bare tin
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(width, height).rotateY(Math.PI).translate(0, 0, -0.03), new THREE.MeshStandardMaterial({ color: 0x8b9296, roughness: 0.7, metalness: 0.3 }));
+  mesh.add(back);
   return mesh;
 }
 
@@ -120,6 +128,8 @@ export class Expressway {
   private readonly pendingChunks: Array<{ z0: number; z1: number }> = [];
   private readonly pendingExtras: Array<{ z: number; build: () => void }> = [];
   private rand = seededRandom(4410);
+  /** The open ground between one building and the next on the piece being built */
+  private gaps: Array<{ side: number; from: number; to: number }> = [];
   /** The buildings down both sides, for the real ones that stand in their place */
   private readonly houses: Body[] = [];
   private readonly pieces: RoadPiece[] = [];
@@ -133,8 +143,12 @@ export class Expressway {
   /** The Red Line on its viaduct over the middle of the road, with its stations */
   public readonly redLine = new RedLine();
 
+  /** The rest of Lagos, on the horizon */
+  public readonly skyline = new Skyline();
+
   constructor() {
     this.group.name = 'Expressway';
+    this.group.add(this.skyline.group);
     this.group.add(this.roadside.group);
     this.obstructions.push(...this.roadside.obstructions);
     this.group.add(this.sideStreets.group);
@@ -143,10 +157,11 @@ export class Expressway {
     this.obstructions.push(...this.redLine.obstructions);
     // Their places are listed with the road's: on the map, a cab to each
     this.roadside.interactive.push(...this.sideStreets.interactive);
+    this.lightRoad();
     // Build only the chunks near the start at boot; create lightweight group shells and median barrier for the rest
     this.solid('Expressway median', -0.35, 0.35, EXPRESS.from, EXPRESS.to, 0.9);
     for (let z = EXPRESS.from; z < EXPRESS.to; z += CHUNK) {
-      const z1 = Math.min(EXPRESS.to, z + CHUNK);
+      const z1 = z + CHUNK >= EXPRESS.to ? MEETS_RING : z + CHUNK;
       const shell = new THREE.Group();
       shell.visible = false;
       this.chunks.push({ group: shell, z });
@@ -272,6 +287,48 @@ export class Expressway {
     this.obstructions.push({ owner, minX, maxX, minZ, maxZ, height, structure, ...(pole ? { pole: true } : {}) });
   }
 
+  /** Where the lamps down the median stand (under the viaduct its own lights hang instead) */
+  private static lampsBetween(z0: number, z1: number): number[] {
+    const out: number[] = [];
+    // Three to a hundred metres, evenly from one piece to the next
+    for (let z = z0 + 100 / 6; z < Math.min(z1, EXPRESS.to); z += 100 / 3) {
+      if (z < 140 || (z > VIADUCT.from && z < VIADUCT.to) || EXPRESS.uTurns.some((u) => Math.abs(z - u) < 14)) continue;
+      out.push(z);
+    }
+    return out;
+  }
+
+  /** What the lamps do to the whole road after dark: a glow about each, a pool of light under it, and the light that falls out of the shops */
+  private lightRoad(): void {
+    const lamps: LampSpot[] = [];
+    for (let z = EXPRESS.from; z < EXPRESS.to; z += CHUNK) for (const at of Expressway.lampsBetween(z, z + CHUNK)) for (const side of [-1, 1]) lamps.push({ x: side * 3.1, y: 9.7, z: at });
+    const under: LampSpot[] = [];
+    for (let z = Math.ceil(VIADUCT.from / 30) * 30 + 15; z < VIADUCT.to; z += 30) for (const side of [-1, 1]) under.push({ x: side * 6.2, y: 7.2, z });
+    const [H, W] = [EXPRESS.half, EXPRESS.half + EXPRESS.walk];
+    const [from, to] = [EXPRESS.from, EXPRESS.to];
+    const ground: GroundPatch[] = [{ minX: -H, maxX: H, minZ: from, maxZ: to, y: 0.034 }];
+    for (const side of [-1, 1]) ground.push({ minX: side < 0 ? -W - 3 : H, maxX: side < 0 ? -H : W + 3, minZ: from, maxZ: EXPRESS.lagoonFrom, y: 0.238 }, { minX: side < 0 ? -W - 3 : H, maxX: side < 0 ? -H : W + 3, minZ: EXPRESS.lagoonTo, maxZ: to, y: 0.238 });
+    const look = poolMaterial(0xffbd74);
+    for (const pools of [lampPools(lamps, 17, ground, look), lampPools(under, 15, ground, look)]) {
+      if (!pools) continue;
+      lightAtNight(pools, look, 0.4);
+      this.group.add(pools);
+    }
+    this.group.add(lampHalos([...lamps, ...under], 3.6, 0xffd29a, 0.7));
+    // The side streets' lamps
+    const side: LampSpot[] = this.sideStreets.lamps;
+    const streets = SIDE_ROADS.flatMap((r) => {
+      const [a, b] = [r.side * W, r.side * (W + r.length)];
+      const [minX, maxX] = [Math.min(a, b), Math.max(a, b)];
+      return [{ minX, maxX, minZ: r.z - r.half, maxZ: r.z + r.half, y: 0.034 }, ...[-1, 1].map((e) => ({ minX, maxX, minZ: Math.min(r.z + e * r.half, r.z + e * (r.half + SIDE_WALK)), maxZ: Math.max(r.z + e * r.half, r.z + e * (r.half + SIDE_WALK)), y: 0.238 }))];
+    });
+    const pools = lampPools(side, 9, streets, look);
+    if (pools) {
+      lightAtNight(pools, look, 0.4);
+      this.group.add(pools, lampHalos(side, 2.6, 0xffd29a, 0.7));
+    }
+  }
+
   private buildChunk(z0: number, z1: number): void {
     this.rand = seededRandom(4410 + Math.round(z0));
     const b = new Builder();
@@ -298,7 +355,7 @@ export class Expressway {
     } else {
       // The island's own buildings stand round the end of Broad Street: the frontage starts beyond them.
       // Where a car stops in front of a shop it pulls into a lay-by, never onto the road
-      const bays = z1 > 165 ? this.laybys(this.buildFrontage(o, Math.max(z0, 165), z1), z0, z1) : [];
+      const bays = z1 > 165 ? this.laybys(this.buildFrontage(o, Math.max(z0, 165), Math.min(z1, EXPRESS.to)), z0, z1) : [];
       // Pavements, kerbs and the land behind
       for (const side of [-1, 1]) this.pavement(o, side, z0, z1, bays.filter((bay) => bay.side === side), piece);
       for (const bay of bays) this.layby(b, o, bay);
@@ -307,6 +364,10 @@ export class Expressway {
       const cars = parkedCars(bays.filter((bay) => bay.parked).map((bay) => ({ x: bay.side * (EXPRESS.half + LAYBY.depth / 2 + 0.05), z: bay.z + LAYBY.core - 2.4, yaw: bay.side > 0 ? Math.PI : 0 })), Math.round(z0), undefined, CAR_PAINT);
       if (cars) this.add(z0, cars);
       o.box(0x8b7d62, 520, 0.02, len, 0, -0.06, mid);
+      if (z1 > 165) {
+        for (const w of fences(b, this.gaps, Math.round(z0))) this.solid('Compound wall', w.minX, w.maxX, w.minZ, w.maxZ, 2.3, true);
+        for (const p of powerLines(b, z0, z1, bays, Math.floor(z0 / 100) % 2 === 1 ? { side: Math.floor(z0 / 200) % 2 ? 1 : -1, z: z0 + CHUNK / 2 } : null)) this.solid('Power pole', p.x - 0.16, p.x + 0.16, p.z - 0.16, p.z + 0.16, 9, false, true);
+      }
     }
     o.box(0x2b2f36, H * 2, 0.02, len, 0, 0.0, mid);
     for (const side of [-1, 1]) {
@@ -319,7 +380,7 @@ export class Expressway {
     // The median: a raised strip, painted kerbs and a concrete barrier, broken where cars may turn back
     const gap = EXPRESS.uTurns.find((u) => u + 12 > z0 && u - 12 < z1);
     const start = Math.max(z0, 132);
-    const pieces: Array<[number, number]> = (gap ? [[start, gap - 12], [gap + 12, z1]] : [[start, z1]]).filter(([a, c]) => c - a > 0.5) as Array<[number, number]>;
+    const pieces: Array<[number, number]> = (gap ? [[start, gap - 12], [gap + 12, Math.min(z1, EXPRESS.to)]] : [[start, Math.min(z1, EXPRESS.to)]]).filter(([a, c]) => c - a > 0.5) as Array<[number, number]>;
     for (const [a, c] of pieces) {
       const m = (a + c) / 2;
       const l = c - a;
@@ -333,8 +394,7 @@ export class Expressway {
       this.solid('Expressway barrier', -EXPRESS.barrier, EXPRESS.barrier, a, c, 1.1);
     }
     // Lamps down the median, every 40 m, an arm over each carriageway
-    for (let z = z0 + 20; z < z1; z += 40) {
-      if ((gap && Math.abs(z - gap) < 14) || z < 140 || (z > VIADUCT.from && z < VIADUCT.to)) continue;
+    for (const z of Expressway.lampsBetween(z0, z1)) {
       b.cylinder(0x6b7280, 0.14, 10, 0, 0.16, z);
       for (const side of [-1, 1]) {
         b.box(0x6b7280, 3.2, 0.14, 0.14, side * 1.6, 9.9, z);
@@ -420,20 +480,24 @@ export class Expressway {
   private buildFrontage(b: Builder | null, z0: number, z1: number): Array<{ side: number; z: number; colour: number; parked: boolean }> {
     const bays: Array<{ side: number; z: number; colour: number; parked: boolean }> = [];
     const front = EXPRESS.half + EXPRESS.walk;
+    if (b) this.gaps = [];
     for (const side of [-1, 1]) {
       let z = z0 + this.rand() * 3;
+      let last = z0;
       while (z < z1 - 6) {
         const width = Math.min(z1 - z - 1, 9 + this.rand() * 15);
         if (width < 6) break;
         // A place of its own stands here: go on past it
         const place = roadsideAt(side, z, z + width);
         if (place) {
+          if (b) this.gaps.push({ side, from: last, to: place.z - place.length / 2 });
+          last = place.z + place.length / 2;
           z = place.z + place.length / 2 + 3;
           continue;
         }
         const depth = 10 + this.rand() * 12;
         // Towers near the island and near the mainland centre; low shops and houses between
-        const tall = (z < 700 || z > 3300) && this.rand() < 0.25;
+        const tall = (z < 700 || z > 3300) && this.rand() < (z < 700 ? 0.25 : 0.06);
         const floors = tall ? 8 + Math.floor(this.rand() * 12) : 1 + Math.floor(this.rand() * 4);
         const height = floors * 3.2;
         const setback = 1 + this.rand() * 3;
@@ -466,6 +530,8 @@ export class Expressway {
           b?.box(0x334155, depth - 1, 1.2, width - 1, cx, height, cz);
         }
         if (b) this.solid('Expressway building', Math.min(near, near + side * Math.min(depth, tall ? 16 : 13)), Math.max(near, near + side * Math.min(depth, tall ? 16 : 13)), z, z + width, height, true);
+        if (b) this.gaps.push({ side, from: last, to: z });
+        last = z + width;
         z += width + 1 + this.rand() * 4;
       }
     }
@@ -536,10 +602,14 @@ export class Expressway {
       // The floor of the bay: at the level of the road, and its colour
       if (cut > 0) b.box(0x2b2f36, cut, 0.02, c - a, side * (H + cut / 2), 0, m);
     };
+    // The mouth of a side street: the road runs straight through
+    for (const r of SIDE_ROADS) if (r.side === side && r.z - r.half < z1 && r.z + r.half > z0) cuts.push([Math.max(z0, r.z - r.half), Math.min(z1, r.z + r.half), W]);
+    cuts.sort((p, q) => p[0] - q[0]);
     let from = z0;
     for (const [a, c, cut, slant] of cuts) {
       strip(from, a, 0);
-      strip(a, c, cut, slant);
+      if (cut >= W) piece.bays.push({ minX: Math.min(side * H, side * (H + W)), maxX: Math.max(side * H, side * (H + W)), minZ: a, maxZ: c });
+      else strip(a, c, cut, slant);
       from = c;
     }
     strip(from, z1, 0);

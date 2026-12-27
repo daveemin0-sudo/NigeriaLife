@@ -239,21 +239,23 @@ export class Roadside {
     const z0 = place.z - place.length / 2;
     const footprint = (height: number, structure = true) =>
       this.obstructions.push({ owner: place.id, minX: Math.min(faceX, faceX + s * place.depth), maxX: Math.max(faceX, faceX + s * place.depth), minZ: z0, maxZ: z0 + place.length, height, structure });
+    /** How far a name board stands off the wall: past the awnings and air conditioners of a real building */
+    let standOff = 0.78;
     const label = (text: string, sub: string, bg: string, y: number, width = Math.min(place.length - 4, 26)) => {
       if (!draw) return;
       // A lit box on brackets, standing off the wall, no bigger than such signs are
       const wide = Math.min(width * 0.72, 16);
       const high = wide / 5.5;
       const board = signBoard(text, sub, wide, high, bg);
-      board.position.set(faceX - s * 0.78, y, place.z);
+      board.position.set(faceX - s * standOff, y, place.z);
       board.rotation.y = s < 0 ? Math.PI / 2 : -Math.PI / 2;
       group.add(board);
-      b.box(0x23272e, 0.34, high + 0.24, wide + 0.24, faceX - s * 0.6, y - high / 2 - 0.12, place.z, { solid: false });
-      for (const dz of [-0.36, 0.36]) b.box(0x4b5058, 0.5, 0.1, 0.1, faceX - s * 0.24, y, place.z + dz * wide, { solid: false });
+      b.box(0x23272e, 0.34, high + 0.24, wide + 0.24, faceX - s * (standOff - 0.18), y - high / 2 - 0.12, place.z, { solid: false });
+      for (const dz of [-0.36, 0.36]) b.box(0x4b5058, standOff - 0.28, 0.1, 0.1, faceX - s * (standOff / 2 - 0.15), y, place.z + dz * wide, { solid: false });
     };
 
     /** An ordinary building of the city, where the place needs no other: a real model of it stands there */
-    const plain = (kind: Body['kind'], floors: number, wall: number) => block(b, { minX: Math.min(faceX, faceX + s * place.depth), maxX: Math.max(faceX, faceX + s * place.depth), minZ: z0, maxZ: z0 + place.length }, { dx: -s, dz: 0 }, kind, floors, wall);
+    const plain = (kind: Body['kind'], floors: number, wall: number) => (standOff = 1.45, block(b, { minX: Math.min(faceX, faceX + s * place.depth), maxX: Math.max(faceX, faceX + s * place.depth), minZ: z0, maxZ: z0 + place.length }, { dx: -s, dz: 0 }, kind, floors, wall));
     /** The green, white and green on its pole, outside a government office */
     const flagpole = (x: number, z: number, high = 9) => {
       b.cylinder(0xe5e7eb, 0.06, high, x, 0, z, { sides: 8, solid: false });
