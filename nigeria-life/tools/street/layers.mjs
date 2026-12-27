@@ -15,7 +15,7 @@ export const LAYERS = [
   ['mossy', ph('worn_mossy_plasterwall'), 3.4, 1, 0.76], ['roof', ph('worn_corrugated_iron'), 2, 0.5, 0.64], ['rustRoof', ph('rusty_corrugated_iron'), 2, 0, 0], ['shutter', ph('painted_metal_shutter'), 2, 1, 0.6],
   ['rustShutter', ph('rusted_shutter'), 2, 0, 0], ['metal', ph('green_metal_rust'), 2, 1, 0.76], ['planks', ph('weathered_planks'), 1.6, 1, 0.62], ['glassWall', acg('Facade001'), 13, 0, 0],
   ['facadeWhite', acg('Facade006'), 24, 0, 0], ['facadeGrid', acg('Facade018A'), 17, 'brick', 0.6], ['facadeFins', acg('Facade021A'), 24, 0, 0], ['tiles', ph('square_tiles'), 1.2, 1, 0.74],
-  ['laterite', ph('red_laterite_soil_stones'), 3, 0, 0], ['ground', ph('dry_ground_01'), 2.6, 0.3, 0.45], ['window', null, 1, 0, 0], ['plain', null, 1, 1, 0.8],
+  ['laterite', ph('red_laterite_soil_stones'), 3, 0, 0], ['ground', ph('dry_ground_01'), 2.6, 0.3, 0.45], ['window', null, 1, 0, 0], ['plain', null, 1, 1, 0.8], ['grass', acg('Grass004'), 2.6, 0.2, 0.36],
 ];
 const raw = async (f, w = N, h = N) => (await sharp(S + f).removeAlpha().resize(w, h, { fit: 'fill', kernel: 'lanczos3' }).raw().toBuffer());
 const lum = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;

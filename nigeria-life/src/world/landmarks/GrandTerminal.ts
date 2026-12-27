@@ -49,14 +49,16 @@ export function roofUnderside(z: number): number {
 
 /** A palm: a leaning ringed trunk and a crown of drooping fronds */
 export function palm(b: Builder, x: number, z: number, height = 7, turn = 0): void {
-  b.cylinder(TRUNK, 0.2, height, x, 0, z, { topRadius: 0.15, sides: 8, solid: true });
-  for (let r = 1; r < height; r += 0.9) b.cylinder(0x6b5236, 0.215, 0.12, x, r, z, { sides: 8, solid: false });
-  for (let i = 0; i < 7; i++) {
-    const yaw = turn + (i / 7) * Math.PI * 2;
-    b.box(PALM, 0.55, 0.05, 2.9, x + Math.sin(yaw) * 1.25, height - 0.15, z + Math.cos(yaw) * 1.25, { yaw, pitch: 0.42, solid: false });
-    b.box(0x15803d, 0.35, 0.05, 1.6, x + Math.sin(yaw) * 2.55, height - 0.95, z + Math.cos(yaw) * 2.55, { yaw, pitch: 0.95, solid: false });
-  }
-  b.dome(0x4d7c0f, 0.4, x, height - 0.2, z, { solid: false });
+  b.tree('palm', x, z, height / 7, () => {
+    b.cylinder(TRUNK, 0.2, height, x, 0, z, { topRadius: 0.15, sides: 8, solid: true });
+    for (let r = 1; r < height; r += 0.9) b.cylinder(0x6b5236, 0.215, 0.12, x, r, z, { sides: 8, solid: false });
+    for (let i = 0; i < 7; i++) {
+      const yaw = turn + (i / 7) * Math.PI * 2;
+      b.box(PALM, 0.55, 0.05, 2.9, x + Math.sin(yaw) * 1.25, height - 0.15, z + Math.cos(yaw) * 1.25, { yaw, pitch: 0.42, solid: false });
+      b.box(0x15803d, 0.35, 0.05, 1.6, x + Math.sin(yaw) * 2.55, height - 0.95, z + Math.cos(yaw) * 2.55, { yaw, pitch: 0.95, solid: false });
+    }
+    b.dome(0x4d7c0f, 0.4, x, height - 0.2, z, { solid: false });
+  });
 }
 
 /** A board with writing on it, where it stands and which way it reads (as signBoard draws them) */

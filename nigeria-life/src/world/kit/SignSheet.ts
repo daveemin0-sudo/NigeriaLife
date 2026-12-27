@@ -65,6 +65,7 @@ export class SignSheet {
     const pos: number[] = [];
     const uv: number[] = [];
     const nor: number[] = [];
+    const ink: number[] = [];
     const m = new THREE.Matrix4();
     const v = new THREE.Vector3();
     const nrm = new THREE.Vector3();
@@ -75,23 +76,34 @@ export class SignSheet {
       const v0 = 1 - (Math.floor(i / COLS) * CELL_H + CELL_H - 1) / H;
       m.makeRotationY(s.yaw).setPosition(s.x, s.y, s.z);
       nrm.set(0, 0, 1).applyMatrix4(new THREE.Matrix4().makeRotationY(s.yaw));
+      // Its back: plain tin, one spot of the sign's own ground colour in the dark
+      const [bu, bv] = [((i % COLS) * CELL_W + 4) / canvas.width, 1 - (Math.floor(i / COLS) * CELL_H + CELL_H - 12) / H];
+      for (const [cx, cy] of [[s.w / 2, -s.h / 2], [-s.w / 2, -s.h / 2], [-s.w / 2, s.h / 2], [s.w / 2, -s.h / 2], [-s.w / 2, s.h / 2], [s.w / 2, s.h / 2]]) {
+        v.set(cx, cy, -0.02).applyMatrix4(m);
+        pos.push(v.x, v.y, v.z);
+        uv.push(bu, bv);
+        nor.push(-nrm.x, -nrm.y, -nrm.z);
+        ink.push(0.42, 0.42, 0.42);
+      }
       const corners = [[-s.w / 2, -s.h / 2, u0, v0], [s.w / 2, -s.h / 2, u1, v0], [s.w / 2, s.h / 2, u1, v1], [-s.w / 2, -s.h / 2, u0, v0], [s.w / 2, s.h / 2, u1, v1], [-s.w / 2, s.h / 2, u0, v1]];
       for (const [cx, cy, cu, cv] of corners) {
         v.set(cx, cy, 0).applyMatrix4(m);
         pos.push(v.x, v.y, v.z);
         uv.push(cu, cv);
         nor.push(nrm.x, nrm.y, nrm.z);
+        ink.push(1, 1, 1);
       }
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(ink, 3));
     geo.computeBoundingSphere();
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, vertexColors: true }));
     mesh.name = name;
     mesh.userData.surface = true;
     return mesh;

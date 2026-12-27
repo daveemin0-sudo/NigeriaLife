@@ -63,7 +63,8 @@ export async function run(browser, check) {
   check('red line: the train comes in and the player boards the car that stops by the stairs, whose roof comes off so they can be seen; the train carries them north',
     !!aboard && onTrain.y > 9 && roofOff && moving.z > onTrain.z + 5, { onTrain, moving, roofOff });
   check('red line: at Mushin they step off, go down to the road and come out of the gate on the pavement; the ride is counted and the Red Line card earned',
-    !!home && Math.abs(end.y) < 0.05 && Math.abs(end.z - 4125) < 4 && end.x > 12 && after.rides === 1 && !after.riding && card >= 1, { end, rides: after.rides, card });
+    // (The pavement there stands 20 cm above the road)
+    !!home && end.y > -0.05 && end.y < 0.25 && Math.abs(end.z - 4125) < 4 && end.x > 12 && after.rides === 1 && !after.riding && card >= 1, { end, rides: after.rides, card });
 
   check('red line: no errors in the page', log.errors.length === 0, log.errors.slice(0, 5));
   await ctx.close();

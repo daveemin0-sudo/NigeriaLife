@@ -100,6 +100,13 @@ const PAVEMENTS: Array<[number, number, number, number, number]> = [];
 export function addPavement(minX: number, maxX: number, minZ: number, maxZ: number, top: number = MAIN_ROAD.sidewalkTop): void {
   PAVEMENTS.push([minX, maxX, minZ, maxZ, top]);
 }
+/** The one shop front on Broad Street with a raised floor out over the pavement: [minX, maxX, minZ, maxZ, top] */
+const RAISED_FRONT = [8.85, 10.6, -28, -16, 0.42] as const;
+PAVEMENTS.push([...RAISED_FRONT]);
+/** What someone on Broad Street's pavement stands on: the pavement, or that raised floor */
+export function frontAt(x: number, z: number): number {
+  return x >= RAISED_FRONT[0] && x <= RAISED_FRONT[1] && z >= RAISED_FRONT[2] && z <= RAISED_FRONT[3] ? RAISED_FRONT[4] : 0;
+}
 /**
  * How high the ground is here in Lagos: the top of a pavement, forecourt or pad, or 0 on the road.
  * Whoever stands, parks or is put here stands on it, not sunk into it.

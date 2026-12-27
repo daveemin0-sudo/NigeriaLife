@@ -11,6 +11,11 @@ import * as THREE from 'three';
  *   tickWater(delta);                          // once a frame
  */
 const time = { value: 0 };
+/** How bright the sky is that lies on the water: 1 by day, next to nothing at night */
+const sky = { value: new THREE.Color(1, 1, 1) };
+export function skyOnWater(colour: THREE.Color): void {
+  sky.value.copy(colour);
+}
 let ripples: THREE.Texture | null = null;
 const materials = new Map<number, THREE.MeshStandardMaterial>();
 
@@ -75,11 +80,12 @@ export function waterMaterial(colour = 0x1f6f8b, options: { opacity?: number } =
   m.name = 'water';
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uWaterTime = time;
+    shader.uniforms.uWaterSky = sky;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vWaterXZ;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWaterXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nvarying vec2 vWaterXZ;')
+      .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nuniform vec3 uWaterSky;\nvarying vec2 vWaterXZ;')
       .replace(
         '#include <normal_fragment_maps>',
         `#ifdef USE_NORMALMAP_TANGENTSPACE
@@ -96,11 +102,15 @@ export function waterMaterial(colour = 0x1f6f8b, options: { opacity?: number } =
         `// Looking along the water it mirrors the bright sky; straight down into it, it is deep and dark
   float facing = clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 );
   float fresnel = pow( 1.0 - facing, 4.0 );
-  outgoingLight = mix( outgoingLight * 0.85, outgoingLight + vec3( 0.32, 0.4, 0.46 ), fresnel * 0.55 );
+  outgoingLight = mix( outgoingLight * 0.85, outgoingLight + vec3( 0.32, 0.4, 0.46 ) * uWaterSky, fresnel * 0.55 );
+  // Water keeps some of its own cold colour, however red the evening
+  outgoingLight = mix( outgoingLight, vec3( 0.74, 0.9, 1.0 ) * dot( outgoingLight, vec3( 0.36, 0.4, 0.24 ) ), 0.55 );
 #include <opaque_fragment>`,
-      );
+      )
+      // Far water goes into a blue-grey mist, not the dust that hangs over the land
+      .replace('#include <fog_fragment>', '#ifdef USE_FOG\n  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * vec3( 0.64, 0.75, 0.82 ), 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth ) );\n#endif');
   };
-  m.customProgramCacheKey = () => `water-${options.opacity ?? 1}`;
+  m.customProgramCacheKey = () => `water-cold-${options.opacity ?? 1}`;
   materials.set(key, m);
   return m;
 }
