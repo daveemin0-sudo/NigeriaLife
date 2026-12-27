@@ -925,8 +925,9 @@ export class InteriorManager {
     // Only update animations and NPCs of the active interior
     this.getActiveTemplate()?.update(delta, this.animTime);
 
-    // Keep player inside interior room boundaries (not while a doorway sequence walks them out)
-    if (player && !this.usingDoor && this.currentInterior.rooms.length > 0) {
+    // Keep player inside interior room boundaries (not while a doorway sequence walks them out, nor on a walk
+    // the floor map laid out: its way may pass closer to a wall than this, and would never arrive)
+    if (player && !this.usingDoor && !(player.actor.scripted && this.getActiveNav()) && this.currentInterior.rooms.length > 0) {
       const origin = this.currentInterior.interiorOrigin;
       const room = this.currentInterior.rooms[0];
       const halfW = room.size.width / 2 - 0.8;
