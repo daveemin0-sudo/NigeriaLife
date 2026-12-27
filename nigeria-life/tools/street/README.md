@@ -6,6 +6,14 @@
 - **Why it is cheap:** the whole street is 9 meshes and about 130,000 triangles. Every wall, roof and road shares one material; which photo a corner wears, the colour it is painted and how open it is to the sky are written on the corners. A phone draws it in about 10 calls where the old street took hundreds.
 - **Light:** how open each corner is to the sky is worked out beforehand (`make.mjs`). The sun's shade is one depth picture drawn from the sun, and again only when the sun has moved about a degree.
 
+## The rest of Lagos
+
+- **Buildings:** `blocks.mjs` makes seventeen of them (houses, shops and offices, towers) at the plot sizes the game lays out, from the same parts and photographs. `RealBlocks.ts` stands them where `CityFabric` put its plain ones: the full shape within 42 m on a phone (85 m otherwise), a simple one beyond, two draws in all.
+- **Ground:** `RealGround.ts` lays roads, kerbs and pavements over what `CityFabric` and `Roads` measured out, as one mesh.
+- **Everything built by hand** (banks, shops, landmarks, stalls) keeps its shape: `Wear.ts` puts the photographs on its materials, chosen by the way a surface faces, its colour and how shiny it is.
+- **Trees:** a coconut palm, and a shade tree from the scan, take the place of the drawn ones (`userData.trees` on the group says where).
+- **Shade:** the depth picture goes along with the player (`StreetSun.widen`).
+
 To build again:
 
 ```
@@ -14,8 +22,9 @@ npm install three@0.186.1 three-mesh-bvh meshoptimizer sharp @gltf-transform/cor
 bash fetch.sh
 node layers.mjs && node atlas.mjs && node leaves.mjs && node things.mjs && node sky.mjs k2
 node make.mjs            # into ./out
-cp out/{broad.glb,colour.webp,surface.webp,mask.webp,signs.webp,things.webp,sky.webp} ../../public/models/street/
-cp out/solid.json ../../src/world/street/real/
+node blocks.mjs && node make-blocks.mjs   # the rest of Lagos
+cp out/{broad.glb,blocks.glb,colour.webp,surface.webp,mask.webp,signs.webp,things.webp,sky.webp} ../../public/models/street/
+cp out/{solid,blocks}.json ../../src/world/street/real/
 ```
 
 Then raise `CACHE` in `public/sw.js`. If something is moved, run the `realstreet` suite: it checks that the doors are clear and that people can still walk the pavements.

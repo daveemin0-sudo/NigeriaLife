@@ -1,4 +1,4 @@
-// blocks.mjs  the buildings of the rest of Lagos: sixteen of them, stood along the side streets at the sizes the game's plots ask for
+// blocks.mjs  the buildings of the rest of Lagos: seventeen of them, stood along the side streets at the sizes the game's plots ask for
 import fs from 'fs'; import { fileURLToPath } from 'url';
 import { V, quad, box, face, picture, tube, lathe, frame, at, rnd, reseed, pick, between, making, pieceOf, pieces, lin, LAY } from './kit.mjs'; import { tree, drawnIn } from './tree.mjs';
 import { block, shutterShop, glassShop, door, awning } from './block.mjs';
@@ -29,6 +29,7 @@ export const LIST = [
   ['t2b', 'tenement', 2, 5.4, 5.4, T, { bays: 2, wall: 'peeling', tint: '#8fb0a6', trim: '#d8d2c2', roof: 'hip', roofL: 'roof', roofT: '#9a6a56', rise: 1.6, hood: 0.4, bars: 0.8, ac: 0.3, winW: 1.2, ground: shops(['rust']) }],
   ['t2c', 'tenement', 2, 5.4, 5.4, T, { bays: 2, wall: 'mossy', tint: '#d7a98f', trim: '#c9c0ae', tanks: 1, dishes: 1, parapet: 0.7, hood: 0.35, bars: 0.6, ac: 0.5, winW: 1.2, ground: shops(['shut'], { dt: '#2f4a3c', canopy: 0 }) }],
   ['t2d', 'tenement', 2, 12.5, 11, T, { bays: 4, style: 'balcony', odd: 1, solid: true, wall: 'chipped', tint: '#c9cdb2', trim: '#ece4d0', roof: 'hip', roofL: 'rustRoof', rise: 2.2, bars: 0.5, ac: 0.3, ground: shops(['open', 'shut', 'half'], { canopy: 1 }) }],
+  ['t2e', 'tenement', 2, 6.2, 12, T, { bays: 2, wall: 'chipped', tint: '#c3a98a', trim: '#e0d8c6', roof: 'hip', roofL: 'rustRoof', rise: 1.7, hood: 0.4, bars: 0.7, ac: 0.5, winW: 1.2, ground: shops(['half'], { canopy: 0 }) }],
   ['t3a', 'tenement', 3, 5.4, 5.4, T, { bays: 2, wall: 'chipped', tint: '#c7b9a0', trim: '#9f947e', tanks: 1, dishes: 2, hood: 0.4, bars: 0.7, ac: 0.6, winW: 1.15, ground: shops(['open'], { canopy: 0 }) }],
   ['t3b', 'tenement', 3, 5.4, 5.4, T, { bays: 2, style: 'balcony', odd: 1, wall: 'peeling', tint: '#d7c07a', trim: '#d9d2c0', rail: '#7a3b30', roof: 'hip', roofL: 'roof', roofT: '#8c8f93', rise: 1.6, bars: 0.6, ac: 0.4, winW: 1.15, ground: shops(['shut']) }],
   ['t3c', 'tenement', 3, 12, 11, T, { bays: 4, wall: 'mossy', tint: '#dccba6', trim: '#a58f73', over: 0.7, tanks: 2, dishes: 3, hood: 0.45, bars: 0.5, ac: 0.6, ground: shops(['open', 'rust', 'glass'], { canopy: 0 }) }],

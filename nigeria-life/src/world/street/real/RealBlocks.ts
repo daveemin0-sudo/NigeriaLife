@@ -9,7 +9,7 @@ import { nextFrame, sheetMaterial, surfaceMaterial, type StreetPictures } from '
 import MODELS from './blocks.json';
 
 /**
- * The buildings of the rest of Lagos in the look of Broad Street: sixteen of them, built beforehand from the same
+ * The buildings of the rest of Lagos in the look of Broad Street: seventeen of them, built beforehand from the same
  * photographs (tools/street/blocks.mjs), stood where the city put its plain ones and made to the size of each plot.
  * Each has a full model for close by and a simple one for further off. All of them together are two draws.
  */
@@ -127,7 +127,8 @@ export class RealBlocks {
       const front = b.front ?? this.nearestStreet(x, z);
       const along = front.dx !== 0 ? d : w;
       const deep = front.dx !== 0 ? w : d;
-      const fits = (i: number) => Math.abs(Math.log(along / MODELS[i].w)) + Math.abs(Math.log(deep / MODELS[i].d));
+      // (made deeper, a model's balconies and awnings would reach further out as well)
+      const fits = (i: number) => Math.abs(Math.log(along / MODELS[i].w)) + Math.abs(Math.log(deep / MODELS[i].d)) + Math.max(0, Math.log(deep / MODELS[i].d));
       const alike = MODELS.map((_, i) => i).filter((i) => MODELS[i].kind === b.kind && MODELS[i].floors === b.floors);
       const best = Math.min(...alike.map(fits));
       const options = alike.filter((i) => fits(i) < best + 0.35);

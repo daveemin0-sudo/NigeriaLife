@@ -12,6 +12,7 @@ import { WeatherSystem } from './WeatherSystem';
 import { CityManager } from '../cities/CityManager';
 import { SkyEnvironmentManager } from './SkyEnvironmentManager';
 import { AtmosphereManager } from './AtmosphereManager';
+import { bareEarth } from '../materials/OpenGround';
 import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { markStillGroup } from '../graphics/StillMatrices';
 import { LagosStreetLifeSystem } from './LagosStreetLifeSystem';
@@ -480,7 +481,9 @@ export class World {
         [lib.wallPlasterTeal, new THREE.Color(0xb98468)],
       ]);
       const rest = [this.roads.group, this.buildings.group, this.cityDensity.group, this.districts.group, this.landmarks.group, this.atmosphere.group];
-      await this.realStreet.wear([...rest, this.groundMesh], plaster, compile);
+      const plots = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), bareEarth());
+      plots.receiveShadow = true;
+      await this.realStreet.wear([...rest, this.groundMesh, plots], plaster, compile);
       await this.realStreet.shadeCity(rest, detail);
     } catch (e) {
       console.warn('The rest of Lagos stays as drawn:', e);

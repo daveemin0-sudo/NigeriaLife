@@ -1,3 +1,4 @@
+import { bareEarth } from '../materials/OpenGround';
 import * as THREE from 'three';
 import type { InteractiveObject } from '../world/World';
 import type { Obstruction } from '../world/plan/CityPlan';
@@ -27,7 +28,6 @@ interface YardGenerator {
   solids: Obstruction[];
 }
 
-const EARTH = 0xa8855a;
 const CONCRETE = 0x9aa0a6;
 const BLOCKWORK = 0x8d9299;
 const SCAFFOLD = 0x8a6b3a;
@@ -411,6 +411,7 @@ export class PlotWorld {
         if (!mesh.isMesh) return;
         mesh.geometry.dispose();
         const material = mesh.material as THREE.Material & { map?: THREE.Texture | null };
+        if (material === bareEarth()) return;
         material.map?.dispose();
         material.dispose();
       });
@@ -425,7 +426,7 @@ export class PlotWorld {
     const status = this.land.status(plot.id);
 
     // The ground itself
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color: building && isFinished(building) ? 0x9a9186 : EARTH, roughness: 1 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(w, d), building && isFinished(building) ? new THREE.MeshStandardMaterial({ color: 0x9a9186, roughness: 1 }) : bareEarth());
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(cx, 0.04, cz);
     ground.receiveShadow = true;
