@@ -226,8 +226,8 @@ export class RealStreet {
   public shadeTriangles = 0;
 
   /** Everything else that stands in the city keeps its shape and wears the photographs */
-  public wear(roots: THREE.Object3D[], plaster: ReadonlyMap<THREE.Material, THREE.Color>, compile: (group: THREE.Object3D) => Promise<unknown>): Promise<number> {
-    return wearPhotos(roots, this.pics!, plaster, compile);
+  public wear(roots: THREE.Object3D[], detail: 'phone' | 'full', plaster: ReadonlyMap<THREE.Material, THREE.Color>, compile: (group: THREE.Object3D) => Promise<unknown>): Promise<number> {
+    return wearPhotos(roots, detail, this.pics!, plaster, compile);
   }
 
   /** Takes the street drawn in code out of the way (it stays as what is solid, and what is tapped) */

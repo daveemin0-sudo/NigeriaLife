@@ -12,6 +12,9 @@ import { windowMaterial } from '../../../materials/WindowPictures';
 
 const pictures = { uColour: { value: null as THREE.Texture | null }, uSurface: { value: null as THREE.Texture | null } };
 
+/** A phone goes without the grain of the surface under the light: a picture less to look up for every dot of the screen */
+let flat = false;
+
 /**
  * How a material takes the photos: in place of the picture it had (`plaster`), over its colour or picture, only on the
  * bands and frames of a sheet that also holds the windows (`window`), or as the open ground between plots (`earth`)
@@ -30,7 +33,9 @@ varying vec3 vWearOut;${SUN_PARS}`;
 const EARTH = `
 vec3 wearOut = vec3(0.0, 1.0, 0.0);
 vec2 wearAt = vStreetAt.xz / 2.6;
-vec3 skin = texture(uSurface, vec3(wearAt, 21.0)).rgb;
+#ifndef FLAT_WEAR
+  vec3 skin = texture(uSurface, vec3(wearAt, 21.0)).rgb;
+#endif
 float wearShade = 0.88;
 {
   float patchy = texture(uColour, vec3(vStreetAt.xz * 0.021, 4.0)).g + 0.35 * texture(uColour, vec3(vStreetAt.zx * 0.09, 4.0)).g;
@@ -64,7 +69,9 @@ float wearShade;
   } else if (metalness > 0.3 || roughness < 0.5) { layer = 13.0; size = 2.0; grey = 0.54; }
   wearAt = (level > 0.5 ? vStreetAt.xz : vec2(facing.x > facing.z ? vStreetAt.z : vStreetAt.x, vStreetAt.y)) / size;
   vec4 photo = texture(uColour, vec3(wearAt, layer));
-  skin = texture(uSurface, vec3(wearAt, layer)).rgb;
+  #ifndef FLAT_WEAR
+    skin = texture(uSurface, vec3(wearAt, layer)).rgb;
+  #endif
   // Paint out in the sun and the rain is never as strong as on the tin
   sc = mix(vec3(lum), sc, 1.0 - 0.42 * smoothstep(0.35, 0.95, sat)) * mix(0.9, 0.72, smoothstep(0.3, 0.8, lum));
   float worn = dot(photo.rgb, vec3(0.3, 0.59, 0.11)) / grey;
@@ -79,7 +86,7 @@ float wearShade;
     coat = mix(coat, vec3(0.3, 0.24, 0.17) * worn, 0.5 * smoothstep(0.75, 0.1, vStreetAt.y - 0.5 * photo.g));
   }
   diffuseColor.rgb = coat;
-  ${way === 'window' ? 'float glass = 1.0 - step(0.75, vMapUv.x) * step(vMapUv.y, 0.2);\n  diffuseColor.rgb = mix(coat, pane, glass);\n  skin = mix(skin, vec3(0.5, 0.5, roughness), glass);' : ''}
+  ${way === 'window' ? 'float glass = 1.0 - step(0.75, vMapUv.x) * step(vMapUv.y, 0.2);\n  diffuseColor.rgb = mix(coat, pane, glass);\n  #ifndef FLAT_WEAR\n  skin = mix(skin, vec3(0.5, 0.5, roughness), glass);\n  #endif' : ''}
   // How open to the sky: less near the ground, and little of it under a ledge
   wearShade = mix(0.66, 0.95, smoothstep(0.0, 3.0, vStreetAt.y));
   wearShade = mix(wearShade, 0.88, step(0.7, wearOut.y));
@@ -87,6 +94,7 @@ float wearShade;
 }`;
 
 const BUMP = `
+#ifndef FLAT_WEAR
 {
   vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition);
   vec2 s0 = dFdx(wearAt), s1 = dFdy(wearAt);
@@ -96,7 +104,8 @@ const BUMP = `
   float k = d == 0.0 ? 0.0 : inversesqrt(d);
   vec2 b = skin.rg * 2.0 - 1.0;
   normal = normalize((T * b.x + B * b.y) * k + normal * sqrt(max(0.04, 1.0 - dot(b, b))));
-}`;
+}
+#endif`;
 
 function putOn(m: THREE.MeshStandardMaterial, way: Way, tint?: THREE.Color): void {
   // (the building kit's own drawn grain makes way for the photographs)
@@ -121,9 +130,9 @@ function putOn(m: THREE.MeshStandardMaterial, way: Way, tint?: THREE.Color): voi
   vWearOut = mat3(stands) * objectNormal;
 }`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>${HEAD}${tint ? '\nuniform vec3 uPlaster;' : ''}`)
+      .replace('#include <common>', `#include <common>${flat ? '\n#define FLAT_WEAR' : ''}${HEAD}${tint ? '\nuniform vec3 uPlaster;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>${LOOK(way)}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, skin.b, 0.6);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifndef FLAT_WEAR\nroughnessFactor = mix(roughnessFactor, skin.b, 0.6);\n#endif')
       .replace('#include <normal_fragment_maps>', BUMP)
       .replace('#include <lights_fragment_begin>', shadedLights('normalize(vWearOut)').replace('directLight.color *= streetSun(', 'directLight.color *= (1.0 - 0.55 * uNight) * streetSun('))
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= wearShade * uSkyLift;');
@@ -152,7 +161,8 @@ function wayFor(o: THREE.Mesh, m: THREE.Material, plaster: ReadonlyMap<THREE.Mat
  * Puts the photographs on whatever these groups are painted with. The new shaders are made ready on stand-ins first
  * (`compile`), so nothing in view waits for them.
  */
-export async function wearPhotos(roots: THREE.Object3D[], pics: StreetPictures, plaster: ReadonlyMap<THREE.Material, THREE.Color>, compile: (group: THREE.Object3D) => Promise<unknown>): Promise<number> {
+export async function wearPhotos(roots: THREE.Object3D[], detail: 'phone' | 'full', pics: StreetPictures, plaster: ReadonlyMap<THREE.Material, THREE.Color>, compile: (group: THREE.Object3D) => Promise<unknown>): Promise<number> {
+  flat = detail === 'phone';
   pictures.uColour.value = pics.colour;
   pictures.uSurface.value = pics.surface;
   const found = new Map<THREE.MeshStandardMaterial, Way>();

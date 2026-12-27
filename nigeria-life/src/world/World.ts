@@ -483,7 +483,7 @@ export class World {
       const rest = [this.roads.group, this.buildings.group, this.cityDensity.group, this.districts.group, this.landmarks.group, this.atmosphere.group];
       const plots = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), bareEarth());
       plots.receiveShadow = true;
-      await this.realStreet.wear([...rest, this.groundMesh, plots], plaster, compile);
+      await this.realStreet.wear([...rest, this.groundMesh, plots], detail, plaster, compile);
       await this.realStreet.shadeCity(rest, detail);
     } catch (e) {
       console.warn('The rest of Lagos stays as drawn:', e);
@@ -714,7 +714,7 @@ export class World {
       this.wantsStreet = null;
       fetchIt();
     }
-    if (!inside) this.realStreet.update(this.sunLight, hour, playerPos);
+    if (!inside && this.roads.group.visible) this.realStreet.update(this.sunLight, hour, playerPos);
     else leaveTheStreet();
     // On the real street the air is as hazy as it is there, and what lies past its ends is seen through it
     const near = this.realStreet.ready && this.realStreet.group.visible && playerPos && !inside
