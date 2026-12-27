@@ -14,10 +14,12 @@ import { crashHealth, type CrashDamage } from '../../realestate/types';
 
 export type Face = 'front' | 'rear' | 'left' | 'right';
 
-/** Below this speed (metres a second) a knock leaves nothing */
-const HARMLESS = 2.2;
-/** A blow at this speed wrecks the face it lands on */
-const WRECKING = 22;
+/** Below this speed (metres a second; 14 km/h) a knock leaves nothing: that is what bumpers are for */
+const HARMLESS = 4;
+/** A blow at this speed (115 km/h) wrecks the face it lands on */
+const WRECKING = 32;
+/** One blow this hard (from about 80 km/h) tears the bonnet off; many small ones never do, they only spoil the panel */
+const TEARS_BONNET = 0.62;
 
 let scratchTexture: THREE.CanvasTexture | null = null;
 function scratches(): THREE.CanvasTexture {
@@ -177,15 +179,16 @@ export class CarDamage {
   public hit(face: Face, speed: number, scrape = false): number {
     const v = Math.abs(speed);
     if (v < HARMLESS) return 0;
-    const amount = Math.min(1, Math.pow((v - HARMLESS) / (WRECKING - HARMLESS), 1.15)) * (scrape ? 0.35 : 1);
+    const amount = Math.min(1, Math.pow((v - HARMLESS) / (WRECKING - HARMLESS), 1.25)) * (scrape ? 0.35 : 1);
     if (amount < 0.01) return 0;
     if (this.box.isEmpty()) this.measure();
     const before = this.faces[face];
-    this.faces[face] = Math.min(1, before + amount);
+    // A panel already bent takes the next knock on what is bent already: small knocks never add up to a wreck
+    this.faces[face] = Math.min(1, Math.max(before, amount) + Math.min(before, amount) * 0.25);
     if (scrape || amount > 0.08) this.scratch(face, scrape ? 0.8 : 0.5);
     if (!scrape) this.dent(face, amount);
     if ((face === 'front' || face === 'rear') && this.faces[face] > 0.32 && before <= 0.32) this.lights?.breakEnd(face === 'front');
-    if (face === 'front' && !this.bonnetOff && (amount > 0.55 || this.faces.front > 0.8)) this.tearBonnet(v);
+    if (face === 'front' && !this.bonnetOff && (amount > TEARS_BONNET || (this.faces.front > 0.9 && amount > 0.4))) this.tearBonnet(v);
     return amount;
   }
 

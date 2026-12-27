@@ -2136,7 +2136,9 @@ export class DrivableVehicle {
     this.knockedRound = THREE.MathUtils.clamp((((atZ - me.z) * -dirX - (atX - me.x) * -dirZ) * lost * 0.5) / (me.halfLength * me.halfLength + 1), -1.5, 1.5);
     const hitAhead = (atX - me.x) * fx + (atZ - me.z) * fz;
     const hitAcross = Math.abs((atX - me.x) * fz - (atZ - me.z) * fx);
-    this.impact(Math.abs(hitAhead) > hitAcross ? (hitAhead > 0 ? 'front' : 'rear') : this.sideTowards(atX, atZ), closing);
+    this.impact(Math.abs(hitAhead) > hitAcross ? (hitAhead > 0 ? 'front' : 'rear') : this.sideTowards(atX, atZ), 
+      // (what bends a car is how much of its speed the blow takes, not how fast the two came together)
+      Math.min(closing, lost * 1.15 + closing * 0.15));
     this.currentSpeed = way * (Math.abs(was) - lost);
     this.slidFor = -Infinity;
     if (closing > 4 && performance.now() - this.bumpToastAt > 3500) {
