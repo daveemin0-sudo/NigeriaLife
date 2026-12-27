@@ -1946,13 +1946,11 @@ export class DrivableVehicle {
     const moved = DrivableVehicle.makeWay?.(this.mesh.position.x, this.mesh.position.z, Math.sin(yaw), Math.cos(yaw), 18, me.halfWidth) ?? 0;
     // The car or okada in front hears it too, further off the faster the player is going
     const reach = 24 + Math.max(0, this.currentSpeed) * 1.2;
-    const heard = this.driver ? (DrivableVehicle.hootTraffic?.(me.x, me.z, Math.sin(yaw), Math.cos(yaw), reach, me.halfWidth) ?? 0) : 0;
+    // (what its driver says to that, and when, is over their own car: see DriversTalk)
+    if (this.driver) DrivableVehicle.hootTraffic?.(me.x, me.z, Math.sin(yaw), Math.cos(yaw), reach, me.halfWidth);
     if (moved > 0 && this.driver) {
       const lines = ['"Ehen, I don comot! Drive jeje o."', '"Oga driver, no jam me o!"', '"I dey pass, abeg no vex!"', '"Na wa for this horn sef!"', '"Easy, easy, road dey!"'];
       showGameToast(`🚶 ${lines[Math.floor(Math.random() * lines.length)]}`, 'info', 2600);
-    } else if (heard > 0) {
-      const lines = ['"Oya pass, oga!"', '"I don hear, I don hear!"', '"Na so you dey rush?"', '"Make I shift for you."'];
-      showGameToast(`🚗 ${lines[Math.floor(Math.random() * lines.length)]} The one in front moves over.`, 'info', 2200);
     }
     return this.config.hornText;
   }
@@ -2810,7 +2808,8 @@ export class DrivableVehicle {
         const length = Math.hypot(stepX, stepZ);
         const along = length > 0 ? Math.abs(slideX ? stepX : stepZ) / length : 0;
         if ((!slideX && !alongZ) || along < 0.2) {
-          this.currentSpeed = 0;
+          this.impact(this.currentSpeed >= 0 ? 'front' : 'rear', this.currentSpeed * 0.5);
+          this.currentSpeed = this.bounceOff(this.currentSpeed);
           if (performance.now() - this.kerbToastAt > 6000) {
             this.kerbToastAt = performance.now();
             showGameToast('🚧 The pavement is for people. A car crosses it only at a gate, a forecourt, a lay-by or a junction.', 'info', 3600);

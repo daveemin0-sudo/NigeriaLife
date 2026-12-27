@@ -238,6 +238,8 @@ interface Car {
   /** Seconds till its driver does something about a horn behind (nobody jumps at once), and till they listen to another */
   heard?: number;
   deaf?: number;
+  /** It is this one the horn was meant for: its driver is heard to answer */
+  answers?: boolean;
   /** Moving over from the next lane: how far it still is from the middle of its own, and seconds before it may move over again */
   off?: number;
   settle?: number;
@@ -1075,14 +1077,14 @@ export class TrafficSpawner {
     car.deaf = 5 + this.rand() * 4;
     const mood = this.rand();
     if (mood < 0.72 && this.moveOver(lane, car, 1, false, playerPos)) {
-      this.talk.say(car, 'moves', this.rand());
+      if (car.answers) this.talk.say(car, 'moves', this.rand());
       return true;
     }
     if (mood < 0.86) {
       car.hooted = 3.5;
       car.flash = 1.3;
-      this.talk.say(car, 'hurries', this.rand());
-    } else this.talk.say(car, 'stays', this.rand());
+      if (car.answers) this.talk.say(car, 'hurries', this.rand());
+    } else if (car.answers) this.talk.say(car, 'stays', this.rand());
     return false;
   }
 
@@ -1556,7 +1558,7 @@ export class TrafficSpawner {
       }
     }
 
-    this.talk.update(delta, playerPos);
+    this.talk.update(delta);
     this.heldForWalkers = held;
     this.turnBack(delta, playerPos, frustum);
     for (const car of this.parked) if (!car.cleared) this.draw(car.kind, car.matrix, car.paint, car.x, car.z, playerPos, frustum);
@@ -1838,6 +1840,8 @@ export class TrafficSpawner {
    */
   public hoot(x: number, z: number, dirX: number, dirZ: number, range = 30, halfWidth = 1): number {
     let heard = 0;
+    let first: Car | null = null;
+    let near = Infinity;
     for (const lane of this.lanes) {
       // Only traffic going the same way
       const laneX = lane.axis === 'x' ? lane.dir : 0;
@@ -1855,9 +1859,18 @@ export class TrafficSpawner {
         if (across > halfWidth + this.batches[car.kind].width / 2 + 0.4) continue;
         heard += 1;
         // The nearest drivers answer first; one who has just answered does not again at every touch of it
-        if (!car.heard && !car.deaf && !car.hit) car.heard = 0.45 + ahead * 0.02 + this.rand() * 0.9;
+        if (!car.heard && !car.deaf && !car.hit) {
+          car.heard = 0.45 + ahead * 0.02 + this.rand() * 0.9;
+          car.answers = false;
+        }
+        if (ahead < near) {
+          near = ahead;
+          first = car;
+        }
       }
     }
+    // They all do something about it; only the one right in front is heard to answer
+    if (first?.heard) first.answers = true;
     return heard;
   }
 
