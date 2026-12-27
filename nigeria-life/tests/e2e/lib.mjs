@@ -314,6 +314,7 @@ export async function trafficGoesRound(page, from, round) {
     }
     // Nor any body in another, on the lanes and round the corners, for a minute more
     let overlaps = 0;
+    const hits = [];
     const box = (c) => { const [x, z] = [Math.sin(c.yaw), Math.cos(c.yaw)]; return { c, ax: [[x, z], [z, -x]], h: [c.halfLength - 0.12, c.halfWidth - 0.12] }; };
     const reach = (q, ax) => q.h[0] * Math.abs(q.ax[0][0] * ax[0] + q.ax[0][1] * ax[1]) + q.h[1] * Math.abs(q.ax[1][0] * ax[0] + q.ax[1][1] * ax[1]);
     const meet = (a, b) => [...a.ax, ...b.ax].every((ax) => Math.abs((b.c.x - a.c.x) * ax[0] + (b.c.z - a.c.z) * ax[1]) < reach(a, ax) + reach(b, ax));
@@ -323,8 +324,8 @@ export async function trafficGoesRound(page, from, round) {
       const list = [];
       s.cars(round.x, round.z, round.r, list);
       const b = list.filter((c) => !c.parked).map(box);
-      for (let j = 0; j < b.length; j++) for (let k = j + 1; k < b.length; k++) if (Math.abs(b[j].c.x - b[k].c.x) < 9 && Math.abs(b[j].c.z - b[k].c.z) < 9 && meet(b[j], b[k])) overlaps++;
+      for (let j = 0; j < b.length; j++) for (let k = j + 1; k < b.length; k++) if (Math.abs(b[j].c.x - b[k].c.x) < 9 && Math.abs(b[j].c.z - b[k].c.z) < 9 && meet(b[j], b[k])) { overlaps++; if (hits.length < 6) hits.push([b[j].c, b[k].c].map((c) => [+c.x.toFixed(1), +c.z.toFixed(1), +c.yaw.toFixed(2), +c.halfLength.toFixed(1)])); }
     }
-    return { overlaps, lanes: mine.length, before, after: count(), jump: +jump.toFixed(1), turned, through, each: Math.round(moved / before) };
+    return { overlaps, hits, lanes: mine.length, before, after: count(), jump: +jump.toFixed(1), turned, through, each: Math.round(moved / before) };
   }, { from, round });
 }
