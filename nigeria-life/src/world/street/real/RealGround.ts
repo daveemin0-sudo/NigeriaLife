@@ -50,12 +50,13 @@ export class Ground {
   }
 
   /** A level piece. `open`: how much of the sky it sees */
-  public flat(photo: Photo, { x, y, z, w, d }: Laid, tint: number, { step = 2, open = 0.85, shade }: { step?: number; open?: number; shade?: Shade } = {}): void {
+  public flat(photo: Photo, { x, y, z, w, d }: Laid, tint: number, { step = 2, open = 0.85, shade, bend }: { step?: number; open?: number; shade?: Shade; bend?: (x: number, z: number) => number } = {}): void {
     const [nx, nz] = [Math.max(1, Math.round(w / step)), Math.max(1, Math.round(d / step))];
     const base = this.layer.length;
     for (let j = 0; j <= nz; j++) {
       for (let i = 0; i <= nx; i++) {
-        const [px, pz] = [x - w / 2 + (w * i) / nx, z - d / 2 + (d * j) / nz];
+        const pz = z - d / 2 + (d * j) / nz;
+        const px = bend ? bend(x - w / 2 + (w * i) / nx, pz) : x - w / 2 + (w * i) / nx;
         c.setHex(tint);
         shade?.(px, pz, c);
         this.corner(photo, px, y, pz, 0, 1, 0, px, -pz, open);
@@ -66,6 +67,23 @@ export class Ground {
         const a = base + j * (nx + 1) + i;
         this.index.push(a, a + nx + 1, a + nx + 2, a, a + nx + 2, a + 1);
       }
+    }
+  }
+
+  /** A level ring (or, from nothing, a round) about a middle */
+  public ring(photo: Photo, cx: number, cz: number, y: number, from: number, to: number, tint: number, { step = 3, open = 0.85, shade }: { step?: number; open?: number; shade?: Shade } = {}): void {
+    const [na, nr] = [Math.max(12, Math.round((Math.PI * 2 * to) / step)), Math.max(1, Math.round((to - from) / step))];
+    const base = this.layer.length;
+    for (let j = 0; j <= nr; j++) for (let i = 0; i <= na; i++) {
+      const [r, a] = [from + ((to - from) * j) / nr, (i * Math.PI * 2) / na];
+      const [px, pz] = [cx + Math.sin(a) * r, cz + Math.cos(a) * r];
+      c.setHex(tint);
+      shade?.(px, pz, c);
+      this.corner(photo, px, y, pz, 0, 1, 0, px, -pz, open);
+    }
+    for (let j = 0; j < nr; j++) for (let i = 0; i < na; i++) {
+      const a = base + j * (na + 1) + i;
+      this.index.push(a, a + na + 1, a + na + 2, a, a + na + 2, a + 1);
     }
   }
 
@@ -147,8 +165,102 @@ export function layBroad(g: Ground, from: number, to: number, pavement = true): 
   }
 }
 
+/** Worn paint on the road */
+const worn = (x: number, z: number, colour: THREE.Color): THREE.Color => colour.multiplyScalar(1 - 0.62 * THREE.MathUtils.clamp(patches(x * 2, z * 2) * 1.8 - 0.4, 0, 1));
+
+export interface Strip {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  /** Where the edge to the road runs at a slant (into a lay-by): how far from the middle of the road at each end */
+  edge?: [number, number];
+}
+
+/**
+ * One piece of the long road: tarmac patched and rubbed dark by the wheels in each lane, its lane paint, the bays
+ * cars stop in, paving slabs behind a kerb of painted stones, and the strip down the middle.
+ */
+export function layExpress(g: Ground, at: { half: number; median: number; lanes: number[]; z0: number; z1: number; walks: Strip[]; bays: Strip[]; medians: Array<[number, number]> }): void {
+  const d = at.z1 - at.z0;
+  const mid = (at.z0 + at.z1) / 2;
+  const lanes = at.lanes.flatMap((l) => [l - 0.8, l + 0.8]);
+  const tar = (x: number, z: number, colour: THREE.Color) => {
+    const a = Math.abs(x);
+    const n = patches(x * 0.21, z * 0.07);
+    const m = patches(x * 0.9 + 4, z * 0.5);
+    let wheels = 0;
+    for (const l of lanes) wheels = Math.max(wheels, Math.exp(-(((a - l) / 0.4) ** 2)));
+    // Squares cut out for a pipe and filled again, darker than the old road round them
+    const cut = hash(Math.floor(x / 3.1) * 7 + 3, Math.floor(z / 9) * 3) > 0.93 ? 0.72 : 1;
+    colour.multiplyScalar((0.74 + 0.5 * n - 0.16 * wheels * (0.5 + n)) * cut);
+    colour.lerp(DUST, THREE.MathUtils.clamp((a - (at.half - 1.7)) / 1.7, 0, 1) * 0.5 * (0.4 + m) + 0.1 * m);
+  };
+  g.flat('asphalt', { x: 0, y: 0.012, z: mid, w: at.half * 2, d }, 0xb0aca4, { step: 1.7, shade: tar });
+  for (const b of at.bays) g.flat('asphalt', { x: (b.minX + b.maxX) / 2, y: 0.012, z: (b.minZ + b.maxZ) / 2, w: b.maxX - b.minX, d: b.maxZ - b.minZ }, 0xa8a196, { step: 1.5, shade: (x, z, colour) => colour.multiplyScalar(0.7 + 0.4 * patches(x, z)).lerp(DUST, 0.32 * patches(x * 2, z * 2)) });
+  for (const side of [-1, 1]) {
+    g.flat('plain', { x: side * (at.half - 0.35), y: 0.022, z: mid, w: 0.14, d }, 0xd6d2c6, { step: 1.2, shade: (x, z, colour) => void worn(x, z, colour) });
+    for (const x of [(at.lanes[0] + at.lanes[1]) / 2, (at.lanes[1] + at.lanes[2]) / 2]) {
+      for (let z = at.z0 + 2; z < at.z1 - 1; z += 12) g.flat('plain', { x: side * x, y: 0.022, z: z + 2, w: 0.13, d: 4 }, 0xd6d2c6, { step: 1, shade: (px, pz, colour) => void worn(px, pz, colour) });
+    }
+  }
+  for (const w of at.walks) {
+    const [wide, long] = [w.maxX - w.minX, w.maxZ - w.minZ];
+    if (long < 0.05) continue;
+    const x = (w.minX + w.maxX) / 2;
+    const side = Math.sign(x);
+    const [inner, outer] = [Math.min(Math.abs(w.minX), Math.abs(w.maxX)), Math.max(Math.abs(w.minX), Math.abs(w.maxX))];
+    /** How far from the middle of the road its kerb is, along it */
+    const edge = (z: number) => (w.edge ? w.edge[0] + ((w.edge[1] - w.edge[0]) * (z - w.minZ)) / long : inner);
+    g.flat('slabs', { x, y: 0.2, z: (w.minZ + w.maxZ) / 2, w: wide, d: long }, 0xc6bfaf, {
+      step: 1.4,
+      open: 0.82,
+      bend: w.edge && ((px, pz) => side * (edge(pz) + ((Math.abs(px) - inner) / (outer - inner)) * (outer - edge(pz)))),
+      shade: (px, pz, colour) => {
+        const n = patches(px * 0.6 + 5, pz * 0.3);
+        colour.multiplyScalar(0.74 + 0.5 * n);
+        colour.lerp(DUST, THREE.MathUtils.clamp(0.14 + 0.1 * (Math.abs(px) - at.half - 2) + (patches(px * 2, pz * 2) - 0.4) * 0.8, 0, 0.7));
+      },
+    });
+    // Kerb stones two metres long, black and white once
+    for (let z = w.minZ; z < w.maxZ - 0.05; ) {
+      const next = Math.min(w.maxZ, (Math.floor(z / 2 + 0.001) + 1) * 2);
+      const paint = Math.floor(z / 2 + 0.001) & 1 ? 0xcfcabd : 0x45423d;
+      const k = 0.72 + 0.5 * hash(z, side * 2);
+      const [p, q] = [side * edge(z), side * edge(next)];
+      g.flat('chipped', { x: p + side * 0.13, y: 0.225, z: (z + next) / 2, w: 0.26, d: next - z - (w.edge ? 0 : 0.03) }, paint, { step: 9, shade: (_x, _z, colour) => colour.multiplyScalar(k), bend: w.edge && ((px, pz) => px + ((q - p) * (pz - z)) / (next - z)) });
+      if (side > 0) g.side('chipped', q, next, p, z, 0, 0.225, paint, 0.7);
+      else g.side('chipped', p, z, q, next, 0, 0.225, paint, 0.7);
+      z = next;
+    }
+  }
+  for (const [a, b] of at.medians) {
+    g.flat('dirtyConcrete', { x: 0, y: 0.16, z: (a + b) / 2, w: at.median * 2, d: b - a }, 0xb5afa2, { step: 4, shade: (x, z, colour) => colour.multiplyScalar(0.7 + 0.5 * patches(x, z * 0.6)) });
+    for (let z = a; z < b - 0.3; z += 2) {
+      const to = Math.min(b, z + 2);
+      const paint = Math.floor(z / 2) & 1 ? 0xb59a3c : 0x3d3a36;
+      g.side('chipped', at.median, to, at.median, z, 0, 0.165, paint, 0.75);
+      g.side('chipped', -at.median, z, -at.median, to, 0, 0.165, paint, 0.75);
+    }
+  }
+}
+
+/** The roundabout at the end of the road: worn tarmac round the island, the paint at its edges */
+export function layRing(g: Ground, at: { z: number; island: number; road: number }): void {
+  g.ring('asphalt', 0, at.z, 0.03, at.island, at.road, 0xb0aca4, {
+    shade: (x, z, colour) => {
+      const r = Math.hypot(x, z - at.z);
+      const n = patches(x * 0.2, z * 0.2);
+      const wheels = Math.max(...[0.22, 0.32, 0.55, 0.65, 0.85].map((t) => Math.exp(-(((r - at.island - (at.road - at.island) * t) / 0.5) ** 2))));
+      colour.multiplyScalar(0.74 + 0.5 * n - 0.14 * wheels);
+      colour.lerp(DUST, THREE.MathUtils.clamp((r - at.road + 2.4) / 2.4, 0, 1) * 0.5);
+    },
+  });
+  for (const r of [at.island + 0.5, at.road - 0.6]) g.ring('plain', 0, at.z, 0.04, r, r + 0.15, 0xd6d2c6, { step: 2, shade: (x, z, colour) => void worn(x, z, colour) });
+}
+
 /** Lagos's side streets, their pavements, and the yards the buildings stand in */
-export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid[]>, covered: (x: number, z: number) => boolean): Ground {
+export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid[]>, covered: (x: number, z: number) => boolean, TOP = 0.28): Ground {
   const g = new Ground();
   const open = (list: Laid[]) => list.filter((p) => !covered(p.x, p.z));
 
@@ -185,7 +297,6 @@ export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid
   const walks = open(laid.walk);
   const key = (x: number, z: number) => `${Math.round(x * 4)},${Math.round(z * 4)}`;
   const there = new Set(walks.map((p) => key(p.x, p.z)));
-  const TOP = 0.28;
   for (const p of walks) {
     g.flat('slabs', { ...p, y: TOP }, 0xc9c2b3, {
       step: 1.1,

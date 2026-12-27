@@ -7,6 +7,6 @@ Surfaces, scans and sky   Poly Haven    https://polyhaven.com    licence: https:
   large_iron_gate, plastic_monobloc_chair_01, old_tyre, hand_truck, wooden_stool_01, jacaranda_tree, grass_medium_01, weed_plant_02, kloofendal_48d_partly_cloudy_puresky
 Surfaces                  ambientCG     https://ambientcg.com    licence: https://docs.ambientcg.com/license
   PavingStones037, PavingStones029, Asphalt026A, PaintedPlaster014, PaintedPlaster015, PaintedPlaster017, Facade001, Facade006,
-  Facade018A, Facade021A, Leaking001, Leaking003, Leaking005
+  Facade018A, Facade021A, Leaking001, Leaking003, Leaking005, Grass004
 
 Neither asks to be named; they are, with thanks. Every file, where it came from and its fingerprint: tools/street/sources.tsv

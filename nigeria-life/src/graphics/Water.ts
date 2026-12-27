@@ -11,6 +11,11 @@ import * as THREE from 'three';
  *   tickWater(delta);                          // once a frame
  */
 const time = { value: 0 };
+/** How bright the sky is that lies on the water: 1 by day, next to nothing at night */
+const sky = { value: new THREE.Color(1, 1, 1) };
+export function skyOnWater(colour: THREE.Color): void {
+  sky.value.copy(colour);
+}
 let ripples: THREE.Texture | null = null;
 const materials = new Map<number, THREE.MeshStandardMaterial>();
 
@@ -75,11 +80,12 @@ export function waterMaterial(colour = 0x1f6f8b, options: { opacity?: number } =
   m.name = 'water';
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uWaterTime = time;
+    shader.uniforms.uWaterSky = sky;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vWaterXZ;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWaterXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nvarying vec2 vWaterXZ;')
+      .replace('#include <common>', '#include <common>\nuniform float uWaterTime;\nuniform vec3 uWaterSky;\nvarying vec2 vWaterXZ;')
       .replace(
         '#include <normal_fragment_maps>',
         `#ifdef USE_NORMALMAP_TANGENTSPACE
@@ -96,7 +102,7 @@ export function waterMaterial(colour = 0x1f6f8b, options: { opacity?: number } =
         `// Looking along the water it mirrors the bright sky; straight down into it, it is deep and dark
   float facing = clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 );
   float fresnel = pow( 1.0 - facing, 4.0 );
-  outgoingLight = mix( outgoingLight * 0.85, outgoingLight + vec3( 0.32, 0.4, 0.46 ), fresnel * 0.55 );
+  outgoingLight = mix( outgoingLight * 0.85, outgoingLight + vec3( 0.32, 0.4, 0.46 ) * uWaterSky, fresnel * 0.55 );
 #include <opaque_fragment>`,
       );
   };

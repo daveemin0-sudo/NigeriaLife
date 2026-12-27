@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { Builder, signBoard } from '../kit/ArchKit';
+import type { LampSpot } from '../street/NightGlow';
 import type { Obstruction } from '../plan/CityPlan';
 import type { InteractiveObject } from '../World';
+import type { Body } from '../density/CityFabric';
 import { PlaceActions } from '../../destinations/PlaceActions';
 import { EXPRESS, SIDE_ROADS, SIDE_PLACES, SIDE_WALK, metresUp, sideFront } from './layout';
 
@@ -30,6 +32,12 @@ export class SideStreets {
   public readonly obstructions: Array<Obstruction & { pole?: boolean }> = [];
   public readonly interactive: InteractiveObject[] = [];
   private readonly parts: Array<{ group: THREE.Group; z: number }> = [];
+  /** The shops and houses down both sides, how the ground was laid, and what was drawn of both */
+  public readonly bodies: Body[] = [];
+  public readonly laid: Array<{ road: (typeof SIDE_ROADS)[number]; x0: number; x1: number; group: THREE.Group }> = [];
+  public readonly drawn: THREE.Object3D[] = [];
+  /** The heads of the lamps down both sides */
+  public readonly lamps: LampSpot[] = [];
 
   constructor() {
     this.group.name = 'side streets';
@@ -48,6 +56,7 @@ export class SideStreets {
     const group = new THREE.Group();
     group.name = road.id;
     const b = new Builder();
+    const o = new Builder();
     const s = road.side;
     const start = EXPRESS.half + EXPRESS.walk;
     const x0 = s * start;
@@ -55,14 +64,14 @@ export class SideStreets {
     const mx = (x0 + x1) / 2;
     const half = road.half;
     // The carriageway, its centre line and edge lines, and where it crosses the expressway's pavement
-    b.box(0x2b2f36, road.length, 0.02, half * 2, mx, 0, road.z);
-    b.box(0x2b2f36, EXPRESS.walk + 0.2, 0.02, half * 2, s * (EXPRESS.half + EXPRESS.walk / 2), 0.2, road.z);
-    for (let d = 4; d < road.length - 2; d += 7) b.box(0xf8fafc, 3.2, 0.01, 0.13, s * (start + d), 0.021, road.z);
-    for (const e of [-1, 1]) b.box(0xf8fafc, road.length, 0.01, 0.13, mx, 0.021, road.z + e * (half - 0.3));
+    o.box(0x2b2f36, road.length, 0.02, half * 2, mx, 0, road.z);
+    o.box(0x2b2f36, EXPRESS.walk + 0.2, 0.02, half * 2, s * (EXPRESS.half + EXPRESS.walk / 2), 0.2, road.z);
+    for (let d = 4; d < road.length - 2; d += 7) o.box(0xf8fafc, 3.2, 0.01, 0.13, s * (start + d), 0.021, road.z);
+    for (const e of [-1, 1]) o.box(0xf8fafc, road.length, 0.01, 0.13, mx, 0.021, road.z + e * (half - 0.3));
     // Pavements and kerbs both sides, the land behind
     for (const e of [-1, 1]) {
-      b.box(0xbcb3a3, road.length, 0.2, SIDE_WALK, mx, 0, road.z + e * (half + SIDE_WALK / 2));
-      b.box(0xe5e7eb, road.length, 0.22, 0.25, mx, 0, road.z + e * (half + 0.12));
+      o.box(0xbcb3a3, road.length, 0.2, SIDE_WALK, mx, 0, road.z + e * (half + SIDE_WALK / 2));
+      o.box(0xe5e7eb, road.length, 0.22, 0.25, mx, 0, road.z + e * (half + 0.12));
     }
     // Lamps down both pavements, every 25 m, an arm over the road
     for (let d = 12; d < road.length; d += 25) {
@@ -70,6 +79,7 @@ export class SideStreets {
         const x = s * (start + d + (e > 0 ? 12 : 0));
         const z = road.z + e * (half + 0.6);
         b.cylinder(0x6b7280, 0.1, 7, x, 0.2, z).box(0x6b7280, 0.12, 0.12, 2, x, 7.1, z - e * 1).box(0xfff3c4, 0.4, 0.15, 0.6, x, 7.0, z - e * 1.8, { glow: true });
+        this.lamps.push({ x, y: 6.95, z: z - e * 1.8 });
         this.solid(`${road.name} lamp`, x - 0.12, x + 0.12, z - 0.12, z + 0.12, 7, false, true);
       }
     }
@@ -78,7 +88,7 @@ export class SideStreets {
     corner.position.set(s * (start + 1.2), 3, road.z - (half + 1.2));
     corner.rotation.y = s > 0 ? -Math.PI / 2 : Math.PI / 2;
     group.add(corner);
-    b.cylinder(0x6b7280, 0.06, 3.4, s * (start + 1.2), 0, road.z - (half + 1.2));
+    b.cylinder(0x6b7280, 0.06, 3.4, s * (start + 1.29), 0, road.z - (half + 1.2));
 
     // Shops, offices and houses along both sides, facing the street, round the places
     const front = half + SIDE_WALK;
@@ -103,17 +113,24 @@ export class SideStreets {
         const xb = s * (start + d + width);
         const zFace = road.z + e * (front + 0.8 + rand() * 1.5);
         const zMid = zFace + (e * depth) / 2;
-        b.box(WALLS[Math.floor(rand() * WALLS.length)], width, height, depth, (xa + xb) / 2, 0, zMid);
+        o.box(WALLS[Math.floor(rand() * WALLS.length)], width, height, depth, (xa + xb) / 2, 0, zMid);
         for (let f = 0; f < floors; f++) for (let w = 1.4; w < width - 1; w += 2.4) {
           const lit = rand() < 0.3;
-          b.box(lit ? 0xfde68a : 0x1e293b, 1.3, 1.3, 0.05, s * (start + d + w), f * 3.2 + 1.1, zFace - e * 0.02, { glow: lit });
+          o.box(lit ? 0xfde68a : 0x1e293b, 1.3, 1.3, 0.05, s * (start + d + w), f * 3.2 + 1.1, zFace - e * 0.02, { glow: lit });
         }
-        b.box(SIGNS[Math.floor(rand() * SIGNS.length)], width * 0.8, 0.9, 0.1, (xa + xb) / 2, 2.5, zFace - e * 0.06);
-        b.box(0x7f1d1d, width + 0.6, 0.3, depth + 0.6, (xa + xb) / 2, height, zMid);
+        o.box(SIGNS[Math.floor(rand() * SIGNS.length)], width * 0.8, 0.9, 0.1, (xa + xb) / 2, 2.5, zFace - e * 0.06);
+        o.box(0x7f1d1d, width + 0.6, 0.3, depth + 0.6, (xa + xb) / 2, height, zMid);
+        const floorsUp = Math.max(2, floors);
+        this.bodies.push({ kind: 'tenement', floors: floorsUp, minX: Math.min(xa, xb), maxX: Math.max(xa, xb), minZ: Math.min(zFace, zFace + e * Math.min(depth, 13)), maxZ: Math.max(zFace, zFace + e * Math.min(depth, 13)), height: floorsUp * 3.2, front: { dx: 0, dz: -e } });
         this.solid(`${road.name} building`, Math.min(xa, xb), Math.max(xa, xb), Math.min(zFace, zFace + e * depth), Math.max(zFace, zFace + e * depth), height);
         d += width + 1 + rand() * 3;
       }
     }
+
+    this.laid.push({ road, x0: Math.min(x0, x1), x1: Math.max(x0, x1), group });
+    const drawn = o.build(`${road.id}, drawn`);
+    this.drawn.push(drawn);
+    group.add(drawn);
 
     // The places to go into
     for (const place of SIDE_PLACES.filter((p) => p.road === road.id)) this.buildPlace(b, group, place);

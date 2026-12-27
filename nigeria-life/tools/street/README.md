@@ -12,6 +12,7 @@
 - **Ground:** `RealGround.ts` lays roads, kerbs and pavements over what `CityFabric` and `Roads` measured out, as one mesh.
 - **Everything built by hand** (banks, shops, landmarks, stalls) keeps its shape: `Wear.ts` puts the photographs on its materials, chosen by the way a surface faces, its colour and how shiny it is.
 - **Trees:** a coconut palm, and a shade tree from the scan, take the place of the drawn ones (`userData.trees` on the group says where).
+- **The long road** (`LongRoad.ts`, `world/expressway/`): tarmac, kerbs and pavements are laid a hundred metres at a time as the road is built. Its ordinary buildings and the streets behind it (`BackLand.ts`) stand with the city's in `RealBlocks`. A place that is an ordinary building says so with `Builder.body` (`Facades.block`) and a real one stands there; the rest are shaped in `PlaceParts.ts` and wear the photographs. All of it follows `layout.ts`: move a place there and its building, ground and neighbours go along.
 - **Shade:** the depth picture goes along with the player (`StreetSun.widen`).
 
 To build again:
@@ -23,6 +24,7 @@ bash fetch.sh
 node layers.mjs && node atlas.mjs && node leaves.mjs && node things.mjs && node sky.mjs k2
 node make.mjs            # into ./out
 node blocks.mjs && node make-blocks.mjs   # the rest of Lagos
+node far-trees.mjs out/blocks.glb out/blocks.glb   # light tree shapes for far off
 cp out/{broad.glb,blocks.glb,colour.webp,surface.webp,mask.webp,signs.webp,things.webp,sky.webp} ../../public/models/street/
 cp out/{solid,blocks}.json ../../src/world/street/real/
 ```
@@ -30,3 +32,5 @@ cp out/{solid,blocks}.json ../../src/world/street/real/
 Then raise `CACHE` in `public/sw.js`. If something is moved, run the `realstreet` suite: it checks that the doors are clear and that people can still walk the pavements.
 
 The layer numbers in `StreetSurfaces.ts` (`GLASS`, `GLASS_WALL`) follow the order of `LAYERS` in `layers.mjs`.
+
+`skyline.mjs` photographs the game's own Lagos from the side for the city on the horizon (`public/textures/street/skyline.webp`, drawn by `src/world/expressway/Skyline.ts`): serve a build, then `CHROME_PATH=... SHARP_FROM=<folder with sharp>/x.js node tools/street/skyline.mjs <url> public/textures/street/skyline.webp`. Run it again when the buildings change.

@@ -2,7 +2,9 @@ import { signBoard, type Builder } from '../kit/ArchKit';
 import { palm } from '../landmarks/GrandTerminal';
 import { SignSheet, GADGET_SHOPS } from '../kit/SignSheet';
 import { lockups, tyreStack, bonnetUp, type Frame } from '../kit/AutoMarket';
-import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, tower, type Bay } from './Facades';
+import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, tower, block, type Bay } from './Facades';
+import { duplex, plasticChair, table, toRoad, umbrella, windowRow } from './PlaceParts';
+import { shadeTree } from '../kit/Trees';
 import type { Card, PlaceShape } from './MorePlaces';
 import { AIRPORT_ROAD_Z } from './layout';
 import { sketch } from '../kit/Sketch';
@@ -31,6 +33,9 @@ export function airliner(b: Builder, x: number, z: number, livery = 0x0b7a43): v
   for (const [dx, dz] of [[14, 0], [-2, 3], [-2, -3]]) b.cylinder(0x6b7280, 0.18, y - 2.2, x + dx, 0, z + dz).cylinder(0x111827, 0.6, 0.5, x + dx, 0, z + dz, { pitch: Math.PI / 2 });
 }
 
+/** The colours plastic chairs come in */
+const q4 = (n: number): number => [0xe9ebee, 0xb3261e, 0x1f4fa3, 0x2f7a4b][Math.floor(n / 7) % 4];
+
 export function buildIkejaPlace(k: PlaceShape): Card | null {
   const { b, place, faceX, s, depthMid, z0, group } = k;
   const along = place.length;
@@ -57,45 +62,46 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
           const h = floors * 3.5;
           const zf = zc + side * (street + walk);
           const depth = 13;
-          const zm = zf + side * depth / 2;
-          b.box(colours[(i + (side > 0 ? 2 : 0)) % colours.length], 12, h, depth, at(d0 + 6), 0, zm);
+          block(b, { minX: Math.min(at(d0), at(d0 + 12)), maxX: Math.max(at(d0), at(d0 + 12)), minZ: Math.min(zf, zf + side * depth), maxZ: Math.max(zf, zf + side * depth) }, { dx: 0, dz: -side }, (i + side) % 3 ? 'commercial' : 'tenement', (i + side) % 3 ? 3 : 4, colours[(i + (side > 0 ? 2 : 0)) % colours.length], h);
           k.obstruct(Math.min(at(d0), at(d0 + 12)), Math.max(at(d0), at(d0 + 12)), Math.min(zf, zf + side * depth), Math.max(zf, zf + side * depth), h);
           const face = side > 0 ? Math.PI : 0;
           for (let j = 0; j < 4; j++) {
             const x = at(d0 + 1.5 + j * 3);
-            // The shop: lit glass under its board, the shutter rolled up over it
-            b.box(0x7dd3fc, 2.6, 2.6, 0.08, x, 0.2, zf + side * 0.05, { solid: false, glow: true });
-            b.box(0x52525b, 2.7, 0.35, 0.3, x, 2.85, zf + side * 0.1, { solid: false });
+            // The board over each shop, out from the wall on its frame
             const [name, sub, bg] = GADGET_SHOPS[n++ % GADGET_SHOPS.length];
-            sheet.add([name, sub], bg, '#ffffff', 2.8, 0.75, x, 3.6, zf - side * 0.03, face);
+            sheet.add([name, sub], bg, '#ffffff', 2.8, 0.75, x, 3.6, zf - side * 0.75, face);
+            b.box(0x2a2e35, 2.86, 0.8, 0.12, x, 3.2, zf - side * 0.66, { solid: false });
             for (let f = 1; f < floors; f++) {
-              b.box(0x1e293b, 2.2, 1.6, 0.08, x, f * 3.5 + 1.1, zf + side * 0.02, { solid: false });
               if ((j + f + i) % 3 === 0) {
                 const [n2, s2, bg2] = GADGET_SHOPS[(n + f * 5) % GADGET_SHOPS.length];
-                sheet.add([n2, s2], bg2, '#ffffff', 2.6, 0.7, x, f * 3.5 + 2.9, zf - side * 0.04, face);
+                sheet.add([n2, s2], bg2, '#ffffff', 2.6, 0.7, x, f * 3.5 + 2.9, zf - side * 0.75, face);
+                b.box(0x2a2e35, 2.66, 0.74, 0.12, x, f * 3.5 + 2.53, zf - side * 0.66, { solid: false });
               }
             }
           }
-          // Water tanks on the roof
-          b.cylinder(0x1e3a8a, 0.7, 1.5, at(d0 + 3), h, zm, { solid: false }).cylinder(0x111827, 0.6, 1.3, at(d0 + 8), h, zm, { solid: false });
         }
         // The plazas behind, facing the road with their boards
         const zb = zc + side * (street + walk + 15);
         const back = side > 0 ? zc + L / 2 - 1 : zc - L / 2 + 1;
         const bd = Math.abs(back - zb);
         if (bd > 6) {
-          b.box(0xe7e5e4, 22, 14, bd, at(15), 0, (zb + back) / 2);
+          block(b, { minX: Math.min(at(4), at(26)), maxX: Math.max(at(4), at(26)), minZ: Math.min(zb, back), maxZ: Math.max(zb, back) }, { dx: -s, dz: 0 }, 'commercial', 5, 0xe7e5e4, 15);
           k.obstruct(Math.min(at(4), at(26)), Math.max(at(4), at(26)), Math.min(zb, back), Math.max(zb, back), 14);
           for (let r = 0; r < 3; r++) for (let j = 0; j < Math.floor(bd / 3.4); j++) {
             const [nm, sb, bg] = GADGET_SHOPS[(r * 7 + j * 3 + (side > 0 ? 5 : 0)) % GADGET_SHOPS.length];
-            sheet.add([nm, sb], bg, '#ffffff', 3.0, 0.8, at(3.97), 3.6 + r * 3.6, Math.min(zb, back) + 1.7 + j * 3.4, s < 0 ? Math.PI / 2 : -Math.PI / 2);
+            sheet.add([nm, sb], bg, '#ffffff', 3.0, 0.8, at(3.2), 3.6 + r * 3.6, Math.min(zb, back) + 1.7 + j * 3.4, s < 0 ? Math.PI / 2 : -Math.PI / 2);
           }
         }
         // Umbrellas and the repairers' tables along the pavement, cars along the kerb
         for (let d = 6; d < place.depth - 6; d += 7) {
           const z = zc + side * (street + 1.0);
-          b.cylinder(0x3f3f46, 0.04, 2.3, at(d), 0, z, { solid: true }).cone([0xdc2626, 0x2563eb, 0xfacc15, 0x16a34a][Math.floor(d / 7) % 4], 1.4, 0.5, at(d), 2.3, z, 8);
-          b.box(0x78350f, 1.2, 0.8, 0.6, at(d + 1), 0, z, { solid: true }).box(0x22d3ee, 0.4, 0.02, 0.3, at(d + 1), 0.82, z, { solid: false, glow: true });
+          const hex = [0xb3261e, 0x1f4fa3, 0xd9a520, 0x2f7a4b][Math.floor(d / 7) % 4];
+          umbrella(b, at(d), z, hex, d % 2 ? 0xf4f1ea : hex, 1.4, 2.25, 0.07);
+          // The repairer's table: phones laid out in rows, a glass case, the chair behind
+          table(b, at(d + 0.9), z, 1.4, 0.7);
+          for (let q = 0; q < 10; q++) b.box(q % 3 ? 0x15181d : 0xd9dde1, 0.08, 0.012, 0.16, at(d + 0.4 + (q % 5) * 0.2), 0.86, z - 0.16 + Math.floor(q / 5) * 0.22, { solid: false });
+          b.box(0x9db4bd, 0.4, 0.22, 0.4, at(d + 1.45), 0.86, z, { solid: false });
+          plasticChair(b, at(d + 0.9), z + side * 0.85, side > 0 ? Math.PI : 0, q4(d));
         }
       }
       const kerbCars: Bay[] = [];
@@ -130,15 +136,15 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       // The mall
       const bx = at(62);
       b.box(0xf1ece4, 32, 13, L - 8, bx, 0, place.z);
-      b.box(0x7dd3fc, 0.1, 4.6, L - 30, at(46.05), 0.3, place.z, { solid: false, glow: true });
-      for (let z = z0 + 6; z < z0 + L - 4; z += 3) b.box(0xd6d3d1, 0.2, 4.9, 0.2, at(46.1), 0, z, { solid: false });
+      b.box(0x5b8fc4, 0.1, 4.6, L - 12, at(45.95), 0.3, place.z, { solid: false, pane: true });
+      for (let z = z0 + 6; z < z0 + L - 4; z += 6) b.box(0xe4ddcf, 0.6, 5.3, 0.9, at(45.9), 0, z, { solid: false });
+      for (let z = z0 + 9; z < z0 + L - 4; z += 6) b.box(0xb9b0a0, 0.08, 5.6, 0.1, at(45.84), 7.1, z, { solid: false });
       b.box(0xb91c1c, 0.4, 1.4, L - 8, at(45.9), 5.4, place.z, { solid: false });
       b.box(0xe7e5e4, 0.5, 5.6, L - 8, at(46.1), 7.1, place.z, { solid: false });
-      for (let i = 0; i < 6; i++) b.box([0x7c3aed, 0xdb2777, 0x0ea5e9, 0xf59e0b, 0x16a34a, 0x111827][i], 0.15, 4.4, 2.2, at(45.8), 7.6, z0 + 14 + i * (L - 28) / 5, { solid: false, glow: true });
       // The atrium of the entrance: a tall glass box standing out toward the car park, its canopy
-      b.box(0x93c5fd, 4, 17, 22, at(44), 0, place.z, { glow: true });
-      for (let z = place.z - 10; z <= place.z + 10.01; z += 2.2) b.box(0xf8fafc, 4.1, 17.1, 0.18, at(44), 0, z, { solid: false });
-      for (let y = 3.4; y < 17; y += 3.4) b.box(0xf8fafc, 4.15, 0.2, 22.1, at(44), y, place.z, { solid: false });
+      b.box(0x5b8fc4, 4, 17, 22, at(44), 0, place.z, { pane: true, solid: false });
+      for (const z of [place.z - 10.9, place.z, place.z + 10.9]) b.box(0xf4f1ea, 4.3, 17.6, 0.5, at(44), 0, z, { solid: false });
+      for (const y of [5.4, 11, 16.9]) b.box(0xf4f1ea, 4.4, 0.45, 22.3, at(44), y, place.z, { solid: false });
       canopy(b, at(40), place.z, 6, 14, 4.2, 0xb91c1c, true);
       // On the roof: chillers and tanks
       for (let i = 0; i < 6; i++) b.box(0x9ca3af, 2.4, 1.6, 2.4, at(66), 13, z0 + 14 + i * 13, { solid: false });
@@ -153,21 +159,37 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       return { name: 'Ikeja City Mall', category: 'Mall', description: 'The mainland mall: Eko Fresh supermarket, a cinema, a food court and every kind of shop, with a car park that never empties.' };
     }
     case 'allen-lounge': {
-      b.box(0x111827, place.depth, 8, along, depthMid, 0, place.z);
-      b.box(0xdb2777, 0.1, 0.3, along - 2, faceX - s * 0.06, 6.6, place.z, { glow: true }).box(0x22d3ee, 0.1, 0.3, along - 2, faceX - s * 0.06, 1.2, place.z, { glow: true });
+      block(b, { minX: Math.min(faceX, faceX + s * place.depth), maxX: Math.max(faceX, faceX + s * place.depth), minZ: z0, maxZ: z0 + along }, { dx: -s, dz: 0 }, 'commercial', 3, 0x2a2530);
+      // Neon along the front, a rope and carpet at the door
+      b.box(0xdb2777, 0.07, 0.07, along - 2, faceX - s * 0.5, 6.7, place.z, { glow: true, solid: false }).box(0x22d3ee, 0.07, 0.07, along - 2, faceX - s * 0.5, 3.35, place.z, { glow: true, solid: false }).box(0x7a1f2b, 2, 0.03, 2, faceX - s * 1, 0.02, place.z, { solid: false });
       k.footprint(8);
       k.label('ALLEN LOUNGE', 'Allen Avenue · Afrobeats · Shisha', '#db2777', 4.5, 18);
       return { name: 'Allen Lounge', category: 'Lounge & club', description: 'Allen Avenue nights: Afrobeats loud, shisha, small chops and bottles, till the sun comes up.' };
     }
     case 'oshodi-interchange': {
-      b.box(0xe5e7eb, place.depth - 16, 16, along - 20, depthMid + s * 8, 0, place.z);
-      for (let f = 1; f < 5; f++) b.box(0x0ea5e9, 0.1, 1.6, along - 22, at(16) - s * 0.06, f * 3.4 - 1.6, place.z);
+      // The terminal: three storeys of glass between concrete decks, its white roof reaching out over the bays on
+      // leaning columns; BRT buses drawn up at the islands under it
+      const [w, L] = [place.depth - 16, along - 20];
+      const mid = depthMid + s * 8;
+      b.box(0xddd8cd, w - 0.6, 14, L - 0.6, mid, 0, place.z, { solid: false });
+      for (let f = 0; f < 3; f++) {
+        b.box(0x5b8fc4, w, 3.6, L, mid, f * 4.6 + 0.5, place.z, { solid: false, pane: true });
+        b.box(0xe9e5dc, w + 1.4, 0.7, L + 1.4, mid, f * 4.6 + 4.1, place.z, { solid: false });
+      }
+      for (let z = place.z - L / 2; z <= place.z + L / 2 + 0.1; z += L / 10) b.box(0xe9e5dc, 0.7, 14, 0.7, at(15.9), 0, z, { solid: false });
+      b.box(0xf4f1ea, place.depth + 1, 0.7, along - 8, depthMid + s * 0.5, 15, place.z, { solid: false, roll: s * 0.045 });
+      for (let z = place.z - L / 2; z <= place.z + L / 2 + 0.1; z += L / 5) b.cylinder(0xb9bec4, 0.28, 14.4, at(3.5), 0, z, { sides: 12, topRadius: 0.4, solid: false });
+      asphalt(b, at(0.5), at(15.5), z0 + 4, z0 + along - 4);
       for (let i = 0; i < 3; i++) {
-        b.box(0xf8fafc, 10, 0.3, 4, at(7), 4, z0 + 15 + i * 30);
-        b.box(0x1d4ed8, 2.6, 3, 11, at(7), 0, z0 + 15 + i * 30).box(0xdc2626, 2.62, 0.6, 11, at(7), 1, z0 + 15 + i * 30);
+        const z = z0 + 15 + i * 30;
+        b.box(0xb9b3a6, 3, 0.22, 24, at(11), 0, z, { solid: false });
+        for (let q = 0; q < 24; q += 2) b.box(q % 4 ? 0xe8c65a : 0x1b1e24, 0.1, 0.23, 2, at(9.5), 0, z - 11 + q, { solid: false });
+        for (const dz of [-8, 0, 8]) { b.box(0x3f6f96, 0.5, 0.08, 2.4, at(11.4), 0.65, z + dz, { solid: false }); for (const e of [-1, 1]) b.box(0x4b5058, 0.4, 0.45, 0.06, at(11.4), 0.22, z + dz + e, { solid: false }); }
+        lettering(group, at(9.6), 3.4, z, s, [['IKEJA', 'MILE 2', 'CMS'][i]], 3, 0.7, '#1d4ed8');
+        for (const e of [-1, 1]) b.cylinder(0x6b7280, 0.05, 3.6, at(9.8), 0, z + e * 1.3, { sides: 6, solid: false });
       }
       k.obstruct(Math.min(at(16), at(place.depth)), Math.max(at(16), at(place.depth)), z0 + 10, z0 + along - 10, 16);
-      k.label('OSHODI TRANSPORT INTERCHANGE', 'BRT · Danfo · Interstate buses', '#1d4ed8', 13, 30);
+      k.label('OSHODI TRANSPORT INTERCHANGE', 'BRT · Danfo · Interstate buses', '#1d4ed8', 11, 22);
       return { name: 'Oshodi Transport Interchange', category: 'Bus terminal', description: 'Three terminals of buses to every part of Lagos and beyond. Buy a ticket and go.' };
     }
     case 'lasuth': {
@@ -187,7 +209,8 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       // The A&E block and its bay
       b.box(0xf8fafc, 14, 7.2, 22, at(17), 0, z0 + 16);
       b.box(0xdc2626, 14.2, 0.8, 22.2, at(17), 6.4, z0 + 16, { solid: false });
-      b.box(0x7dd3fc, 0.08, 2.6, 16, at(10.05), 0.4, z0 + 16, { solid: false, glow: true });
+      b.box(0x5b8fc4, 0.08, 2.6, 16, at(9.96), 0.4, z0 + 16, { solid: false, pane: true });
+      windowRow(b, at(10), z0 + 16, toRoad(s), 21, 6, 2, 3.6, 1.7, 1.5, 0xf4f1ea, 1);
       k.obstruct(Math.min(at(10), at(24)), Math.max(at(10), at(24)), z0 + 5, z0 + 27, 7.2);
       canopy(b, at(8), z0 + 16, 4, 12, 3.6, 0xdc2626, true);
       lettering(group, at(9.9), 5.4, z0 + 16, s, ['EMERGENCY · A&E 24 HOURS'], 9, 0.9, '#dc2626');
@@ -195,7 +218,7 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       if (amb) group.add(amb);
       for (const z of [z0 + 12.5, z0 + 19.5]) { b.box(0xdc2626, 1.9, 0.25, 4.5, at(6.5), 1.05, z, { solid: false }); k.obstruct(Math.min(at(5.5), at(7.5)), Math.max(at(5.5), at(7.5)), z - 2.3, z + 2.3, 1.8); }
       // The main block: six floors, the red cross high on its face
-      const top = tower(b, { x: at(41), z: place.z + 8, w: 20, d: 58, floors: 6, storey: 3.6, frame: 0xf8fafc, glass: 0x1e3a8a, band: 0x15803d, lit: 0.45, face: s < 0 ? 1 : -1 }, 5000);
+      const top = tower(b, { x: at(41), z: place.z + 8, w: 20, d: 58, floors: 6, storey: 3.6, frame: 0xf8fafc, glass: 0x5b7fb8, band: 0x15803d, lit: 0.45, face: s < 0 ? 1 : -1 }, 5000);
       k.obstruct(Math.min(at(31), at(51)), Math.max(at(31), at(51)), place.z - 21, place.z + 37, top);
       b.box(0xdc2626, 0.2, 4, 1.4, at(30.8), top - 6, place.z + 8, { solid: false, glow: true }).box(0xdc2626, 0.2, 1.4, 4, at(30.8), top - 4.7, place.z + 8, { solid: false, glow: true });
       lettering(group, at(30.7), top - 1.2, place.z + 8, s, ['LASUTH'], 10, 1.6, '#15803d');
@@ -248,7 +271,8 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
     }
     case 'ikeja-gra': {
       b.box(0xe7e5e4, 0.5, 3, along, at(1), 0, place.z).box(0x1f2937, 0.6, 2.6, 5, at(1), 0, place.z);
-      for (let i = 0; i < 3; i++) b.box(0xfef3c7, 14, 8, 14, at(18), 0, z0 + 10 + i * 20).box(0x7f1d1d, 15, 0.6, 15, at(18), 8, z0 + 10 + i * 20);
+      for (let i = 0; i < 3; i++) duplex(b, at(18), z0 + 10 + i * 20, toRoad(s), [0xf3ead2, 0xf1efe8, 0xe6d3ae][i], [0x7d3b2a, null, 0x4b5058][i], i);
+      for (const [d, z] of [[6, 4], [7, 21], [6, 39], [7, 57], [31, 20], [31, 40]] as const) shadeTree(b, at(d), z0 + z, 7.5, z);
       k.obstruct(Math.min(at(0.75), at(1.25)), Math.max(at(0.75), at(1.25)), z0, place.z - 2.5, 3);
       k.obstruct(Math.min(at(0.75), at(1.25)), Math.max(at(0.75), at(1.25)), place.z + 2.5, z0 + along, 3);
       k.label('IKEJA GRA', 'Government Reserved Area · Estate office', '#14532d', 3.2, 18);
@@ -258,9 +282,17 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       // A neighbourhood supermarket: glass front, a green fascia, trolleys by the door, a delivery van at the side
       b.box(0xf1f5f9, place.depth - 6, 7, along - 4, depthMid + s * 3, 0, place.z);
       b.box(0x16a34a, 0.3, 1.6, along - 3, at(6) - s * 0.15, 5.6, place.z);
-      b.box(0x93c5fd, 0.1, 3.6, along - 12, at(6) - s * 0.06, 0.2, place.z);
-      for (let i = 0; i < 6; i++) b.box(0x9ca3af, 0.9, 1, 0.55, at(3), 0, place.z + 8 + i * 0.6);
-      b.box(0xf8fafc, 2.2, 2.4, 5.4, at(3), 0, z0 + 4).box(0x16a34a, 2.22, 0.5, 5.42, at(3), 1.3, z0 + 4);
+      b.box(0x5b8fc4, 0.1, 4, along - 7, at(6) - s * 0.04, 0.3, place.z, { solid: false, pane: true });
+      for (let z = z0 + 4; z <= z0 + along - 3; z += (along - 8) / 6) b.box(0xe4ddcf, 0.5, 5, 0.7, at(6) - s * 0.15, 0, z, { solid: false });
+      // Trolleys pushed into each other by the door: wire baskets on wheels, their red handles
+      for (let i = 0; i < 6; i++) {
+        const z = place.z + 8 + i * 0.32;
+        for (const e of [-1, 1]) b.box(0xaeb4ba, 0.03, 0.42, 0.8, at(3) + e * 0.28, 0.45, z, { solid: false });
+        b.box(0xaeb4ba, 0.56, 0.03, 0.8, at(3), 0.45, z, { solid: false }).box(0xaeb4ba, 0.56, 0.4, 0.03, at(3), 0.47, z + 0.4, { solid: false }).box(0xb3261e, 0.6, 0.05, 0.05, at(3), 0.98, z - 0.45, { solid: false });
+        for (const [dx, dz] of [[-0.25, -0.35], [0.25, -0.35], [-0.25, 0.35], [0.25, 0.35]]) b.box(0x6b7280, 0.03, 0.42, 0.03, at(3) + dx, 0.03, z + dz, { solid: false });
+      }
+      const van = parkedCars([{ x: at(3), z: z0 + 4, yaw: 0 }], 5500, ['van'], [0xf1efe8]);
+      if (van) group.add(van);
       k.obstruct(Math.min(at(6), at(place.depth)), Math.max(at(6), at(place.depth)), z0 + 2, z0 + along - 2, 7);
       k.label('NAIJA FRESH SUPERMARKET', 'Groceries · Drinks · Household · Open 7 am to 10 pm', '#16a34a', 5.8, 22);
       return { name: 'Naija Fresh Supermarket', category: 'Supermarket', description: 'A neighbourhood supermarket on Ikorodu Road. Shop, or buy the business and run it: order the stock, lay out the shelves, stack them.' };
@@ -272,14 +304,16 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       asphalt(b, at(1.5), at(place.depth - 1), z0 + 1, z0 + L - 1);
       b.box(0xdc2626, 18, 6, L - 10, at(29), 0, place.z);
       b.box(0xfacc15, 18.4, 0.9, L - 9.6, at(29), 6, place.z, { solid: false });
-      b.box(0x7dd3fc, 0.08, 4.2, L - 16, at(19.95), 0.3, place.z, { solid: false, glow: true });
+      b.box(0x5b8fc4, 0.08, 4.2, L - 16, at(19.95), 0.3, place.z, { solid: false, pane: true });
       for (let z = place.z - (L - 16) / 2; z <= place.z + (L - 16) / 2 + 0.01; z += 2.4) b.box(0xdc2626, 0.2, 4.5, 0.18, at(20), 0, z, { solid: false });
       k.obstruct(Math.min(at(20), at(38)), Math.max(at(20), at(38)), z0 + 5, z0 + L - 5, 6.9);
       lettering(group, at(19.85), 6.45, place.z, s, ['CHOP EXPRESS', 'Jollof · Chicken · Meat pie · Ice cream'], 14, 1.8, '#dc2626');
       canopy(b, at(18), place.z, 3, 10, 3.4, 0xfacc15, false);
       // Seats outside under red umbrellas
       for (const dz of [-8, -4, 4, 8]) {
-        b.box(0xf8fafc, 0.9, 0.75, 0.9, at(16), 0, place.z + dz).cylinder(0x3f3f46, 0.04, 2.4, at(16), 0.75, place.z + dz, { solid: false }).cone(0xdc2626, 1.3, 0.45, at(16), 3.1, place.z + dz, 8);
+        b.cylinder(0xe9ebee, 0.5, 0.05, at(16), 0.72, place.z + dz, { sides: 16, solid: false });
+        umbrella(b, at(16), place.z + dz, 0xb3261e, 0xf4f1ea, 1.4, 2.4);
+        for (const e of [-1, 1]) plasticChair(b, at(16), place.z + dz + e * 0.85, e > 0 ? Math.PI : 0, 0xb3261e);
         k.obstruct(Math.min(at(15.5), at(16.5)), Math.max(at(15.5), at(16.5)), place.z + dz - 0.45, place.z + dz + 0.45, 0.8);
       }
       // The drive-through: its lane painted round the back, the window and the menu board
@@ -297,11 +331,17 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
     }
     case 'faith-arena': {
       b.box(0xf5f5f4, place.depth - 10, 14, along - 10, depthMid + s * 5, 0, place.z);
-      b.dome(0x2563eb, Math.min(place.depth, along) * 0.33, depthMid + s * 5, 14, place.z);
-      b.box(0x1e3a8a, 0.15, 6, 12, at(10) - s * 0.08, 0, place.z);
+      b.dome(0x8fa3ad, Math.min(place.depth, along) * 0.33, depthMid + s * 5, 14, place.z);
+      // Tall fins round the hall with glass between them, the entrance under a deep canopy
+      for (let z = z0 + 5; z <= z0 + along - 4.9; z += (along - 10) / 14) b.box(0xe4ddcf, 1.1, 14.6, 0.5, at(10) - s * 0.4, 0, z, { solid: false });
+      b.box(0x5b8fc4, 0.1, 11, along - 11, at(10) - s * 0.04, 1.2, place.z, { solid: false, pane: true });
+      b.box(0xf4f1ea, 7, 0.7, 24, at(7), 5.4, place.z, { solid: false });
+      for (const dz of [-11, -4, 4, 11]) b.cylinder(0xf4f1ea, 0.4, 5.4, at(4.4), 0, place.z + dz, { sides: 16, solid: false });
+      for (const dz of [-6, -2, 2, 6]) b.box(0x3a2214, 0.12, 3.4, 2.4, at(10) - s * 0.12, 0, place.z + dz, { solid: false });
+      b.box(0xd4af37, 0.3, 6, 0.3, depthMid + s * 5, 14 + Math.min(place.depth, along) * 0.33, place.z, { solid: false }).box(0xd4af37, 0.3, 0.3, 3, depthMid + s * 5, 18 + Math.min(place.depth, along) * 0.33, place.z, { solid: false });
       b.box(0x6b7280, 9, 0.03, along, at(4.5), 0.02, place.z);
       k.obstruct(Math.min(at(10), at(place.depth)), Math.max(at(10), at(place.depth)), z0 + 5, z0 + along - 5, 14);
-      k.label('FAITH ARENA', 'Sunday 7, 9 & 11 am · Night vigil Fridays', '#1e3a8a', 10.5, 24);
+      k.label('FAITH ARENA', 'Sunday 7, 9 & 11 am · Night vigil Fridays', '#1e3a8a', 7.6, 20);
       return { name: 'Faith Arena', category: 'Church', description: 'A church the size of a stadium: a choir of hundreds, a band, and a pastor who preaches till the walls shake.' };
     }
     case 'mmia-terminal': {

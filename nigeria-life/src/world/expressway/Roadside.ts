@@ -1,13 +1,16 @@
+import { ALMOND_TALL, shadeTree } from '../kit/Trees';
 import * as THREE from 'three';
 import { Builder } from '../kit/ArchKit';
 import { sketch } from '../kit/Sketch';
+import type { Body } from '../density/CityFabric';
+import { PANE, archedWindow, gable, portico, toRoad, windowRow, framedWindow, umbrella, duplex } from './PlaceParts';
 import type { Obstruction } from '../plan/CityPlan';
 import type { InteractiveObject } from '../World';
 import { PlaceActions, type PlaceHost } from '../../destinations/PlaceActions';
 import { buildKitCar } from '../vehicles/KitCar';
 import { AIRPORT_KERB_AT, EXPRESS, ROADSIDE } from './layout';
 import { palm } from '../landmarks/GrandTerminal';
-import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, tower, type Bay } from './Facades';
+import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, tower, block, type Bay } from './Facades';
 import { buildYacht } from './FleetModels';
 import { buildJet } from './PrivateJet';
 import { AIRFIELD, drawAirfield } from './Airfield';
@@ -46,6 +49,13 @@ export const MARINA = { pierZ: -1322, berths: [52, 92, 132, 172] };
 
 type Place = (typeof ROADSIDE)[number];
 
+/** One leaf of a glass door in its steel frame */
+function archedDoor(b: Builder, x: number, z: number, facing: number): void {
+  b.shape(PANE, new THREE.PlaneGeometry(1.1, 2.5).rotateY(facing), x + Math.sin(facing) * 0.06, 1.3, z);
+  for (const dz of [-0.58, 0.58]) b.box(0xb9bec4, 0.1, 2.6, 0.07, x + Math.sin(facing) * 0.06, 0, z + dz, { solid: false });
+  b.box(0xb9bec4, 0.1, 0.08, 1.2, x + Math.sin(facing) * 0.06, 2.55, z, { solid: false }).box(0x6b7280, 0.12, 0.5, 0.05, x + Math.sin(facing) * 0.1, 0.95, z + 0.4, { solid: false });
+}
+
 function signBoard(text: string, sub: string, width: number, height: number, bg: string, fg = '#ffffff'): THREE.Mesh {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -77,8 +87,10 @@ function signBoard(text: string, sub: string, width: number, height: number, bg:
  * moment, and is drawn later (Roadside.finish) with a real one, by the same code.
  */
 const SKETCH: Builder = new Proxy({ footprints: [] } as unknown as Builder, {
-  get: (target, key) => (key === 'footprints' ? (target as Builder).footprints : key === 'build' ? () => new THREE.Group() : () => SKETCH),
+  get: (target, key) => (key === 'footprints' ? (target as Builder).footprints : key === 'build' ? () => new THREE.Group() : key === 'body' ? (list: Body[]) => (whole.push(...list), SKETCH) : () => SKETCH),
 });
+/** The whole buildings of the places sketched, which real ones stand in for */
+const whole: Body[] = [];
 
 /** How far ahead of the player a place is drawn: beyond where it is first seen (340 m), with room to spare at speed */
 const DRAW_AHEAD = 700;
@@ -103,8 +115,12 @@ export class Roadside {
   public readonly craft = new Map<string, THREE.Group>();
   private readonly fleetGroup = new THREE.Group();
 
+  /** Its buildings that the city's real models stand in for */
+  public readonly bodies = whole;
+
   constructor() {
     this.group.name = 'Expressway places';
+    whole.length = 0;
     // Every place's walls, door, card and name now; what is drawn of it as the player comes near,
     // or in the game's idle time (it was seconds of a cheap phone's startup: parked cars, lit signs)
     sketch.on = true;
@@ -180,6 +196,9 @@ export class Roadside {
     return this.undrawn.length;
   }
 
+  /** Told of each place once it is drawn */
+  public onDrawn: ((built: THREE.Object3D) => void) | null = null;
+
   private finish(place: Place): void {
     // Its walls and door were kept when it was sketched: the same code run again only draws
     const kept = this.obstructions;
@@ -190,6 +209,7 @@ export class Roadside {
       const drawn = this.obstructions.length;
       this.obstructions = kept;
       const sketched = kept.filter((o) => o.owner === place.id).length;
+      this.onDrawn?.(this.groups.get(place.id)!);
       if (drawn !== sketched) console.error(`[Roadside] ${place.id}: drawn with ${drawn} solids, sketched with ${sketched}`);
     }
   }
@@ -219,62 +239,139 @@ export class Roadside {
     const z0 = place.z - place.length / 2;
     const footprint = (height: number, structure = true) =>
       this.obstructions.push({ owner: place.id, minX: Math.min(faceX, faceX + s * place.depth), maxX: Math.max(faceX, faceX + s * place.depth), minZ: z0, maxZ: z0 + place.length, height, structure });
+    /** How far a name board stands off the wall: past the awnings and air conditioners of a real building */
+    let standOff = 0.78;
     const label = (text: string, sub: string, bg: string, y: number, width = Math.min(place.length - 4, 26)) => {
       if (!draw) return;
-      const board = signBoard(text, sub, width, width / 5.5, bg);
-      board.position.set(faceX - s * 0.06, y, place.z);
+      // A lit box on brackets, standing off the wall, no bigger than such signs are
+      const wide = Math.min(width * 0.72, 16);
+      const high = wide / 5.5;
+      const board = signBoard(text, sub, wide, high, bg);
+      board.position.set(faceX - s * standOff, y, place.z);
       board.rotation.y = s < 0 ? Math.PI / 2 : -Math.PI / 2;
       group.add(board);
+      b.box(0x23272e, 0.34, high + 0.24, wide + 0.24, faceX - s * (standOff - 0.18), y - high / 2 - 0.12, place.z, { solid: false });
+      for (const dz of [-0.36, 0.36]) b.box(0x4b5058, standOff - 0.28, 0.1, 0.1, faceX - s * (standOff / 2 - 0.15), y, place.z + dz * wide, { solid: false });
+    };
+
+    /** An ordinary building of the city, where the place needs no other: a real model of it stands there */
+    const plain = (kind: Body['kind'], floors: number, wall: number) => (standOff = 1.45, block(b, { minX: Math.min(faceX, faceX + s * place.depth), maxX: Math.max(faceX, faceX + s * place.depth), minZ: z0, maxZ: z0 + place.length }, { dx: -s, dz: 0 }, kind, floors, wall));
+    /** The green, white and green on its pole, outside a government office */
+    const flagpole = (x: number, z: number, high = 9) => {
+      b.cylinder(0xe5e7eb, 0.06, high, x, 0, z, { sides: 8, solid: false });
+      for (let i = 0; i < 3; i++) b.box(i === 1 ? 0xf8fafc : 0x0b7a43, 0.03, 1.1, 0.6, x + Math.sin(i * 1.3) * 0.06, high - 1.2, z + 0.36 + i * 0.6, { solid: false, yaw: Math.sin(i * 1.7) * 0.25 });
     };
 
     let card: { name: string; category: string; description: string };
     switch (place.id) {
       case 'sankofa-motors': {
-        // A glass showroom with cars on show
-        b.box(0x111827, place.depth, 0.6, place.length, depthMid, 7, place.z);
-        b.box(0x93c5fd, place.depth - 0.4, 7, place.length - 0.4, depthMid, 0, place.z, { glow: false });
-        b.box(0xe5e7eb, place.depth, 0.15, place.length, depthMid, 0, place.z);
-        for (const dz of [-place.length / 2, place.length / 2]) b.box(0x111827, place.depth, 7.6, 0.4, depthMid, 0, place.z + dz);
+        // The showroom: a deep roof on slim columns, the cars on the tiles under it, the glass hall behind them
+        b.box(0x15181d, place.depth, 0.9, place.length, depthMid, 6.7, place.z);
+        b.box(0xc9a24a, 0.12, 0.14, place.length + 0.1, faceX - s * 0.02, 6.66, place.z, { solid: false });
+        b.box(0x5b8fc4, place.depth - 12, 6.7, place.length - 0.8, depthMid + s * 6, 0, place.z, { pane: true, solid: false });
+        b.box(0xdedbd4, place.depth, 0.15, place.length, depthMid, 0, place.z, { solid: false });
+        for (let z = z0 + 0.6; z <= z0 + place.length - 0.5; z += (place.length - 1.2) / 5) b.cylinder(0x15181d, 0.17, 6.6, faceX + s * 0.8, 0.1, z, { sides: 12, solid: false });
+        for (let z = z0 + 4; z < z0 + place.length; z += 6) for (const d of [3, 8]) b.box(0xfff4dc, 0.5, 0.04, 2.4, faceX + s * d, 6.66, z, { glow: true, solid: false });
+        for (const dz of [-place.length / 2 + 0.2, place.length / 2 - 0.2]) b.box(0xd9d6cf, place.depth, 6.7, 0.4, depthMid, 0, place.z + dz, { solid: false });
         const show: Array<[string, number]> = [['aventador', 0xf97316], ['ghost', 0x0f172a], ['gwagon', 0x0a0a0a], ['cullinan', 0x7f1d1d], ['porsche_911', 0xf8fafc]];
         if (draw) show.forEach(([body, paint], i) => {
           const car = buildKitCar(body, paint).group;
-          car.position.set(faceX + s * (4 + (i % 2) * 7), 0.15, z0 + 6 + i * ((place.length - 12) / (show.length - 1)));
+          car.position.set(faceX + s * 5.6, 0.15, z0 + 6 + i * ((place.length - 12) / (show.length - 1)));
           car.rotation.y = s < 0 ? -Math.PI / 2 + 0.4 : Math.PI / 2 - 0.4;
           group.add(car);
         });
         footprint(7.6);
-        label('SANKOFA MOTORS', 'New & tokunbo · Lamborghini · Porsche · Toyota', '#0f172a', 8.4, 30);
+        label('SANKOFA MOTORS', 'New & tokunbo · Lamborghini · Porsche · Toyota', '#0f172a', 8.7, 30);
         card = { name: 'Sankofa Motors', category: 'Car showroom', description: 'Every car in Lagos, from a Corolla to a Chiron. Browse, test the price, drive it home.' };
         break;
       }
       case 'redemption-cathedral': {
-        b.box(0xf5f5f4, place.depth, 9, place.length - 8, depthMid, 0, place.z + 4);
-        b.box(0x7f1d1d, place.depth + 1, 0.5, place.length - 7, depthMid, 9, place.z + 4, { roll: 0 });
-        b.cone(0x7f1d1d, place.depth * 0.75, 6, depthMid, 9.4, place.z + 4, 4);
-        // The bell tower with its cross, at the front corner
+        // The nave under a steep roof with its aisles leaning on it, pointed windows between buttresses,
+        // the rose window over the doors on the end to the city, and the bell tower with its spire
+        const stone = 0xe9e2d2;
+        const trim = 0xf6f2e8;
+        const long = place.length - 8;
+        const zc = place.z + 4;
+        b.box(stone, place.depth, 5.6, long, depthMid, 0, zc, { solid: false });
+        b.box(stone, place.depth * 0.52, 10.4, long, depthMid, 0, zc, { solid: false });
+        gable(b, 0x8f3b2c, stone, depthMid, 10.4, zc, place.depth * 0.52, long, 6.4, 'z');
+        for (const e of [-1, 1]) {
+          // The aisle's own roof, leaning on the nave
+          const lean = new THREE.BoxGeometry(place.depth * 0.27, 0.14, long + 0.8);
+          lean.rotateZ(-e * 0.24);
+          b.shape(0x8f3b2c, lean, depthMid + e * place.depth * 0.385, 6.5, zc);
+        }
+        const roadside = toRoad(s);
+        for (let z = z0 + 11; z < z0 + place.length - 2; z += 4.4) {
+          archedWindow(b, faceX, 1.4, z, roadside, 1.5, 3.4, trim, { pointed: true });
+          archedWindow(b, depthMid - s * place.depth * 0.26, 7.2, z, roadside, 1.1, 2.4, trim, { pointed: true, bars: false });
+          // A buttress between each window and the next
+          b.box(trim, 0.7, 4.6, 0.6, faceX - s * 0.3, 0, z + 2.2, { solid: false }).box(trim, 0.45, 0.7, 0.55, faceX - s * 0.18, 4.6, z + 2.2, { solid: false });
+        }
+        // The end to the city: three doors, the rose over them
+        const end = zc - long / 2;
+        for (const dx of [-4.6, 0, 4.6]) archedWindow(b, depthMid + dx, 0.1, end, Math.PI, dx ? 1.6 : 2.4, dx ? 3.4 : 4.4, trim, { pointed: true, glass: 0x4a2c17, bars: false });
+        b.shape(trim, new THREE.CircleGeometry(2.3, 28).rotateY(Math.PI), depthMid, 8.6, end - 0.06).shape(PANE, new THREE.CircleGeometry(1.95, 28).rotateY(Math.PI), depthMid, 8.6, end - 0.1);
+        for (let i = 0; i < 6; i++) b.box(trim, 0.09, 3.9, 0.06, depthMid, 6.65, end - 0.12, { solid: false, roll: (i * Math.PI) / 6 });
+        // The bell tower, at the front corner
         const tx = faceX + s * 4;
         const tz = z0 + 4;
-        b.box(0xe7e5e4, 7, 22, 7, tx, 0, tz).cone(0x475569, 5, 7, tx, 22, tz, 4);
-        b.box(0xfacc15, 0.4, 3.4, 0.4, tx, 29, tz, { glow: true }).box(0xfacc15, 2, 0.4, 0.4, tx, 31.2, tz, { glow: true });
-        for (let z = z0 + 10; z < z0 + place.length - 2; z += 4) b.box(0x60a5fa, 0.1, 4.5, 1.6, faceX - s * 0.05, 2.5, z, { glow: true });
+        b.box(stone, 7, 22, 7, tx, 0, tz, { solid: false });
+        for (const y of [7.4, 14.6, 21.4]) b.box(trim, 7.4, 0.4, 7.4, tx, y, tz, { solid: false });
+        for (const [ox, oz, turn] of [[-s * 3.5, 0, roadside], [0, -3.5, Math.PI], [0, 3.5, 0]] as const) {
+          archedWindow(b, tx + ox, 16, tz + oz, turn, 1.7, 4, trim, { pointed: true, bars: false });
+          archedWindow(b, tx + ox, 9, tz + oz, turn, 1.1, 3, trim, { pointed: true, bars: false });
+        }
+        for (const [ox, oz] of [[-3.1, -3.1], [3.1, -3.1], [-3.1, 3.1], [3.1, 3.1]]) b.box(trim, 0.8, 2, 0.8, tx + ox, 22, tz + oz, { solid: false }).cone(trim, 0.62, 1.5, tx + ox, 24, tz + oz, 4, { yaw: Math.PI / 4 });
+        b.shape(0x5f6b73, new THREE.ConeGeometry(4.4, 11, 8).toNonIndexed(), tx, 27.5, tz);
+        b.box(0xd4af37, 0.22, 2.8, 0.22, tx, 33, tz, { solid: false }).box(0xd4af37, 1.4, 0.22, 0.22, tx, 34.7, tz, { solid: false });
         footprint(9);
         this.obstructions.push({ owner: place.id, minX: tx - 3.5, maxX: tx + 3.5, minZ: tz - 3.5, maxZ: tz + 3.5, height: 22, structure: true });
-        label('REDEMPTION CATHEDRAL', 'Sunday service 8 am & 11 am · All are welcome', '#7f1d1d', 7.6);
+        label('REDEMPTION CATHEDRAL', 'Sunday service 8 am & 11 am · All are welcome', '#6b1d1d', 6.2, 18);
         card = { name: 'Redemption Cathedral', category: 'Church', description: 'Singing, drums and a long sermon. Come in, sit down, give what you can.' };
         break;
       }
       case 'central-mosque': {
-        b.box(0xf8fafc, place.depth, 10, place.length - 10, depthMid, 0, place.z);
-        b.dome(0x15803d, Math.min(place.depth, place.length) * 0.32, depthMid, 10, place.z);
-        b.cylinder(0xfacc15, 0.2, 2.5, depthMid, 10 + Math.min(place.depth, place.length) * 0.32, place.z, { glow: true });
+        // White walls of tall arches two storeys high, the great gold dome on its drum with four small ones about
+        // it, and the minarets with their balconies: gold on white, as the mosque on Nnamdi Azikiwe Street is
+        const white = 0xf4f1ea;
+        const gold = 0xc99a2e;
+        const long = place.length - 10;
+        const ball = Math.min(place.depth, place.length) * 0.24;
+        const globe = (r: number, x: number, y: number, z: number) => {
+          b.shape(gold, new THREE.SphereGeometry(r, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), x, y + r * 0.36, z);
+          b.cylinder(gold, r * 0.05, r * 0.55, x, y + r * 1.34, z, { sides: 8, solid: false }).shape(gold, new THREE.SphereGeometry(r * 0.09, 10, 8), x, y + r * 1.55, z);
+        };
+        b.box(white, place.depth, 10, long, depthMid, 0, place.z, { solid: false });
+        b.box(0xe0d9c8, place.depth + 0.4, 0.45, long + 0.4, depthMid, 5.1, place.z, { solid: false }).box(0xe0d9c8, place.depth + 0.6, 0.6, long + 0.6, depthMid, 9.8, place.z, { solid: false });
+        const roadside = toRoad(s);
+        for (let i = 0; i < 6; i++) {
+          const z = place.z - long / 2 + ((i + 0.5) * long) / 6;
+          const door = i === 2 || i === 3;
+          archedWindow(b, faceX, door ? 0.1 : 0.9, z, roadside, 2, door ? 4.4 : 3.6, 0xd9cfae, { glass: door ? 0x3b2716 : PANE });
+          archedWindow(b, faceX, 6.1, z, roadside, 1.7, 3, 0xd9cfae);
+          if (i) b.box(white, 0.5, 10.4, 0.5, faceX - s * 0.2, 0, z - long / 12, { solid: false }).shape(gold, new THREE.SphereGeometry(0.34, 12, 8), faceX - s * 0.2, 10.7, z - long / 12);
+        }
+        for (const e of [-1, 1]) for (let i = 0; i < 5; i++) {
+          const x = depthMid - place.depth / 2 + ((i + 0.5) * place.depth) / 5;
+          archedWindow(b, x, 0.9, place.z + (e * long) / 2, e > 0 ? 0 : Math.PI, 2, 3.6, 0xd9cfae);
+          archedWindow(b, x, 6.1, place.z + (e * long) / 2, e > 0 ? 0 : Math.PI, 1.7, 3, 0xd9cfae);
+        }
+        b.cylinder(white, ball * 1.02, 2.6, depthMid, 10, place.z, { sides: 32, solid: false }).cylinder(0xe0d9c8, ball * 1.1, 0.4, depthMid, 12.4, place.z, { sides: 32, solid: false });
+        for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8; archedWindow(b, depthMid + Math.sin(a) * ball * 1.02, 10.5, place.z + Math.cos(a) * ball * 1.02, a, 0.9, 1.6, 0xd9cfae, { bars: false }); }
+        globe(ball, depthMid, 12.8, place.z);
+        for (const dx of [-1, 1]) for (const dz of [-1, 1]) { const [x, z] = [depthMid + dx * (place.depth / 2 - 3.4), place.z + dz * (long / 2 - 3.4)]; b.cylinder(white, 2, 1.3, x, 10.2, z, { sides: 20, solid: false }); globe(1.9, x, 11.5, z); }
         for (const dz of [-place.length / 2 + 3, place.length / 2 - 3]) {
-          b.cylinder(0xf8fafc, 1.3, 26, faceX + s * 3, 0, place.z + dz, { sides: 12 });
-          b.cone(0x15803d, 1.6, 4, faceX + s * 3, 26, place.z + dz, 12);
+          const [x, z] = [faceX + s * 3, place.z + dz];
+          b.box(white, 2.9, 6, 2.9, x, 0, z, { solid: false }).cylinder(white, 1.3, 20, x, 6, z, { sides: 8, solid: false });
+          for (const y of [15, 25.4]) b.cylinder(0xe0d9c8, 1.4, 0.7, x, y - 0.7, z, { sides: 16, topRadius: 2.1, solid: false }).cylinder(white, 2.1, 0.2, x, y, z, { sides: 16, solid: false }).cylinder(0xd9cfae, 2.06, 0.9, x, y + 0.2, z, { sides: 16, solid: false });
+          for (let i = 0; i < 4; i++) archedWindow(b, x + Math.sin((i * Math.PI) / 2) * 1.22, 18.5, z + Math.cos((i * Math.PI) / 2) * 1.22, (i * Math.PI) / 2, 0.6, 2, 0xd9cfae, { bars: false });
+          b.cylinder(white, 0.95, 3.2, x, 26, z, { sides: 8, solid: false });
+          globe(1.15, x, 29.2, z);
           this.obstructions.push({ owner: place.id, minX: faceX + s * 3 - 1.3, maxX: faceX + s * 3 + 1.3, minZ: place.z + dz - 1.3, maxZ: place.z + dz + 1.3, height: 26, structure: false });
         }
-        for (let z = z0 + 7; z < z0 + place.length - 6; z += 3) b.box(0x15803d, 0.1, 4, 1.4, faceX - s * 0.05, 2, z);
         this.obstructions.push({ owner: place.id, minX: Math.min(faceX, faceX + s * place.depth), maxX: Math.max(faceX, faceX + s * place.depth), minZ: z0 + 5, maxZ: z0 + place.length - 5, height: 10, structure: true });
-        label('LAGOS CENTRAL MOSQUE', 'Jumat prayers Friday 1 pm', '#15803d', 7.4, 22);
+        label('LAGOS CENTRAL MOSQUE', 'Jumat prayers Friday 1 pm', '#14532d', 5.35, 13);
         card = { name: 'Lagos Central Mosque', category: 'Mosque', description: 'Wash, take off your shoes and pray. Peace in the middle of the city.' };
         break;
       }
@@ -285,28 +382,48 @@ export class Roadside {
         for (let i = 0; i < 18; i++) {
           const x = faceX + s * (8 + (i % 6) * 15);
           const z = z0 + 12 + Math.floor(i / 6) * 34;
-          b.cylinder(0x78350f, 0.06, 2.4, x, 0, z).cone(colours[i % colours.length], 1.6, 0.9, x, 2.2, z, 10);
-          b.box(0xf8fafc, 0.7, 0.35, 1.8, x + 1.4, 0, z, { pitch: -0.15 });
+          umbrella(b, x, z, colours[i % colours.length], 0xf4f1ea, 1.7, 2.3, 0.08);
+          // A lounger: slats on a low frame, its back raised
+          for (let k = 0; k < 6; k++) b.box(0xb08a57, 0.7, 0.04, 0.15, x + 1.4, 0.36, z - 0.35 + k * 0.2, { solid: false });
+          b.box(0xb08a57, 0.7, 0.04, 0.8, x + 1.4, 0.55, z - 0.8, { solid: false, pitch: 0.55 });
+          for (const [dx, dz] of [[-0.3, -0.4], [0.3, -0.4], [-0.3, 0.7], [0.3, 0.7]]) b.box(0x7a5c36, 0.06, 0.36, 0.06, x + 1.4 + dx, 0, z + dz, { solid: false });
         }
         for (let i = 0; i < 10; i++) {
           const x = faceX + s * (4 + i * 10);
           const z = z0 + 4 + (i % 2) * (place.length - 8);
-          b.cylinder(0x92400e, 0.25, 7, x, 0, z, { topRadius: 0.18 });
-          for (let f = 0; f < 6; f++) b.box(0x16a34a, 0.4, 0.1, 3, x + Math.sin(f) * 1.2, 7, z + Math.cos(f) * 1.2, { yaw: f, pitch: -0.4 });
+          palm(b, x, z, 7, i);
         }
         // A bar hut by the road
-        b.box(0xb45309, 5, 3, 7, faceX + s * 4, 0, z0 + place.length / 2).cone(0xd6b46a, 5.4, 2, faceX + s * 4, 3, z0 + place.length / 2, 4);
+        // (planks and a counter under a thatch of palm leaf on posts)
+        const hut = z0 + place.length / 2;
+        b.box(0x9a7a4e, 4.4, 1.15, 6.4, faceX + s * 4, 0, hut, { solid: false }).box(0x6f5230, 5, 0.1, 7, faceX + s * 4, 1.15, hut, { solid: false }).box(0x9a7a4e, 0.16, 2.7, 6.4, faceX + s * 6.1, 0, hut, { solid: false });
+        for (const [dx, dz] of [[1.7, -3.4], [1.7, 3.4], [6.3, -3.4], [6.3, 3.4]]) b.cylinder(0x6f5230, 0.1, 2.8, faceX + s * dx, 0, hut + dz, { sides: 7, solid: false });
+        for (let k = 0; k < 4; k++) b.shape([0xa88a55, 0x987a48, 0xb09460, 0x8f7343][k], new THREE.CylinderGeometry(0.4 + k * 1.05, 1.9 + k * 1.05, 0.95, 4, 1).rotateY(Math.PI / 4).toNonIndexed(), faceX + s * 4, 4.75 - k * 0.55, hut);
         this.obstructions.push({ owner: place.id, minX: faceX + s * 4 - 2.5, maxX: faceX + s * 4 + 2.5, minZ: place.z - 3.5, maxZ: place.z + 3.5, height: 3, structure: true });
         label('ELEGUSHI BEACH', 'Chill · Suya · Coconut · Afrobeats', '#0e7490', 4.6, 18);
         card = { name: 'Elegushi Beach', category: 'Beach', description: 'Sand, the lagoon breeze, cold drinks and music. Lie down for a while and forget the go-slow.' };
         break;
       }
       case 'shopwell-mall': {
-        b.box(0xe2e8f0, place.depth, 11, place.length, depthMid, 0, place.z);
-        b.box(0xdc2626, 0.3, 2.4, place.length, faceX - s * 0.15, 8.5, place.z);
-        b.box(0x93c5fd, 0.2, 5, place.length * 0.5, faceX - s * 0.1, 0, place.z);
+        // A long mall front: the glass entrance hall standing out of it under its roof, shop windows either side,
+        // stone panels over them, the name along the top, chillers on the roof
+        const L = place.length;
+        const roadside = toRoad(s);
+        b.box(0xe9e3d6, place.depth, 10.4, L, depthMid, 0, place.z, { solid: false });
+        for (let z = z0 + 2.8; z < z0 + L; z += 5.6) b.box(0xb9b0a0, 0.08, 5, 0.1, faceX - s * 0.02, 5.3, z, { solid: false });
+        for (const y of [5.2, 7.8, 10.3]) b.box(0xcfc6b5, 0.24, 0.16, L + 0.2, faceX - s * 0.08, y, place.z, { solid: false });
+        b.box(0x5b8fc4, 0.12, 4.6, L - 3, faceX - s * 0.04, 0.4, place.z, { pane: true, solid: false });
+        b.box(0x8d857a, 0.3, 0.42, L, faceX - s * 0.1, 0, place.z, { solid: false });
+        for (let z = z0 + 1; z <= z0 + L - 0.9; z += (L - 2) / 9) b.box(0xe9e3d6, 0.5, 5.2, 0.9, faceX - s * 0.12, 0, z, { solid: false });
+        // The entrance
+        b.box(0x5b8fc4, 1.5, 11.8, 13, faceX - s * 0.4, 0, place.z, { pane: true, solid: false });
+        for (const dz of [-6.6, 6.6]) b.box(0xf4f1ea, 1.9, 12.4, 0.7, faceX - s * 0.45, 0, place.z + dz, { solid: false });
+        b.box(0xf4f1ea, 2.6, 0.7, 14.4, faceX - s * 0.6, 11.8, place.z, { solid: false }).box(0xb3261e, 2.0, 0.2, 11, faceX - s * 0.9, 3.2, place.z, { solid: false });
+        for (const dz of [-1.3, 0, 1.3]) archedDoor(b, faceX - s * 1.2, place.z + dz, roadside);
+        for (const [text, colour, dz] of [['EKO FRESH', '#15803d', -L / 2 + 9], ['CINEMA', '#111827', L / 2 - 9]] as const) lettering(group, faceX - s * 0.24, 6.5, place.z + dz, s, [text], 7.5, 1.5, colour);
+        for (let i = 0; i < 7; i++) b.box(0xa3a8ab, 2.2, 1.5, 2.2, depthMid + s * 4, 10.4, z0 + 7 + (i * (L - 14)) / 6, { solid: false }).cylinder(0x4b5058, 0.7, 0.12, depthMid + s * 4, 11.9, z0 + 7 + (i * (L - 14)) / 6, { sides: 16, solid: false });
         footprint(11);
-        label('THE PALMS MALL', 'Supermarket · Food court · Cinema', '#dc2626', 9.7, 30);
+        label('THE PALMS MALL', 'Supermarket · Food court · Cinema', '#b3261e', 9.6, 15);
         card = { name: 'The Palms Mall', category: 'Supermarket & mall', description: 'Groceries, drinks, phones and clothes under one roof, with air-conditioning and generator light.' };
         break;
       }
@@ -334,12 +451,12 @@ export class Roadside {
         b.box(0xd4af37, 10.4, 0.5, 18.4, at(27), 5.55, place.z, { solid: false });
         // The lobby: a glass podium two floors high
         b.box(0xe7e5e4, 16, 9, 54, at(39), 0, place.z);
-        b.box(0x7dd3fc, 0.1, 7.6, 50, at(31.05), 0.4, place.z, { solid: false, glow: true });
+        b.box(0x5b8fc4, 0.1, 7.6, 50, at(30.98), 0.4, place.z, { solid: false, pane: true });
         for (let z = place.z - 25; z <= place.z + 25.01; z += 2.5) b.box(0xd4af37, 0.2, 8, 0.15, at(31.1), 0, z, { solid: false });
         b.box(0xd4af37, 0.4, 0.6, 54.4, at(31), 9, place.z, { solid: false });
         obstruct(31, 47, place.z - 27, place.z + 27, 9);
         // The tower of rooms, with balconies on every floor, the gold band at the top
-        const top = tower(b, { x: at(41), z: place.z, w: 14, d: 62, floors: 18, storey: 3.3, frame: 0xf5f5f4, glass: 0x1e3a5f, band: 0xd4af37, lit: 0.35, face: s < 0 ? 1 : -1, from: 3 }, 3330);
+        const top = tower(b, { x: at(41), z: place.z, w: 14, d: 62, floors: 18, storey: 3.3, frame: 0xf5f5f4, glass: 0x6f93b8, band: 0xd4af37, lit: 0.35, face: s < 0 ? 1 : -1, from: 3 }, 3330);
         for (let f = 3; f < 18; f++) b.box(0xf5f5f4, 1.2, 0.18, 60, at(33.4), f * 3.3, place.z, { solid: false });
         obstruct(34, 48, place.z - 31, place.z + 31, top);
         lettering(group, at(33.8), top - 2.2, place.z, s, ['EKO GRAND HOTEL'], 24, 3, '#b45309');
@@ -378,14 +495,14 @@ export class Roadside {
         canopy(b, at(25), place.z, 9, 20, 5.4, 0xc8a24a, true);
         // The podium, glass and gold
         b.box(0xf5f5f4, 18, 10, L - 12, at(38), 0, place.z);
-        b.box(0x5eead4, 0.1, 8.4, L - 16, at(29.05), 0.5, place.z, { solid: false, glow: true });
+        b.box(0x4f9d97, 0.1, 8.4, L - 16, at(28.98), 0.5, place.z, { solid: false, pane: true });
         for (let z = z0 + 8; z <= z0 + L - 8.01; z += 2.6) b.box(0xc8a24a, 0.2, 9, 0.15, at(29.1), 0, z, { solid: false });
         obstruct(29, 47, z0 + 6, z0 + L - 6, 10);
         // The towers and the sky bridge between them
         const face = s < 0 ? 1 : -1;
         const tops: number[] = [];
-        for (const dz of [-17, 17]) tops.push(tower(b, { x: at(38), z: place.z + dz, w: 16, d: 22, floors: 24, storey: 3.3, frame: 0xf8fafc, glass: 0x0f766e, band: 0xc8a24a, lit: 0.35, face: face as -1 | 1, from: 3 }, 1060 + dz));
-        b.box(0x0f766e, 10, 6.6, 12, at(38), 66, place.z, { solid: false }).box(0xc8a24a, 10.4, 0.5, 12.4, at(38), 72.6, place.z, { solid: false });
+        for (const dz of [-17, 17]) tops.push(tower(b, { x: at(38), z: place.z + dz, w: 16, d: 22, floors: 24, storey: 3.3, frame: 0xf8fafc, glass: 0x4f9d97, band: 0xc8a24a, lit: 0.35, face: face as -1 | 1, from: 3 }, 1060 + dz));
+        b.box(0x4f9d97, 10, 6.6, 12, at(38), 66, place.z, { solid: false, pane: true }).box(0xc8a24a, 10.4, 0.5, 12.4, at(38), 72.6, place.z, { solid: false });
         for (const dz of [-17, 17]) obstruct(30, 46, place.z + dz - 11, place.z + dz + 11, tops[0]);
         for (const dz of [-17, 17]) lettering(group, at(29.95), tops[0] - 3, place.z + dz, s, ['NICON'], 12, 2.6, '#0f766e');
         lettering(group, at(24.4), 7, place.z, s, ['NICON HOTEL'], 10, 1.3, '#1c1917');
@@ -425,14 +542,14 @@ export class Roadside {
         b.box(0xf8fafc, 2.6, 2.8, 2.6, at(4.5), 0, place.z - 9).box(0x0c4a6e, 2.8, 0.3, 2.8, at(4.5), 2.8, place.z - 9, { solid: false });
         obstruct(3.2, 5.8, place.z - 10.3, place.z - 7.7, 2.8);
         // The headquarters and its helipad; the office blocks either side
-        const top = tower(b, { x: at(72), z: place.z, w: 26, d: 40, floors: 14, storey: 3.6, frame: 0xf8fafc, glass: 0x0c4a6e, band: 0xb91c1c, lit: 0.5, face: s < 0 ? 1 : -1, from: 2 }, 3185);
+        const top = tower(b, { x: at(72), z: place.z, w: 26, d: 40, floors: 14, storey: 3.6, frame: 0xf8fafc, glass: 0x4d86ad, band: 0xb91c1c, lit: 0.5, face: s < 0 ? 1 : -1, from: 2 }, 3185);
         obstruct(59, 85, place.z - 20, place.z + 20, top);
         b.cylinder(0x374151, 6, 0.1, at(72), top + 0.2, place.z, { solid: false, sides: 24 });
         b.box(0xf8fafc, 0.7, 0.05, 4, at(72) - 1.2, top + 0.32, place.z, { solid: false }).box(0xf8fafc, 0.7, 0.05, 4, at(72) + 1.2, top + 0.32, place.z, { solid: false }).box(0xf8fafc, 2.4, 0.05, 0.7, at(72), top + 0.32, place.z, { solid: false });
         lettering(group, at(58.9), top - 3, place.z, s, ['CHEVRON'], 16, 3, '#0c4a6e');
         canopy(b, at(57), place.z, 5, 14, 4.6, 0x0c4a6e, true);
         for (const dz of [-44, 44]) {
-          const t2 = tower(b, { x: at(60), z: place.z + dz, w: 24, d: 26, floors: 4, storey: 3.6, frame: 0xf1f5f9, glass: 0x1e3a8a, band: 0x0c4a6e, lit: 0.4, face: s < 0 ? 1 : -1 }, 3185 + dz);
+          const t2 = tower(b, { x: at(60), z: place.z + dz, w: 24, d: 26, floors: 4, storey: 3.6, frame: 0xf1f5f9, glass: 0x5b7fb8, band: 0x0c4a6e, lit: 0.4, face: s < 0 ? 1 : -1 }, 3185 + dz);
           obstruct(48, 72, place.z + dz - 13, place.z + dz + 13, t2);
         }
         // Lawns and palms along the drive, the flags, a fountain
@@ -476,7 +593,7 @@ export class Roadside {
         // Four blocks of flats, fourteen floors, balconies on every floor of the face to the road
         const face = (s < 0 ? 1 : -1) as -1 | 1;
         for (const d of [36, 68]) for (const dz of [-22, 22]) {
-          const top = tower(b, { x: at(d), z: place.z + dz, w: 16, d: 24, floors: 14, storey: 3.1, frame: 0xf3ead8, glass: 0x334155, band: 0x0f766e, lit: 0.35, face }, 970 + d + dz);
+          const top = tower(b, { x: at(d), z: place.z + dz, w: 16, d: 24, floors: 14, storey: 3.1, frame: 0xf3ead8, glass: 0x334155, band: 0x0f766e, lit: 0.35, face, flats: true }, 970 + d + dz);
           for (let f = 1; f < 14; f++) for (let i = 0; i < 4; i++) {
             const z = place.z + dz - 9 + i * 6;
             b.box(0xf3ead8, 1.1, 0.12, 4.2, at(d - 8.5), f * 3.1, z, { solid: false });
@@ -536,7 +653,7 @@ export class Roadside {
           const d0 = 12 + i * 26;
           b.box(0xe8e2c8, 22, 7, 12, at(d0 + 11), 0, z + side * 0);
           b.box(0x4d5b2a, 22.4, 0.5, 12.4, at(d0 + 11), 7, z, { solid: false });
-          for (let w = 0; w < 7; w++) for (const fl of [0, 1]) b.box(0x1e293b, 1.2, 1.1, 0.06, at(d0 + 2 + w * 3), 1 + fl * 3.4, z - side * 6.03, { solid: false });
+          for (let w = 0; w < 7; w++) for (const fl of [0, 1]) framedWindow(b, at(d0 + 2 + w * 3), 1 + fl * 3.4, z - side * 6, side > 0 ? Math.PI : 0, 1.3, 1.2);
           obstruct(d0, d0 + 22, z - 6, z + 6, 7.5);
         }
         b.box(0xf3f3ef, 16, 6.5, 22, at(76), 0, place.z).box(0x4d5b2a, 16.4, 0.6, 22.4, at(76), 6.5, place.z, { solid: false });
@@ -619,16 +736,8 @@ export class Roadside {
           const wall = walls[n % walls.length];
           const hd = dc + 2;
           const hz = zc + zs * 3;
-          b.box(wall, 11, 6.6, 11, at(hd), 0, hz);
           obstruct(hd - 5.5, hd + 5.5, hz - 5.5, hz + 5.5, 6.6);
-          for (const fl of [0, 1]) for (let i = 0; i < 3; i++) {
-            b.box(0x1f2937, 1.6, 1.5, 0.06, at(hd - 3.5 + i * 3.5), 1.2 + fl * 3.3, hz - zs * 5.53, { solid: false });
-            b.box(0x1f2937, 0.06, 1.5, 1.6, at(hd - s * 0 - 5.53), 1.2 + fl * 3.3, hz - 3.5 + i * 3.5, { solid: false });
-          }
-          b.box(wall, 6, 0.2, 1.6, at(hd), 3.3, hz - zs * 6.3, { solid: false }).box(0x94a3b8, 6, 1.0, 0.05, at(hd), 3.5, hz - zs * 7.05, { solid: false });
-          b.box(0x6b4423, 1.4, 2.4, 0.08, at(hd + 3), 0, hz - zs * 5.54, { solid: false });
-          if (n % 2) b.cone(roofs[n % roofs.length], 8.4, 2.6, at(hd), 6.6, hz, 4, { yaw: Math.PI / 4, solid: false });
-          else b.box(wall, 11.4, 0.9, 11.4, at(hd), 6.6, hz, { solid: false }).box(0x334155, 3, 1.4, 3, at(hd + 2), 6.6, hz, { solid: false });
+          duplex(b, at(hd), hz, zs > 0 ? Math.PI : 0, wall, n % 2 ? roofs[n % roofs.length] : null, n);
           // A car in the drive (most of them)
           if (n % 4 !== 0) bays.push({ x: at(dc + 0.5), z: gateZ + zs * 3.2, yaw: 0 });
         }
@@ -721,9 +830,11 @@ export class Roadside {
         for (const [dd, dz] of [[14, -20], [14, 22], [26, -30], [26, 30]] as const) {
           const tx = at(dd);
           const tz = place.z + dz;
-          b.cylinder(0x6b4a2b, 0.32, 3.2, tx, 0, tz, { sides: 10, topRadius: 0.22 });
+          b.tree('almond', tx, tz, 7.2 / ALMOND_TALL, () => {
+            b.cylinder(0x6b4a2b, 0.32, 3.2, tx, 0, tz, { sides: 10, topRadius: 0.22 });
+            for (const [lx, ly, lz, r] of [[0, 4.2, 0, 2.3], [1.2, 3.8, 0.7, 1.7], [-1.1, 3.9, -0.8, 1.8], [0.3, 5.2, -0.4, 1.6]] as const) b.shape([0x2f7d32, 0x3b8f3a, 0x27692a][Math.round(r * 10) % 3], new THREE.IcosahedronGeometry(r, 1), tx + lx, ly, tz + lz);
+          });
           obstruct(dd - 0.35, dd + 0.35, tz - 0.35, tz + 0.35, 3.2, false);
-          for (const [lx, ly, lz, r] of [[0, 4.2, 0, 2.3], [1.2, 3.8, 0.7, 1.7], [-1.1, 3.9, -0.8, 1.8], [0.3, 5.2, -0.4, 1.6]] as const) b.shape([0x2f7d32, 0x3b8f3a, 0x27692a][Math.round(r * 10) % 3], new THREE.IcosahedronGeometry(r, 1), tx + lx, ly, tz + lz);
           b.cylinder(0xe7e5e4, 1.0, 0.42, tx, 0, tz, { sides: 20, solid: false }).cylinder(colour, 1.06, 0.06, tx, 0.42, tz, { sides: 20, solid: false });
         }
         // The assembly ground: paving with the lines the classes stand on
@@ -793,7 +904,7 @@ export class Roadside {
           b.box(colour, 0.05, 1.3, 2.1, at(20), 9.4, place.z + dz + 1.05, { solid: false });
         }
         // The headquarters: four floors, the portico, the name
-        const top = tower(b, { x: at(37), z: place.z, w: 18, d: 50, floors: 4, storey: 3.6, frame: 0xf8fafc, glass: 0x1e3a8a, band: 0x1d4ed8, lit: 0.4, face: s < 0 ? 1 : -1 }, 3520);
+        const top = tower(b, { x: at(37), z: place.z, w: 18, d: 50, floors: 4, storey: 3.6, frame: 0xf8fafc, glass: 0x5b7fb8, band: 0x1d4ed8, lit: 0.4, face: s < 0 ? 1 : -1 }, 3520);
         this.obstructions.push({ owner: place.id, minX: Math.min(at(28), at(46)), maxX: Math.max(at(28), at(46)), minZ: place.z - 25, maxZ: place.z + 25, height: top, structure: true });
         canopy(b, at(26), place.z, 4, 12, 4.4, 0x1d4ed8, true);
         lettering(group, at(27.9), top - 2.6, place.z, s, ['NIGERIA POLICE FORCE · LAGOS STATE COMMAND'], 30, 1.6, '#1d4ed8');
@@ -813,51 +924,43 @@ export class Roadside {
         break;
       }
       case 'nis-passport': {
-        b.box(0xe7e5e4, place.depth, 12, place.length, depthMid, 0, place.z);
-        b.box(0x166534, place.depth + 0.3, 1.2, place.length + 0.3, depthMid, 12, place.z);
-        for (let z = z0 + 4; z < z0 + place.length - 3; z += 3.2) b.box(0x0f172a, 0.06, 1.8, 1.5, faceX - s * 0.03, 4.5, z);
-        b.box(0xf8fafc, 0.08, 2.4, 2.2, faceX - s * 0.04, 0, place.z);
-        for (const f of [0, 1, 2]) b.box(f === 1 ? 0xffffff : 0x16a34a, 0.7, 1.4, 0.05, faceX + s * -2.2 + f * 0.75, 8.5, place.z);
+        plain('commercial', 3, 0xe7e5e4);
+        flagpole(faceX - s * 1.1, place.z + place.length / 2 - 2.5);
         footprint(12);
-        label('FEDERAL PASSPORT OFFICE', 'Alagbon · Capture · Collection', '#166534', 9.2, 26);
+        label('FEDERAL PASSPORT OFFICE', 'Alagbon · Capture · Collection', '#166534', 4.7, 22);
         card = { name: 'Federal Passport Office, Alagbon', category: 'Immigration', description: 'Apply, capture biometrics, and collect your Nigerian passport.' };
         break;
       }
       case 'consular-visa': {
-        b.box(0xf1f5f9, place.depth, 10, place.length, depthMid, 0, place.z);
-        b.box(0x1e3a8a, place.depth + 0.25, 1.1, place.length + 0.25, depthMid, 10, place.z);
-        for (let z = z0 + 3; z < z0 + place.length - 2; z += 3) b.box(0x38bdf8, 0.05, 1.5, 1.4, faceX - s * 0.03, 4.2, z, { glow: true });
-        b.box(0x0f172a, 0.08, 2.6, 2, faceX - s * 0.04, 0, place.z);
+        plain('commercial', 5, 0xf1f5f9);
+        flagpole(faceX - s * 1.1, place.z + place.length / 2 - 2.5);
         footprint(10);
-        label('VISA & CONSULAR DESK', 'Travel permits · Stamps · Advice', '#1e3a8a', 8.4, 24);
+        label('VISA & CONSULAR DESK', 'Travel permits · Stamps · Advice', '#1e3a8a', 4.7, 20);
         card = { name: 'Visa & Consular Desk', category: 'Immigration', description: 'Bring your Nigerian passport and apply for a travel visa stamp.' };
         break;
       }
       case 'port-health': {
-        b.box(0xfefce8, place.depth, 9, place.length, depthMid, 0, place.z);
-        b.box(0xca8a04, place.depth + 0.25, 1.0, place.length + 0.25, depthMid, 9, place.z);
-        for (let z = z0 + 3; z < z0 + place.length - 2; z += 3) b.box(0xfde047, 0.05, 1.4, 1.3, faceX - s * 0.03, 4.0, z, { glow: true });
-        b.box(0x0f172a, 0.08, 2.4, 2, faceX - s * 0.04, 0, place.z);
+        plain('tenement', 2, 0xfefce8);
+        flagpole(faceX - s * 1.1, place.z + place.length / 2 - 2.5);
         footprint(9);
-        label('PORT HEALTH · YELLOW CARD', 'Airport Road · Yellow fever · Stamps', '#a16207', 7.8, 26);
+        label('PORT HEALTH · YELLOW CARD', 'Airport Road · Yellow fever · Stamps', '#a16207', 4.2, 18);
         card = { name: 'Port Health · Yellow Card Centre', category: 'Health', description: 'Bring your Nigerian passport for the yellow fever jab and international certificate.' };
         break;
       }
       case 'bureau-fx': {
-        b.box(0xecfdf5, place.depth, 9, place.length, depthMid, 0, place.z);
-        b.box(0x0f766e, place.depth + 0.25, 1.0, place.length + 0.25, depthMid, 9, place.z);
-        for (let z = z0 + 3; z < z0 + place.length - 2; z += 3) b.box(0x14b8a6, 0.05, 1.4, 1.3, faceX - s * 0.03, 4.0, z, { glow: true });
-        b.box(0x0f172a, 0.08, 2.4, 2, faceX - s * 0.04, 0, place.z);
+        plain('commercial', 3, 0xecfdf5);
+        flagpole(faceX - s * 1.1, place.z + place.length / 2 - 2.5);
         footprint(9);
-        label('BUREAU DE CHANGE', 'USD · GBP · Victoria Island rates', '#0f766e', 7.6, 24);
+        label('BUREAU DE CHANGE', 'USD · GBP · Victoria Island rates', '#0f766e', 4.7, 18);
         card = { name: 'Victoria Island Bureau de Change', category: 'Finance', description: 'Change naira for US dollars or British pounds — and back.' };
         break;
       }
       case 'efcc-office': {
-        b.box(0xe7e5e4, place.depth, 14, place.length, depthMid, 0, place.z);
-        b.box(0x166534, 0.3, 14, 4, faceX - s * 0.15, 0, place.z);
+        plain('commercial', 5, 0xe7e5e4);
+        flagpole(faceX - s * 1.1, place.z - place.length / 2 + 2.5);
+        flagpole(faceX - s * 1.1, place.z + place.length / 2 - 2.5);
         footprint(14);
-        label('EFCC ZONAL OFFICE', 'Economic and Financial Crimes Commission', '#166534', 11, 24);
+        label('EFCC ZONAL OFFICE', 'Economic and Financial Crimes Commission', '#14532d', 4.7, 22);
         card = { name: 'EFCC Zonal Office', category: 'Government office', description: 'Where the anti-graft agency asks where the money came from.' };
         break;
       }
@@ -869,8 +972,14 @@ export class Roadside {
           b.cylinder(0x65a30d, 4, 0.08, x, 0.02, z, { sides: 20 });
           b.cylinder(0xf8fafc, 0.04, 2.2, x, 0, z).box(0xdc2626, 0.04, 0.5, 0.8, x, 1.7, z + 0.4);
         }
-        for (let i = 0; i < 12; i++) b.cone(0x166534, 2.5, 6, faceX + s * (6 + (i % 4) * 22), 0, z0 + 3 + Math.floor(i / 4) * 40, 7);
-        b.box(0xfef3c7, 12, 5, 16, faceX + s * 7, 0, z0 + place.length - 12).cone(0x7f1d1d, 11, 3, faceX + s * 7, 5, z0 + place.length - 12, 4);
+        for (let i = 0; i < 12; i++) shadeTree(b, faceX + s * (6 + (i % 4) * 22), z0 + 3 + Math.floor(i / 4) * 40, 7.5, i);
+        // The clubhouse: a long low house under a tiled roof, its veranda on posts along the front
+        const cz = z0 + place.length - 12;
+        b.box(0xf0e6cf, 12, 4.4, 16, faceX + s * 7, 0, cz, { solid: false });
+        gable(b, 0x8f3b2c, 0xf0e6cf, faceX + s * 6, 4.4, cz, 15, 16, 3.4, 'z', 0.9);
+        windowRow(b, faceX + s, cz, toRoad(s), 15, 4, 1, 4, 1.8, 1.9, 0xf8f5ec);
+        for (let i = 0; i < 5; i++) b.box(0xf8f5ec, 0.22, 4.2, 0.22, faceX - s * 1.2, 0, cz - 7.6 + i * 3.8, { solid: false });
+        b.box(0xb9a98a, 2.6, 0.2, 16, faceX - s * 0.2, 0, cz, { solid: false });
         this.obstructions.push({ owner: place.id, minX: faceX + s * 7 - 6, maxX: faceX + s * 7 + 6, minZ: z0 + place.length - 20, maxZ: z0 + place.length - 4, height: 5, structure: true });
         label('IKEJA GOLF CLUB', 'Members & guests · 9 holes', '#14532d', 4.2, 20);
         card = { name: 'Ikeja Golf Club', category: 'Golf club', description: 'Nine holes on green grass, caddies, and the clubhouse bar after.' };
@@ -878,7 +987,10 @@ export class Roadside {
       }
       case 'lagoon-marina': {
         // A clubhouse on the shore, a pier out over the water along the shore, and berths off it
-        b.box(0xf8fafc, 12, 4, 20, faceX + s * 8, 0, place.z - 10).box(0x0e7490, 13, 0.4, 21, faceX + s * 8, 4, place.z - 10);
+        b.box(0xf4f1ea, 12, 4, 20, faceX + s * 8, 0, place.z - 10, { solid: false });
+        gable(b, 0x4d6f86, 0xf4f1ea, faceX + s * 8, 4, place.z - 10, 12, 20, 2.6, 'z', 0.9);
+        windowRow(b, faceX + s * 2, place.z - 10, toRoad(s), 19, 5, 1, 4, 2, 1.9, 0xffffff);
+        for (const e of [-1, 1]) windowRow(b, faceX + s * 8, place.z - 10 + e * 10, e > 0 ? 0 : Math.PI, 11, 3, 1, 4, 1.8, 1.9, 0xffffff);
         this.obstructions.push({ owner: place.id, minX: faceX + s * 2, maxX: faceX + s * 14, minZ: place.z - 20, maxZ: place.z, height: 4, structure: true });
         b.box(0xa16207, 4, 0.3, 26, 34, -0.3, EXPRESS.lagoonTo - 11);
         b.box(0xa16207, 170, 0.3, 4, 105, -0.3, MARINA.pierZ);
@@ -904,18 +1016,26 @@ export class Roadside {
           card = more;
           break;
         }
-        // The government house: white, columns, a flag
-        b.box(0xf8fafc, place.depth, 12, place.length, depthMid, 0, place.z);
-        for (let z = z0 + 3; z < z0 + place.length - 2; z += 3.5) b.cylinder(0xffffff, 0.45, 9, faceX + s * -1.2, 0, z);
-        b.box(0xf8fafc, 2.6, 0.8, place.length, faceX + s * -1.2, 9, place.z);
-        b.cylinder(0x9ca3af, 0.1, 14, faceX + s * -6, 0, place.z).box(0x16a34a, 0.05, 1.4, 1.2, faceX + s * -6, 12.4, place.z + 0.6).box(0xffffff, 0.05, 1.4, 1.2, faceX + s * -6, 12.4, place.z + 1.8).box(0x16a34a, 0.05, 1.4, 1.2, faceX + s * -6, 12.4, place.z + 3);
+        // The government house: white, two tall storeys of windows, a portico of columns, the flag on the roof
+        const roadside = toRoad(s);
+        b.box(0xf2efe6, place.depth, 11, place.length, depthMid, 0, place.z, { solid: false });
+        b.box(0xd6cfbf, place.depth + 0.3, 0.6, place.length + 0.3, depthMid, 0, place.z, { solid: false }).box(0xfbf9f4, place.depth + 0.9, 0.5, place.length + 0.9, depthMid, 10.6, place.z, { solid: false }).box(0xf2efe6, place.depth, 1, place.length, depthMid, 11.1, place.z, { solid: false });
+        for (const e of [-1, 1]) windowRow(b, faceX, place.z + e * (place.length / 2 - 5.6), roadside, 10, 3, 2, 5.1, 1.4, 2.3, 0xfbf9f4);
+        for (const e of [-1, 1]) windowRow(b, depthMid, place.z + (e * place.length) / 2, e > 0 ? 0 : Math.PI, place.depth - 3, 7, 2, 5.1, 1.4, 2.3, 0xfbf9f4);
+        portico(b, 0xfbf9f4, faceX, place.z, s, 15, 10, 6, 1.7);
+        archedWindow(b, faceX, 0.4, place.z, roadside, 2.4, 4.4, 0xfbf9f4, { glass: 0x4a2c17 });
+        for (const dz of [-5, 5]) archedWindow(b, faceX, 1.2, place.z + dz, roadside, 1.5, 3.2, 0xfbf9f4);
+        for (const dz of [-5, 0, 5]) archedWindow(b, faceX, 6, place.z + dz, roadside, 1.4, 2.6, 0xfbf9f4);
+        flagpole(faceX + s * 1.5, place.z, 19);
+        // The coat of arms' shield over the door
+        b.box(0x0b7a43, 0.1, 1.1, 1, faceX - s * 2, 10.9, place.z, { solid: false });
         footprint(12);
-        label('LAGOS STATE GOVERNMENT HOUSE', 'Alausa · Office of the Governor', '#166534', 10.6, 30);
+        label('LAGOS STATE GOVERNMENT HOUSE', 'Alausa · Office of the Governor', '#14532d', 9.95, 14);
         card = { name: 'Lagos State Government House', category: 'Government', description: 'The seat of the state government. Petitions, permits and long queues.' };
       }
     }
     if (draw) {
-      group.add(b.build(place.id));
+      group.add(b.build(place.id, { kept: true }));
       return;
     }
     group.visible = false;

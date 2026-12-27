@@ -5,10 +5,12 @@ import type { Obstruction } from '../../plan/CityPlan';
 import { assetUrl } from '../../../assets/assetUrl';
 import { nextFrame, sheetMaterial, streetPictures, surfaceMaterial } from './StreetSurfaces';
 import { StreetSun, streetSunIn } from './StreetSun';
-import { RealBlocks } from './RealBlocks';
+import { RealBlocks, type Grown } from './RealBlocks';
+import { openLongRoad } from './LongRoad';
+import type { Expressway } from '../../expressway/Expressway';
 import { wearPhotos } from './Wear';
 import { layBroad, layStreets } from './RealGround';
-import type { CityFabric } from '../../density/CityFabric';
+import type { Body, CityFabric } from '../../density/CityFabric';
 import { MAIN_JUNCTION_GAPS, MAIN_ROAD } from '../../density/StreetLayout';
 import type { StreetPictures } from './StreetSurfaces';
 import type { TreeAt } from '../../kit/Trees';
@@ -158,11 +160,11 @@ export class RealStreet {
   }
 
   /** The rest of Lagos in the same look: its other buildings and streets, once Broad Street itself is up */
-  public async openCity(fabric: CityFabric, trees: THREE.Object3D[], detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): Promise<THREE.Object3D> {
+  public async openCity(fabric: CityFabric, more: { bodies: Body[]; trees: Grown[] }, trees: THREE.Object3D[], detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): Promise<THREE.Object3D> {
     const city = new THREE.Group();
     city.name = 'real city';
     const grown = trees.flatMap((o) => (o.userData.trees as TreeAt[]).map((t) => ({ ...t, at: o.localToWorld(new THREE.Vector3(t.x, 0, t.z)) }))).filter((t) => !covers(t.at.x, t.at.z));
-    await this.blocks.load(`${BASE}blocks.glb`, { pics: this.pics!, signs: this.signs!, leaves: this.leaves! }, fabric.bodies.filter((b) => !covers((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2)), grown);
+    await this.blocks.load(`${BASE}blocks.glb`, { pics: this.pics!, signs: this.signs!, leaves: this.leaves! }, [...fabric.bodies.filter((b) => !covers((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2)), ...more.bodies], [...grown, ...more.trees]);
     this.blocks.reach = detail === 'full' ? 85 : 42;
     this.blocks.hang(fabric.boards);
     const ground = layStreets(fabric.laid(), covers);
@@ -224,6 +226,11 @@ export class RealStreet {
     await this.sun!.widen(this.renderer, [solid, this.blocks.shade()], detail === 'full' ? 75 : 55);
   }
   public shadeTriangles = 0;
+
+  /** The road out over the lagoon, the mainland and Ikeja: its ground, its trees and the places along it */
+  public openRoad(road: Expressway): void {
+    openLongRoad(road, this.blocks, this.pics!);
+  }
 
   /** Everything else that stands in the city keeps its shape and wears the photographs */
   public wear(roots: THREE.Object3D[], detail: 'phone' | 'full', plaster: ReadonlyMap<THREE.Material, THREE.Color>, compile: (group: THREE.Object3D) => Promise<unknown>): Promise<number> {

@@ -87,12 +87,11 @@ export class AtmosphereManager {
     const dustTexture = createSoftCircleTexture(64);
 
     const dustMaterial = new THREE.PointsMaterial({
-      color: 0xfef08a, // Warm golden-amber Harmattan dust tone
-      size: 0.35,
+      color: 0xcdb48a, // The colour of the dust itself: it catches no light against the sky
+      size: 0.11,
       map: dustTexture,
       transparent: true,
-      opacity: 0.45,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.3,
       depthWrite: false,
     });
 

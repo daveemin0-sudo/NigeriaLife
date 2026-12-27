@@ -22,6 +22,7 @@ import { CityPopulation } from './population/CityPopulation';
 import { Expressway } from './expressway/Expressway';
 import { SouthEnd } from './density/SouthEnd';
 import { EXPRESS, SIDE_ROADS, metresUp } from './expressway/layout';
+import { skyOnWater } from '../graphics/Water';
 import { MAIN_CORRIDOR_HALF, MAIN_ROAD, SOUTH_END } from './density/StreetLayout';
 import { WorldMap } from './map/WorldMap';
 import { castPeopleFrom } from '../graphics/PersonShadow';
@@ -473,8 +474,8 @@ export class World {
     try {
       const { fabric } = this.cityDensity;
       const trees: THREE.Object3D[] = [];
-      for (const root of [this.buildings.group, this.districts.group]) root.traverse((o) => void (o.userData.trees && trees.push(o)));
-      await this.realStreet.openCity(fabric, trees, detail, compile);
+      for (const root of [this.buildings.group, this.districts.group, this.landmarks.group]) root.traverse((o) => void (o.userData.trees && trees.push(o)));
+      await this.realStreet.openCity(fabric, { bodies: this.expressway.bodies(), trees: this.expressway.trees() }, trees, detail, compile);
       for (const old of [...trees, ...fabric.houses, ...fabric.paved, ...this.roads.paved]) {
         old.visible = false;
         old.userData.redrawn = true;
@@ -489,7 +490,8 @@ export class World {
       const rest = [this.roads.group, this.buildings.group, this.cityDensity.group, this.districts.group, this.landmarks.group, this.atmosphere.group];
       const plots = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), bareEarth());
       plots.receiveShadow = true;
-      await this.realStreet.wear([...rest, this.groundMesh, plots], detail, plaster, compile);
+      await this.realStreet.wear([...rest, this.expressway.group, this.groundMesh, plots], detail, plaster, compile);
+      this.realStreet.openRoad(this.expressway);
       await this.realStreet.shadeCity(rest, detail);
     } catch (e) {
       console.warn('The rest of Lagos stays as drawn:', e);
@@ -667,6 +669,7 @@ export class World {
     const city = this.cityManager.currentCityId;
     if (city === 'port_harcourt') return phWhere(pos.x, pos.z);
     if (city !== 'lagos') {
+      this.expressway.skyline.group.visible = false;
       return { name: city.charAt(0).toUpperCase() + city.slice(1), sub: 'City centre' };
     }
 
@@ -737,6 +740,7 @@ export class World {
 
     // If player is inside an interior, only update the active interior simulation
     if (this.interiorManager.isPlayerInside()) {
+      this.expressway.skyline.group.visible = false;
       this.interiorManager.update(delta, player);
       // The city carries on while the player is indoors: the match on the television is the one at the stadium
       this.landmarks.update(delta, this.skyEnvironment.currentHour);
@@ -745,6 +749,7 @@ export class World {
 
     // If World Map mode is currently active, update dedicated WorldMap presentations
     if (this.worldMap.isActive) {
+      this.expressway.skyline.group.visible = false;
       this.worldMap.update(delta);
       // Seen on the map too: the match goes on and the aircraft comes and goes
       if (this.worldMap.showingRealWorld) this.landmarks.update(delta, this.skyEnvironment.currentHour);
@@ -792,6 +797,13 @@ export class World {
     this.december.update(delta);
     this.trafficSpawner.update(delta, playerPos, frustum);
     if (playerPos) this.expressway.update(playerPos.z);
+    // The haze on the horizon and the sky on the water are the colour of the hour
+    if (playerPos && this.scene.fog) {
+      const haze = (this.scene.fog as THREE.FogExp2).color;
+      this.expressway.skyline.group.visible = playerPos.z < -172;
+      if (this.expressway.skyline.group.visible) this.expressway.skyline.update(playerPos.z, haze);
+      skyOnWater(haze);
+    }
 
     // Update ambient NPC walking & animations
     this.npcs.update(delta, playerPos);
