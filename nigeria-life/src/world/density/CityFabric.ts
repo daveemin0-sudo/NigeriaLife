@@ -135,6 +135,8 @@ export class CityFabric {
   private lampPosts: Inst[] = [];
   private hipRoofs: Inst[] = [];
   private signs: Array<Inst & { atlas: number }> = [];
+  /** The shops' name boards, one to an instance */
+  public boards: THREE.InstancedMesh | null = null;
 
   public facadeMats?: Record<FacadeKind, THREE.MeshStandardMaterial>;
   /** Set once the street's people open and shut the stalls themselves (stage 3): night no longer hides the umbrellas */
@@ -1146,6 +1148,6 @@ export class CityFabric {
     });
     geo.setAttribute('aAtlas', new THREE.InstancedBufferAttribute(cells, 2));
 
-    this.instanced(geo, material, this.signs, false, false);
+    this.boards = this.instanced(geo, material, this.signs, false, false);
   }
 }

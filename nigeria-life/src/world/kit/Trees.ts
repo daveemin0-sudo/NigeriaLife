@@ -113,3 +113,11 @@ export function plantAlmond(b: Builder, x: number, z: number, n: number, scale =
   b.shape(0x6f5a47, new THREE.CylinderGeometry(0.1 * scale, 0.2 * scale, 4.4 * scale, 6, 1, true), x, 2.2 * scale, z, { solid: false });
   b.shape(LEAF[n % LEAF.length], almondCrown().scale(scale, scale, scale), x, 0, z, { yaw, solid: false });
 }
+
+/** A tree as it is written down on the group that holds the drawn one, for the real one that takes its place */
+export interface TreeAt {
+  kind: 'palm' | 'almond';
+  x: number;
+  z: number;
+  size: number;
+}

@@ -1,6 +1,6 @@
 // blocks.mjs  the buildings of the rest of Lagos: sixteen of them, stood along the side streets at the sizes the game's plots ask for
 import fs from 'fs'; import { fileURLToPath } from 'url';
-import { V, quad, box, face, picture, tube, frame, at, rnd, reseed, pick, between, making, pieces } from './kit.mjs';
+import { V, quad, box, face, picture, tube, lathe, frame, at, rnd, reseed, pick, between, making, pieceOf, pieces, lin, LAY } from './kit.mjs'; import { tree, drawnIn } from './tree.mjs';
 import { block, shutterShop, glassShop, door, awning } from './block.mjs';
 const UP = 0.02; // (their ground is the pavement's own)
 /** What faces the street on the ground: shutters some open, a glass shop, the door to the flats upstairs */
@@ -47,6 +47,23 @@ for (const far of [false, true]) LIST.forEach(([id, , floors, w, d, fh, look], i
   making.name = `${id}${far ? '_far' : ''}`; making.far = far; reseed(3000 + i * 17);
   const base = fh; block({ side: 'E', x: -d / 2, z0: -w / 2, z1: w / 2, depth: d, base, fh, floors: floors - 1, ...look });
 });
+// ------------------------------------------------------------------ what grows there: a coconut palm, and a shade tree from a scan
+{
+  making.name = 'palm'; making.far = false; reseed(4100);
+  const top = V(0.55, 6.6, 0.15), foot = V(0, 0, 0); const bend = (t) => V(top.x * t * t, top.y * t, top.z * t * t);
+  tube(Array.from({ length: 10 }, (_, i) => bend(i / 9)), (t) => 0.2 - 0.085 * t + 0.07 * Math.max(0, 0.12 - t) / 0.12, { layer: 'planks', tint: '#a39683' }, 8); void foot;
+  const m = pieceOf('main', top); const leafy = LAY.plain;
+  const tri = (a, b, c, k) => { for (const s of [1, -1]) { const n = V().crossVectors(V().subVectors(b, a), V().subVectors(c, a)).normalize().multiplyScalar(s).lerp(V(0, 1, 0), 0.45).normalize(); const i = m.count; for (const p of [a, b, c]) m.vert(p, n, p.x, p.y, k, leafy); if (s > 0) m.i.push(i, i + 1, i + 2); else m.i.push(i, i + 2, i + 1); } };
+  const F = 19; for (let f = 0; f < F; f++) {
+    const yaw = f * 2.39996 + between(-0.2, 0.2), rise = 1.15 - 1.5 * (f / F), long = between(2.5, 3.1); const dir = V(Math.cos(yaw), 0, Math.sin(yaw)), side = V(-Math.sin(yaw), 0, Math.cos(yaw));
+    const at_ = (t) => top.clone().addScaledVector(dir, long * t * (1 - 0.12 * t)).add(V(0, long * (rise * t * 0.55 - 0.95 * t * t * (0.75 + 0.25 * f / F)), 0));
+    const old = f > F - 4; const N = 15; for (let i = 0; i < N; i++) { const t = 0.12 + (0.88 * i) / N, p = at_(t), q = at_(t + 0.045); const reach = 0.78 * Math.sin(Math.PI * Math.min(1, 0.2 + t * 0.8)) + 0.12; const g = between(0.75, 1.25);
+      const k = old ? lin('#8a7440', g) : lin(pick(['#4f6b2a', '#5d7a30', '#466226']), g); for (const s of [-1, 1]) tri(p, q, p.clone().lerp(q, 0.5).addScaledVector(side, s * reach).addScaledVector(dir, reach * 0.55).add(V(0, -reach * between(0.35, 0.62), 0)), k); }
+    tube([at_(0), at_(0.33), at_(0.66), at_(0.97)], (t) => 0.03 - 0.022 * t, { layer: 'plain', tint: old ? '#8a7440' : '#7d8a45' }, 3);
+  }
+  for (let i = 0; i < 6; i++) lathe(top.clone().add(V(0.2 * Math.cos(i * 1.05), -0.28 - 0.1 * (i % 2), 0.2 * Math.sin(i * 1.05))), [[0.02, 0], [0.11, 0.07], [0.12, 0.15], [0.02, 0.25]], { layer: 'plain', tint: i % 3 ? '#6d7a34' : '#a07a3a' }, 6);
+}
+{ making.name = 'tree'; reseed(4200); tree(0, 0, 0, 0.42, 0.4); drawnIn(pieces.get('main_tree')); }
 making.name = null; making.far = false;
 export { pieces };
-if (process.argv[1] === fileURLToPath(import.meta.url)) { let near = 0, dist = 0; for (const [k, m] of pieces) { const t = m.i.length / 3; if (k.endsWith('_far')) dist += t; else near += t; console.log(k, t); } console.log({ near, dist }); fs.writeFileSync('out/blocks.json', JSON.stringify(LIST.map(([id, kind, floors, w, d, fh]) => ({ id, kind, floors, w, d, h: +(floors * fh).toFixed(2) })))); }
+if (process.argv[1] === fileURLToPath(import.meta.url)) { let near = 0, dist = 0; for (const [k, m] of pieces) { const t = m.i.length / 3; if (k.endsWith('_far')) dist += t; else near += t; console.log(k, t); } console.log({ near, dist }); fs.writeFileSync('out/blocks.json', JSON.stringify(LIST.map(([id, kind, floors, w, d, fh, look]) => ({ id, kind, floors, w, d, h: +(floors * fh).toFixed(2), balcony: look.style === 'balcony' })))); }

@@ -2,9 +2,10 @@
 import * as THREE from 'three'; import fs from 'fs';
 import { V, quad, box, face, picture, sign, wall, window_, tube, lathe, frame, at, rnd, reseed, pick, between, model, pieces, aircon } from './kit.mjs';
 import { block, frames, board, shutterShop, glassShop, door, awning, tank, dish, hipRoof, shopInside } from './block.mjs';
+import { tree } from './tree.mjs';
 export const Z0 = -47, Z1 = 43, KERB = 7, WALK = 13.5, UP = 0.28;
 export const SOLID = []; const solid = (x0, x1, z0, z1, h) => SOLID.push([x0, x1, z0, z1, h].map((q) => +q.toFixed(2)));
-const T = JSON.parse(fs.readFileSync(new URL('./out/things.json', import.meta.url))), TREE = JSON.parse(fs.readFileSync(new URL('./out/tree.json', import.meta.url)));
+const T = JSON.parse(fs.readFileSync(new URL('./out/things.json', import.meta.url)));
 const put = (id, x, y, z, ry = 0, s = 1, o = {}, rx = 0, rz = 0) => model(T[id], new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V(s, s, s)), o);
 // Soft wandering noise for dust, wear and tyre tracks
 const h2 = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }; const nz = (x, z) => { const i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j; const s = (t) => t * t * (3 - 2 * t); const u = s(a), v = s(b); return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v; }; const fbm = (x, z) => nz(x, z) * 0.55 + nz(x * 2.3 + 7, z * 2.3) * 0.3 + nz(x * 5.1, z * 5.1 + 3) * 0.15;
@@ -107,11 +108,5 @@ reseed(1717); for (const bz of [28, -33]) {
     for (const x of [x0 + 0.03, x0 + 1.47]) { const a = V(x, UP + rise, top - n * run + 0.1), b = V(x, 5.65, top); for (const y of [0.5, 1]) tube([a.clone().add(V(0, y, 0)), b.clone().add(V(0, y, 0))], 0.026, blue, 5); for (let i = 0; i <= 8; i++) { const p = a.clone().lerp(b, i / 8); tube([p, p.clone().add(V(0, 1.02, 0))], 0.026, blue, 5); } } for (const z of [top - 4, top - 8]) { const h = 5.65 - ((top - z) / run) * rise - 0.5; if (h > UP + 0.5) { const G = frame(V(s * 11.2 - 0.18, 0, z + 0.18), V(1, 0, 0), V(0, 0, 1)); box(G, 0, 0.36, UP, h, -0.36, 0, con, 'fblr'); } } }
 }
 // ------------------------------------------------------------------ trees
-reseed(1616); export function tree(x, y, z, s, ry) {
-  const M = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), ry), V(s, s, s)); const key = `main_${z < -8 ? 'n' : z < 16 ? 'm' : 's'}`; const m = pieces.get(key);
-  for (const [k, g] of Object.entries(TREE.wood)) { const b = m.count; const c = lin(k === 'trunk' ? '#8d8172' : '#6b6152'); for (let i = 0; i < g.p.length / 3; i++) m.vert(V(g.p[i * 3], g.p[i * 3 + 1], g.p[i * 3 + 2]).applyMatrix4(M), V(...g.n.slice(i * 3, i * 3 + 3)).transformDirection(M), g.uv[i * 2] * 3, g.uv[i * 2 + 1] * 3, c, LAY.planks); for (const q of g.i) m.i.push(q + b); }
-  const mid = V(0, 0, 0); let n = 0; for (const c of TREE.cells) { mid.add(V(c[1], c[2], c[3])); n++; } mid.divideScalar(n); const L = pieces.get(`things_${z < -8 ? 'n' : z < 16 ? 'm' : 's'}`) ?? (pieces.set(`things_${z < -8 ? 'n' : z < 16 ? 'm' : 's'}`, new Mesh('t')), pieces.get(`things_${z < -8 ? 'n' : z < 16 ? 'm' : 's'}`));
-  const cs = TREE.cells.filter((c) => c[0] > 700 && c[2] > 5); for (const [i, c] of cs.entries()) { if (rnd() < 0.12) continue; const p = V(c[1], c[2], c[3]); const out = p.clone().sub(mid).setY((p.y - mid.y) * 1.2 + 1.5).normalize(); const r = between(2.0, 2.9); const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(between(-0.9, 0.5), rnd() * 6.28, between(-0.5, 0.5), 'YXZ')); const U = V(1, 0, 0).applyQuaternion(q), Vv = V(0, 1, 0).applyQuaternion(q); const b = L.count; const k = i % 4; const shade = 1.3 + 0.75 * Math.min(1, Math.max(0, (p.y - 5) / 11)); const tint = [shade * 0.98, shade * 1.02, shade * 0.72]; for (const [a, d] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const w = p.clone().addScaledVector(U, a * r).addScaledVector(Vv, d * r); const nn = w.clone().sub(mid).normalize().lerp(out, 0.5).normalize().transformDirection(M); L.vert(w.applyMatrix4(M), nn, (k + (a + 1) / 2) / 4, 0.5 + ((1 - d) / 2) * 0.25, tint, 9); } L.i.push(b, b + 1, b + 2, b, b + 2, b + 3); }
-}
-tree(-19.5, 0, 16.2, 0.62, 0.6); tree(-20, 0, -3.2, 0.55, 2.2); tree(20.5, 0, -33, 0.6, 4);
+reseed(1616); tree(-19.5, 0, 16.2, 0.62, 0.6); tree(-20, 0, -3.2, 0.55, 2.2); tree(20.5, 0, -33, 0.6, 4);
 export { pieces };

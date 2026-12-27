@@ -147,6 +147,9 @@ const PLACE_VERTEX = `#include <project_vertex>
   #ifdef USE_BATCHING
     stands = modelMatrix * batchingMatrix;
   #endif
+  #ifdef USE_INSTANCING
+    stands = modelMatrix * instanceMatrix;
+  #endif
   vStreetAt = (stands * vec4(transformed, 1.0)).xyz;
   vOut = normalize(mat3(stands) * objectNormal);
 }`;

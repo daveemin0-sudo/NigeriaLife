@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Body } from '../../density/CityFabric';
+import type { TreeAt } from '../../kit/Trees';
 import { SIDE_STREETS } from '../../density/StreetLayout';
 import { seededRandom } from '../../../graphics/MeshBaker';
 import { nextFrame, sheetMaterial, surfaceMaterial, type StreetPictures } from './StreetSurfaces';
@@ -15,6 +16,11 @@ import MODELS from './blocks.json';
 
 /** The photo places in the file are parts of this many photos (tools/street/make-blocks.mjs) */
 const UV_SPAN = 48;
+
+/** A tree and the spot in the city it grows on */
+export interface Grown extends TreeAt {
+  at: THREE.Vector3;
+}
 
 interface Stood {
   model: number;
@@ -66,13 +72,17 @@ export class RealBlocks {
   private readonly stood: Stood[] = [];
   /** The simple shapes, for the shade they throw */
   private readonly plain: THREE.BufferGeometry[] = [];
+  /** Fronts with balconies over the shop */
+  private readonly ledges: Array<{ body: Body; front: { dx: number; dz: number }; out: number }> = [];
+  private readonly trees: Array<{ geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }> = [];
+  private crowns: THREE.InstancedMesh | null = null;
   private readonly lookedFrom = new THREE.Vector3(Infinity, 0, 0);
 
   constructor() {
     this.group.name = 'real blocks';
   }
 
-  public async load(url: string, pics: StreetPictures, signs: THREE.Texture, bodies: Body[]): Promise<void> {
+  public async load(url: string, looks: { pics: StreetPictures; signs: THREE.Texture; leaves: THREE.Material }, bodies: Body[], trees: Grown[]): Promise<void> {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     const file = await loader.loadAsync(url);
@@ -85,9 +95,10 @@ export class RealBlocks {
       over.push(unpacked(mesh(`sheet_${m.id}`), []));
       await nextFrame();
     }
+    const trunks = { palm: unpacked(mesh('main_palm'), ['_layer']), almond: unpacked(mesh('main_tree'), ['_layer']) };
     const size = (list: THREE.BufferGeometry[]) => [list.reduce((n, g) => n + g.getAttribute('position').count, 0), list.reduce((n, g) => n + g.index!.count, 0)] as const;
-    const walls = (this.walls = new THREE.BatchedMesh(bodies.length, ...size([...near, ...this.plain]), surfaceMaterial(pics)));
-    const sheets = (this.sheets = new THREE.BatchedMesh(bodies.length, ...size(over), sheetMaterial(signs, 'over')));
+    const walls = (this.walls = new THREE.BatchedMesh(bodies.length + trees.length, ...size([...near, ...this.plain, trunks.palm, trunks.almond]), surfaceMaterial(looks.pics)));
+    const sheets = (this.sheets = new THREE.BatchedMesh(bodies.length, ...size(over), sheetMaterial(looks.signs, 'over')));
     for (const b of [walls, sheets]) {
       b.sortObjects = false;
       b.receiveShadow = true;
@@ -98,6 +109,7 @@ export class RealBlocks {
     sheets.renderOrder = 1;
     MODELS.forEach((_, i) => this.shapes.push({ near: walls.addGeometry(near[i]), far: walls.addGeometry(this.plain[i]), sheet: sheets.addGeometry(over[i]) }));
     this.put(bodies);
+    this.grow(trees, trunks, unpacked(mesh('things_tree'), []), looks.leaves);
     this.group.add(walls, sheets);
   }
 
@@ -133,8 +145,49 @@ export class RealBlocks {
       const over = this.sheets!.addInstance(this.shapes[model].sheet);
       this.sheets!.setMatrixAt(over, m);
       this.sheets!.setVisibleAt(over, false);
+      if (it.balcony) this.ledges.push({ body: b, front, out: deep / it.d });
       this.stood.push({ model, x, z, reach: Math.max(w, d) / 2, near: false });
     }
+  }
+
+  /** A shop's name board is hung on the balcony's edge where there is one, not on the wall behind it */
+  public hang(boards: THREE.InstancedMesh | null): void {
+    if (!boards) return;
+    const m = new THREE.Matrix4();
+    const at = new THREE.Vector3();
+    for (let i = 0; i < boards.count; i++) {
+      boards.getMatrixAt(i, m);
+      at.setFromMatrixPosition(m);
+      const on = this.ledges.find(({ body: b }) => at.x > b.minX - 0.8 && at.x < b.maxX + 0.8 && at.z > b.minZ - 0.8 && at.z < b.maxZ + 0.8);
+      if (!on) continue;
+      m.setPosition(at.x + on.front.dx * (on.out + 0.05), at.y + 0.1, at.z + on.front.dz * (on.out + 0.05));
+      boards.setMatrixAt(i, m);
+    }
+    boards.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Trees: trunks (and a palm's fronds) are drawn with the buildings, leaves cut from pictures on their own */
+  private grow(trees: Grown[], trunks: Record<TreeAt['kind'], THREE.BufferGeometry>, leaves: THREE.BufferGeometry, look: THREE.Material): void {
+    const shape = { palm: this.walls!.addGeometry(trunks.palm), almond: this.walls!.addGeometry(trunks.almond) };
+    const up = new THREE.Vector3(0, 1, 0);
+    const crowned: THREE.Matrix4[] = [];
+    trees.forEach((t, n) => {
+      const turn = new THREE.Quaternion().setFromAxisAngle(up, n * 2.399);
+      const m = new THREE.Matrix4().compose(t.at.clone().setY(0), turn, new THREE.Vector3(t.size, t.size, t.size));
+      const id = this.walls!.addInstance(shape[t.kind]);
+      this.walls!.setMatrixAt(id, m);
+      this.walls!.setColorAt(id, new THREE.Color(1, 1, 1).multiplyScalar(0.92 + (n % 4) * 0.05));
+      if (t.kind === 'almond') crowned.push(m);
+      this.trees.push({ geometry: trunks[t.kind], matrix: m });
+    });
+    if (!crowned.length) return;
+    const crowns = new THREE.InstancedMesh(leaves, look, crowned.length);
+    crowns.name = 'real leaves';
+    crowns.receiveShadow = true;
+    crowned.forEach((m, i) => crowns.setMatrixAt(i, m));
+    crowns.computeBoundingSphere();
+    this.crowns = crowns;
+    this.group.add(crowns);
   }
 
   /** The way to the closest street: a building with none in front of it still turns its face to one */
@@ -153,9 +206,32 @@ export class RealBlocks {
     return best;
   }
 
-  /** What throws shade: every building in its simple shape */
-  public casters(): Array<{ geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }> {
-    return this.stood.map((s, i) => ({ geometry: this.plain[s.model], matrix: this.walls!.getMatrixAt(i, new THREE.Matrix4()) }));
+  /** What throws shade: every building in its simple shape, as one draw, and the trees */
+  public shade(): THREE.Object3D {
+    const group = new THREE.Group();
+    const trunks = this.trees.map((t) => t.geometry.clone().applyMatrix4(t.matrix));
+    const plain = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+    for (const g of trunks) {
+      const trunk = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', g.getAttribute('position')).setIndex(g.index), plain);
+      group.add(trunk);
+    }
+    if (this.crowns) {
+      const map = (this.crowns.material as THREE.MeshStandardMaterial).map;
+      const crowns = new THREE.InstancedMesh(this.crowns.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, map, alphaTest: 0.45 }), this.crowns.count);
+      crowns.instanceMatrix = this.crowns.instanceMatrix;
+      crowns.computeBoundingSphere();
+      group.add(crowns);
+    }
+    const bare = this.plain.map((g) => new THREE.BufferGeometry().setAttribute('position', g.getAttribute('position')).setIndex(g.index));
+    const size = (n: (g: THREE.BufferGeometry) => number) => bare.reduce((sum, g) => sum + n(g), 0);
+    const all = new THREE.BatchedMesh(this.stood.length, size((g) => g.getAttribute('position').count), size((g) => g.index!.count), new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
+    all.sortObjects = false;
+    all.frustumCulled = false;
+    const ids = bare.map((g) => all.addGeometry(g));
+    const m = new THREE.Matrix4();
+    this.stood.forEach((s, i) => all.setMatrixAt(all.addInstance(ids[s.model]), this.walls!.getMatrixAt(i, m)));
+    group.add(all);
+    return group;
   }
 
   /** Full models close by, simple ones beyond: looked at again when the camera has moved a few steps */

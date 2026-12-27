@@ -6,7 +6,7 @@ import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { markStillGroup } from '../graphics/StillMatrices';
 import { dressBuilding } from './FacadeKit';
 import { Builder, signBoard } from './kit/ArchKit';
-import { plantPalm } from './kit/Trees';
+import { plantPalm, type TreeAt } from './kit/Trees';
 
 export class Districts {
   public group: THREE.Group;
@@ -182,7 +182,9 @@ export class Districts {
     // Beach palm trees lining the ocean promenade
     const promenade = new Builder();
     [-10, 0, 10, 20].forEach((pz, n) => plantPalm(promenade, 13, pz, n + 3));
-    loungeGroup.add(promenade.build('promenade palms', { roughness: 0.8, scattered: true }));
+    const palms = promenade.build('promenade palms', { roughness: 0.8, scattered: true });
+    palms.userData.trees = [-10, 0, 10, 20].map((z, n): TreeAt => ({ kind: 'palm', x: 13, z, size: 1 + (n % 3) * 0.08 }));
+    loungeGroup.add(palms);
 
     viGroup.add(loungeGroup);
 
@@ -643,7 +645,9 @@ export class Districts {
     // Campus Boulevard Palm Trees
     const boulevard = new Builder();
     [-8, 8].forEach((tx, n) => plantPalm(boulevard, tx, -4, n + 11));
-    gateGroup.add(boulevard.build('campus palms', { roughness: 0.8, scattered: true }));
+    const lining = boulevard.build('campus palms', { roughness: 0.8, scattered: true });
+    lining.userData.trees = [-8, 8].map((x): TreeAt => ({ kind: 'palm', x, z: -4, size: 1 }));
+    gateGroup.add(lining);
 
     campusGroup.add(gateGroup);
     this.group.add(campusGroup);

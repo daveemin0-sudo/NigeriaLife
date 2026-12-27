@@ -465,11 +465,23 @@ export class World {
     // Then the streets round it
     try {
       const { fabric } = this.cityDensity;
-      await this.realStreet.openCity(fabric, detail, compile);
-      for (const old of [...fabric.houses, ...fabric.paved, ...this.roads.paved]) {
+      const trees: THREE.Object3D[] = [];
+      for (const root of [this.buildings.group, this.districts.group]) root.traverse((o) => void (o.userData.trees && trees.push(o)));
+      await this.realStreet.openCity(fabric, trees, detail, compile);
+      for (const old of [...trees, ...fabric.houses, ...fabric.paved, ...this.roads.paved]) {
         old.visible = false;
         old.userData.redrawn = true;
       }
+      const lib = MaterialLibrary.getInstance();
+      const plaster = new Map<THREE.Material, THREE.Color>([
+        [lib.wallPlasterCream, new THREE.Color(0xd9cba9)],
+        [lib.wallPlasterOchre, new THREE.Color(0xc99f74)],
+        [lib.wallPlasterDistressedWhite, new THREE.Color(0xcfc4ad)],
+        [lib.wallPlasterTeal, new THREE.Color(0xb98468)],
+      ]);
+      const rest = [this.roads.group, this.buildings.group, this.cityDensity.group, this.districts.group, this.landmarks.group, this.atmosphere.group];
+      await this.realStreet.wear([...rest, this.groundMesh], plaster, compile);
+      await this.realStreet.shadeCity(rest, detail);
     } catch (e) {
       console.warn('The rest of Lagos stays as drawn:', e);
     }
@@ -595,7 +607,9 @@ export class World {
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 4;
 
-    return new THREE.MeshStandardMaterial({ map, roughness: 0.97, metalness: 0 });
+    const ground = new THREE.MeshStandardMaterial({ map, roughness: 0.97, metalness: 0 });
+    ground.name = 'open ground';
+    return ground;
   }
 
   /**

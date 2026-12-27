@@ -6,10 +6,12 @@ import { assetUrl } from '../../../assets/assetUrl';
 import { nextFrame, sheetMaterial, streetPictures, surfaceMaterial } from './StreetSurfaces';
 import { StreetSun, streetSunIn } from './StreetSun';
 import { RealBlocks } from './RealBlocks';
+import { wearPhotos } from './Wear';
 import { layBroad, layStreets } from './RealGround';
 import type { CityFabric } from '../../density/CityFabric';
 import { MAIN_JUNCTION_GAPS, MAIN_ROAD } from '../../density/StreetLayout';
 import type { StreetPictures } from './StreetSurfaces';
+import type { TreeAt } from '../../kit/Trees';
 import SOLID from './solid.json';
 
 /**
@@ -93,6 +95,7 @@ export class RealStreet {
   public readonly blocks = new RealBlocks();
   private pics: StreetPictures | null = null;
   private signs: THREE.Texture | null = null;
+  private leaves: THREE.Material | null = null;
   public readonly renderer: THREE.WebGLRenderer;
 
   constructor(renderer: THREE.WebGLRenderer) {
@@ -126,6 +129,7 @@ export class RealStreet {
     this.pics = pics;
     this.signs = signs;
     const looks: Record<string, THREE.Material> = { main: surfaceMaterial(pics), sheet: sheetMaterial(signs, 'over'), things: sheetMaterial(things, 'cut') };
+    this.leaves = looks.things;
     const casters: ConstructorParameters<typeof StreetSun>[0] = [];
     gltf.scene.updateMatrixWorld(true);
     const box = new THREE.Box3();
@@ -154,11 +158,13 @@ export class RealStreet {
   }
 
   /** The rest of Lagos in the same look: its other buildings and streets, once Broad Street itself is up */
-  public async openCity(fabric: CityFabric, detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): Promise<THREE.Object3D> {
+  public async openCity(fabric: CityFabric, trees: THREE.Object3D[], detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): Promise<THREE.Object3D> {
     const city = new THREE.Group();
     city.name = 'real city';
-    await this.blocks.load(`${BASE}blocks.glb`, this.pics!, this.signs!, fabric.bodies.filter((b) => !covers((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2)));
+    const grown = trees.flatMap((o) => (o.userData.trees as TreeAt[]).map((t) => ({ ...t, at: o.localToWorld(new THREE.Vector3(t.x, 0, t.z)) }))).filter((t) => !covers(t.at.x, t.at.z));
+    await this.blocks.load(`${BASE}blocks.glb`, { pics: this.pics!, signs: this.signs!, leaves: this.leaves! }, fabric.bodies.filter((b) => !covers((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2)), grown);
     this.blocks.reach = detail === 'full' ? 85 : 42;
+    this.blocks.hang(fabric.boards);
     const ground = layStreets(fabric.laid(), covers);
     const [gap] = MAIN_JUNCTION_GAPS;
     layBroad(ground, MAIN_ROAD.zMin, gap[0]);
@@ -172,6 +178,56 @@ export class RealStreet {
     await compile(city);
     this.group.add(city);
     return city;
+  }
+
+  /** The whole city throws shade, not Broad Street alone: whatever of it stands still and is solid, as one shape */
+  public async shadeCity(roots: THREE.Object3D[], detail: 'phone' | 'full'): Promise<void> {
+    const at: number[] = [];
+    const index: number[] = [];
+    const v = new THREE.Vector3();
+    const m = new THREE.Matrix4();
+    const box = new THREE.Box3();
+    let work = 0;
+    const take = async (o: THREE.Object3D): Promise<void> => {
+      if (!o.visible || o.userData.streetLife === 'moving') return;
+      const mesh = o as THREE.InstancedMesh;
+      const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.Material | undefined;
+      if (mesh.isMesh && !(o as unknown as THREE.SkinnedMesh).isSkinnedMesh && !mesh.userData.surface && !material?.transparent) {
+        const position = mesh.geometry.getAttribute('position');
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        for (let i = 0; i < (mesh.isInstancedMesh ? mesh.count : 1); i++) {
+          if (mesh.isInstancedMesh) mesh.getMatrixAt(i, m).premultiply(mesh.matrixWorld);
+          else m.copy(mesh.matrixWorld);
+          box.copy(mesh.geometry.boundingBox!).applyMatrix4(m);
+          // Small things, things lying on the ground, and what is out over the water throw none worth having
+          const [wide, high] = [Math.max(box.max.x - box.min.x, box.max.z - box.min.z), box.max.y - box.min.y];
+          if (!Number.isFinite(wide) || Math.max(wide, high) < 0.9 || box.max.y < 0.6 || box.min.x < -140 || box.max.x > 140 || box.min.z < -150 || box.max.z > 150) continue;
+          const base = at.length / 3;
+          for (let k = 0; k < position.count; k++) v.fromBufferAttribute(position, k).applyMatrix4(m).toArray(at, at.length);
+          const list = mesh.geometry.index;
+          for (let k = 0; k < (list?.count ?? position.count); k++) index.push(base + (list ? list.getX(k) : k));
+          if ((work += position.count) > 4000) {
+            work = 0;
+            await nextFrame();
+          }
+        }
+      }
+      for (const child of o.children) await take(child);
+    };
+    for (const root of roots) await take(root);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    g.setIndex(index);
+    const solid = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
+    solid.frustumCulled = false;
+    this.shadeTriangles = index.length / 3;
+    await this.sun!.widen(this.renderer, [solid, this.blocks.shade()], detail === 'full' ? 75 : 55);
+  }
+  public shadeTriangles = 0;
+
+  /** Everything else that stands in the city keeps its shape and wears the photographs */
+  public wear(roots: THREE.Object3D[], plaster: ReadonlyMap<THREE.Material, THREE.Color>, compile: (group: THREE.Object3D) => Promise<unknown>): Promise<number> {
+    return wearPhotos(roots, this.pics!, plaster, compile);
   }
 
   /** Takes the street drawn in code out of the way (it stays as what is solid, and what is tapped) */
@@ -225,7 +281,7 @@ export class RealStreet {
   public update(sunLight: THREE.DirectionalLight, hour: number, eye?: THREE.Vector3): void {
     if (!this.ready || !this.group.visible) return;
     if (eye) this.blocks.update(eye);
-    this.sun?.update(this.renderer, sunLight, hour);
+    this.sun?.update(this.renderer, sunLight, hour, eye);
     // In a narrow street the light comes back off every wall: shade there is bright and warm by day
     const day = THREE.MathUtils.clamp(Math.min(hour - 6.2, 18.9 - hour) / 1.4, 0, 1);
     StreetSun.lift(this.shade.setRGB(0.5, 0.52, 0.6).lerp(RealStreet.BOUNCE, day));
