@@ -46,7 +46,7 @@ function pool(): THREE.CanvasTexture {
 let poolMaterial: THREE.MeshBasicMaterial | null = null;
 /** One look for every car's, the player's and the traffic's: laid on the road just over its paint */
 export const headlightPool = (): THREE.MeshBasicMaterial =>
-  (poolMaterial ??= new THREE.MeshBasicMaterial({ map: pool(), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  (poolMaterial ??= new THREE.MeshBasicMaterial({ map: pool(), transparent: true, opacity: 0.48, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
 /** Flat on the ground, 1 m square, the bumper's edge at z = 0 and the far end at z = 1 */
 export function headlightPoolShape(): THREE.BufferGeometry {
   const shape = new THREE.PlaneGeometry(1, 1);
