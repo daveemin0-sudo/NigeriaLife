@@ -141,6 +141,9 @@ export interface Tenancy {
   ending?: boolean;
 }
 
+/** Where a vehicle stands. `map`: which layout of Lagos the spot is in (none: the first; see src/backend/LagosMoves.ts) */
+export interface ParkedAt { x: number; z: number; yaw: number; city?: string; map?: number }
+
 export interface VehicleRecord {
   id: string;
   /** Which model, from the vehicle catalogue */
@@ -152,7 +155,7 @@ export interface VehicleRecord {
   plate: string;
   boughtNewAt: number;
   /** Where its owner last left it, and in which city (none: Lagos, as every vehicle was before cities were kept) */
-  parkedAt?: { x: number; z: number; yaw: number; city?: string };
+  parkedAt?: ParkedAt;
   /** What is in its tank, 0 to 100 (none recorded: 85, as a new one comes) */
   fuel?: number;
   /** Work done on it at Ladipo: an engine tune (stage 0 to 3), performance tyres, a new colour */

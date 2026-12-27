@@ -7,7 +7,7 @@ import { seededRandom } from '../../graphics/MeshBaker';
 import { markStillGroup } from '../../graphics/StillMatrices';
 import type { Obstruction, Rect } from '../plan/CityPlan';
 import { EXPRESS_BRIDGE, EXPRESS_BRIDGES } from '../density/StreetLayout';
-import { EXPRESS, roadsideAt } from './layout';
+import { EXPRESS, metresUp, roadsideAt } from './layout';
 import { SideStreets } from './SideStreets';
 import { Roadside } from './Roadside';
 import { Billboards } from './Billboards';
@@ -16,7 +16,7 @@ import { PlaceActions, type PlaceHost } from '../../destinations/PlaceActions';
 import type { InteractiveObject } from '../World';
 
 /**
- * The expressway out of Lagos Island. Broad Street carries straight on south and becomes it:
+ * The expressway out of Lagos Island. Broad Street carries straight on north and becomes it:
  * three lanes each way with a concrete barrier down the middle and lamps along it, shops and
  * offices on both sides, footbridges every few hundred metres, the toll plaza, then the long
  * bridge across the lagoon with the cable tower half-way, the mainland on the far side, and a
@@ -27,6 +27,8 @@ import type { InteractiveObject } from '../World';
 export { EXPRESS };
 
 const CHUNK = 100;
+/** The island's own buildings stand round the end of Broad Street: the road's frontage starts north of them */
+const FRONTAGE = -165;
 const DRAW = 320;
 
 const WALLS = [0xf1e4c8, 0xe7d3b3, 0xd9c1a0, 0xf5f5f4, 0xcbd5e1, 0xfde68a, 0xfed7aa, 0xbfdbfe, 0xbbf7d0, 0xe2e8f0, 0xfecaca, 0xd6d3d1];
@@ -127,14 +129,15 @@ export class Expressway {
     // Their places are listed with the road's: on the map, a cab to each
     this.roadside.interactive.push(...this.sideStreets.interactive);
     // Build only the chunks near the start at boot; create lightweight group shells and median barrier for the rest
-    this.solid('Expressway median', -0.35, 0.35, EXPRESS.from, EXPRESS.to, 0.9);
-    for (let z = EXPRESS.from; z < EXPRESS.to; z += CHUNK) {
-      const z1 = Math.min(EXPRESS.to, z + CHUNK);
+    this.solid('Expressway median', -0.35, 0.35, EXPRESS.from, EXPRESS.junction, 0.9);
+    // From the island out: each piece from z (its far end) to z1 (its end nearer the island)
+    for (let z1 = EXPRESS.to; z1 > EXPRESS.from; z1 -= CHUNK) {
+      const z = Math.max(EXPRESS.from, z1 - CHUNK);
       const shell = new THREE.Group();
       shell.visible = false;
       this.chunks.push({ group: shell, z });
       this.group.add(shell);
-      if (z < EXPRESS.from + 400) this.buildChunk(z, z1);
+      if (z1 > EXPRESS.to - 400) this.buildChunk(z, z1);
       else this.pendingChunks.push({ z0: z, z1 });
     }
     this.pendingExtras.push(
@@ -188,7 +191,7 @@ export class Expressway {
   /** Draws only the pieces near the player */
   public update(playerZ: number): void {
     if (this.pendingChunks.length || this.pendingExtras.length) this.ensureChunksNear(playerZ);
-    for (const chunk of this.chunks) chunk.group.visible = Math.abs(chunk.z - playerZ) < DRAW;
+    for (const chunk of this.chunks) chunk.group.visible = Math.abs(chunk.z + CHUNK / 2 - playerZ) < DRAW;
     this.roadside.update(playerZ);
     this.sideStreets.update(playerZ);
   }
@@ -210,7 +213,9 @@ export class Expressway {
   }
 
   private buildChunk(z0: number, z1: number): void {
-    this.rand = seededRandom(4410 + Math.round(z0));
+    /** How far up the road this piece begins, in metres from the middle of Broad Street */
+    const metres = metresUp(z1);
+    this.rand = seededRandom(4410 + Math.round(metres));
     const b = new Builder();
     const mid = (z0 + z1) / 2;
     const len = z1 - z0;
@@ -230,11 +235,10 @@ export class Expressway {
         b.box(0x9ca3af, H * 2, 1, 2.4, 0, -2.4, z);
       }
     } else {
-      // The island's own buildings stand round the end of Broad Street: the frontage starts beyond them.
       // Where a car stops in front of a shop it pulls into a lay-by, never onto the road
-      const bays = z1 > 165 ? this.laybys(this.buildFrontage(b, Math.max(z0, 165), z1), z0, z1) : [];
-      // Pavements, kerbs and the land behind
-      for (const side of [-1, 1]) this.pavement(b, side, z0, z1, bays.filter((bay) => bay.side === side));
+      const bays = z0 < FRONTAGE ? this.laybys(this.buildFrontage(b, z0, Math.min(z1, FRONTAGE)), z0, z1) : [];
+      // Pavements, kerbs and the land behind (none across Nnamdi Azikiwe Street)
+      for (const side of [-1, 1]) this.pavement(b, side, z0, Math.min(z1, EXPRESS.junction), bays.filter((bay) => bay.side === side));
       for (const bay of bays) this.layby(b, bay);
       b.box(0x8b7d62, 520, 0.02, len, 0, -0.06, mid);
     }
@@ -248,14 +252,14 @@ export class Expressway {
     }
     // The median: a raised strip, painted kerbs and a concrete barrier, broken where cars may turn back
     const gap = EXPRESS.uTurns.find((u) => u + 12 > z0 && u - 12 < z1);
-    const start = Math.max(z0, 132);
-    const pieces: Array<[number, number]> = (gap ? [[start, gap - 12], [gap + 12, z1]] : [[start, z1]]).filter(([a, c]) => c - a > 0.5) as Array<[number, number]>;
+    const end = Math.min(z1, EXPRESS.junction);
+    const pieces: Array<[number, number]> = (gap ? [[z0, gap - 12], [gap + 12, end]] : [[z0, end]]).filter(([a, c]) => c - a > 0.5) as Array<[number, number]>;
     for (const [a, c] of pieces) {
       const m = (a + c) / 2;
       const l = c - a;
       b.box(0xa8a29e, EXPRESS.median * 2, 0.16, l, 0, 0, m);
       for (const side of [-1, 1]) {
-        for (let z = a; z < c - 0.5; z += 2) b.box(z % 4 < 2 ? 0xfacc15 : 0x111827, 0.06, 0.16, Math.min(2, c - z), side * EXPRESS.median, 0, z + Math.min(2, c - z) / 2);
+        for (let z = a; z < c - 0.5; z += 2) b.box(Math.abs(z) % 4 < 2 ? 0xfacc15 : 0x111827, 0.06, 0.16, Math.min(2, c - z), side * EXPRESS.median, 0, z + Math.min(2, c - z) / 2);
       }
       b.box(0xd6d3d1, EXPRESS.barrier * 2, 0.9, l, 0, 0.16, m);
       b.box(0xe7e5e4, EXPRESS.barrier * 1.2, 0.08, l, 0, 1.06, m);
@@ -263,7 +267,7 @@ export class Expressway {
     }
     // Lamps down the median, every 40 m, an arm over each carriageway
     for (let z = z0 + 20; z < z1; z += 40) {
-      if ((gap && Math.abs(z - gap) < 14) || z < 140 || (z > VIADUCT.from && z < VIADUCT.to)) continue;
+      if ((gap && Math.abs(z - gap) < 14) || z > EXPRESS.junction - 8 || (z > VIADUCT.from && z < VIADUCT.to)) continue;
       b.cylinder(0x6b7280, 0.14, 10, 0, 0.16, z);
       for (const side of [-1, 1]) {
         b.box(0x6b7280, 3.2, 0.14, 0.14, side * 1.6, 9.9, z);
@@ -282,20 +286,22 @@ export class Expressway {
     });
     this.add(z0, built);
     // Billboards every 200 m, a side each time, big, lit and turned to the traffic coming
-    if (!water && Math.floor(z0 / 100) % 2 === 1) {
-      const n = Math.floor(z0 / 200);
+    if (!water && Math.floor(metres / 100) % 2 === 1) {
+      const n = Math.floor(metres / 200);
       const side = n % 2 ? 1 : -1;
       this.billboard(z0, side, mid, BILLBOARDS[n % BILLBOARDS.length], BILLBOARDS[(n + 5) % BILLBOARDS.length]);
     }
     // Direction signs
-    if (z0 === 300 || z0 === 2800) {
-      const toward = z0 < 2000 ? ['THIRD MAINLAND BRIDGE', 'Ikeja · Oworonshoki · Lekki toll'] : ['IKEJA · OWORONSHOKI', 'Roundabout ahead: turn back for Lagos Island'];
+    if ((metres < 400 && metres >= 300) || (metres < 2900 && metres >= 2800)) {
+      const at = z1 - 10;
+      const toward = metres < 2000 ? ['THIRD MAINLAND BRIDGE', 'Yaba · Oshodi · Ikeja · Airport'] : ['YABA · OSHODI · IKEJA', 'Roundabout at the end: turn back for Lagos Island'];
       const board = sign(toward[0], toward[1], 14, 3.2, '#166534');
-      board.position.set(-H / 2 - 0.5, 7.6, z0 + 10);
-      // Over the southbound lanes, facing the drivers coming down
-      board.rotation.y = Math.PI;
+      // Over the northbound lanes (the east side), facing the drivers coming up from the island
+      board.position.set(H / 2 + 0.5, 7.6, at + 0.2);
       this.add(z0, board);
-      this.add(z0, new Builder().box(0x6b7280, 0.3, 7.6, 0.3, -H - 0.2, 0, z0 + 10).box(0x6b7280, H + 0.6, 0.3, 0.3, -H / 2, 7.6, z0 + 10).build('sign gantry'));
+      // The back of it is plain metal to the drivers coming the other way
+      this.add(z0, new Builder().box(0x7b838c, 14.1, 3.3, 0.06, H / 2 + 0.5, 5.95, at + 0.15).box(0x6b7280, 0.3, 9.4, 0.3, H + 0.9, 0, at).box(0x6b7280, H + 1.3, 0.3, 0.3, H / 2 + 0.4, 9.2, at).box(0x6b7280, H + 1.3, 0.2, 0.2, H / 2 + 0.4, 6.1, at).build('sign gantry'));
+      this.solid('Sign gantry', H + 0.7, H + 1.1, at - 0.2, at + 0.2, 9, false, true);
     }
   }
 
@@ -335,7 +341,7 @@ export class Expressway {
       this.add(chunkZ, board);
       // Rentable on Eko Ads: the face turned to the road is "a", the one behind it "b"
       const letter = face === -side ? 'a' : 'b';
-      Billboards.register({ id: `board-${Math.round(z)}-${letter}`, x: x + face * 0.52, z, face: letter, mesh: board, base: tex, house: ad[0] });
+      Billboards.register({ id: `board-${Math.round(metresUp(z))}-${letter}`, x: x + face * 0.52, z, face: letter, mesh: board, base: tex, house: ad[0] });
     }
   }
 
@@ -356,7 +362,8 @@ export class Expressway {
         }
         const depth = 10 + this.rand() * 12;
         // Towers near the island and near the mainland centre; low shops and houses between
-        const tall = (z < 700 || z > 3300) && this.rand() < 0.25;
+        const metres = metresUp(z);
+        const tall = (metres < 700 || metres > 3300) && this.rand() < 0.25;
         const floors = tall ? 8 + Math.floor(this.rand() * 12) : 1 + Math.floor(this.rand() * 4);
         const height = floors * 3.2;
         const setback = 1 + this.rand() * 3;
@@ -397,7 +404,8 @@ export class Expressway {
    * billboard poles, and not running into each other.
    */
   private laybys(wanted: Array<{ side: number; z: number; colour: number }>, z0: number, z1: number): Array<{ side: number; z: number; colour: number }> {
-    const board = Math.floor(z0 / 100) % 2 === 1 ? { side: Math.floor(z0 / 200) % 2 ? 1 : -1, z: (z0 + z1) / 2 } : null;
+    const metres = metresUp(z1);
+    const board = Math.floor(metres / 100) % 2 === 1 ? { side: Math.floor(metres / 200) % 2 ? 1 : -1, z: (z0 + z1) / 2 } : null;
     const kept: Array<{ side: number; z: number; colour: number }> = [];
     for (const bay of wanted) {
       if (bay.z - LAYBY.half < z0 || bay.z + LAYBY.half > z1) continue;
@@ -480,7 +488,7 @@ export class Expressway {
 
   /** The bench in a lay-by, to sit on: walk up, sit down facing the road, rest a while, get up */
   private bench(seatX: number, z: number, side: number): void {
-    const id = `layby-bench-${side > 0 ? 'e' : 'w'}-${Math.round(z)}`;
+    const id = `layby-bench-${side > 0 ? 'e' : 'w'}-${Math.round(metresUp(z))}`;
     const marker = new THREE.Object3D();
     marker.position.set(seatX, 0.68, z);
     this.group.add(marker);
@@ -564,7 +572,7 @@ export class Expressway {
     // Nobody walks on it: only along the bridge, and out on the Makoko jetty
     addWater(-800, 800, EXPRESS.lagoonFrom, EXPRESS.lagoonTo);
     addWayOverWater(-(EXPRESS.half + EXPRESS.walk + 0.5), EXPRESS.half + EXPRESS.walk + 0.5, EXPRESS.lagoonFrom - 1, EXPRESS.lagoonTo + 1);
-    addWayOverWater(-42.5, -37.5, EXPRESS.lagoonTo - 13, EXPRESS.lagoonTo + 1);
+    addWayOverWater(-42.5, -37.5, EXPRESS.lagoonFrom - 1, EXPRESS.lagoonFrom + 13);
     // Drawn whenever any part of the bridge is
     this.add(EXPRESS.lagoonFrom, water);
     const near = water.clone();
@@ -573,13 +581,16 @@ export class Expressway {
     this.add(Math.floor((EXPRESS.lagoonTo - 50) / CHUNK) * CHUNK, far);
     // The shore on each side, with a few fishing canoes
     const b = new Builder();
-    for (const z of [EXPRESS.lagoonFrom, EXPRESS.lagoonTo]) b.box(0xc2a878, 520, 3.2, 20, 0, -3.2, z + (z === EXPRESS.lagoonFrom ? -10 : 10));
+    for (const z of [EXPRESS.lagoonFrom, EXPRESS.lagoonTo]) b.box(0xc2a878, 520, 3.12, 20, 0, -3.2, z + (z === EXPRESS.lagoonFrom ? -10 : 10));
     for (let i = 0; i < 14; i++) {
       const x = (this.rand() < 0.5 ? -1 : 1) * (40 + this.rand() * 300);
       const z = EXPRESS.lagoonFrom + 80 + this.rand() * (EXPRESS.lagoonTo - EXPRESS.lagoonFrom - 160);
       b.box(0x78350f, 1.2, 0.5, 6, x, -3.2, z, { yaw: this.rand() * Math.PI });
     }
-    this.add(Math.floor((EXPRESS.lagoonFrom + 300) / CHUNK) * CHUNK, b.build('lagoon shores'));
+    // Seen from either end of the bridge
+    const shores = b.build('lagoon shores');
+    this.add(Math.floor((EXPRESS.lagoonTo - 100) / CHUNK) * CHUNK, shores);
+    this.add(Math.floor((EXPRESS.lagoonFrom + 100) / CHUNK) * CHUNK, shores.clone());
   }
 
   private buildToll(): void {
@@ -650,6 +661,8 @@ export class Expressway {
     const { z, island, road } = EXPRESS.ring;
     const b = new Builder();
     b.cylinder(0x2b2f36, road, 0.02, 0, 0, z, { sides: 48 });
+    // The road from where its last stretch ends on to the ring
+    b.box(0x2b2f36, EXPRESS.half * 2, 0.016, EXPRESS.from - (z + road) + 4, 0, 0, (EXPRESS.from + z + road - 4) / 2);
     b.cylinder(0xe5e7eb, island + 0.3, 0.22, 0, 0, z, { sides: 48 });
     b.cylinder(0x4d7c0f, island, 0.25, 0, 0, z, { sides: 48 });
     b.box(0xd6d3d1, 3, 1.2, 3, 0, 0.25, z).box(0xe7e5e4, 1.4, 12, 1.4, 0, 1.45, z).box(0xfacc15, 1.6, 0.5, 1.6, 0, 13.45, z, { glow: true });
@@ -660,7 +673,7 @@ export class Expressway {
     for (let a = 0; a < Math.PI * 2; a += Math.PI / 24) {
       const x = Math.sin(a) * (road + 0.5);
       const zz = z + Math.cos(a) * (road + 0.5);
-      if (Math.cos(a) < -0.85 && Math.abs(x) < EXPRESS.half + 1) continue; // where the expressway comes in
+      if (Math.cos(a) > 0.85 && Math.abs(x) < EXPRESS.half + 1) continue; // where the expressway comes in
       b.box(0xe5e7eb, 2.4, 0.5, 2.4, x, 0, zz, { yaw: a });
       this.solid('Roundabout kerb', x - 1.2, x + 1.2, zz - 1.2, zz + 1.2, 0.7);
     }

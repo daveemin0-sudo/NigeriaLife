@@ -93,16 +93,18 @@ export function almondCrown(): THREE.BufferGeometry {
 
 const FROND = [0x4c8f2c, 0x3f7f2a, 0x5a9a34];
 const LEAF = [0x3f8a34, 0x357a30, 0x5b8f2e];
+/** Which of a few shades tree `n` has: `n` is any number, often where along the road the tree stands */
+const shade = (of: readonly number[], n: number): number => of[Math.abs(Math.round(n)) % of.length];
 
 /** A coconut palm in a builder's drawing, its trunk's foot at (x, z). Not recorded as solid: whoever plants it says so. */
 export function plantPalm(b: Builder, x: number, z: number, n: number, height = 6.6): void {
-  const lean = 0.35 + ((n * 37) % 10) / 14;
+  const lean = 0.35 + (Math.abs(n * 37) % 10) / 14;
   const yaw = (n * 2.399) % (Math.PI * 2);
   b.shape(0x8a6f52, palmTrunk(height, lean), x, 0, z, { yaw, solid: false });
   // The trunk leans along its own +x, turned by yaw
   const tx = x + Math.cos(yaw) * lean;
   const tz = z - Math.sin(yaw) * lean;
-  b.shape(FROND[n % FROND.length], palmCrown(), tx, height, tz, { yaw: yaw * 1.7, solid: false });
+  b.shape(shade(FROND, n), palmCrown(), tx, height, tz, { yaw: yaw * 1.7, solid: false });
   // Coconuts
   for (let i = 0; i < 3; i++) b.shape(0x7a5a24, new THREE.OctahedronGeometry(0.17), tx + Math.cos(i * 2.1) * 0.2, height - 0.12, tz + Math.sin(i * 2.1) * 0.2, { solid: false });
 }
@@ -111,7 +113,7 @@ export function plantPalm(b: Builder, x: number, z: number, n: number, height = 
 export function plantAlmond(b: Builder, x: number, z: number, n: number, scale = 1): void {
   const yaw = (n * 1.7) % (Math.PI * 2);
   b.shape(0x6f5a47, new THREE.CylinderGeometry(0.1 * scale, 0.2 * scale, 4.4 * scale, 6, 1, true), x, 2.2 * scale, z, { solid: false });
-  b.shape(LEAF[n % LEAF.length], almondCrown().scale(scale, scale, scale), x, 0, z, { yaw, solid: false });
+  b.shape(shade(LEAF, n), almondCrown().scale(scale, scale, scale), x, 0, z, { yaw, solid: false });
 }
 
 /** A tree as it is written down on the group that holds the drawn one, for the real one that takes its place */

@@ -5,7 +5,7 @@ import type { Obstruction } from '../plan/CityPlan';
 import type { InteractiveObject } from '../World';
 import { PlaceActions, type PlaceHost } from '../../destinations/PlaceActions';
 import { buildKitCar } from '../vehicles/KitCar';
-import { EXPRESS, ROADSIDE } from './layout';
+import { AIRPORT_KERB_AT, EXPRESS, ROADSIDE } from './layout';
 import { palm } from '../landmarks/GrandTerminal';
 import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, tower, type Bay } from './Facades';
 import { buildYacht } from './FleetModels';
@@ -42,7 +42,7 @@ export interface RoadsideHooks {
 }
 
 /** Where the airfield's stands and the marina's berths are */
-export const MARINA = { pierZ: 1322, berths: [52, 92, 132, 172] };
+export const MARINA = { pierZ: -1322, berths: [52, 92, 132, 172] };
 
 type Place = (typeof ROADSIDE)[number];
 
@@ -154,7 +154,7 @@ export class Roadside {
     yachts.slice(0, MARINA.berths.length).forEach((yacht, i) => {
       const mesh = buildYacht(yacht.length, yacht.paint, yacht.name);
       const beam = yacht.length * 0.24;
-      mesh.position.set(MARINA.berths[i] + yacht.length * 0.5 - 18, -3.6, MARINA.pierZ + 2.2 + beam / 2);
+      mesh.position.set(MARINA.berths[i] + yacht.length * 0.5 - 18, -3.6, MARINA.pierZ - 2.2 - beam / 2);
       mesh.userData.home = mesh.position.clone();
       this.fleetGroup.add(mesh);
       this.craft.set(yacht.uid, mesh);
@@ -880,10 +880,10 @@ export class Roadside {
         // A clubhouse on the shore, a pier out over the water along the shore, and berths off it
         b.box(0xf8fafc, 12, 4, 20, faceX + s * 8, 0, place.z - 10).box(0x0e7490, 13, 0.4, 21, faceX + s * 8, 4, place.z - 10);
         this.obstructions.push({ owner: place.id, minX: faceX + s * 2, maxX: faceX + s * 14, minZ: place.z - 20, maxZ: place.z, height: 4, structure: true });
-        b.box(0xa16207, 4, 0.3, 26, 34, -0.3, EXPRESS.lagoonFrom + 11);
+        b.box(0xa16207, 4, 0.3, 26, 34, -0.3, EXPRESS.lagoonTo - 11);
         b.box(0xa16207, 170, 0.3, 4, 105, -0.3, MARINA.pierZ);
         for (let x = 22; x <= 190; x += 8) for (const dz of [-1.8, 1.8]) b.cylinder(0x78350f, 0.18, 3.4, x, -3.6, MARINA.pierZ + dz);
-        for (const x of MARINA.berths) b.box(0xfacc15, 0.4, 0.5, 0.4, x - 15, 0, MARINA.pierZ + 1.7, { glow: true });
+        for (const x of MARINA.berths) b.box(0xfacc15, 0.4, 0.5, 0.4, x - 15, 0, MARINA.pierZ - 1.7, { glow: true });
         label('EKO MARINA', 'Berths · Fuel · Yacht club', '#0e7490', 5, 20);
         card = { name: 'Eko Marina', category: 'Marina', description: 'Yachts and speedboats on the lagoon. Buy one, berth it here, take your people out on the water.' };
         break;
@@ -1046,7 +1046,7 @@ export class Roadside {
     // The airport is one terminal: its door on Ikorodu Road goes into it (out at its kerb when done), as its
     // own front door does. Its airline and FAAN staff work from an office, offered to those who work there.
     if (placeId === 'mmia-terminal') {
-      const kerb = new THREE.Vector3(-53, 0, 6268.8);
+      const kerb = new THREE.Vector3(AIRPORT_KERB_AT.x, 0, AIRPORT_KERB_AT.z);
       const intoTerminal = (host: PlaceHost) => host.enter('airport', kerb);
       return {
         label: () => '✈️ Go into the terminal',

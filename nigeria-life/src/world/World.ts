@@ -20,8 +20,9 @@ import { CityDensityManager } from './density/CityDensityManager';
 import { TrafficSpawner } from './traffic/TrafficSpawner';
 import { CityPopulation } from './population/CityPopulation';
 import { Expressway } from './expressway/Expressway';
-import { EXPRESS, SIDE_ROADS } from './expressway/layout';
-import { MAIN_CORRIDOR_HALF, MAIN_ROAD } from './density/StreetLayout';
+import { SouthEnd } from './density/SouthEnd';
+import { EXPRESS, SIDE_ROADS, metresUp } from './expressway/layout';
+import { MAIN_CORRIDOR_HALF, MAIN_ROAD, SOUTH_END } from './density/StreetLayout';
 import { WorldMap } from './map/WorldMap';
 import { castPeopleFrom } from '../graphics/PersonShadow';
 import { shareAbroad } from './StreetLife';
@@ -101,6 +102,8 @@ export class World {
   public december!: DecemberLights;
   public estate!: BananaEstate;
   public expressway!: Expressway;
+  /** The other end of Broad Street: the turning head on the creek and the bridge works */
+  public southEnd!: SouthEnd;
   public agamas!: Agamas;
   public lagoon!: Lagoon;
   public cityPopulation: CityPopulation;
@@ -208,9 +211,12 @@ export class World {
     this.cityPopulation.walkTime = (group) => this.trafficSpawner.walkTime(group);
     this.trafficSpawner.walkers = this.cityPopulation.onRoad;
 
-    // Broad Street carries on south as the expressway, over the lagoon to the mainland
+    // Broad Street carries on north as the expressway, over the lagoon to the mainland
     this.expressway = new Expressway();
     this.scene.add(this.expressway.group);
+    // At its other end, on the creek, the turning head and the works for the bridge to Victoria Island
+    this.southEnd = new SouthEnd();
+    this.expressway.group.add(this.southEnd.group);
     // Agamas doing push-ups on the walls along it, to be caught for the album
     this.agamas = new Agamas();
     this.expressway.group.add(this.agamas.group);
@@ -532,6 +538,7 @@ export class World {
     // The stadium, the port and the airport say for themselves what they put on the ground
     out.push(...this.landmarks.obstructions());
     out.push(...this.expressway.obstructions);
+    out.push(...this.southEnd.obstructions);
     out.push(...this.estate.obstructions);
     for (const source of this.builtByPlayers) out.push(...source());
     return out;
@@ -664,27 +671,26 @@ export class World {
     }
 
     // North of the island's last buildings: the expressway, over the lagoon to the mainland
-    if (pos.z > 165) {
-      if (pos.z > EXPRESS.ikeja) {
+    if (pos.z < -165) {
+      const up = metresUp(pos.z);
+      if (pos.z < EXPRESS.ikeja) {
         // Off it, down a side street
         const street = SIDE_ROADS.find((r) => Math.sign(pos.x) === r.side && Math.abs(pos.x) > EXPRESS.half + EXPRESS.walk && Math.abs(pos.z - r.z) < r.half + 22);
         if (street) return { name: street.name, sub: 'Ikeja' };
-        const part = pos.z > EXPRESS.ring.z - 150 ? 'Ikeja roundabout' : pos.z > 6150 ? 'Airport Road' : pos.z > 5250 ? 'Ladipo · GRA' : pos.z > 4750 ? 'Oshodi' : 'Allen · Computer Village';
+        const part = pos.z < EXPRESS.ring.z + 150 ? 'Ikeja roundabout' : up > 6150 ? 'Airport Road' : up > 5250 ? 'Ladipo · GRA' : up > 4750 ? 'Oshodi' : 'Allen · Computer Village';
         return { name: 'Ikorodu Road, Ikeja', sub: part };
       }
-      const stretch = pos.z < EXPRESS.lagoonFrom ? 'Island approach' : pos.z < EXPRESS.lagoonTo ? 'Bridge over the lagoon' : 'Mainland · Oworonshoki';
+      const stretch = pos.z > EXPRESS.lagoonTo ? 'Island approach' : pos.z > EXPRESS.lagoonFrom ? 'Bridge over the lagoon' : 'Mainland · Oworonshoki';
       return { name: 'Third Mainland Expressway', sub: stretch };
     }
+
+    // Broad Street and its pavements are Lagos Island from the turning head to Nnamdi Azikiwe Street,
+    // whatever box on the map lies over that stretch of it
+    if (Math.abs(pos.x) <= MAIN_CORRIDOR_HALF + 2 && pos.z <= SOUTH_END.fence) return { name: 'Lagos Island', sub: pos.z < MAIN_ROAD.zMin ? 'Nnamdi Azikiwe Street' : 'Broad Street' };
 
     // Lagos districts, asked of Lagos by name
     const district = this.dataManager.districtIn('lagos', pos);
     if (district) {
-      // Broad Street is Lagos Island. The barbers, the compound and Balogun sit on it,
-      // so the corner does not borrow Victoria Island's name from a box drawn too far north.
-      const onBroad = district.id === 'lagos_island'
-        && Math.abs(pos.x) <= MAIN_CORRIDOR_HALF + 2
-        && pos.z >= MAIN_ROAD.zMin && pos.z <= MAIN_ROAD.zMax;
-      if (onBroad) return { name: 'Lagos Island', sub: 'Broad Street' };
       return { name: district.name, sub: district.subtitle };
     }
 

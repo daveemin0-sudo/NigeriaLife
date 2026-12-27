@@ -1,3 +1,4 @@
+import { carryLagosSpot } from './LagosMoves';
 import { isTraitId } from '../life/Traits';
 import { MAX_SLIPS, type Payslip, type TaxBook } from '../life/Tax';
 import { applyRealPrices } from './RealPrices';
@@ -34,13 +35,13 @@ const SAVED_CITIES: ReadonlySet<string> = new Set(['lagos', 'abuja', 'port_harco
 /**
  * How far a saved spot may be from each city's centre. A spot outside is not a place in that city
  * (a damaged save), so it is brought back to the edge. Measured 14 Nov 2026: Lagos's places reach
- * z 6,633 down the expressway (the airport) and x 314; Abuja's buildings x -620 to 620 and z -290
+ * 6,640 m up the expressway (z -6,640, past the airport) and x 314; Abuja's buildings x -620 to 620 and z -290
  * to 850; Port Harcourt's x -580 to 560 and z -300 to 580. Each box leaves a few hundred metres
  * beyond the last building. It was a flat 400 m, which put anyone saved further out (43 of
  * Lagos's 61 ride destinations) back toward the centre on every reload.
  */
 export const SAVED_CITY_BOUNDS: Readonly<Record<string, { minX: number; maxX: number; minZ: number; maxZ: number }>> = {
-  lagos: { minX: -1000, maxX: 1000, minZ: -1000, maxZ: 7500 },
+  lagos: { minX: -1000, maxX: 1000, minZ: -7500, maxZ: 1000 },
   abuja: { minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1500 },
   port_harcourt: { minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1000 },
 };
@@ -401,6 +402,19 @@ export function sanitizeAccount(saved: Raw, repaired: string[] = []): PlayerAcco
   };
 }
 
+/** Where the player stood and their registered shops' pitches, from the Lagos of layout `from` to today's */
+function moveLagosSpots(saved: Raw, from: number): void {
+  const move = (at: unknown, turn: 'rotationY' | null): void => {
+    if (!isRecord(at) || !Number.isFinite(at.x) || !Number.isFinite(at.z)) return;
+    const to = carryLagosSpot({ x: at.x, z: at.z, yaw: turn && Number.isFinite(at[turn]) ? at[turn] : 0 }, from);
+    at.x = to.x;
+    at.z = to.z;
+    if (turn) at[turn] = to.yaw;
+  };
+  if (isRecord(saved.worldState) && saved.worldState.cityId === 'lagos') move(saved.worldState, 'rotationY');
+  if (Array.isArray(saved.businesses)) for (const biz of saved.businesses) if (isRecord(biz) && (biz.cityId ?? 'lagos') === 'lagos') move(biz.streetPosition, null);
+}
+
 /**
  * Parses a saved account string. Returns null when the text is not a usable save at all
  * (the caller keeps a backup copy and starts a new account).
@@ -423,6 +437,9 @@ export function parseSavedAccount(json: string): LoadedAccount | null {
   // `leases`, the loan's schedule, `credit`, `evicted`): a save from before has none, and the
   // first settle starts the schedules from that day, so nothing is charged for weeks gone by.
   // Version 4 -> 5 added hard currency pockets (`walletUsd`, `walletGbp`): older saves get 0.
+  // Version 5 -> 6: Lagos laid out afresh, the expressway running north off Broad Street. Spots on
+  // the ground are carried over (src/backend/LagosMoves.ts); the caller keeps a copy of the old save.
+  if (savedVersion < 6) moveLagosSpots(parsed, 1);
   // A future shape change converts `parsed` here, one step per version.
 
   const repaired: string[] = [];

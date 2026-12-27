@@ -73,7 +73,7 @@ export async function run(browser, check) {
     // Frontage/lay-bys beyond the first island stretch are deferred — build them before counting
     const ex = window.game.world.expressway;
     // (the first 2 km now hold only five: the lay-bys are by the frontage, which is further out)
-    for (const z of [300, 500, 900, 1400, 2000, 2600, 3200, 3800, 4400, 5000]) ex.ensureChunksNear(z);
+    for (const z of [300, 500, 900, 1400, 2000, 2600, 3200, 3800, 4400, 5000]) ex.ensureChunksNear(-z);
     const obs = ex.obstructions;
     const cars = obs.filter((o) => o.owner === 'Parked car');
     const posts = obs.filter((o) => o.owner === 'Lay-by shade post');
@@ -153,7 +153,7 @@ export async function run(browser, check) {
       const car = lane.cars[i];
       const ahead = lane.cars[i - 1];
       const gap = ahead.u - ahead.length / 2 - (car.u + car.length / 2);
-      if (car.u > 1400 && car.u < 2400 && gap > 30 && gap > best) {
+      if (car.u < -1400 && car.u > -2400 && gap > 30 && gap > best) {
         pick = car;
         best = gap;
       }
@@ -179,10 +179,10 @@ export async function run(browser, check) {
     horn.found && horn.heard > 0 && horn.after.fastest > horn.before.v + 1 && horn.after.aside > 0.8, horn);
 
   // ------------------------------------------------------------------ The road assist keeps to the lanes the traffic drives in
-  const assist = await page.evaluate(() => window.__drive({ x: -8.6, z: 400, heading: 0, speed: 35, holdSpeed: 35 }, 7, 1 / 60, () => ({})));
+  const assist = await page.evaluate(() => window.__drive({ x: 8.6, z: -400, heading: Math.PI, speed: 35, holdSpeed: 35 }, 7, 1 / 60, () => ({})));
   const assistEnd = assist[assist.length - 1];
   check('roads: let go in the outer lane of the expressway, the assist settles the car on that lane line (8.0 m out, where the traffic drives), clear of the lay-bys',
-    Math.abs(assistEnd.x + 8.0) < 0.3, { endX: +assistEnd.x.toFixed(2), endHeadingDeg: +((assistEnd.h * 180) / Math.PI).toFixed(2) });
+    Math.abs(assistEnd.x - 8.0) < 0.3, { endX: +assistEnd.x.toFixed(2), endHeadingDeg: +((assistEnd.h * 180) / Math.PI).toFixed(2) });
 
   // ------------------------------------------------------------------ Full throttle at a building: never in it, never through it
   const wall = await page.evaluate(() => {
@@ -232,7 +232,7 @@ export async function run(browser, check) {
   }
 
   // ------------------------------------------------------------------ It holds a bend at speed, like a driving game's car
-  const bend = await page.evaluate(() => window.__drive({ x: -4.9, z: 1600, heading: 0, speed: 45, holdSpeed: 45, noSolids: true }, 3, 1 / 60, () => ({ arrowleft: true })));
+  const bend = await page.evaluate(() => window.__drive({ x: 4.9, z: -1600, heading: Math.PI, speed: 45, holdSpeed: 45, noSolids: true }, 3, 1 / 60, () => ({ arrowleft: true })));
   const late = bend.filter((p) => p.t >= 1.5);
   const rate = (late[late.length - 1].h - late[0].h) / (late[late.length - 1].t - late[0].t);
   const lateral = rate * 45;
@@ -240,7 +240,7 @@ export async function run(browser, check) {
     lateral > 14 && lateral <= 20.2 && 45 / rate < 120, { lateralG: +(lateral / 9.81).toFixed(2), radius: Math.round(45 / rate) });
 
   // ------------------------------------------------------------------ The chase camera keeps up at top speed
-  const chase = await page.evaluate(() => window.__drive({ x: -4.9, z: 500, heading: 0, speed: 55, holdSpeed: 55, camera: true, noSolids: true }, 4, 1 / 30, () => ({})));
+  const chase = await page.evaluate(() => window.__drive({ x: 4.9, z: -500, heading: Math.PI, speed: 55, holdSpeed: 55, camera: true, noSolids: true }, 4, 1 / 30, () => ({})));
   const far = Math.max(...chase.filter((p) => p.t > 1).map((p) => p.cam));
   check('roads: at 55 m/s the chase camera stays right behind the car (within 15 m), instead of falling back and swinging',
     far < 15, { furthest: +far.toFixed(1) });

@@ -3,7 +3,7 @@ import { Builder, signBoard } from '../kit/ArchKit';
 import type { Obstruction } from '../plan/CityPlan';
 import type { InteractiveObject } from '../World';
 import { PlaceActions } from '../../destinations/PlaceActions';
-import { EXPRESS, SIDE_ROADS, SIDE_PLACES, SIDE_WALK, sideFront } from './layout';
+import { EXPRESS, SIDE_ROADS, SIDE_PLACES, SIDE_WALK, metresUp, sideFront } from './layout';
 
 /**
  * Side streets off Ikorodu Road: Allen Avenue and Obafemi Awolowo Way, each its own carriageway
@@ -82,7 +82,7 @@ export class SideStreets {
 
     // Shops, offices and houses along both sides, facing the street, round the places
     const front = half + SIDE_WALK;
-    let seed = road.z;
+    let seed = metresUp(road.z);
     const rand = () => {
       seed = (seed * 9301 + 49297) % 233280;
       return seed / 233280;

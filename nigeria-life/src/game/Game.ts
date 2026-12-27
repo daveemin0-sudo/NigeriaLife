@@ -224,10 +224,10 @@ const QUIET_ESTATES = [{ minX: 100, maxX: 330, minZ: -160, maxZ: 160 }];
 
 /** Broad Street's carriageway, away from the crossings at the Martins Street junction: not to be walked onto */
 const NO_CROSSING = [
-  { minX: -MAIN_ROAD.halfRoad + 0.2, maxX: MAIN_ROAD.halfRoad - 0.2, minZ: MAIN_ROAD.zMin, maxZ: CROSS_STREET_Z - 9 },
+  { minX: -MAIN_ROAD.halfRoad + 0.2, maxX: MAIN_ROAD.halfRoad - 0.2, minZ: MAIN_ROAD.zMin + 2, maxZ: CROSS_STREET_Z - 9 },
   { minX: -MAIN_ROAD.halfRoad + 0.2, maxX: MAIN_ROAD.halfRoad - 0.2, minZ: CROSS_STREET_Z + 9, maxZ: MAIN_ROAD.zMax },
-  // and the whole expressway beyond it
-  { minX: -EXPRESS.half + 0.2, maxX: EXPRESS.half - 0.2, minZ: MAIN_ROAD.zMax, maxZ: EXPRESS.to },
+  // and the whole expressway north of the crossing at Nnamdi Azikiwe Street
+  { minX: -EXPRESS.half + 0.2, maxX: EXPRESS.half - 0.2, minZ: EXPRESS.from, maxZ: EXPRESS.junction },
 ];
 
 export class Game {
@@ -4197,9 +4197,9 @@ export class Game {
     if (!craft || !owned || this.ride || this.boarding) return;
     const home = (craft.userData.home as THREE.Vector3).clone();
     const length = (craft.userData.length as number) ?? 15;
-    const centre = { x: 280, z: 1760 };
+    const centre = { x: 280, z: -1760 };
     const radius = 190;
-    const into = { x: centre.x, z: centre.z - radius };
+    const into = { x: centre.x, z: centre.z + radius };
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
     showGameToast(`🛥️ All aboard "${owned.name}"! Out on the lagoon.`, 'info', 3500);
     this.ride = {
@@ -4211,7 +4211,7 @@ export class Game {
         }
         if (p < 0.88) {
           const a = ((p - 0.12) / 0.76) * Math.PI * 2;
-          return { x: centre.x + Math.sin(a) * radius, y: home.y + Math.sin(a * 6) * 0.08, z: centre.z - Math.cos(a) * radius, dx: Math.cos(a), dz: Math.sin(a), pitch: Math.sin(a * 5) * 0.02 };
+          return { x: centre.x + Math.sin(a) * radius, y: home.y + Math.sin(a * 6) * 0.08, z: centre.z + Math.cos(a) * radius, dx: Math.cos(a), dz: -Math.sin(a), pitch: Math.sin(a * 5) * 0.02 };
         }
         const t = (p - 0.88) / 0.12;
         return { x: lerp(into.x, home.x, t), y: home.y, z: lerp(into.z, home.z, t), dx: home.x - into.x, dz: home.z - into.z, pitch: 0 };
@@ -4254,7 +4254,7 @@ export class Game {
       }
     }
     // Entering the expressway at rush hour
-    if (before < MAIN_ROAD.zMax && z >= MAIN_ROAD.zMax && isRushHour(this.world.skyEnvironment.currentHour) && this.world.skyEnvironment.day !== this.rushToldAt) {
+    if (before > MAIN_ROAD.zMin && z <= MAIN_ROAD.zMin && isRushHour(this.world.skyEnvironment.currentHour) && this.world.skyEnvironment.day !== this.rushToldAt) {
       this.rushToldAt = this.world.skyEnvironment.day;
       showGameToast('🚗 Rush hour! Third Mainland is packed. Na Lagos be this: hold your patience.', 'warning', 4200);
     }

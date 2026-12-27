@@ -8,7 +8,7 @@ await closeDialogs(page);
 const play = async (seconds) => { for (let t = 0; t < seconds; t += 0.5) { await advance(page, 0.5); await wait(15); } };
 const cam = (yaw, pitch, distance) => page.evaluate(({ yaw, pitch, distance }) => { const c = window.game.cameraManager; c.yaw = yaw; c.pitch = pitch; c.distance = distance; }, { yaw, pitch, distance });
 
-await page.evaluate(() => { const g = window.game; g.hud.backend.data.walletCash += 50_000; g.world.skyEnvironment.setHour(11); g.player.mesh.position.set(14, 0, 3400); });
+await page.evaluate(() => { const g = window.game; g.hud.backend.data.walletCash += 50_000; g.world.skyEnvironment.setHour(11); g.player.mesh.position.set(14, 0, -3400); });
 await play(1);
 // Wait for a train to stand at Yaba, then look at it from the pavement
 await page.evaluate(() => { const r = window.game.world.expressway.redLine; r.skip(Math.max(0, r.nextAt(1, 1) + 3)); });

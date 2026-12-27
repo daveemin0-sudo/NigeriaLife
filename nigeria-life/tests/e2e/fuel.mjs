@@ -56,7 +56,7 @@ export async function run(browser, check) {
   check('fuel: away from a station there is no pump; the player is told where the nearest one is', told && !(await sheet(page)), { told });
 
   // Run dry far from one: a jerry can
-  await page.evaluate(() => { const v = window.game.player.currentVehicle; v.mesh.position.set(0, 0, 2000); v.fuel = 2; });
+  await page.evaluate(() => { const v = window.game.player.currentVehicle; v.mesh.position.set(0, 0, -2000); v.fuel = 2; });
   await page.evaluate(() => window.game.hud.onRefuelVehicle());
   await wait(300);
   shown = await sheet(page);
@@ -79,7 +79,7 @@ export async function run(browser, check) {
       return { id, card: !!card, name: card?.name ?? null };
     });
   });
-  await page.evaluate(() => { const v = window.game.player.currentVehicle; v.mesh.position.set(-26.5, 0, 900); v.fuel = 30; });
+  await page.evaluate(() => { const v = window.game.player.currentVehicle; v.mesh.position.set(-26.5, 0, -900); v.fuel = 30; });
   await page.evaluate(() => window.game.hud.onRefuelVehicle());
   await wait(300);
   shown = await sheet(page);

@@ -63,6 +63,8 @@ export class BackendService {
   private static instance: BackendService;
   private readonly STORAGE_KEY = profileKey('nigeria_life_account_data_v1');
   private readonly BACKUP_KEY = profileKey('nigeria_life_account_data_v1__backup');
+  /** The save as it was before Lagos was laid out afresh, kept on this device (the prefix keeps it out of the account's copy) */
+  private readonly OLD_LAGOS_KEY = profileKey('nigeria_life_account_data_v1__backup_old_lagos');
   private data: PlayerAccount;
   /** When getData last read the stored copy (performance.now) */
   private lastLookAt = -Infinity;
@@ -122,6 +124,14 @@ export class BackendService {
       this.keepBackup(stored);
       console.warn('Saved game had invalid values that were reset:', loaded.repaired);
       this.loadNotice = `⚠️ Your saved game had ${loaded.repaired.length} damaged value(s) that were reset. A backup of the original was kept.`;
+    }
+
+    if (loaded.savedVersion < 6) {
+      try {
+        if (localStorage.getItem(this.OLD_LAGOS_KEY) === null) localStorage.setItem(this.OLD_LAGOS_KEY, stored);
+      } catch {
+        // No room for a second copy: the save itself is only written over once this one has loaded
+      }
     }
 
     // Revenue only accrues while the game is open: carry over at most one cycle from the last session.

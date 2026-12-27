@@ -94,7 +94,7 @@ interface Lane {
   cars: Car[];
   /**
    * At its end the traffic turns back round a U-turn (a half ellipse centred at cx, cz, rx across and rz
-   * deep) into `into`, waiting there for room: nothing drives on into the buildings at a street's end
+   * deep toward -z, or toward +z where rz is below 0) into `into`, waiting there for room: nothing drives on into the buildings at a street's end
    */
   uTurn?: { into: Lane; cx: number; cz: number; rx: number; rz: number };
   /** At its end (far off, out of sight) the traffic carries on as `loopTo`'s, from that lane's start */
@@ -111,8 +111,8 @@ function turnPose(turn: NonNullable<Lane['uTurn']>, t: number): [number, number,
 
 /** How far round a U-turn is (half an ellipse) */
 function turnLength(turn: NonNullable<Lane['uTurn']>): number {
-  const a = turn.rx;
-  const b = turn.rz;
+  const a = Math.abs(turn.rx);
+  const b = Math.abs(turn.rz);
   return (Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)))) / 2;
 }
 
@@ -641,8 +641,9 @@ export class TrafficSpawner {
         axis: 'z',
         fixed: x,
         dir,
-        uMin: dir > 0 ? -(MAIN_ROAD.zMax + 6) : -(EXPRESS.to - 20),
-        uMax: dir > 0 ? EXPRESS.to - 20 : MAIN_ROAD.zMax + 6,
+        // Going south (+z) from the far end of the expressway to the end of Broad Street; north, back again
+        uMin: dir > 0 ? EXPRESS.from + 20 : -(MAIN_ROAD.zMax + 6),
+        uMax: dir > 0 ? MAIN_ROAD.zMax + 6 : -(EXPRESS.from + 20),
         stops: [{ u: dir * CROSS_STREET_Z - stopBefore, group: 'main' }],
         busStops: outer ? (dir > 0 ? [-20, 60] : [-40, 90]) : [],
         heavy: outer,
@@ -650,22 +651,22 @@ export class TrafficSpawner {
         // Tighter go-slow packing on Broad Street (was 13)
         gap: 11,
         // Out on the expressway the cars are further apart, until rush hour fills it
-        far: (u) => Math.abs(u * dir) > MAIN_ROAD.zMax + 20,
+        far: (u) => u * dir < MAIN_ROAD.zMin - 20,
         cars: [],
       });
     }
 
-    // At the end of Broad Street (Nnamdi Azikiwe Street's T-junction) the traffic going that way turns
-    // back: the kerb lanes round the end of the street, the fast lanes at a gap in the middle further up.
-    // Out at the far end of the expressway, out of sight, the traffic going that way comes back the other.
-    // So nothing drives into the buildings at the street's end, or comes out of them.
+    // At the south end of Broad Street the traffic coming down turns back: the kerb lanes round the end of
+    // the street, the fast lanes at a gap in the middle a little before it. Out at the far end of the
+    // expressway, out of sight, the traffic going up comes back down. So nothing drives into the works at
+    // the street's end, or comes out of them.
     const broad = (x: number) => this.lanes.find((l) => l.axis === 'z' && l.fixed === x)!;
-    for (const [south, north, cz, rz] of [[5.0, -5.0, -(MAIN_ROAD.zMax + 2), 5], [1.8, -1.8, -(MAIN_ROAD.zMax - 8), 3.5]]) {
+    for (const [south, north, cz, rz] of [[-5.0, 5.0, MAIN_ROAD.zMax + 2, 5], [-1.8, 1.8, MAIN_ROAD.zMax - 8, 3.5]]) {
       const s = broad(south);
       const n = broad(north);
-      s.uMax = -cz;
-      n.uMin = cz;
-      s.uTurn = { into: n, cx: 0, cz, rx: south, rz };
+      s.uMax = cz;
+      n.uMin = -cz;
+      s.uTurn = { into: n, cx: 0, cz, rx: south, rz: -rz };
       n.loopTo = s;
     }
 
@@ -676,14 +677,15 @@ export class TrafficSpawner {
         axis: 'z',
         fixed: x,
         dir,
-        uMin: dir > 0 ? EXPRESS.from + 20 : -(EXPRESS.to - 20),
-        uMax: dir > 0 ? EXPRESS.to - 20 : -(EXPRESS.from + 20),
+        // Beyond the crossing at Nnamdi Azikiwe Street: Broad Street itself has two lanes each way
+        uMin: dir > 0 ? EXPRESS.from + 20 : -(EXPRESS.junction - 8),
+        uMax: dir > 0 ? EXPRESS.junction - 8 : -(EXPRESS.from + 20),
         stops: [],
         busStops: [],
         heavy: true,
         keke: true,
         gap: 11,
-        far: (u) => Math.abs(u * dir) > MAIN_ROAD.zMax + 20,
+        far: (u) => u * dir < MAIN_ROAD.zMin - 20,
         cars: [],
       });
     }

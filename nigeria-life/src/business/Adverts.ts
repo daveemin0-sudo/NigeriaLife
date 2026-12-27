@@ -2,7 +2,7 @@ import { BackendService } from '../backend/BackendService';
 import { OnlineAccount } from '../online/OnlineAccount';
 import { Activity } from '../life/Activity';
 import { Billboards, type BoardFace } from '../world/expressway/Billboards';
-import { ROADSIDE } from '../world/expressway/layout';
+import { ROADSIDE, metresUp } from '../world/expressway/layout';
 import { PLACE_SPECS } from '../interiors/places/PlaceSpecs';
 import { adPrice, AD_LIFT, AD_LIFT_MOST, DAY_MS, type AdDays } from './adPrices';
 
@@ -90,7 +90,7 @@ export class Adverts {
   /** Every board on the road, where it is and who has it */
   public boards(): BoardState[] {
     const up = new Map(this.rentals().map((r) => [r.board, r]));
-    return Billboards.all().map((face) => ({ face, near: nearTo(face.z), km: `km ${(face.z / 1000).toFixed(1)}`, rental: up.get(face.id) ?? null }));
+    return Billboards.all().map((face) => ({ face, near: nearTo(face.z), km: `km ${(metresUp(face.z) / 1000).toFixed(1)}`, rental: up.get(face.id) ?? null }));
   }
 
   /** How much the adverts lift a business's takings: 1, or a little more for each board advertising it */
@@ -196,7 +196,7 @@ function nearTo(z: number): string {
     const d = Math.abs(p.z - z);
     if (!best || d < best.d) best = { id: p.id, d };
   }
-  if (!best || best.d > 260) return z < 1000 ? 'Lagos Island' : z >= 4110 ? 'Ikorodu Road, Ikeja' : 'the expressway';
+  if (!best || best.d > 260) return metresUp(z) < 1000 ? 'Lagos Island' : metresUp(z) >= 4110 ? 'Ikorodu Road, Ikeja' : 'the expressway';
   return NAMES.get(best.id) ?? best.id.replace(/-/g, ' ');
 }
 
