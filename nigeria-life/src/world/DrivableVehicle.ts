@@ -157,18 +157,21 @@ export class DrivableVehicle {
     const now = performance.now();
     if (now - this.hurtAt[face] < (scrape ? 900 : 500)) return;
     const done = this.damage.hit(face, speed, scrape);
-    if (done <= 0) return;
+    // A knock is felt by how hard it was, bent metal or not: a bump at walking pace rocks the car and leaves no mark
+    const felt = scrape ? done : Math.min(1, Math.max(done, (Math.abs(speed) - 0.8) / 24));
+    if (felt <= 0) return;
     this.hurtAt[face] = now;
-    DrivableVehicle.onKnock?.(scrape ? done * 0.4 : done);
+    DrivableVehicle.onKnock?.(scrape ? done * 0.4 : felt);
     // The body is thrown by the knock: back (or forward) on its springs, or over to the side
     if (this.sprung) {
-      const kick = Math.min(0.09, done * 0.12) * (scrape ? 0.3 : 1);
+      const kick = Math.min(0.09, felt * 0.12) * (scrape ? 0.3 : 1);
       if (face === 'front') this.pitchVel += kick * 9;
       else if (face === 'rear') this.pitchVel -= kick * 9;
       else this.rollVel += (face === 'left' ? -1 : 1) * kick * 9;
     }
     // Heard as hard as it was: a crunch with the body's thump, a scrape along the side, glass at a hard knock
-    SoundEngine.getInstance().crash(done * 2, scrape, !scrape && (done > 0.22 || (face !== 'left' && face !== 'right' && done > 0.12)));
+    SoundEngine.getInstance().crash(scrape ? done * 2 : Math.max(done * 2, felt * 0.7), scrape, !scrape && (done > 0.22 || (face !== 'left' && face !== 'right' && done > 0.12)));
+    if (done <= 0) return;
     // A hard blow hurts the one at the wheel too: thrown against the belt and the wheel, worse head on
     if (!scrape && done > 0.18) DrivableVehicle.onDriverHurt?.(Math.round(done * (face === 'front' || face === 'rear' ? 40 : 28)), done);
     if (this.damage.health < 0.3) this.hazards = true;

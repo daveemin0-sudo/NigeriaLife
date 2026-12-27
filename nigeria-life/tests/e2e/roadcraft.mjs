@@ -99,6 +99,7 @@ export async function run(browser, check) {
       v.mesh.rotation.y = setup.heading;
       v.currentSpeed = setup.speed;
       v.steerInput = 0;
+      v.damage?.repair?.();
       v.velocityDirection.set(Math.sin(setup.heading), Math.cos(setup.heading));
       const savedSolids = V.solids;
       if (setup.noSolids) V.solids = null;
