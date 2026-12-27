@@ -86,7 +86,7 @@ export const QUARTER_LANES: QuarterLane[] = [
   lane('l3', 'adetokunbo', 1.9, 268, 552, 'l4', 120),
   lane('l4', 'ajose', 2.2, 630, 478, 'l1', 120),
   // Ikoyi: Awolowo and Bourdillon Roads' own, and two rounds by right turns: Gerrard Road, Alexander Avenue, Bourdillon and Rewane Roads;
-  // and Oyinkan Abayomi Drive, Alexander Avenue, Gerrard and Rewane Roads
+  // and Osborne Road, Alexander Avenue, Gerrard and Rewane Roads
   lane('bo-e', IKOYI_LINE, 5.3, 152, 836, 'bo-w', 74, true),
   lane('bo-w', IKOYI_LINE, 5.3, 836, 152, 'bo-e', 74, true),
   lane('i1', 'gerrard', 2.2, 271, 692, 'i2', 110),

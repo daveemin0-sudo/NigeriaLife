@@ -14,7 +14,7 @@ import { strip } from '../plan/GridRoads';
 import { Quarter, SIGHT, TILE } from '../quarters/Quarter';
 import { overlaps, type Town } from '../quarters/Grow';
 import { PLOT, gateOf, plotsAlong, type Plot } from '../quarters/Plots';
-import { AVENUE, BANANA, CAUSEWAY, CLOSES, CLOSE_END, IKOYI_LAND, IKOYI_ROADS, bananaAt, estateRoads, onBanana, rectOnBanana } from './IkoyiLayout';
+import { AVENUE, BANANA, BANANA_GATE, CAUSEWAY, CLOSES, CLOSE_END, IKOYI_LAND, IKOYI_ROADS, bananaAt, estateRoads, onBanana, rectOnBanana } from './IkoyiLayout';
 
 /**
  * Banana Island: sand pumped up out of the lagoon in the curve of a banana, one road and one gate to it from
@@ -182,7 +182,7 @@ export class BananaIsland extends Quarter {
         // (outward is to the left of the way the line runs)
         const [ox, oz] = [uz, -ux];
         const k = Math.round(x * 3 + z * 7);
-        b.box([0x8f8b82, 0xa29d93, 0x7f7b73][Math.abs(k) % 3], 1.9, 1.3, 1.6, x + ox * 1.1, -2.1, z + oz * 1.1, { yaw: k % 7, solid: false });
+        for (const row of [0, 1]) rock(b, x + ox * (0.9 + row * 1.3) + uz * 0, z + oz * (0.9 + row * 1.3), row, k + row * 5);
         this.solid('The shore of Banana Island', x - Math.abs(ux) * l * 0.5 - 0.3, x + Math.abs(ux) * l * 0.5 + 0.3, z - Math.abs(uz) * l * 0.5 - 0.3, z + Math.abs(uz) * l * 0.5 + 0.3, 1);
       }
     }
@@ -211,7 +211,7 @@ export class BananaIsland extends Quarter {
       const x = mx + s * (w / 2 - 0.4);
       c.box(0xd9d4c8, 0.35, 0.9, IKOYI_LAND.minZ - CAUSEWAY.minZ - 8, x, 0, (IKOYI_LAND.minZ + CAUSEWAY.minZ) / 2, { solid: false });
       this.solid('Causeway wall', x - 0.2, x + 0.2, CAUSEWAY.minZ + 3, IKOYI_LAND.minZ + 1, 1);
-      for (let z = CAUSEWAY.minZ; z < IKOYI_LAND.minZ; z += 2.1) c.box([0x8f8b82, 0xa29d93, 0x7f7b73][Math.abs(Math.round(z)) % 3], 2, 1.4, 1.9, mx + s * (w / 2 + 0.8), -2.2, z, { yaw: z, solid: false });
+      for (let z = CAUSEWAY.minZ, k = 0; z < IKOYI_LAND.minZ; z += 1.7, k++) for (const row of [0, 1]) rock(c, mx + s * (w / 2 + 0.6 + row * 1.2), z + row * 0.8, row, k * 3 + row * 5);
     }
     this.put(mx, mz, c.build('causeway'));
     addWayOverWater(CAUSEWAY.minX, CAUSEWAY.maxX, CAUSEWAY.minZ, CAUSEWAY.maxZ);
@@ -231,6 +231,12 @@ export class BananaIsland extends Quarter {
     g.computeVertexNormals();
     g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
     return g;
+  }
+
+  /** Is a spot clear of the avenue with its walks, and of every close? */
+  private offTheRoads(x: number, z: number): boolean {
+    if (Math.abs(Math.hypot(x - BANANA.x, z - BANANA.z) - BANANA.radius) < AVENUE.half + 2.6) return false;
+    return !CLOSES.some((c) => (c.axis === 'z' ? Math.abs(x - c.x) : Math.abs(z - c.z)) < c.half + 1.2 && (c.axis === 'z' ? (z - c.z) * c.dir > -4 && (c.end - z) * c.dir > -12 : (x - c.x) * c.dir > -4 && (c.end - x) * c.dir > -12));
   }
 
   /** The avenue in a band of tar with walks of paving stones, the closes and their round ends, lamps, the green by the bay */
@@ -271,8 +277,17 @@ export class BananaIsland extends Quarter {
       disc(b, 0x4f7a38, 2, ex, 0.026, ez);
       this.put(ex, ez, b.build('close'));
       const board = signBoard([c.name.toUpperCase()], 2.2, 0.42, '#14532d', '#fef9c3');
-      const [sx, sz] = c.axis === 'z' ? [c.x + 4.3, c.z + c.dir * 7.4] : [c.x + c.dir * 7.4, c.z + 4.3];
-      board.position.set(sx, 1.5, sz);
+      // On two posts beside the close, on the grass: as near the avenue as is clear of it (it leaves it at an angle)
+      let [sx, sz] = [0, 0];
+      for (let far = 7.4; far < 30; far += 0.8) {
+        [sx, sz] = c.axis === 'z' ? [c.x + c.half + 2.6, c.z + c.dir * far] : [c.x + c.dir * far, c.z + c.half + 2.6];
+        if ([-1.3, 1.3].every((o) => this.offTheRoads(sx + (c.axis === 'z' ? o : 0), sz + (c.axis === 'z' ? 0 : o)))) break;
+      }
+      const posts = new Builder();
+      for (const o of [-0.95, 0.95]) posts.box(0x3a3f46, 0.07, 1.75, 0.07, sx + (c.axis === 'z' ? o : 0), 0, sz + (c.axis === 'z' ? 0 : o), { solid: false });
+      this.put(ex, ez, posts.build('sign posts'));
+      const face = c.axis === 'z' ? [0, -c.dir * 0.05] : [-c.dir * 0.05, 0];
+      board.position.set(sx + face[0], 1.5, sz + face[1]);
       board.rotation.y = c.axis === 'z' ? (c.dir < 0 ? 0 : Math.PI) : (-c.dir * Math.PI) / 2;
       this.put(ex, ez, board);
     }
@@ -280,6 +295,16 @@ export class BananaIsland extends Quarter {
     const b = new Builder();
     disc(b, PALE, 14.4, e.x, 0.013, e.z);
     disc(b, TAR, 12, e.x, 0.022, e.z);
+    // A paved way from there to the door of each tower, with its forecourt
+    for (const t of this.mine.town.bodies) {
+      const [tx, tz] = [(t.minX + t.maxX) / 2 + t.front!.dx * 11, (t.minZ + t.maxZ) / 2 + t.front!.dz * 11];
+      const long = Math.hypot(tx - e.x, tz - e.z);
+      b.ground(PALE, t.maxX - t.minX + 4, t.maxZ - t.minZ + 4, (t.minX + t.maxX) / 2 + t.front!.dx * 4, 0.007, (t.minZ + t.maxZ) / 2 + t.front!.dz * 4);
+      if (long > 12) b.ground(PALE, 4.2, long, (tx + e.x) / 2, 0.009, (tz + e.z) / 2, { yaw: Math.atan2(tx - e.x, tz - e.z) });
+    }
+    // Where the road from the gate comes into the avenue, a little askew: one sheet of tar over the corner
+    const j = bananaAt(from);
+    disc(b, TAR, 4.9, j.x + 0.3, 0.0205, j.z + 1.2);
     const g = bananaAt(GREEN.deg, GREEN.out);
     b.ground(PALE, GREEN.w, 2.4, g.x, 0.012, g.z + GREEN.d / 2 - 4).ground(PALE, 2.2, GREEN.d, g.x, 0.013, g.z);
     for (let k = -3; k <= 3; k++) {
@@ -298,7 +323,22 @@ export class BananaIsland extends Quarter {
       lamps.push({ x: p.x, y: 4.5, z: p.z });
       this.put(p.x, p.z, l.build('avenue lamp'));
     }
+    // The closes have theirs: half way down, and by the round end
+    for (const c of CLOSES) for (const u of [0.45, 1]) {
+      const long = Math.abs(c.end - (c.axis === 'z' ? c.z : c.x));
+      const s = u < 1 ? -1 : 1;
+      const [d, o] = u < 1 ? [long * u, c.half + 0.8] : [long, CLOSE_END + 0.9];
+      const [x, z] = c.axis === 'z' ? [c.x + s * o, c.z + c.dir * d] : [c.x + c.dir * d, c.z + s * o];
+      if (this.obstructions.some((r) => x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ - 0.3 && z < r.maxZ + 0.3)) continue;
+      const l = new Builder();
+      l.cylinder(0x26292e, 0.07, 4.4, x, 0, z, { sides: 8, solid: false }).box(0xfff0cf, 0.42, 0.34, 0.42, x, 4.4, z, { glow: true }).box(0x26292e, 0.54, 0.08, 0.54, x, 4.74, z, { solid: false });
+      this.solid('Lamp on Banana Island', x - 0.1, x + 0.1, z - 0.1, z + 0.1, 4.6, false, true);
+      lamps.push({ x, y: 4.5, z });
+      this.put(x, z, l.build('close lamp'));
+    }
     this.group.add(lampHalos(lamps, 3.2, 0xffd9a0));
+    // Their light on the ground: the island is flat, the tar, the walks and the grass all within a hand of one another
+    this.lightGround(lamps, 9, lamps.map((p) => ({ minX: p.x - 9, maxX: p.x + 9, minZ: p.z - 9, maxZ: p.z + 9, y: 0.05 })));
   }
 
   /** The houses on their plots, and who is at the gate of each */
@@ -318,8 +358,7 @@ export class BananaIsland extends Quarter {
   /** The gatehouse on the Ikoyi side: two lanes under a white frame, barriers up, the name over them, guards inside */
   private buildGate(): void {
     const b = new Builder();
-    const { x } = bananaGate;
-    const z = bananaGate.z;
+    const { x, z } = BANANA_GATE;
     const lamps: LampSpot[] = [];
     for (const s of [-1, 1]) {
       const px = x + s * 8.4;
@@ -372,4 +411,12 @@ export class BananaIsland extends Quarter {
     });
   }
 }
-const bananaGate = { x: 516, z: -646 };
+
+/** A boulder of the bank: no two the same, the outer row lower in the water */
+function rock(b: Builder, x: number, z: number, row: number, k: number): void {
+  const n = Math.abs(k * 7919) % 97;
+  const r = 0.75 + (n % 7) * 0.07;
+  const g = new THREE.DodecahedronGeometry(r, 0).rotateY(n).rotateX(n * 0.7);
+  g.scale(1.15, 0.8, 1);
+  b.shape([0x6f6b64, 0x7d7870, 0x5f5b55, 0x87827a][n % 4], g, x + ((n % 5) - 2) * 0.12, (row ? -1.15 : -0.72) + (n % 4) * 0.06, z + ((n % 3) - 1) * 0.2, { solid: false });
+}

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Builder, signBoard } from '../kit/ArchKit';
-import { lampHalos, type LampSpot } from '../street/NightGlow';
+import { lampHalos, lampPools, lightAtNight, poolMaterial, type GroundPatch, type LampSpot } from '../street/NightGlow';
 import { markStillGroup } from '../../graphics/StillMatrices';
 import { wearLater } from '../street/real/Wear';
 import { seededRandom } from '../../graphics/MeshBaker';
@@ -252,6 +252,19 @@ export abstract class Quarter {
     }
   }
 
+  /** The light of lamps on the ground under them (each over its own patch only, so none is lit twice) */
+  protected lightGround(lamps: readonly LampSpot[], radius: number, ground: readonly GroundPatch[]): void {
+    const pool = poolMaterial();
+    const own = ground.length === lamps.length;
+    const lit = own ? lamps.map((l, i) => lampPools([l], radius, [ground[i]], pool)) : [lampPools(lamps, radius, ground, pool)];
+    lit.forEach((mesh, i) => {
+      if (!mesh) return;
+      lightAtNight(mesh, pool, 0.42);
+      if (own) this.put(lamps[i].x, lamps[i].z, mesh);
+      else this.group.add(mesh);
+    });
+  }
+
   /** A bridge over the creek, running north and south: the street carried on to the shore, its deck, piers, parapets, lamps, the names over the road */
   protected raiseBridge(spec: BridgeSpec): void {
     const { x: X, from, to, shoreNorth, shoreSouth, half, landWalk: outer, divide } = spec;
@@ -318,6 +331,10 @@ export abstract class Quarter {
       whole.add(board);
     }
     whole.add(b.build(spec.name), lampHalos(lamps, 3.6, 0xffc98a));
+    this.lightGround(lamps.map((l) => ({ ...l, x: l.x + X })), 10.5, [
+      { minX: X - half, maxX: X + half, minZ: from, maxZ: to, y: 0.03 },
+      ...[-1, 1].map((s) => ({ minX: X + Math.min(s * half, s * OUT), maxX: X + Math.max(s * half, s * OUT), minZ: from, maxZ: to, y: top + 0.045 })),
+    ]);
   }
 
 

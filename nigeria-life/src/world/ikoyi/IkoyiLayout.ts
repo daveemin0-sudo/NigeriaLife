@@ -8,8 +8,10 @@ import type { WalkRun } from '../density/CityFabric';
  *
  * As it is, at a smaller size: Awolowo Road comes in from Lagos Island to Falomo; there Alfred Rewane Road
  * runs north, Falomo Bridge south over the creek to Akin Adesola Street on Victoria Island, and Bourdillon
- * Road east, by Alexander Avenue to where the Lekki-Ikoyi Link Bridge starts. Oyinkan Abayomi Drive follows
- * the lagoon in the north and Queen's Drive in the east, and off the first one road with one gate goes over the water to Banana Island.
+ * Road east, by Alexander Avenue to where the Lekki-Ikoyi Link Bridge starts. Osborne Road runs along the north, with
+ * Osborne Foreshore Estate beyond it by the lagoon and one road with one gate going over the water to Banana Island;
+ * Oyinkan Abayomi Drive (Queen's Drive, once) follows the lagoon in the east. Between them the quiet roads, Parkview
+ * Estate, and the golf course of the Ikoyi Club.
  */
 export const IKOYI_LAND = { minX: 164, maxX: 860, minZ: -640, maxZ: 160 };
 
@@ -17,6 +19,8 @@ export const IKOYI_LAND = { minX: 164, maxX: 860, minZ: -640, maxZ: 160 };
 export const FALOMO_BRIDGE = { x: 260, from: 150, to: 294, shoreNorth: 160, shoreSouth: 286, half: 8, walk: 2.6, name: 'Falomo Bridge' };
 
 const STREET = { halfRoad: 4.6, walk: 3, lanes: [2.2] as readonly number[], median: 0, lampEvery: 34 };
+/** The narrow ones between them, where nobody drives through */
+const INNER = { halfRoad: 3.6, walk: 2, lanes: [1.7] as readonly number[], median: 0, lampEvery: 34, traffic: false };
 
 export const IKOYI_ROADS: GridRoad[] = [
   { id: 'awolowo-road', name: 'Awolowo Road', axis: 'x', fixed: -62, from: 119, to: 260, halfRoad: 7.2, walk: 3.4, lanes: [1.9, 5.3], median: 0, lampEvery: 32 },
@@ -24,19 +28,25 @@ export const IKOYI_ROADS: GridRoad[] = [
   { id: 'rewane', name: 'Alfred Rewane Road', axis: 'z', fixed: 260, from: -604, to: 150, halfRoad: 8, walk: 3.4, lanes: [2.6, 5.9], median: 0.8, lampEvery: 34 },
   { id: 'alexander', name: 'Alexander Avenue', axis: 'z', fixed: 700, from: -560, to: -62, ...STREET },
   { id: 'gerrard', name: 'Gerrard Road', axis: 'x', fixed: -300, from: 260, to: 700, ...STREET },
-  { id: 'oyinkan', name: 'Oyinkan Abayomi Drive', axis: 'x', fixed: -560, from: 260, to: 808, ...STREET },
-  { id: 'queens', name: "Queen's Drive", axis: 'z', fixed: 800, from: -560, to: -62, ...STREET, traffic: false },
+  { id: 'oyinkan', name: 'Osborne Road', axis: 'x', fixed: -560, from: 260, to: 808, ...STREET },
+  { id: 'queens', name: 'Oyinkan Abayomi Drive', axis: 'z', fixed: 800, from: -560, to: -62, ...STREET, traffic: false },
   { id: 'mekunwen', name: 'Mekunwen Road', axis: 'x', fixed: -430, from: 260, to: 700, ...STREET, traffic: false },
-  { id: 'milverton', name: 'Milverton Road', axis: 'x', fixed: -180, from: 480, to: 700, ...STREET, traffic: false },
+  { id: 'milverton', name: 'Milverton Road', axis: 'x', fixed: -172, from: 480, to: 700, ...STREET, traffic: false },
   { id: 'norman-williams', name: 'Norman Williams Street', axis: 'z', fixed: 200, from: -62, to: 120, ...STREET, traffic: false },
   { id: 'macdonald', name: 'MacDonald Road', axis: 'z', fixed: 760, from: -62, to: 118, ...STREET, traffic: false },
-  { id: 'ilabere', name: 'Ilabere Avenue', axis: 'x', fixed: 118, from: 412, to: 768, ...STREET, traffic: false },
+  { id: 'ilabere', name: 'Ilabere Avenue', axis: 'x', fixed: 118, from: 332, to: 768, ...STREET, traffic: false },
   { id: 'alagbon', name: 'Alagbon Close', axis: 'x', fixed: -200, from: 180, to: 260, ...STREET, traffic: false },
   { id: 'glover', name: 'Glover Road', axis: 'z', fixed: 480, from: -300, to: -62, ...STREET, traffic: false },
   { id: 'macpherson', name: 'MacPherson Avenue', axis: 'z', fixed: 420, from: -62, to: 118, ...STREET, traffic: false },
   { id: 'thompson', name: 'Thompson Avenue', axis: 'z', fixed: 590, from: -62, to: 118, ...STREET, traffic: false },
+  { id: 'lugard', name: 'Lugard Avenue', axis: 'x', fixed: -365, from: 260, to: 700, ...INNER },
+  { id: 'parkview', name: 'Parkview Drive', axis: 'x', fixed: -495, from: 260, to: 700, ...INNER },
+  { id: 'cameron', name: 'Cameron Road', axis: 'x', fixed: -236, from: 480, to: 700, ...INNER },
+  { id: 'keffi', name: 'Keffi Street', axis: 'z', fixed: 340, from: -62, to: 118, ...INNER },
+  { id: 'cooper', name: 'Cooper Road', axis: 'z', fixed: 505, from: -62, to: 118, ...INNER },
+  { id: 'ruxton', name: 'Ruxton Road', axis: 'z', fixed: 675, from: -62, to: 118, ...INNER },
   // Over the causeway and in at the gate (the road that was a stub off Martins Street, set down whole)
-  { id: 'banana-road', name: 'Banana Island Road', axis: 'z', fixed: 516, from: -851, to: -560, halfRoad: 4.8, walk: 2.2, lanes: [2.3], median: 0, traffic: false, lampEvery: 30 },
+  { id: 'banana-road', name: 'Banana Island Road', axis: 'z', fixed: 516, from: -847, to: -560, halfRoad: 4.8, walk: 2.2, lanes: [2.3], median: 0, traffic: false, lampEvery: 30 },
 ];
 
 /** Where the road to Banana Island went when the island went where it is: everything on it by as much */
@@ -49,7 +59,10 @@ export const BANANA_SHIFT = { x: 404, z: -796 };
 export const BANANA = { x: 760, z: -760, radius: 260, half: 90, from: -70, to: 75 };
 /** The causeway to it */
 export const CAUSEWAY = { minX: 505, maxX: 527, minZ: -770, maxZ: -636 };
-export const BANANA_GATE = { x: 516, z: -648 };
+export const BANANA_GATE = { x: 516, z: -626 };
+
+/** The golf course of the Ikoyi Club, between Alfred Rewane, Gerrard, Glover and Bourdillon Roads */
+export const GOLF: Rect = { minX: 296, maxX: 444, minZ: -262, maxZ: -98 };
 
 const rad = Math.PI / 180;
 /** A spot on the island: so many degrees round, so far out from the middle line (+ to the open lagoon) */
@@ -81,7 +94,8 @@ export const CLOSES: Close[] = (() => {
     const p = bananaAt(deg);
     let end = axis === 'x' ? p.x : p.z;
     const inside = (u: number) => (axis === 'x' ? onBanana(u, p.z) : onBanana(p.x, u));
-    while (inside(end + dir * 2) > CLOSE_END + 5) end += dir * 2;
+    const meets = (u: number) => out.some((o) => { const [ox, oz] = o.axis === 'x' ? [o.end, o.z] : [o.x, o.end]; return Math.hypot((axis === 'x' ? u : p.x) - ox, (axis === 'x' ? p.z : u) - oz) < CLOSE_END * 2 + 5; });
+    while (inside(end + dir * 2) > CLOSE_END + 5 && !meets(end + dir * 2)) end += dir * 2;
     if (Math.abs(end - (axis === 'x' ? p.x : p.z)) > 26) out.push({ name: CLOSE_NAMES[out.length % CLOSE_NAMES.length], axis, dir, x: p.x, z: p.z, end, half: 3.3 });
   };
   for (const deg of [-31, -17.5, -5, 7.5, 20.5, 34]) along(deg, 'z', -1);

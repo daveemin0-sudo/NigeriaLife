@@ -678,7 +678,10 @@ export class WorldMapRenderer {
     this.addWaterLabel('LAGOS LAGOON', 320, 0.5, -1950, 300, 75, '#e0f2fe');
     this.addWaterLabel('LAGOS LAGOON', -320, 0.5, -1650, 300, 75, '#e0f2fe');
     this.addWaterLabel('THIRD MAINLAND BRIDGE', -150, 0.5, -2250, 230, 40, '#fef9c3');
-    this.addWaterLabel('BANANA ISLAND', 790, 0.5, -800, 230, 44, '#fefce8');
+    this.addWaterLabel('BANANA ISLAND', 770, 16, -1015, 230, 44, '#fefce8');
+    for (const [street, x, z] of [['AWOLOWO ROAD', 190, -62], ['BOURDILLON ROAD', 570, -62], ['ALFRED REWANE ROAD', 262, -400], ['GERRARD ROAD', 560, -300], ['OSBORNE ROAD', 640, -560], ['OZUMBA MBADIWE AVENUE', 480, 316], ['ADEOLA ODEKU STREET', 130, 470], ['ADETOKUNBO ADEMOLA STREET', 380, 640], ['AKIN ADESOLA STREET', 262, 555], ['EKO BOULEVARD', 250, 790]] as Array<[string, number, number]>) {
+      this.addWaterLabel(street, x, 12, z, Math.max(52, street.length * 3.75), 13, '#fef9c3');
+    }
     this.addWaterLabel('IKOYI', 560, 14, -180, 170, 46, '#fefce8');
     this.addWaterLabel('FALOMO BRIDGE', 380, 0.5, 200, 130, 24, '#fef9c3');
     for (const [name, z] of [['LAGOS ISLAND', -190], ['YABA · MAINLAND', -3350], ['MUSHIN', -4150], ['IKEJA', -4500], ['OSHODI', -4950], ['AIRPORT', -6260], ['AGEGE', -6800]] as Array<[string, number]>) {
@@ -1122,7 +1125,7 @@ export class WorldMapRenderer {
     ctx.shadowOffsetX = 2;
     ctx.shadowOffsetY = 2;
 
-    ctx.fillText(text, 256, 64);
+    ctx.fillText(text, 256, 64, 500);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.minFilter = THREE.LinearFilter;

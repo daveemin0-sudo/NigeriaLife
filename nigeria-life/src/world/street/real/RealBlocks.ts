@@ -71,6 +71,8 @@ const PAINTS = [[1, 1, 1], [1.06, 1, 0.84], [0.88, 0.98, 1.08], [1.08, 0.9, 0.85
 const ROOM = 700;
 /** Buildings and trees further away than this along the ground are not drawn */
 const SEEN = 340;
+/** A building is drawn only while the whole of it is within this: the camera sees 300 m */
+const WHOLE = 299;
 
 export interface Front {
   body: Body;
@@ -292,7 +294,8 @@ export class RealBlocks {
     this.stood.forEach((s, i) => {
       const away = Math.hypot(s.x - eye.x, s.z - eye.z) - s.reach;
       // (a few metres' grace, so one at the edge does not change back and forth)
-      const shown = away < SEEN;
+      // Whole or not at all: past 300 m the camera cuts everything off, and half a tower would hang in the haze
+      const shown = away + s.reach * 2.5 < WHOLE;
       if (shown !== s.shown) this.walls!.setVisibleAt(i, (s.shown = shown));
       const near = away < this.reach + (s.near ? 5 : 0);
       if (near === s.near) return;
