@@ -68,9 +68,9 @@ function build(b: Builder, group: THREE.Group): void {
   group.add(pitch);
   sign(['BEER PARLOUR', 'Cold · Cold · Cold'], 3.6, 0.6, 7.8, 3.3, -L + 0.06, 0, '#166534');
   // The suya man's grill by the side, glowing
-  k.box(M.metalDark, 1.2, 0.9, 2.2, W - 1.0, 0, 2).box(new THREE.MeshBasicMaterial({ color: 0xf97316 }), 1.0, 0.03, 2.0, W - 1.0, 0.92, 2);
-  for (let i = 0; i < 10; i++) k.box(M.woodDark, 0.8, 0.03, 0.04, W - 1.0, 0.97, 1.1 + i * 0.2);
-  b.occupy(W - 1.6, W - 0.4, 0.9, 3.1, 0.95);
+  k.box(M.metalDark, 1.2, 0.9, 2.2, W - 1.8, 0, 2).box(new THREE.MeshBasicMaterial({ color: 0xf97316 }), 1.0, 0.03, 2.0, W - 1.8, 0.92, 2);
+  for (let i = 0; i < 10; i++) k.box(M.woodDark, 0.8, 0.03, 0.04, W - 1.8, 0.97, 1.1 + i * 0.2);
+  b.occupy(W - 2.4, W - 1.2, 0.9, 3.1, 0.95);
   // Plastic tables and chairs under the zinc roof, on poles
   for (const [x, z] of TABLES) {
     const mat = (x + z) % 2 ? red : white;
@@ -102,7 +102,7 @@ function attach(room: PlaceInterior): void {
   const spots: CrowdSpot[] = [
     { x: -8.5, z: -5.8, yaw: Math.PI, group: 'mall', stay: [6, 10], mode: 'talk' },
     { x: 6.5, z: -5.8, yaw: Math.PI, group: 'mall', stay: [6, 10], mode: 'talk' },
-    { x: W - 2.2, z: 2, yaw: Math.PI / 2, group: 'mall', stay: [6, 10] },
+    { x: W - 3.0, z: 2, yaw: Math.PI / 2, group: 'mall', stay: [6, 10] },
     { x: 9, z: 7.3, yaw: Math.PI, group: 'mall', stay: [5, 9], mode: 'talk' },
   ];
   const crowd = new MallCrowd({
@@ -129,7 +129,7 @@ export const BONNY_CAMP: PlaceSpec = {
   staff: [
     { name: 'Mama Sergeant', title: 'Pepper soup joint', at: [-8, -8.1], facing: 0, outfit: 0x4d5b2a, gender: 'female', chef: true, says: 'Sit down, pepper soup dey hot!' },
     { name: 'Corporal Dayo', title: 'Beer parlour', at: [7, -8.1], facing: 0, outfit: 0x166534, gender: 'male', says: 'Cold one?' },
-    { name: 'Mallam Yusuf', title: 'Suya', at: [W - 0.2, 2], facing: -Math.PI / 2, outfit: 0xf8fafc, gender: 'male', cap: true, says: 'Suya dey!' },
+    { name: 'Mallam Yusuf', title: 'Suya', at: [W - 0.75, 2], facing: -Math.PI / 2, outfit: 0xf8fafc, gender: 'male', cap: true, says: 'Suya dey!' },
     { name: 'Sergeant Musa', title: 'Army recruitment', at: [9, 6.9], facing: Math.PI, outfit: 0x4d5b2a, gender: 'male', cap: true, says: 'You want to serve your country?' },
   ],
   stations: [
@@ -143,7 +143,7 @@ export const BONNY_CAMP: PlaceSpec = {
       drink('Stout', 1300, 'Dark and strong.'),
       drink('Chapman', 1500, 'Mammy Market Chapman: strong on the Angostura.', 6),
     ] },
-    { id: 'suya', name: '🍢 Mallam Yusuf\'s suya', at: [W - 1.0, 2], stand: [W - 2.3, 2], who: 'Mallam Yusuf', role: 'Suya · Mammy Market', text: 'Sannu! Beef suya, kidney, chicken. How much you want?', choices: [
+    { id: 'suya', name: '🍢 Mallam Yusuf\'s suya', at: [W - 1.8, 2], stand: [W - 3.1, 2], who: 'Mallam Yusuf', role: 'Suya · Mammy Market', text: 'Sannu! Beef suya, kidney, chicken. How much you want?', choices: [
       { label: 'Suya, ₦2,000 worth', price: 2000, note: 'Hunger +25', arms: 'eat', seconds: 4, effect: need({ hunger: 25, fun: 4 }), said: 'Wrapped in old newspaper with onions and yaji.' },
     ] },
     { id: 'recruit', name: '🎖️ Army recruitment', at: [9, 6], stand: [9, 4.7], who: 'Sergeant Musa', role: 'Nigerian Army recruitment', text: 'Good day! You want to serve your country? The Nigerian Army recruits once a year. Be fit, be ready.', choices: [

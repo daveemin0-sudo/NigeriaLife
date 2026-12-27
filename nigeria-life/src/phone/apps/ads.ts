@@ -1,6 +1,7 @@
 import type { PhoneApp, PhoneHost } from '../PhoneApp';
 import { esc, naira, empty, chips } from '../../ui/kit/html';
 import { Adverts, until, type BoardState } from '../../business/Adverts';
+import { metresUp } from '../../world/expressway/layout';
 import { adPrice, dayRate, AD_DAYS, AD_COLOURS, AD_LIFT, type AdDays } from '../../business/adPrices';
 
 /**
@@ -138,9 +139,9 @@ export const adsApp: PhoneApp = {
       title: 'Eko Ads',
       body: `${head}
         <div id="ads-boards">
-          ${group('Lagos Island · the dearest', boards.filter((b) => b.face.z < 1000))}
-          ${group('The expressway and the bridge', boards.filter((b) => b.face.z >= 1000 && b.face.z < 4110))}
-          ${group('Ikorodu Road, Ikeja', boards.filter((b) => b.face.z >= 4110))}
+          ${group('Lagos Island · the dearest', boards.filter((b) => metresUp(b.face.z) < 1000))}
+          ${group('The expressway and the bridge', boards.filter((b) => metresUp(b.face.z) >= 1000 && metresUp(b.face.z) < 4110))}
+          ${group('Ikorodu Road, Ikeja', boards.filter((b) => metresUp(b.face.z) >= 4110))}
         </div>
         ${boards.length ? '' : empty('📢', 'No boards here', 'The billboards are on the expressway in Lagos.')}`,
     };

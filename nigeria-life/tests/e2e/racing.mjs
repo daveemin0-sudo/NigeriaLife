@@ -131,7 +131,7 @@ export async function run(browser, check) {
     const R = g.modules.RaceRules;
     const p = R.pointAt(R.courseById('ikorodu'), 0);
     const v = g.player.currentVehicle;
-    v.mesh.position.set(p.x, 0, p.z - 300);
+    v.mesh.position.set(p.x, 0, p.z + 300);
   });
   await advance(page, 0.3);
   const began = await page.evaluate(() => window.game.modules.Racing.get().begin('ikorodu', 'race', 10_000));
@@ -148,7 +148,7 @@ export async function run(browser, check) {
     began === null && m0.total - m1.total === 10_000, { began, m0, m1 });
   const mid = race.seen[0];
   check('racing: the street racers drive up the road beside the player, solid, and the panel shows the place',
-    !!mid && mid.racers.length === 2 && mid.racers.every((r) => r.z > 4200 && Math.abs(r.x + 4.9) < 4.5) && mid.bodies >= 2 && /1st of 3|2nd of 3|3rd of 3/.test(mid.hud ?? ''), mid);
+    !!mid && mid.racers.length === 2 && mid.racers.every((r) => r.z < -4200 && Math.abs(r.x - 4.9) < 4.5) && mid.bodies >= 2 && /1st of 3|2nd of 3|3rd of 3/.test(mid.hud ?? ''), mid);
   check('racing: faster than the racers, the player wins and is paid the pot, less a tenth (₦27,000)',
     !!won && won.place === 1 && won.prize === 27_000 && m2.total - m1.total === 27_000 && won.field.length === 3, { won, m1, m2 });
   await page.evaluate(() => document.querySelector('#nl-race-result [data-race="close"]')?.click());

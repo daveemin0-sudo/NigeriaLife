@@ -9,7 +9,7 @@ await page.goto(process.env.GAME_URL, { waitUntil: 'load', timeout: 120000 });
 await page.waitForFunction('window.game', { timeout: 120000 });
 await wait(8000);
 await page.evaluate(() => { document.getElementById('dialogue-confirm-btn')?.click(); window.game.world.skyEnvironment.setHour(18.6); });
-for (const [name, z] of [['billboard', 280], ['frontage', 1000], ['viaduct', 3480]]) {
+for (const [name, z] of [['billboard', -280], ['frontage', -1000], ['viaduct', -3480]]) {
   await page.evaluate((z) => { const g = window.game; g.player.stopMoving(); g.player.mesh.position.set(-13.5, 0.28, z); g.player.mesh.rotation.y = 0; }, z);
   await advance(page, 2);
   await wait(400);

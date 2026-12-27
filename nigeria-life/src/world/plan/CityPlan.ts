@@ -2,6 +2,7 @@ import { EXPRESS } from '../expressway/layout.ts';
 import * as THREE from 'three';
 import { MAIN_ROAD, SIDE_STREETS, MAIN_JUNCTION_GAPS, splitAroundJunctions, quietLane, type SideStreet } from '../density/StreetLayout.ts';
 import { ABUJA_ROADS, PH_ROADS, gridZones } from './GridRoads.ts';
+import { SOUTH_ROADS } from '../south/SouthLayout.ts';
 
 /**
  * The city plan: what each piece of ground in Lagos is for.
@@ -139,8 +140,8 @@ function zonesForSideStreet(st: SideStreet): Zone[] {
 export function lagosZones(): Zone[] {
   const zones: Zone[] = [
     { id: 'broad:road', kind: 'carriageway', street: 'Broad Street', axis: 'z', clear: CLEAR_LANE * 2, lanes: [1.8, 5.0], minX: -MAIN_ROAD.halfRoad, maxX: MAIN_ROAD.halfRoad, minZ: MAIN_ROAD.zMin, maxZ: MAIN_ROAD.zMax },
-    // Broad Street carries on south as the expressway: three lanes each way either side of the barrier
-    { id: 'express:road', kind: 'carriageway', street: 'Third Mainland Expressway', axis: 'z', clear: CLEAR_LANE * 2, lanes: EXPRESS.lanes, minX: -EXPRESS.half, maxX: EXPRESS.half, minZ: MAIN_ROAD.zMax, maxZ: EXPRESS.to + 10 },
+    // Broad Street carries on north as the expressway: three lanes each way either side of the barrier
+    { id: 'express:road', kind: 'carriageway', street: 'Third Mainland Expressway', axis: 'z', clear: CLEAR_LANE * 2, lanes: EXPRESS.lanes, minX: -EXPRESS.half, maxX: EXPRESS.half, minZ: EXPRESS.from - 10, maxZ: MAIN_ROAD.zMin },
   ];
   // Broad Street's pavements stop for the junction and start again on the far side
   let part = 0;
@@ -154,6 +155,8 @@ export function lagosZones(): Zone[] {
     part++;
   }
   for (const st of SIDE_STREETS) zones.push(...zonesForSideStreet(st));
+  // Over the creek: the bridge, Victoria Island and Eko Atlantic
+  zones.push(...gridZones(SOUTH_ROADS, true));
   return zones;
 }
 

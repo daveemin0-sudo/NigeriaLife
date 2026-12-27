@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { InteractiveObject } from '../world/World';
 import type { Obstruction, Rect } from '../world/plan/CityPlan';
 import { EXPRESS, ROADSIDE, SIDE_PLACES, SIDE_ROADS, SIDE_WALK } from '../world/expressway/layout';
+import { placeGround } from '../world/expressway/PlaceFrame';
 
 /**
  * Going into places. A place is not only its door on the pavement: it is the whole of its grounds
@@ -105,9 +106,7 @@ export class EnterHere {
       const key = object.id.startsWith('roadside-') ? object.id.slice('roadside-'.length) : '';
       const place = this.city === 'lagos' ? ROADSIDE.find((p) => p.id === key) : undefined;
       if (place) {
-        const x0 = place.side * front;
-        const x1 = place.side * (front + place.depth);
-        const rect = { minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minZ: place.z - place.length / 2, maxZ: place.z + place.length / 2 };
+        const rect = placeGround(place);
         // (its own buildings; a compound's walls are not the building)
         make(rect, this.standingHere.filter((o) => o.owner === key && o.height >= 2.8 && Math.min(o.maxX - o.minX, o.maxZ - o.minZ) > 1.6));
         continue;

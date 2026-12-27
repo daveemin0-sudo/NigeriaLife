@@ -94,7 +94,7 @@ export async function run(browser, check) {
   const end = await page.evaluate(() => ({ z: window.game.player.position.z, y: window.game.player.position.y }));
   const m4 = await money(page);
   check('getting about: the player taps in, rides the Red Line and gets off at Yaba, down on the road there; ₦500 for the keke and ₦750 for the train',
-    onTrain && rodeIn && Math.abs(end.z - 3470) < 140 && end.y < 0.5 && m3.total - m4.total === 1250, { onTrain, rodeIn, end, paid: m3.total - m4.total });
+    onTrain && rodeIn && Math.abs(end.z + 3470) < 140 && end.y < 0.5 && m3.total - m4.total === 1250, { onTrain, rodeIn, end, paid: m3.total - m4.total });
 
   // ------------------------------------------------------------------ Driving yourself: arrows on the road
   const guide = await page.evaluate(async () => {

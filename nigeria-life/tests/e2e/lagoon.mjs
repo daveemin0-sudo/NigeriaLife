@@ -14,7 +14,7 @@ export async function run(browser, check) {
   await page.evaluate(() => { const g = window.game; g.hud.backend.data.walletCash += 100_000; g.hud.backend.saveData(); g.world.skyEnvironment.setHour(10); });
 
   // From the bridge
-  await page.evaluate(() => { const g = window.game; g.player.stopMoving(); g.player.mesh.position.set(13, 0, 2420); });
+  await page.evaluate(() => { const g = window.game; g.player.stopMoving(); g.player.mesh.position.set(13, 0, -2420); });
   await play(page, 1);
   const first = await lagoon(page);
   await play(page, 3);
@@ -31,7 +31,7 @@ export async function run(browser, check) {
     { later, makoko, moved });
 
   // Away up the expressway it is not drawn
-  await page.evaluate(() => { const g = window.game; g.player.mesh.position.set(13, 0, 5200); });
+  await page.evaluate(() => { const g = window.game; g.player.mesh.position.set(13, 0, -5200); });
   await play(page, 0.5);
   const far = await lagoon(page);
   check('lagoon: away up at Ikeja the lagoon’s boats are not drawn', !far.visible, far);
@@ -68,7 +68,7 @@ export async function run(browser, check) {
   check('lagoon: the canoe is paddled out through Makoko with the player in it',
     Math.hypot(onWater.x - start.x, onWater.z - start.z) > 8 && onWater.y < -2.5 && canoe.riding, { start, onWater, canoe: canoe.canoe });
   check('lagoon: at the floating market smoked fish is bought canoe to canoe (₦4,000, into the bag), and the canoe brings the player back to the jetty, on their feet',
-    !!asked && m1.total - m2.total === 4000 && fish && !!home && Math.abs(end.y) < 0.05 && end.legs === 'stand' && Math.hypot(end.x + 40, end.z - 2606) < 2 && !after.riding && after.rides === 1 && card >= 1,
+    !!asked && m1.total - m2.total === 4000 && fish && !!home && Math.abs(end.y) < 0.05 && end.legs === 'stand' && Math.hypot(end.x + 40, end.z + 2606) < 2 && !after.riding && after.rides === 1 && card >= 1,
     { fishPaid: m1.total - m2.total, fish, end, after, card });
 
   check('lagoon: no errors in the page', log.errors.length === 0, log.errors.slice(0, 5));

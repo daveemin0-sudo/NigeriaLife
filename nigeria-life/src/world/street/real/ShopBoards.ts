@@ -63,7 +63,7 @@ export function shopBoards(fronts: readonly Front[], picture: THREE.Texture, wan
   const group = new THREE.Group();
   group.name = 'shop boards';
   const rand = seededRandom(5150);
-  const pieces = new Map<number, Hung>();
+  const pieces = new Map<string, Hung>();
   const look = boardMaterial(picture);
   let last = -1;
   const next = (list: Cell[]) => {
@@ -79,7 +79,7 @@ export function shopBoards(fronts: readonly Front[], picture: THREE.Texture, wan
     const [cx, cz] = [(b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2];
     const kind = wanted(cx, cz);
     if (!kind) continue;
-    const key = Math.floor(cz / PIECE);
+    const key = `${Math.floor(cx / PIECE + 0.5)},${Math.floor(cz / PIECE)}`;
     if (!pieces.has(key)) pieces.set(key, new Hung());
     const hung = pieces.get(key)!;
     const [long, deep] = dx !== 0 ? [b.maxZ - b.minZ, b.maxX - b.minX] : [b.maxX - b.minX, b.maxZ - b.minZ];

@@ -341,7 +341,10 @@ export class AutoDrive {
     // Behind something that is not going to move (a stopped car, someone standing in the road): back a
     // little, and out round it on the side with the room, then into the lane again
     this.round = Math.max(0, this.round - delta);
-    this.waited = this.why ? this.waited + delta : Math.abs(speed) > 3 ? 0 : this.waited;
+    // (a queue at a red light is not that: it goes when the light does)
+    const light = this.hooks.lightAhead(pos.x, pos.z, yaw) - halfLength;
+    const queue = light > -1 && light < 90;
+    this.waited = queue ? 0 : this.why ? this.waited + delta : Math.abs(speed) > 3 ? 0 : this.waited;
     if (this.waited > (arc ? 9 : 4.5) && this.backing <= 0 && this.why !== 'Waiting to turn back') {
       this.waited = 0;
       this.backing = 1.3;
@@ -349,7 +352,6 @@ export class AutoDrive {
       this.round = 7;
       this.way = -this.way;
     }
-    const light = this.hooks.lightAhead(pos.x, pos.z, yaw) - halfLength;
     if (light > -1 && light < 40) {
       const room = Math.sqrt(2 * SLOWING * Math.max(0, light - 0.5));
       if (room < limit) {
