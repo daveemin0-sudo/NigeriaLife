@@ -6,7 +6,7 @@ import { SkinnedCrowd } from '../../graphics/people/SkinnedCrowd';
 import { BakedPeople, type BakedMode } from '../../graphics/people/BakedPeople';
 import { bakeToGeometry, seededRandom, simplifyByClustering } from '../../graphics/MeshBaker';
 import type { StreetSpot, WalkRun } from '../density/CityFabric';
-import { CROSS_STREET_Z, EXPRESS_BRIDGES, MAIN_JUNCTION_GAPS, MAIN_ROAD, isInJunctionGap } from '../density/StreetLayout';
+import { CROSS_STREET_Z, EXPRESS_BRIDGES, MAIN_JUNCTION_GAPS, MAIN_ROAD, frontAt, groundAt, isInJunctionGap } from '../density/StreetLayout';
 import { EXPRESS, ROADSIDE } from '../expressway/layout';
 import { STATIONS } from '../expressway/RedLine';
 import { isAbroad } from '../StreetLife';
@@ -1078,11 +1078,11 @@ export class CityPopulation {
     r.look -= delta;
     if (r.look > 0) return;
     r.look = 0.3 + (a.id % 5) * 0.05;
-    const top = this.groundAt?.(a.x, a.z) ?? 0;
+    const top = groundAt(a.x, a.z);
     r.top = top > 0 ? top : 0.012;
     if (r.at || a.mode !== 'walk') return;
     const road = this.plan.roadwalk!;
-    const ahead = this.groundAt?.(r.lane, a.z + a.dir * 2.2) ?? 0;
+    const ahead = groundAt(r.lane, a.z + a.dir * 2.2);
     const want = ahead > 0 && top > 0 ? r.lane : Math.sign(r.lane) * (road.back - 0.5);
     a.x += THREE.MathUtils.clamp(want - a.x, -0.4, 0.4);
   }
@@ -2412,14 +2412,14 @@ export class CityPopulation {
       if ((!far || a.down) && playerPos) {
         const d2 = pd2;
         if (d2 < this.models.reach2 || a.down) {
-          const ground0 = scene ? scene.y : a.roam ? a.roam.top : (a.onMainWalk && this.plan.gap(a.z)) || a.xing?.phase === 'go' ? 0.02 : this.plan.avenue.top;
+          const ground0 = scene ? scene.y : a.roam ? a.roam.top : (a.onMainWalk && this.plan.gap(a.z)) || a.xing?.phase === 'go' ? 0.02 : Math.max(this.plan.avenue.top, this.groundAt === groundAt ? frontAt(ax, az) : 0);
           // The one knocked down is always among the full models: what happened to them is the point
           this.models.offer({ id: a.id, look: dress.look, lookKey: dress.key, x: ax, y: ground0, z: az, yaw: a.yaw, scale: a.scale, mode: scene ? scene.clip : a.mode, d2: a.down ? 0 : d2 });
         }
         if (this.models.has(a.id)) continue;
       }
       // Broad Street's sidewalk drops to road level where a side street cuts through
-      const ground = scene ? scene.y : a.roam ? a.roam.top : (a.onMainWalk && this.plan.gap(a.z)) || a.xing?.phase === 'go' ? 0.02 : this.plan.avenue.top;
+      const ground = scene ? scene.y : a.roam ? a.roam.top : (a.onMainWalk && this.plan.gap(a.z)) || a.xing?.phase === 'go' ? 0.02 : Math.max(this.plan.avenue.top, this.groundAt === groundAt ? frontAt(ax, az) : 0);
 
       // Drawn as the character model in less detail: the same person at every distance. Until the models
       // have loaded (the first moments, under the loading screen) nobody is drawn, never the old figures.
