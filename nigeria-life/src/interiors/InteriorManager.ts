@@ -32,7 +32,8 @@ import type { StreetDoor } from '../world/Buildings';
 import { RoomCutaway } from './RoomCutaway';
 import { PlaceInterior } from './places/PlaceInterior';
 import { PLACE_SPECS } from './places/PlaceSpecs';
-import { EXPRESS, ROADSIDE, sideFront } from '../world/expressway/layout';
+import { ROADSIDE, sideFront } from '../world/expressway/layout';
+import { placeDoor } from '../world/expressway/PlaceFrame';
 import { STOREY_H } from '../housing/HomePlan';
 
 /** What an interior can optionally provide beyond its room and stations. */
@@ -162,7 +163,7 @@ export class InteriorManager {
       const side = sideFront(spec.key);
       const out = spec.comeOut
         ? new THREE.Vector3(spec.comeOut[0], spec.comeOut[1], spec.comeOut[2])
-        : place ? new THREE.Vector3(place.side * (EXPRESS.half + EXPRESS.walk - 1), 0, place.z) : side ? new THREE.Vector3(side.x, 0, side.standZ) : new THREE.Vector3();
+        : place ? new THREE.Vector3(placeDoor(place).x, 0, placeDoor(place).z) : side ? new THREE.Vector3(side.x, 0, side.standZ) : new THREE.Vector3();
       return new PlaceInterior(spec, new THREE.Vector3(-3000, 0, 1000 + i * 70), out);
     });
     this.templates = [

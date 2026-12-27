@@ -34,7 +34,7 @@ export async function run(browser, check) {
   check('enterhere: every place along the road is offered from its middle, its four corners and its door', all.places >= 45 && all.wrong.length === 0, all);
   check('enterhere: nearly all of them have a building to touch', all.bodies >= all.places - 8, all);
 
-  for (const [name, id, dx, dz] of [["the far end of Greensprings' field", 'roadside-greensprings-school', -70, 20], ["the Eko Grand's car park", 'roadside-eko-grand-hotel', 45, -20]]) {
+  for (const [name, id, dx, dz] of [["the far end of Greensprings' field", 'roadside-greensprings-school', -70, 20], ["the Eko Grand's car park", 'roadside-eko-grand-hotel', 20, 45]]) {
     const at = await page.evaluate(([id, dx, dz]) => { const o = window.game.world.interactiveObjects.find((x) => x.id === id); return { x: o.interactionPoint.x + dx, z: o.interactionPoint.z + dz }; }, [id, dx, dz]);
     await put(page, at.x, at.z);
     await advance(page, 0.5);
@@ -48,7 +48,7 @@ export async function run(browser, check) {
   }
 
   // Touching the building, from its grounds
-  const nicon = await page.evaluate(() => { const o = window.game.world.interactiveObjects.find((x) => x.id === 'roadside-nicon-hotel'); return { x: o.interactionPoint.x - 30, z: o.interactionPoint.z + 25 }; });
+  const nicon = await page.evaluate(() => { const o = window.game.world.interactiveObjects.find((x) => x.id === 'roadside-nicon-hotel'); return { x: o.interactionPoint.x + 25, z: o.interactionPoint.z + 30 }; });
   await put(page, nicon.x, nicon.z);
   await advance(page, 0.6);
   const tap = await page.evaluate(() => {

@@ -126,7 +126,7 @@ export class BackendService {
       this.loadNotice = `⚠️ Your saved game had ${loaded.repaired.length} damaged value(s) that were reset. A backup of the original was kept.`;
     }
 
-    if (loaded.savedVersion < 6) {
+    if (loaded.savedVersion < 7) {
       try {
         if (localStorage.getItem(this.OLD_LAGOS_KEY) === null) localStorage.setItem(this.OLD_LAGOS_KEY, stored);
       } catch {

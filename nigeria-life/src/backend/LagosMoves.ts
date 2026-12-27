@@ -8,8 +8,10 @@
  * Layout 1: the expressway ran +z from the south end of Broad Street.
  * Layout 2 (27 Dec 2026): it leaves the north end and runs -z, each place at the same metre and on
  * the same side. The island's streets stay where they were.
+ * Layout 3 (27 Dec 2026): Victoria Island lies over a bridge from the south end of Broad Street. Eight
+ * places of it left the expressway for its streets, and Quilox left Broad Street for Ozumba Mbadiwe.
  */
-export const LAGOS_LAYOUT = 2;
+export const LAGOS_LAYOUT = 3;
 
 export interface Spot { x: number; z: number; yaw: number }
 
@@ -51,9 +53,46 @@ function toLayout2({ x, z, yaw }: Spot): Spot {
   return { x, z: -z, yaw: Math.atan2(Math.sin(yaw), -Math.cos(yaw)) };
 }
 
+/** Layout 2's places that went to Victoria Island: side, z, length, depth; then the middle of their front there, and which way they lie from the street */
+const TO_VICTORIA_ISLAND: Array<[number, number, number, number, number, number, 'n' | 's']> = [
+  [1, -3330, 80, 50, 500, 650.6, 's'], // Eko Grand Hotel
+  [-1, -1060, 80, 60, 860, 329, 's'], // Nicon Hotel
+  [-1, -970, 86, 90, 366, 329, 's'], // 1004 Estate
+  [1, -1095, 160, 90, 112, 329, 's'], // Bonny Camp
+  [1, -540, 30, 24, 110, 477.6, 's'], // Ivory Rooftop
+  [1, -590, 26, 20, 150, 477.6, 's'], // Bureau de change
+  [1, -640, 26, 20, 120, 629.4, 'n'], // The Library
+  [1, -980, 28, 22, -58, 427.6, 's'], // Visa desk
+];
+
+/** Turned a quarter about the vertical, as three.js turns things: x, z and a heading */
+function turned(x: number, z: number, yaw: number, by: number): Spot {
+  const [c, s] = [Math.round(Math.cos(by)), Math.round(Math.sin(by))];
+  return { x: x * c + z * s, z: -x * s + z * c, yaw: Math.atan2(Math.sin(yaw + by), Math.cos(yaw + by)) };
+}
+
+function toLayout3(spot: Spot): Spot {
+  const { x, z, yaw } = spot;
+  // Quilox, in its building or on the carpet before it: its door looked west and now looks north
+  if (x > 13.8 && x < 32 && z > 96 && z < 110) {
+    const at = turned(x - 24, z - 103, yaw, -Math.PI / 2);
+    return { x: 648 + at.x, z: 340.4 + at.z, yaw: at.yaw };
+  }
+  for (const [side, at, length, depth, toX, toZ, out] of TO_VICTORIA_ISLAND) {
+    const back = x * side - FRONT;
+    const along = Math.abs(z - at);
+    // On its ground, or at its door on the pavement
+    if (!(back > 0 && back <= depth + 4 && along <= length / 2) && !(back > -2.6 && back <= 0 && along < 7)) continue;
+    const now = turned(x - side * FRONT, z - at, yaw, ((out === 's' ? -side : side) * Math.PI) / 2);
+    return { x: toX + now.x, z: toZ + now.z, yaw: now.yaw };
+  }
+  return spot;
+}
+
 /** A spot in Lagos saved under layout `from`, where it is in the Lagos of now */
 export function carryLagosSpot(spot: Spot, from: number): Spot {
   let at = spot;
   if (from < 2) at = toLayout2(at);
+  if (from < 3) at = toLayout3(at);
   return at;
 }

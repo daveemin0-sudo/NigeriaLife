@@ -1073,7 +1073,7 @@ export class HUD {
     };
     registerRoadside();
     this.worldMapUI.onFocusPoint = (x, z) => this.world?.worldMap.focusOn(x, z);
-    this.worldMapUI.onRailTo = (z) => this.world?.worldMap.glideTo(z);
+    this.worldMapUI.onRailTo = (z) => this.world?.worldMap.glideTo(z, z > 250 ? 260 : 0);
     this.worldMapUI.onPickExtra = (id) => {
       const place = this.world?.expressway.roadside.interactive.find((o) => o.id === id)
         ?? this.world?.cityManager.thingsIn(this.mapCity).find((o) => o.id === id);

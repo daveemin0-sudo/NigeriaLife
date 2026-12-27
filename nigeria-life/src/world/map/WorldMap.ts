@@ -28,7 +28,7 @@ export class WorldMap {
   private readonly maxZoom = 2.4;
   /** How far the map may be moved: up the expressway too when it is the real city */
   private bounds(): { minX: number; maxX: number; minZ: number; maxZ: number } {
-    if (this.renderer.realWorld && this.renderer.currentCityId === 'lagos') return { minX: -320, maxX: 320, minZ: EXPRESS.ring.z - 60, maxZ: 160 };
+    if (this.renderer.realWorld && this.renderer.currentCityId === 'lagos') return { minX: -320, maxX: 1080, minZ: EXPRESS.ring.z - 60, maxZ: 900 };
     // Abuja's grid of avenues, from Aso Rock to Constitution Avenue
     if (this.renderer.currentCityId === 'abuja') return { minX: -580, maxX: 580, minZ: -240, maxZ: 780 };
     // Port Harcourt, from Ikwerre Road to Trans-Amadi
@@ -36,8 +36,8 @@ export class WorldMap {
     return { minX: -160, maxX: 160, minZ: -160, maxZ: 150 };
   }
   /** Where the map is looking, along the road (for drawing that stretch of the expressway) */
-  public get focusZ(): number {
-    return this.cameraTarget.z;
+  public get focus(): { x: number; z: number } {
+    return this.cameraTarget;
   }
 
   // Raycasting for interactive map selection

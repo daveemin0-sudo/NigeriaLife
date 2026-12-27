@@ -652,7 +652,6 @@ export class WorldMapRenderer {
     this.addWaterLabel('MAINLAND', -35, 0.6, -45, 30, 8, '#14532d');
     this.addWaterLabel('ISLAND', 0, 0.6, -2, 26, 7, '#14532d');
     this.addWaterLabel('IKOYI', 35, 0.6, 12, 24, 6, '#14532d');
-    this.addWaterLabel('EKO ATLANTIC', -25, 0.6, 125, 30, 8, '#0369a1');
     this.addWaterLabel('LEKKI ESTATE', 85, 0.6, 25, 30, 8, '#14532d');
   }
 
@@ -668,18 +667,19 @@ export class WorldMapRenderer {
     this.cityContentGroup.add(sea);
     if (!lagos) return;
     // The open sea is deeper blue than the lagoon
-    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(3200, 1300), new THREE.MeshBasicMaterial({ color: 0x0757a8 }));
+    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(3200, 780), new THREE.MeshBasicMaterial({ color: 0x0757a8 }));
     ocean.rotation.x = -Math.PI / 2;
-    ocean.position.set(0, -0.35, 850);
+    ocean.position.set(0, -0.35, 1112);
     this.cityContentGroup.add(ocean);
     // Names on the water and the land, big enough to read from high up
-    this.addWaterLabel('ATLANTIC OCEAN', 0, 0.5, 420, 360, 90, '#e0f2fe');
+    this.addWaterLabel('ATLANTIC OCEAN', 640, 0.5, 860, 330, 82, '#e0f2fe');
+    this.addWaterLabel('FIVE COWRIES CREEK', 330, 0.5, 224, 260, 48, '#e0f2fe');
     this.addWaterLabel('LAGOS HARBOUR', -330, 0.5, 60, 190, 48, '#e0f2fe');
     this.addWaterLabel('LAGOS LAGOON', 320, 0.5, -1950, 300, 75, '#e0f2fe');
     this.addWaterLabel('LAGOS LAGOON', -320, 0.5, -1650, 300, 75, '#e0f2fe');
     this.addWaterLabel('THIRD MAINLAND BRIDGE', -150, 0.5, -2250, 230, 40, '#fef9c3');
     this.addWaterLabel('BANANA ISLAND', 240, 8, -40, 150, 34, '#fefce8');
-    for (const [name, z] of [['LAGOS ISLAND', -190], ['VICTORIA ISLAND', -640], ['IKOYI', -1050], ['YABA · MAINLAND', -3350], ['MUSHIN', -4150], ['IKEJA', -4500], ['OSHODI', -4950], ['AIRPORT', -6260], ['AGEGE', -6800]] as Array<[string, number]>) {
+    for (const [name, z] of [['LAGOS ISLAND', -190], ['IKOYI', -1050], ['YABA · MAINLAND', -3350], ['MUSHIN', -4150], ['IKEJA', -4500], ['OSHODI', -4950], ['AIRPORT', -6260], ['AGEGE', -6800]] as Array<[string, number]>) {
       this.addWaterLabel(name, 175, 0.5, z, 170, 34, '#fefce8');
     }
   }
@@ -816,7 +816,7 @@ export class WorldMapRenderer {
 
     for (const d of districts) {
       // Over the real city a district stops where the land does
-      const edge = this.realWorld ? 159 : Infinity;
+      const edge = this.realWorld && d.bounds.minZ < 160 ? 159 : Infinity;
       const minX = Math.max(-edge, d.bounds.minX);
       const maxX = Math.min(edge, d.bounds.maxX);
       const minZ = Math.max(-edge, d.bounds.minZ);

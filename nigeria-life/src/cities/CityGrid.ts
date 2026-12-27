@@ -28,6 +28,8 @@ export interface GridStyle {
   lamp: 'twin' | 'single';
   /** An open drain along the kerb, as Port Harcourt's roads have */
   drain?: boolean;
+  /** At a T the pavement goes on past the far side of the junction */
+  tees?: boolean;
 }
 
 /**
@@ -61,7 +63,6 @@ export function buildGrid(name: string, roads: readonly GridRoad[], style: GridS
     along(ground, road, style.asphalt, lo, hi, -road.halfRoad, road.halfRoad, 0.0, 0.012);
     // The median and the lane dashes stop short of the crossings; the pavements run up to the other road
     const runs = between(road, junctions, 6);
-    const walks = between(road, junctions);
     for (const [a, b] of runs) {
       // The median: raised and planted, its ends nosed in white; or a centre line
       if (road.median > 0) {
@@ -79,8 +80,8 @@ export function buildGrid(name: string, roads: readonly GridRoad[], style: GridS
         along(ground, road, style.line, a + 1, b - 1, side * (road.halfRoad - 0.45), side * (road.halfRoad - 0.3), 0.013, 0.004);
       }
     }
-    for (const [a, b] of walks) {
-      for (const side of [-1, 1]) {
+    for (const side of [-1, 1]) {
+      for (const [a, b] of between(road, junctions, 0, style.tees ? side : 0)) {
         const inner = side * road.halfRoad;
         // The kerb: one continuous box per block; painted stripes are flat 2-triangle tops every 8 m
         along(things, road, style.kerb, a, b, inner, inner + side * 0.25, 0, style.top + 0.02);
@@ -150,7 +151,7 @@ export function buildGrid(name: string, roads: readonly GridRoad[], style: GridS
   for (const road of roads) {
     if (road.drawn) continue;
     lit.push({ ...strip(road, road.from, road.to, -road.halfRoad, road.halfRoad), y: 0.03 });
-    for (const [a, b] of between(road, junctions)) for (const side of [-1, 1]) lit.push({ ...strip(road, a, b, side * road.halfRoad, side * (road.halfRoad + road.walk)), y: style.top + 0.045 });
+    for (const side of [-1, 1]) for (const [a, b] of between(road, junctions, 0, style.tees ? side : 0)) lit.push({ ...strip(road, a, b, side * road.halfRoad, side * (road.halfRoad + road.walk)), y: style.top + 0.045 });
   }
   const pool = poolMaterial();
   const pools = lampPools(lamps, 10.5, lit, pool);

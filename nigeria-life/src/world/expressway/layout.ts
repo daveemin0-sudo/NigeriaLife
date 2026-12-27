@@ -38,8 +38,24 @@ export const metresUp = (z: number): number => -z;
 export const zOf = (metres: number): number => -metres;
 
 
-/** Places along the expressway, each on one side (-1 west, 1 east), centred at z, so long along the road and so deep */
-export const ROADSIDE: Array<{ id: string; side: -1 | 1; z: number; length: number; depth: number }> = [
+/**
+ * The roadside places, each on one side (-1 west, 1 east) of the long road, centred at z, so long along the
+ * road and so deep; or set down elsewhere in Lagos (`at`).
+ */
+export interface PlaceSpot {
+  id: string;
+  side: -1 | 1;
+  z: number;
+  length: number;
+  depth: number;
+  /**
+   * Set when the place stands in another part of Lagos: the middle of its front, at the back of the
+   * pavement of the street it is on, and which way it lies from that street. `side` and `z` are then
+   * only how it is drawn; where it is comes from PlaceFrame.ts.
+   */
+  at?: { x: number; z: number; out: 'n' | 's' | 'e' | 'w' };
+}
+export const ROADSIDE: PlaceSpot[] = [
   { id: 'sankofa-motors', side: 1, z: -450, length: 42, depth: 24 },
   { id: 'redemption-cathedral', side: -1, z: -620, length: 34, depth: 28 },
   { id: 'central-mosque', side: 1, z: -820, length: 32, depth: 30 },
@@ -47,14 +63,14 @@ export const ROADSIDE: Array<{ id: string; side: -1 | 1; z: number; length: numb
   { id: 'lagoon-marina', side: 1, z: -1240, length: 100, depth: 40 },
   { id: 'private-airfield', side: 1, z: -2830, length: 240, depth: 140 },
   { id: 'shopwell-mall', side: -1, z: -3150, length: 56, depth: 32 },
-  { id: 'eko-grand-hotel', side: 1, z: -3330, length: 80, depth: 50 },
+  { id: 'eko-grand-hotel', side: 1, z: -3330, length: 80, depth: 50, at: { x: 500, z: 650.6, out: 's' } },
   // Chevron's headquarters on the Lekki side: a guarded campus
   { id: 'chevron-hq', side: 1, z: -3185, length: 150, depth: 100 },
   // By the Lekki toll gate: the twin towers of the Nicon Hotel
-  { id: 'nicon-hotel', side: -1, z: -1060, length: 80, depth: 60 },
+  { id: 'nicon-hotel', side: -1, z: -1060, length: 80, depth: 60, at: { x: 860, z: 329, out: 's' } },
   // Beside it, 1004's blocks of flats; across the road, the Army's Bonny Camp
-  { id: 'estate-1004', side: -1, z: -970, length: 86, depth: 90 },
-  { id: 'bonny-camp', side: 1, z: -1095, length: 160, depth: 90 },
+  { id: 'estate-1004', side: -1, z: -970, length: 86, depth: 90, at: { x: 366, z: 329, out: 's' } },
+  { id: 'bonny-camp', side: 1, z: -1095, length: 160, depth: 90, at: { x: 112, z: 329, out: 's' } },
   // Lekki Phase 1's estate behind its gate, and two of the city's best-known schools
   { id: 'lekki-phase-1', side: -1, z: -2950, length: 170, depth: 110 },
   { id: 'greensprings-school', side: -1, z: -3240, length: 110, depth: 80 },
@@ -66,10 +82,10 @@ export const ROADSIDE: Array<{ id: string; side: -1 | 1; z: number; length: numb
   // The places the phone and the map name, each with somewhere to stand (see MorePlaces)
   { id: 'marina-towers', side: 1, z: -250, length: 40, depth: 30 },
   { id: 'freedom-park', side: 1, z: -340, length: 60, depth: 50 },
-  { id: 'ivory-rooftop', side: 1, z: -540, length: 30, depth: 24 },
+  { id: 'ivory-rooftop', side: 1, z: -540, length: 30, depth: 24, at: { x: 110, z: 477.6, out: 's' } },
   // VI bureau: dollars and pounds for high-roller spraying (Lagos only)
-  { id: 'bureau-fx', side: 1, z: -590, length: 26, depth: 20 },
-  { id: 'the-library', side: 1, z: -640, length: 26, depth: 20 },
+  { id: 'bureau-fx', side: 1, z: -590, length: 26, depth: 20, at: { x: 150, z: 477.6, out: 's' } },
+  { id: 'the-library', side: 1, z: -640, length: 26, depth: 20, at: { x: 120, z: 629.4, out: 'n' } },
   { id: 'i-fitness', side: 1, z: -720, length: 34, depth: 26 },
   { id: 'balogun-market', side: -1, z: -300, length: 70, depth: 40 },
   { id: 'amala-shitta', side: -1, z: -425, length: 32, depth: 26 },
@@ -77,7 +93,7 @@ export const ROADSIDE: Array<{ id: string; side: -1 | 1; z: number; length: numb
   { id: 'polling-unit', side: -1, z: -760, length: 26, depth: 20 },
   // Passport then visa: a short Lagos-only document loop (Alagbon → consular desk)
   { id: 'nis-passport', side: 1, z: -880, length: 32, depth: 24 },
-  { id: 'consular-visa', side: 1, z: -980, length: 28, depth: 22 },
+  { id: 'consular-visa', side: 1, z: -980, length: 28, depth: 22, at: { x: -58, z: 427.6, out: 's' } },
   { id: 'afrika-shrine', side: -1, z: -2750, length: 50, depth: 36 },
   { id: 'lekki-conservation', side: 1, z: -3050, length: 70, depth: 70 },
   { id: 'dangote-refinery', side: 1, z: -3500, length: 120, depth: 120 },
@@ -142,7 +158,7 @@ export function sideFront(id: string): { x: number; faceZ: number; standZ: numbe
 
 /** Is this stretch of frontage taken by one of the places, or by the mouth of a side street? */
 export function roadsideAt(side: number, z0: number, z1: number): (typeof ROADSIDE)[number] | null {
-  const place = ROADSIDE.find((p) => p.side === side && z1 > p.z - p.length / 2 - 2 && z0 < p.z + p.length / 2 + 2);
+  const place = ROADSIDE.find((p) => !p.at && p.side === side && z1 > p.z - p.length / 2 - 2 && z0 < p.z + p.length / 2 + 2);
   if (place) return place;
   // The mouth of a side street, and the buildings down both sides of it (up to 28 m from its middle)
   const reach = (r: (typeof SIDE_ROADS)[number]) => r.half + SIDE_WALK + 20;

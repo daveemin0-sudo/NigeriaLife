@@ -10,7 +10,8 @@ import { type OpeningHours, isOpen, closedNotice, describeHours } from '../../de
  * a rope and a doorman, and a roof terrace. Its door leads to the club inside, and it keeps
  * hours: outside them the door stays shut.
  *
- * Everything is measured from the middle of the building. The door is in the west face.
+ * Everything is measured from the middle of the building. The door is drawn in the west face; where the
+ * street is to the north, the whole of it is turned to face that way.
  */
 
 const HALF_X = 7;
@@ -24,13 +25,20 @@ export interface ClubOptions {
   /** The middle of the building */
   x: number;
   z: number;
+  /** The street its door is on */
+  faces?: 'west' | 'north';
   hours: OpeningHours;
   gateFee: number;
 }
 
 export function createClub(options: ClubOptions): Landmark {
   const site = { x: options.x, z: options.z };
-  const at = (x: number, z: number) => new THREE.Vector3(site.x + x, 0, site.z + z);
+  const north = options.faces === 'north';
+  const at = (x: number, z: number) => (north ? new THREE.Vector3(site.x - z, 0, site.z + x) : new THREE.Vector3(site.x + x, 0, site.z + z));
+  /** Ground measured from the middle, where it is in the city */
+  const ground = <R extends { minX: number; maxX: number; minZ: number; maxZ: number }>(r: R): R => (north
+    ? { ...r, minX: site.x - r.maxZ, maxX: site.x - r.minZ, minZ: site.z + r.minX, maxZ: site.z + r.maxX }
+    : { ...r, minX: site.x + r.minX, maxX: site.x + r.maxX, minZ: site.z + r.minZ, maxZ: site.z + r.maxZ });
   const b = new Builder();
   const BODY = 0x18181b;
   const TRIM = 0x27272a;
@@ -76,6 +84,7 @@ export function createClub(options: ClubOptions): Landmark {
 
   const group = b.build(options.id);
   group.position.set(site.x, 0, site.z);
+  if (north) group.rotation.y = -Math.PI / 2;
 
   const name = signBoard([options.name.toUpperCase()], 6.2, 1.4, '#0a0a0f', '#f0abfc');
   name.position.set(front - 0.74, 5.1, 0);
@@ -115,9 +124,9 @@ export function createClub(options: ClubOptions): Landmark {
   return {
     id: options.id,
     name: options.name,
-    zone: { minX: site.x + front - 3.2, maxX: site.x + HALF_X + 1, minZ: site.z - HALF_Z - 1, maxZ: site.z + HALF_Z + 1 },
+    zone: ground({ minX: front - 3.2, maxX: HALF_X + 1, minZ: -HALF_Z - 1, maxZ: HALF_Z + 1 }),
     group,
-    obstructions: b.obstructions(options.name, site.x, site.z),
+    obstructions: b.obstructions(options.name, 0, 0).map(ground),
     interactive: [
       {
         mesh: frontBox,

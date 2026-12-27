@@ -35,13 +35,13 @@ const SAVED_CITIES: ReadonlySet<string> = new Set(['lagos', 'abuja', 'port_harco
 /**
  * How far a saved spot may be from each city's centre. A spot outside is not a place in that city
  * (a damaged save), so it is brought back to the edge. Measured 14 Nov 2026: Lagos's places reach
- * 6,640 m up the expressway (z -6,640, past the airport) and x 314; Abuja's buildings x -620 to 620 and z -290
+ * 6,640 m up the expressway (z -6,640, past the airport), and x 1,060 and z 900 on Victoria Island and Eko Atlantic; Abuja's buildings x -620 to 620 and z -290
  * to 850; Port Harcourt's x -580 to 560 and z -300 to 580. Each box leaves a few hundred metres
  * beyond the last building. It was a flat 400 m, which put anyone saved further out (43 of
  * Lagos's 61 ride destinations) back toward the centre on every reload.
  */
 export const SAVED_CITY_BOUNDS: Readonly<Record<string, { minX: number; maxX: number; minZ: number; maxZ: number }>> = {
-  lagos: { minX: -1000, maxX: 1000, minZ: -7500, maxZ: 1000 },
+  lagos: { minX: -1000, maxX: 1500, minZ: -7500, maxZ: 1300 },
   abuja: { minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1500 },
   port_harcourt: { minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1000 },
 };
@@ -439,7 +439,8 @@ export function parseSavedAccount(json: string): LoadedAccount | null {
   // Version 4 -> 5 added hard currency pockets (`walletUsd`, `walletGbp`): older saves get 0.
   // Version 5 -> 6: Lagos laid out afresh, the expressway running north off Broad Street. Spots on
   // the ground are carried over (src/backend/LagosMoves.ts); the caller keeps a copy of the old save.
-  if (savedVersion < 6) moveLagosSpots(parsed, 1);
+  // Version 6 -> 7: Victoria Island over its bridge, and the places that went there.
+  if (savedVersion < 7) moveLagosSpots(parsed, savedVersion < 6 ? 1 : 2);
   // A future shape change converts `parsed` here, one step per version.
 
   const repaired: string[] = [];
