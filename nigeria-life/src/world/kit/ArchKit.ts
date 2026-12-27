@@ -1,4 +1,5 @@
 import type { TreeAt } from './Trees';
+import type { Body } from '../density/CityFabric';
 import * as THREE from 'three';
 import { surface } from '../../materials/SurfaceDetail';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -52,6 +53,10 @@ export interface PartOptions {
   solid?: boolean;
   /** Lit from within: stays bright at night */
   glow?: boolean;
+  /** A sheet of glass on a wall: panes, mullions and the rooms lit behind them come from a photograph once it is here */
+  pane?: boolean;
+  /** One room with its light on, drawn on glass: makes way for the photograph's own */
+  room?: boolean;
 }
 
 export class Builder {
@@ -61,6 +66,11 @@ export class Builder {
   private treeParts: THREE.BufferGeometry[] = [];
   private trees: TreeAt[] = [];
   private growing = false;
+  /** Glass, and the lit rooms drawn on it; and whole buildings a real one can stand in for (see body) */
+  private paneParts: THREE.BufferGeometry[] = [];
+  private roomParts: THREE.BufferGeometry[] = [];
+  private bodyParts: THREE.BufferGeometry[] | null = null;
+  private drawnBodies: THREE.BufferGeometry[] = [];
   private readonly panes = new WindowSheet();
   private panesMade = 0;
   private readonly matrix = new THREE.Matrix4();
@@ -92,7 +102,7 @@ export class Builder {
     this.matrix.compose(new THREE.Vector3(x - this.originX, y, z - this.originZ), this.quaternion.setFromEuler(this.euler), this.one);
     flat.applyMatrix4(this.matrix);
     paint(flat, hex);
-    (this.growing ? this.treeParts : options.glow ? this.glowParts : this.solidParts).push(flat);
+    (this.growing ? this.treeParts : this.bodyParts ?? (options.room ? this.roomParts : options.pane ? this.paneParts : options.glow ? this.glowParts : this.solidParts)).push(flat);
     if (flat !== geometry) geometry.dispose();
   }
 
@@ -102,6 +112,17 @@ export class Builder {
     this.growing = true;
     draw();
     this.growing = false;
+    return this;
+  }
+
+  /**
+   * A whole building as `draw` draws it, kept apart so that a real one can stand there instead. The real one is
+   * put there by whoever sketched it (expressway/Roadside: SKETCH), so nothing is written down here.
+   */
+  public body(_bodies: Body[], draw: () => void): this {
+    this.bodyParts = this.drawnBodies;
+    draw();
+    this.bodyParts = null;
     return this;
   }
 
@@ -214,7 +235,7 @@ export class Builder {
   }
 
   /** Finishes the building: one mesh for everything, and one for what glows if anything does. */
-  public build(name: string, finish: { roughness?: number; metalness?: number; scattered?: boolean } = {}): THREE.Group {
+  public build(name: string, finish: { roughness?: number; metalness?: number; scattered?: boolean; kept?: boolean } = {}): THREE.Group {
     const group = new THREE.Group();
     group.name = name;
     if (this.solidParts.length > 0) {
@@ -225,9 +246,25 @@ export class Builder {
       mesh.receiveShadow = true;
       // Measured for the city plan through its footprints, not through this one big mesh
       mesh.userData.surface = true;
+      if (finish.kept) mesh.userData.kept = true;
       group.add(mesh);
       for (const part of this.solidParts) part.dispose();
     }
+    const extra = (parts: THREE.BufferGeometry[], called: string, look: THREE.Material) => {
+      if (!parts.length) return;
+      const mesh = new THREE.Mesh(mergeGeometries(parts), look);
+      mesh.name = called;
+      mesh.receiveShadow = true;
+      mesh.userData.surface = true;
+      group.add(mesh);
+      for (const part of parts) part.dispose();
+    };
+    extra(this.paneParts, 'panes', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.3 }));
+    extra(this.roomParts, 'lit rooms', new THREE.MeshBasicMaterial({ vertexColors: true }));
+    extra(this.drawnBodies, 'drawn bodies', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.04 }));
+    this.paneParts = [];
+    this.roomParts = [];
+    this.drawnBodies = [];
     if (this.glowParts.length > 0) {
       const mesh = new THREE.Mesh(mergeGeometries(this.glowParts), new THREE.MeshBasicMaterial({ vertexColors: true }));
       mesh.userData.surface = true;

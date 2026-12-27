@@ -4,7 +4,7 @@ import { EXPRESS, SIDE_WALK } from '../../expressway/layout';
 import type { TreeAt } from '../../kit/Trees';
 import { bareEarth } from '../../../materials/OpenGround';
 import type { Grown, RealBlocks } from './RealBlocks';
-import { Ground, layExpress, layStreets } from './RealGround';
+import { Ground, layExpress, layRing, layStreets } from './RealGround';
 import { surfaceMaterial, type StreetPictures } from './StreetSurfaces';
 import { wearLater } from './Wear';
 
@@ -19,6 +19,12 @@ export function uproot(root: THREE.Object3D): Grown[] {
   const out: Grown[] = [];
   root.updateWorldMatrix(true, true);
   root.traverse((o) => {
+    // (a whole building of the place has a real one standing in its spot; lit rooms come with the photographed glass)
+    if (o.name === 'drawn bodies' || o.name === 'lit rooms') {
+      o.visible = false;
+      o.userData.redrawn = true;
+      return;
+    }
     const trees = o.userData.trees as TreeAt[] | undefined;
     if (!trees || o.userData.redrawn) return;
     for (const t of trees) out.push({ ...t, at: o.localToWorld(new THREE.Vector3(t.x, 0, t.z)) });
@@ -59,6 +65,9 @@ export function openLongRoad(road: Expressway, blocks: RealBlocks, pics: StreetP
       blocks.plant(uproot(built));
     },
   });
+  const round = new Ground();
+  layRing(round, EXPRESS.ring);
+  road.put(EXPRESS.ring.z - EXPRESS.ring.road, [mesh(round, 'real road'), land(520, 420, 0, EXPRESS.to + 210)]);
   // Allen Avenue and Awolowo Way: tarmac, its paint, and pavements cut into flags as the island's are
   for (const { road: r, x0, x1, group } of road.sideStreets.laid) {
     const [w, x] = [x1 - x0, (x0 + x1) / 2];

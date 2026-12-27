@@ -84,8 +84,8 @@ export class RealBlocks {
   private readonly trees: Array<{ kind: TreeAt['kind']; matrix: THREE.Matrix4 }> = [];
   private crowns: THREE.BatchedMesh | null = null;
   private leaves: THREE.BufferGeometry | null = null;
-  private growing: { shape: Record<TreeAt['kind'], number>; trunks: Record<TreeAt['kind'], THREE.BufferGeometry>; crown: number } | null = null;
-  private readonly grown: Array<{ x: number; z: number; trunk: number; crown: number; shown: boolean }> = [];
+  private growing: { shape: Record<TreeAt['kind'], { near: number; far: number }>; trunks: Record<TreeAt['kind'], THREE.BufferGeometry>; crown: number } | null = null;
+  private readonly grown: Array<{ kind: TreeAt['kind']; x: number; z: number; trunk: number; crown: number; shown: boolean; near: boolean }> = [];
   private shades: { trunks: THREE.BatchedMesh; crowns: THREE.BatchedMesh; shape: Record<TreeAt['kind'], number>; crown: number } | null = null;
   private readonly lookedFrom = new THREE.Vector3(Infinity, 0, 0);
 
@@ -107,8 +107,9 @@ export class RealBlocks {
       await nextFrame();
     }
     const trunks = { palm: unpacked(mesh('main_palm'), ['_layer']), almond: unpacked(mesh('main_tree'), ['_layer']) };
+    const bare = { palm: unpacked(mesh('main_palm_far'), ['_layer']), almond: unpacked(mesh('main_tree_far'), ['_layer']) };
     const size = (list: THREE.BufferGeometry[]) => [list.reduce((n, g) => n + g.getAttribute('position').count, 0), list.reduce((n, g) => n + g.index!.count, 0)] as const;
-    const walls = (this.walls = new THREE.BatchedMesh(bodies.length + trees.length + ROOM, ...size([...near, ...this.plain, trunks.palm, trunks.almond]), surfaceMaterial(looks.pics)));
+    const walls = (this.walls = new THREE.BatchedMesh(bodies.length + trees.length + ROOM, ...size([...near, ...this.plain, trunks.palm, trunks.almond, bare.palm, bare.almond]), surfaceMaterial(looks.pics)));
     const sheets = (this.sheets = new THREE.BatchedMesh(bodies.length, ...size(over), sheetMaterial(looks.signs, 'over')));
     for (const b of [walls, sheets]) {
       b.sortObjects = false;
@@ -120,7 +121,7 @@ export class RealBlocks {
     sheets.renderOrder = 1;
     MODELS.forEach((_, i) => this.shapes.push({ near: walls.addGeometry(near[i]), far: walls.addGeometry(this.plain[i]), sheet: sheets.addGeometry(over[i]) }));
     this.put(bodies);
-    this.grow(trees, trunks, unpacked(mesh('things_tree'), []), looks.leaves);
+    this.grow(trees, trunks, bare, unpacked(mesh('things_tree'), []), looks.leaves);
     this.group.add(walls, sheets);
   }
 
@@ -179,14 +180,14 @@ export class RealBlocks {
   }
 
   /** Trees: trunks (and a palm's fronds) are drawn with the buildings, leaves cut from pictures on their own */
-  private grow(trees: Grown[], trunks: Record<TreeAt['kind'], THREE.BufferGeometry>, leaves: THREE.BufferGeometry, look: THREE.Material): void {
+  private grow(trees: Grown[], trunks: Record<TreeAt['kind'], THREE.BufferGeometry>, bare: Record<TreeAt['kind'], THREE.BufferGeometry>, leaves: THREE.BufferGeometry, look: THREE.Material): void {
     this.leaves = leaves;
     const crowns = (this.crowns = new THREE.BatchedMesh(trees.length + ROOM, leaves.getAttribute('position').count, leaves.index!.count, look));
     crowns.name = 'real leaves';
     crowns.receiveShadow = true;
     crowns.sortObjects = false;
     crowns.frustumCulled = false;
-    this.growing = { shape: { palm: this.walls!.addGeometry(trunks.palm), almond: this.walls!.addGeometry(trunks.almond) }, trunks, crown: crowns.addGeometry(leaves) };
+    this.growing = { shape: { palm: { near: this.walls!.addGeometry(trunks.palm), far: this.walls!.addGeometry(bare.palm) }, almond: { near: this.walls!.addGeometry(trunks.almond), far: this.walls!.addGeometry(bare.almond) } }, trunks: bare, crown: crowns.addGeometry(leaves) };
     this.plant(trees);
     this.group.add(crowns);
   }
@@ -201,12 +202,12 @@ export class RealBlocks {
       const n = this.grown.length;
       if (walls.instanceCount >= walls.maxInstanceCount) return;
       const m = new THREE.Matrix4().compose(t.at.clone().setY(0), new THREE.Quaternion().setFromAxisAngle(up, n * 2.399), new THREE.Vector3(t.size, t.size, t.size));
-      const trunk = walls.addInstance(shape[t.kind]);
+      const trunk = walls.addInstance(shape[t.kind].far);
       walls.setMatrixAt(trunk, m);
       walls.setColorAt(trunk, new THREE.Color(1, 1, 1).multiplyScalar(0.92 + (n % 4) * 0.05));
       let head = -1;
       if (t.kind === 'almond') crowns.setMatrixAt((head = crowns.addInstance(crown)), m);
-      this.grown.push({ x: t.at.x, z: t.at.z, trunk, crown: head, shown: true });
+      this.grown.push({ kind: t.kind, x: t.at.x, z: t.at.z, trunk, crown: head, shown: true, near: false });
       this.trees.push({ kind: t.kind, matrix: m });
       this.shadeTree(t.kind, m);
     }
@@ -284,7 +285,13 @@ export class RealBlocks {
       this.sheets!.setVisibleAt(i, near);
     });
     for (const t of this.grown) {
-      const shown = Math.max(Math.abs(t.x - eye.x), Math.abs(t.z - eye.z)) < SEEN * 0.75;
+      const away = Math.max(Math.abs(t.x - eye.x), Math.abs(t.z - eye.z));
+      const near = away < this.reach * 0.7 + (t.near ? 4 : 0);
+      if (near !== t.near) {
+        t.near = near;
+        this.walls!.setGeometryIdAt(t.trunk, this.growing!.shape[t.kind][near ? 'near' : 'far']);
+      }
+      const shown = away < SEEN * 0.75;
       if (shown === t.shown) continue;
       t.shown = shown;
       this.walls!.setVisibleAt(t.trunk, shown);

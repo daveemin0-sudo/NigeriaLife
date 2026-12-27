@@ -1,0 +1,77 @@
+import * as THREE from 'three';
+import type { Body } from '../density/CityFabric';
+import type { TreeAt } from '../kit/Trees';
+import { seededRandom } from '../../graphics/MeshBaker';
+import { EXPRESS, ROADSIDE, SIDE_ROADS, SIDE_WALK } from './layout';
+
+/**
+ * The city behind the first row of the long road: more streets of houses back to back, blocks of flats and offices
+ * further off, trees between them, so that Lagos goes on to the horizon as it does. Worked out from where the
+ * places along the road stand (layout), so it makes room for them wherever they are moved to.
+ */
+
+/** Each row: how far its near face is from the middle of the road, how deep, and how often a plot in it is built on */
+const ROWS = [
+  { near: 38, deep: 12, built: 0.9 },
+  { near: 57, deep: 12, built: 0.85 },
+  { near: 84, deep: 13, built: 0.55 },
+  { near: 118, deep: 15, built: 0.4 },
+];
+
+/** Is a stretch of ground clear of every place and side street, the water and the airports? */
+function clear(side: number, near: number, far: number, z0: number, z1: number): boolean {
+  if (z0 < 170 || z1 > EXPRESS.to - 30) return false;
+  if (z1 > 1165 && z0 < EXPRESS.lagoonTo + 60) return false;
+  // The airport's terminal, car parks and apron, west of the road
+  if (side < 0 && z1 > 6060 && z0 < 6500) return false;
+  const front = EXPRESS.half + EXPRESS.walk;
+  for (const p of ROADSIDE) if (p.side === side && z1 > p.z - p.length / 2 - 3 && z0 < p.z + p.length / 2 + 3 && near < front + 2 + p.depth + 3) return false;
+  for (const r of SIDE_ROADS) if (r.side === side && near < front + r.length + 6 && z1 > r.z - r.half - SIDE_WALK - 22 && z0 < r.z + r.half + SIDE_WALK + 22) return false;
+  return far > near;
+}
+
+let made: { bodies: Body[]; trees: Array<{ tree: TreeAt; at: THREE.Vector3 }> } | null = null;
+
+export function backLand(): { bodies: Body[]; trees: Array<{ tree: TreeAt; at: THREE.Vector3 }> } {
+  if (made) return made;
+  const rand = seededRandom(90210);
+  const bodies: Body[] = [];
+  const trees: Array<{ tree: TreeAt; at: THREE.Vector3 }> = [];
+  for (const side of [-1, 1]) {
+    ROWS.forEach((row, r) => {
+      let z = 170;
+      while (z < EXPRESS.to) {
+        const wide = 9.5 + rand() * 4.5;
+        const [a, c] = [z, z + wide];
+        const pick = rand();
+        const kindOf = rand();
+        // Lanes run back between the houses here and there
+        z = c + (rand() < 0.16 ? 7 : 0.6 + rand() * 1.2);
+        if (pick > row.built || !clear(side, row.near, row.near + row.deep, a, c)) continue;
+        const centre = a < 900 || (a > 3300 && a < 5200);
+        const [kind, floors] = (r < 2
+          ? kindOf < 0.42 ? ['tenement', 2] : kindOf < 0.7 ? ['tenement', 3] : kindOf < 0.88 ? ['tenement', 4] : ['commercial', centre ? 5 : 3]
+          : kindOf < 0.4 ? ['tenement', 4] : kindOf < 0.62 ? ['commercial', 5] : kindOf < 0.8 ? ['commercial', 7] : centre ? ['tower', kindOf < 0.9 ? 9 : kindOf < 0.96 ? 13 : 18] : ['commercial', 7]) as [Body['kind'], number];
+        const x0 = side * row.near;
+        const x1 = side * (row.near + row.deep);
+        bodies.push({ kind, floors, minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minZ: a, maxZ: c, height: floors * (kind === 'tower' ? 3.6 : kind === 'commercial' ? 3.4 : 3.2), front: { dx: -side, dz: 0 } });
+      }
+    });
+    // Trees in the yards behind the road and between the rows
+    for (let z = 180; z < EXPRESS.to; z += 26 + rand() * 30) {
+      const near = [34.5, 53.5, 75][Math.floor(rand() * 3)];
+      if (clear(side, near - 2, near + 2, z - 2, z + 2)) trees.push({ tree: { kind: rand() < 0.3 ? 'palm' : 'almond', x: 0, z: 0, size: 0.75 + rand() * 0.45 }, at: new THREE.Vector3(side * near, 0, z) });
+    }
+  }
+  // Round the far side of the roundabout, where the road ends
+  const { z: middle, road: ring } = EXPRESS.ring;
+  for (let row = 0; row < 3; row++) for (let x = -108; x < 100; ) {
+    const wide = 9.5 + rand() * 4.5;
+    const kind = (['tenement', 'tenement', 'commercial'] as const)[Math.floor(rand() * 3)];
+    const floors = kind === 'commercial' ? (row ? 5 : 3) : 2 + Math.floor(rand() * 2) + (row ? 1 : 0);
+    const z0 = middle + ring + 9 + row * 19;
+    if (rand() < 0.88) bodies.push({ kind, floors, minX: x, maxX: x + wide, minZ: z0, maxZ: z0 + 12, height: floors * (kind === 'commercial' ? 3.4 : 3.2), front: { dx: 0, dz: -1 } });
+    x += wide + (rand() < 0.15 ? 7 : 1);
+  }
+  return (made = { bodies, trees });
+}

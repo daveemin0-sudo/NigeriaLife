@@ -468,7 +468,7 @@ export class World {
       const { fabric } = this.cityDensity;
       const trees: THREE.Object3D[] = [];
       for (const root of [this.buildings.group, this.districts.group, this.landmarks.group]) root.traverse((o) => void (o.userData.trees && trees.push(o)));
-      await this.realStreet.openCity(fabric, this.expressway.bodies(), trees, detail, compile);
+      await this.realStreet.openCity(fabric, { bodies: this.expressway.bodies(), trees: this.expressway.trees() }, trees, detail, compile);
       for (const old of [...trees, ...fabric.houses, ...fabric.paved, ...this.roads.paved]) {
         old.visible = false;
         old.userData.redrawn = true;

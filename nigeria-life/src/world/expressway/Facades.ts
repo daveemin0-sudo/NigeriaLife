@@ -5,6 +5,7 @@ import { buildKitCar } from '../vehicles/KitCar';
 import { bakeToGeometry } from '../../graphics/MeshBaker';
 import { palm } from '../landmarks/GrandTerminal';
 import { sketch } from '../kit/Sketch';
+import type { Body } from '../density/CityFabric';
 
 /**
  * What the buildings along the road are made of from outside, the way the airport was made: real
@@ -116,6 +117,8 @@ export interface TowerSpec {
   face: -1 | 1;
   /** No glass on the ground floor (a podium below carries it) */
   from?: number;
+  /** Flats: a wall with a window to each room, not glass from end to end */
+  flats?: boolean;
 }
 
 /**
@@ -131,18 +134,35 @@ export function tower(b: Builder, t: TowerSpec, seed = 1): number {
   b.box(t.frame, t.w - 0.3, h, t.d - 0.3, t.x, 0, t.z);
   for (let f = from; f < t.floors; f++) {
     const y = f * storey;
+    if (t.flats) {
+      // A window to each room, dark by day: the photograph puts the curtain in it
+      const room = (out: number, along: number, onX: boolean, n: number) => {
+        for (let i = 0; i < n; i++) {
+          const g = new THREE.PlaneGeometry(1.5, 1.35);
+          g.rotateY(onX ? (Math.sign(out) * Math.PI) / 2 : out > 0 ? 0 : Math.PI);
+          const at = -along / 2 + ((i + 0.5) * along) / n;
+          b.shape(0x0a1322, g, onX ? t.x + out : t.x + at, y + 1.65, onX ? t.z + at : t.z + out);
+          if (r() < (t.lit ?? 0.3)) b.box(0xfde68a, onX ? 0.04 : 1.4, 1.25, onX ? 1.4 : 0.04, onX ? t.x + out * 1.001 : t.x + at, y + 1.02, onX ? t.z + at : t.z + out * 1.001, { solid: false, glow: true, room: true });
+        }
+      };
+      for (const side of [-1, 1]) {
+        room(side * (t.w / 2 - 0.12), t.d, true, Math.max(2, Math.round(t.d / 3)));
+        room(side * (t.d / 2 - 0.12), t.w, false, Math.max(2, Math.round(t.w / 3.2)));
+      }
+      continue;
+    }
     b.box(t.frame, t.w + 0.2, 0.45, t.d + 0.2, t.x, y + storey - 0.45, t.z, { solid: false });
     // Glass on the long faces (to and from the road) and the ends
     for (const side of [-1, 1]) {
-      b.box(t.glass, 0.08, storey - 0.55, t.d - 0.4, t.x + side * (t.w / 2 - 0.05), y + 0.05, t.z, { solid: false });
-      b.box(t.glass, t.w - 0.4, storey - 0.55, 0.08, t.x, y + 0.05, t.z + side * (t.d / 2 - 0.05), { solid: false });
+      b.box(t.glass, 0.08, storey - 0.45, t.d - 0.4, t.x + side * (t.w / 2 - 0.05), y, t.z, { solid: false, pane: true });
+      b.box(t.glass, t.w - 0.4, storey - 0.45, 0.08, t.x, y, t.z + side * (t.d / 2 - 0.05), { solid: false, pane: true });
     }
     // Lit rooms on the face to the road
     const panes = Math.max(2, Math.floor(t.d / 2.4));
-    for (let i = 0; i < panes; i++) if (r() < (t.lit ?? 0.3)) b.box(0xfde68a, 0.06, storey - 0.9, 1.6, t.x + t.face * (t.w / 2 + 0.01), y + 0.25, t.z - t.d / 2 + (i + 0.5) * (t.d / panes), { solid: false, glow: true });
+    for (let i = 0; i < panes; i++) if (r() < (t.lit ?? 0.3)) b.box(0xfde68a, 0.06, storey - 0.9, 1.6, t.x + t.face * (t.w / 2 + 0.01), y + 0.25, t.z - t.d / 2 + (i + 0.5) * (t.d / panes), { solid: false, glow: true, room: true });
   }
   // Mullions on the face to the road
-  for (let z = t.z - t.d / 2 + 1.2; z < t.z + t.d / 2; z += 2.4) b.box(t.frame, 0.14, h - from * storey, 0.14, t.x + t.face * (t.w / 2 + 0.03), from * storey, z, { solid: false });
+  if (!t.flats) for (let z = t.z - t.d / 2 + 1.2; z < t.z + t.d / 2; z += 4.8) b.box(t.frame, 0.14, h - from * storey, 0.14, t.x + t.face * (t.w / 2 + 0.03), from * storey, z, { solid: false });
   if (t.band) b.box(t.band, t.w + 0.25, 0.5, t.d + 0.25, t.x, h - 1.2, t.z, { solid: false });
   // The roof: a parapet, the lift room, water tanks, AC units
   b.box(t.frame, t.w + 0.2, 0.9, t.d + 0.2, t.x, h, t.z, { solid: false });
@@ -150,6 +170,30 @@ export function tower(b: Builder, t: TowerSpec, seed = 1): number {
   for (let i = 0; i < 3; i++) b.cylinder(0x1e3a8a, 0.7, 1.6, t.x - t.w * 0.25, h + 0.3, t.z - t.d * 0.3 + i * 1.8, { solid: false });
   for (let i = 0; i < 4; i++) b.box(0x9ca3af, 1, 0.8, 1, t.x + t.w * 0.25, h + 0.3, t.z - t.d * 0.3 + i * 1.6, { solid: false });
   return h + 1;
+}
+
+/** The floors a real building of each kind can have (street/real/blocks.json), and how high one floor is */
+const STOREYS = { tenement: 3.2, commercial: 3.4, tower: 3.6 } as const;
+
+/**
+ * Buildings of the city's own real models shoulder to shoulder over a rectangle's front, `front` the way they look
+ * (a unit step along x or z). Where the models cannot be had, plain blocks of the same size stand there. Says how high.
+ */
+export function block(b: Builder, at: { minX: number; maxX: number; minZ: number; maxZ: number }, front: { dx: number; dz: number }, kind: Body['kind'], floors: number, wall: number, height = floors * STOREYS[kind]): number {
+  const alongX = front.dz !== 0;
+  const [long, deep] = alongX ? [at.maxX - at.minX, at.maxZ - at.minZ] : [at.maxZ - at.minZ, at.maxX - at.minX];
+  const parts = Math.max(1, Math.round(long / 12.5));
+  // No deeper than a model can be made: the rest of the plot behind it is yard
+  const d = Math.min(deep, kind === 'tower' ? 17 : 14.5);
+  const bodies: Body[] = [];
+  for (let i = 0; i < parts; i++) {
+    const [p, q] = [(long * i) / parts, (long * (i + 1)) / parts];
+    bodies.push(alongX
+      ? { kind, floors, height, front, minX: at.minX + p, maxX: at.minX + q, minZ: front.dz < 0 ? at.minZ : at.maxZ - d, maxZ: front.dz < 0 ? at.minZ + d : at.maxZ }
+      : { kind, floors, height, front, minZ: at.minZ + p, maxZ: at.minZ + q, minX: front.dx < 0 ? at.minX : at.maxX - d, maxX: front.dx < 0 ? at.minX + d : at.maxX });
+  }
+  b.body(bodies, () => b.box(wall, at.maxX - at.minX, height, at.maxZ - at.minZ, (at.minX + at.maxX) / 2, 0, (at.minZ + at.maxZ) / 2, { solid: false }));
+  return height;
 }
 
 /** A tall sign by the road on two legs, lit, readable from both directions along it */

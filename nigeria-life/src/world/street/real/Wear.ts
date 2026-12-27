@@ -17,9 +17,10 @@ let flat = false;
 
 /**
  * How a material takes the photos: in place of the picture it had (`plaster`), over its colour or picture, only on the
- * bands and frames of a sheet that also holds the windows (`window`), or as the open ground between plots (`earth`)
+ * bands and frames of a sheet that also holds the windows (`window`), or as the open ground between plots (`earth`).
+ * `kept` is paint that somebody looks after (a bank, a hotel, a school); `panes` is a wall of glass
  */
-type Way = 'paint' | 'over' | 'plaster' | 'window' | 'earth';
+type Way = 'paint' | 'kept' | 'panes' | 'over' | 'plaster' | 'window' | 'earth';
 
 const HEAD = `
 uniform mediump sampler2DArray uColour;
@@ -39,13 +40,32 @@ vec2 wearAt = vStreetAt.xz / 2.6;
 float wearShade = 0.88;
 float paneOf = 0.0;
 {
-  float patchy = texture(uColour, vec3(vStreetAt.xz * 0.021, 4.0)).g + 0.35 * texture(uColour, vec3(vStreetAt.zx * 0.09, 4.0)).g;
+  float patchy = 1.35 * texture(uColour, vec3(vStreetAt.xz * 0.027, 4.0)).g;
   vec3 dry = texture(uColour, vec3(wearAt, 21.0)).rgb;
   vec3 red = texture(uColour, vec3(vStreetAt.xz / 3.1, 20.0)).rgb;
   diffuseColor.rgb = mix(dry * vec3(1.1, 1.0, 0.86), red * vec3(1.0, 0.92, 0.82), smoothstep(0.42, 0.62, patchy) * 0.75);
 }`;
 
-const LOOK = (way: Way) => way === 'earth' ? EARTH : `
+/** A wall of glass: panes and mullions from a photograph, in the colour of its glass, some rooms lit after dark */
+const PANES = `
+vec3 wearOut = normalize(vWearOut);
+vec2 wearAt = vec2(abs(wearOut.x) > abs(wearOut.z) ? vStreetAt.z : vStreetAt.x, vStreetAt.y) / 13.0;
+#ifndef FLAT_WEAR
+  vec3 skin = vec3(0.5, 0.5, 0.2);
+#endif
+float wearShade = 0.9;
+float paneOf = 1.0;
+vec3 wearLit = vec3(0.0);
+{
+  vec3 photo = texture(uColour, vec3(wearAt, 15.0)).rgb;
+  vec3 tone = diffuseColor.rgb / max(0.08, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
+  diffuseColor.rgb = photo * 1.9 * mix(vec3(1.0), tone, 0.34) + 0.03;
+  vec2 room = floor(wearAt * vec2(5.0, 4.0));
+  float who = fract(sin(dot(room, vec2(12.9898, 78.233))) * 43758.5453);
+  wearLit = step(who, 0.34) * uNight * mix(vec3(1.0, 0.78, 0.48), vec3(0.85, 0.93, 1.0), step(0.2, who)) * smoothstep(0.02, 0.16, photo.g) * 0.85;
+}`;
+
+const LOOK = (way: Way) => way === 'earth' ? EARTH : way === 'panes' ? PANES : `
 vec3 wearOut = normalize(vWearOut);
 vec2 wearAt;
 vec3 skin;
@@ -63,17 +83,21 @@ float paneOf;
   // Sky blue on a wall is glass; so is the near-black blue of a window drawn as a dark square
   float skyPane = step(0.58, sat) * step(sc.r, sc.g) * step(sc.g * 1.25, sc.b) * step(0.3, lum) * step(lum, 0.72) * (1.0 - level);
   float darkPane = step(lum, 0.035) * step(max(sc.r, 0.004) * 1.7, sc.b) * (1.0 - level);
-  paneOf = ${way === 'paint' ? 'max(skyPane, darkPane)' : '0.0'};
+  paneOf = ${way === 'paint' || way === 'kept' ? 'max(skyPane, darkPane)' : '0.0'};
   // Half the walls are chipped paint, half stained plaster: which, by their colour
   float layer = 6.0, size = 3.1, grey = 0.6;
-  if (fract(dot(sc, vec3(17.3, 31.7, 11.9))) > 0.42) { layer = 8.0; size = 3.4; grey = 0.52; }
+  ${way === 'kept' ? 'layer = 5.0; size = 4.0; grey = 0.78;' : 'if (fract(dot(sc, vec3(17.3, 31.7, 11.9))) > 0.42) { layer = 8.0; size = 3.4; grey = 0.52; }'}
+  // A roof that slopes and is flat to the touch is zinc (a dome or an umbrella curves)
+  vec3 bend = fwidth(vWearOut);
+  float zinc = step(0.4, facing.y) * step(facing.y, 0.995) * step(0.0, wearOut.y) * step(bend.x + bend.y + bend.z, 0.002) * step(2.2, vStreetAt.y);
   if (level > 0.5) {
     if (green > 0.5 && vStreetAt.y < 1.2) { layer = 24.0; size = 2.6; grey = 0.3; }
     else if (vStreetAt.y < 0.6 && lum < 0.09) { layer = 1.0; size = 3.0; grey = 0.16; }
     else if (vStreetAt.y < 0.6) { layer = 2.0; size = 2.4; grey = 0.26; }
     else { layer = 4.0; size = 2.6; grey = 0.42; }
   } else if (metalness > 0.3 || roughness < 0.5) { layer = 13.0; size = 2.0; grey = 0.54; }
-  wearAt = (level > 0.5 ? vStreetAt.xz : vec2(facing.x > facing.z ? vStreetAt.z : vStreetAt.x, vStreetAt.y)) / size;
+  if (zinc > 0.5) { layer = 9.0; size = 2.0; grey = 0.5; }
+  wearAt = zinc > 0.5 ? (facing.x > facing.z ? vStreetAt.zx : vStreetAt.xz) / size : (level > 0.5 ? vStreetAt.xz : vec2(facing.x > facing.z ? vStreetAt.z : vStreetAt.x, vStreetAt.y)) / size;
   vec4 photo = texture(uColour, vec3(wearAt, layer));
   #ifndef FLAT_WEAR
     skin = texture(uSurface, vec3(wearAt, layer)).rgb;
@@ -94,8 +118,8 @@ float paneOf;
   } else if (level < 0.5) {
     // Rain runs down a wall, and dirt splashes up it
     float run = texture(uColour, vec3(wearAt.x * 1.7, vStreetAt.y * 0.045, 4.0)).g;
-    coat *= mix(1.0, clamp(run * 2.1, 0.45, 1.15), 0.4);
-    coat = mix(coat, vec3(0.3, 0.24, 0.17) * worn, 0.5 * smoothstep(0.75, 0.1, vStreetAt.y - 0.5 * photo.g));
+    coat *= mix(1.0, clamp(run * 2.1, 0.45, 1.15), ${way === 'kept' ? '0.18' : '0.4'});
+    coat = mix(coat, vec3(0.3, 0.24, 0.17) * worn, ${way === 'kept' ? '0.22' : '0.5'} * smoothstep(0.75, 0.1, vStreetAt.y - 0.5 * photo.g));
   }
   diffuseColor.rgb = coat;
   ${way === 'window' ? 'float glass = 1.0 - step(0.75, vMapUv.x) * step(vMapUv.y, 0.2);\n  diffuseColor.rgb = mix(coat, pane, glass);\n  #ifndef FLAT_WEAR\n  skin = mix(skin, vec3(0.5, 0.5, roughness), glass);\n  #endif' : ''}
@@ -148,6 +172,7 @@ function putOn(m: THREE.MeshStandardMaterial, way: Way, tint?: THREE.Color): voi
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.62, paneOf);')
       .replace('#include <normal_fragment_maps>', BUMP)
       .replace('#include <lights_fragment_begin>', shadedLights('normalize(vWearOut)').replace('directLight.color *= streetSun(', 'directLight.color *= (1.0 - 0.55 * uNight) * streetSun('))
+      .replace('#include <emissivemap_fragment>', way === 'panes' ? '#include <emissivemap_fragment>\ntotalEmissiveRadiance += wearLit;' : '#include <emissivemap_fragment>')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= wearShade * uSkyLift;');
   };
   m.customProgramCacheKey = () => `${key()}|worn-${way}`;
@@ -162,9 +187,10 @@ function wayFor(o: THREE.Mesh, m: THREE.Material, plaster: ReadonlyMap<THREE.Mat
   if (plaster.has(m)) return 'plaster';
   if (s === windowMaterial()) return 'window';
   if (s.name === 'open ground') return 'earth';
+  if (o.name === 'panes') return 'panes';
   if (NOT_THESE.test(`${s.name} ${o.name} ${o.parent?.name ?? ''}`)) return null;
   if (s.emissiveIntensity > 0 && s.emissive.getHex() !== 0 && !s.map) return null;
-  if (!s.map) return 'paint';
+  if (!s.map) return o.userData.kept ? 'kept' : 'paint';
   // A picture painted on something flat is a sign, a poster or a screen; one laid round a box is its wall
   const image = s.map.image as { width?: number; height?: number } | null;
   return o.geometry.type === 'BoxGeometry' && image?.width === image?.height && (image?.width ?? 0) >= 256 ? 'over' : null;
