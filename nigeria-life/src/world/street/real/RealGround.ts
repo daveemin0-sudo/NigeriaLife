@@ -36,6 +36,8 @@ export const patches = (x: number, z: number): number => noise(x, z) * 0.55 + no
 const DUST = new THREE.Color(0.62, 0.52, 0.39);
 const c = new THREE.Color();
 const PIECE = new THREE.Vector3();
+const QU = new THREE.Vector3();
+const QV = new THREE.Vector3();
 
 /** Flat pieces gathered into one shape that `surfaceMaterial` can draw */
 export class Ground {
@@ -111,6 +113,24 @@ export class Ground {
       this.corner(photo, o.x + u.x * a + v.x * b, o.y + u.y * a + v.y * b, o.z + u.z * a + v.z * b, n.x, n.y, n.z, spin ? t : s, spin ? s : t, b ? open : low);
     }
     this.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+
+  /** A piece by its corners, going round it the way it faces (left out, the fourth makes it a triangle); `spin` as for `piece` */
+  public quad(photo: Photo, a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, e: THREE.Vector3 | null, tint: number, { open = 0.85, low = open, spin = false }: { open?: number; low?: number; spin?: boolean } = {}): void {
+    const u = QU.subVectors(b, a);
+    const n = PIECE.crossVectors(u, QV.subVectors(e ?? d, a)).normalize();
+    u.normalize();
+    const v = QV.crossVectors(n, u);
+    const base = this.layer.length;
+    c.setHex(tint);
+    const [ju, jv] = [hash(a.x, a.z) * 7, hash(a.y, a.x) * 7];
+    [a, b, d, e].forEach((p, i) => {
+      if (!p) return;
+      const [s, t] = [ju + (p.x - a.x) * u.x + (p.y - a.y) * u.y + (p.z - a.z) * u.z, jv + (p.x - a.x) * v.x + (p.y - a.y) * v.y + (p.z - a.z) * v.z];
+      this.corner(photo, p.x, p.y, p.z, n.x, n.y, n.z, spin ? t : s, spin ? s : t, i > 1 ? open : low);
+    });
+    this.index.push(base, base + 1, base + 2);
+    if (e) this.index.push(base, base + 2, base + 3);
   }
 
   private corner(photo: Photo, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, open: number): void {

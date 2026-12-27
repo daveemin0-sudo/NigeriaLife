@@ -38,10 +38,12 @@ const MARKET = { x0: -138, x1: -112, m0: 78, m1: 88 };
 /** Out from the shore the boards start level with the sand and come down to the lanes */
 const SHORE = { flat: 6, down: 15 };
 
-const WOOD = [0x8d8172, 0x7a6c5b, 0x9a8d7c, 0x6b5c4b, 0x857256, 0x74695d];
-const PAINTED = [0x5f8590, 0x6f8a63, 0x94705a, 0x8f8a4f, 0x7d6a86, 0xa3a09a];
-const CLOTHS = [0xb3262a, 0xe0b52a, 0x2d5fa8, 0x2f8a4e, 0xe9e4d8, 0xc7488c, 0x7a3fa0];
-const POLE = 0x5c4d3e;
+const WOOD = [0xb5a896, 0x9c8c78, 0xc4b8a5, 0x8a7964, 0xa8947a, 0x9a8f82];
+/** What years of rain leave of a zinc roof */
+const RUST = [0xa3a89c, 0x8c9389, 0xb0aa9c, 0x7c8580, 0x9a9f98, 0xb5a08c];
+const PAINTED = [0x7fa3ab, 0x8ba381, 0xb08a72, 0xa8a16c, 0x8f93a6, 0xbdb9b0];
+const CLOTHS = [0x9c3b38, 0xbf9b46, 0x41618f, 0x4a7a5b, 0xd8d3c6, 0xa65e7f, 0x6d5685, 0x8b8f94, 0xcfc4ae];
+const POLE = 0x7d6b58;
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
@@ -65,6 +67,12 @@ export interface Village {
   spots: Array<{ x: number; y: number; z: number; yaw: number; sit: boolean }>;
   /** The lanes, for whoever walks them: from one end to the other */
   lanes: Array<{ x0: number; x1: number; z: number; y: number }>;
+  /** What every house stands on, porch and all: nothing afloat comes through here */
+  homes: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }>;
+  /** Canoes tied up by the houses: where, which way they lie, whose paint */
+  moored: Array<{ x: number; z: number; yaw: number; which: number }>;
+  /** Where fish is being smoked */
+  smoke: Array<{ x: number; y: number; z: number }>;
 }
 
 export function buildVillage(place: VillagePlace): Village {
@@ -79,6 +87,9 @@ export function buildVillage(place: VillagePlace): Village {
   const pieceAt = (m: number) => pieces[m < CHANNELS[0] ? 0 : m < CHANNELS[1] ? 1 : 2];
   const lamps: LampSpot[] = [];
   const spots: Village['spots'] = [];
+  const homes: Village['homes'] = [];
+  const moored: Village['moored'] = [];
+  const smoke: Village['smoke'] = [];
 
   /** A post, round enough: from (x0, y0, z0) up to (x1, y1, z1) */
   const pole = (g: Ground, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r: number, tint = POLE, sides = 5) => {
@@ -104,7 +115,7 @@ export function buildVillage(place: VillagePlace): Village {
   /** A house, its door toward `face` (+1: away from the shore), its near wall `m` metres out, middle at x */
   const house = (x: number, m: number, w: number, d: number, face: 1 | -1, porch: number): void => {
     const g = pieceAt(m);
-    const y = water + FLOOR + (rand() - 0.5) * 0.24;
+    const y = water + FLOOR + (porch > 0.95 ? (rand() - 0.5) * 0.24 : (rand() - 0.35) * 0.7);
     // Along the front (left to right as you look at the door) and out of it
     const s = out * face;
     const u = v(s, 0, 0);
@@ -129,14 +140,15 @@ export function buildVillage(place: VillagePlace): Village {
       const [p, q] = [at(0.1, -FLOOR + 0.25, porch - 0.12), at(w - 0.1, -0.12, porch - 0.12)];
       pole(g, p.x, p.y, p.z, q.x, q.y, q.z, 0.035, grey, 3);
     }
+    homes.push({ minX: x - w / 2 - 0.15, maxX: x + w / 2 + 0.15, minZ: Math.min(front - n.z * d, front + n.z * porch), maxZ: Math.max(front - n.z * d, front + n.z * porch) });
     // The floor runs out in front as a porch
     slab(g, 'planks', at(-0.12, -0.1, -d), U(w + 0.24), 0.1, N(d + porch), grey);
     const two = rand() < 0.11;
-    const high = (two ? 4.1 : 2.05) + rand() * 0.4;
+    const high = (two ? 4.1 : 1.95) + rand() * 0.75;
     const paint = rand() < 0.34 ? pick(PAINTED) : grey;
     // Walls of plank, upright or lying; patched with sheets of old iron
     const iron = rand();
-    const skin = (side: number): [Photo, number, boolean] => (iron < 0.16 || (side > 0 && iron < 0.45) ? [rand() < 0.6 ? 'rustRoof' : 'roof', 0xb8b0a4, false] : ['planks', side ? grey : paint, rand() < 0.55]);
+    const skin = (side: number): [Photo, number, boolean] => (iron < 0.16 || (side > 0 && iron < 0.45) ? [rand() < 0.6 ? 'rustRoof' : 'roof', pick(RUST), false] : ['planks', side ? grey : paint, rand() < 0.55]);
     const wall = (from: THREE.Vector3, along: THREE.Vector3, side: number, h = high) => {
       const [photo, tint, spin] = skin(side);
       g.piece(photo, from, along, v(0, h, 0), tint, { spin, low: 0.5, open: 0.8 });
@@ -161,12 +173,38 @@ export function buildVillage(place: VillagePlace): Village {
     wall(at(w, 0, 0), N(-d), 1);
     wall(at(w, 0, -d), U(-w), 1);
     wall(at(0, 0, -d), N(d), 1);
+    // Windows at the back and the sides too, some shut
+    const hole = (from: THREE.Vector3, along: THREE.Vector3, off: THREE.Vector3) => {
+      const o2 = from.clone().addScaledVector(off, 0.02);
+      const wide = along.clone().multiplyScalar(0.62);
+      if (rand() < 0.3) return void g.piece('planks', o2, wide, v(0, 0.62, 0), WOOD[2], { spin: true });
+      g.piece('plain', o2, wide, v(0, 0.55, 0), 0x17130f, { open: 0.35 });
+      const [hinge, flap] = [o2.clone().addScaledVector(UP, 0.58), off.clone().multiplyScalar(0.36).addScaledVector(UP, -0.36)];
+      g.quad('planks', hinge.clone().add(flap), hinge.clone().add(flap).add(wide), hinge.clone().add(wide), hinge, grey, { open: 0.8 });
+      g.quad('planks', hinge.clone().add(flap).add(wide), hinge.clone().add(flap), hinge, hinge.clone().add(wide), grey, { open: 0.4 });
+    };
+    for (const level of two ? [0.95, 2.9] : [0.95]) {
+      if (rand() < 0.75) hole(at(w * (0.5 + rand() * 0.35), level, -d), u.clone().negate(), n.clone().negate());
+      if (rand() < 0.45) hole(at(w, level, -d * (0.25 + rand() * 0.2)), n.clone().negate(), u);
+      if (rand() < 0.45) hole(at(0, level, -d * (0.6 + rand() * 0.2)), n, u.clone().negate());
+    }
+    // A few steps of a ladder down to the water at the back, a canoe tied up by it
+    if (porch < 0.95 || rand() < 0.35) {
+      const p = porch < 0.95 ? at(w * 0.8, 0, porch) : at(w * 0.8, 0, -d);
+      const way = porch < 0.95 ? n : n.clone().negate();
+      for (const e of [-0.22, 0.22]) pole(g, p.x + u.x * e + way.x * 0.45, water - 0.3, p.z + way.z * 0.45 + u.z * e, p.x + u.x * e, y + 0.5, p.z + u.z * e, 0.03, grey, 4);
+      for (let k = 1; k < 5; k++) {
+        const t = k / 5;
+        const [px, pz] = [p.x + way.x * 0.45 * (1 - t), p.z + way.z * 0.45 * (1 - t)];
+        pole(g, px - u.x * 0.22, water - 0.1 + (y - water + 0.3) * t, pz - u.z * 0.22, px + u.x * 0.22, water - 0.1 + (y - water + 0.3) * t + 0.001, pz + u.z * 0.22, 0.022, grey, 3);
+      }
+    }
     // The roof: old iron, two slopes, never quite level; its gables are boarded
-    const rise = 0.45 + rand() * 0.4;
+    const rise = 0.35 + rand() * 0.75;
     const lean = (rand() - 0.5) * 0.16;
     const eave = 0.3;
     const sheet: Photo = rand() < 0.72 ? 'rustRoof' : 'roof';
-    const sheen = sheet === 'roof' ? pick([0xb5b2aa, 0x9f9a90, 0xc4beb0]) : 0xffffff;
+    const sheen = sheet === 'roof' ? pick([0xb5b2aa, 0x9f9a90, 0xc4beb0]) : pick(RUST);
     const ridge0 = at(-eave, high + rise + lean, -d / 2);
     const along = U(w + eave * 2).addScaledVector(UP, -lean * 2);
     for (const e of [1, -1]) {
@@ -176,8 +214,8 @@ export function buildVillage(place: VillagePlace): Village {
       g.piece(sheet, e > 0 ? ridge0 : ridge0.clone().add(along), e > 0 ? along : along.clone().negate(), edge, 0x6d6258, { open: 0.35 });
     }
     for (const e of [0, 1]) {
-      const p = at(e ? w : 0, high, e ? 0 : -d);
-      g.piece('planks', p, N(e ? -d : d), v(0, rise * 0.72, 0), grey, { open: 0.6 });
+      const [p, q] = [at(e ? w : 0, high, e ? 0 : -d), at(e ? w : 0, high, e ? -d : 0)];
+      g.quad('planks', p, q, p.clone().add(q).multiplyScalar(0.5).addScaledVector(UP, rise), null, grey, { open: 0.6 });
     }
     // A sheet of tarpaulin or a newer sheet over the worst of it
     if (rand() < 0.3) g.piece(rand() < 0.5 ? 'plain' : 'roof', ridge0.clone().addScaledVector(u, 0.6 + rand() * 1.2).addScaledVector(n, d / 2 - 0.1).addScaledVector(UP, -rise * 0.82), U(1.3 + rand()), N(-1.1).addScaledVector(UP, rise * 0.78), pick([0x2b5fa0, 0x2f6d86, 0xb7b3aa]), { open: 0.95 });
@@ -199,22 +237,38 @@ export function buildVillage(place: VillagePlace): Village {
       // A blue drum of water
       pole(g, q.x, q.y, q.z, q.x, q.y + 0.82, q.z, 0.27, 0x2a5d8f, 9);
       g.piece('plain', v(q.x - 0.2, q.y + 0.82, q.z + 0.2), v(0.4, 0, 0), v(0, 0, -0.4), 0x1b3e60);
-    } else if (thing < 0.44) {
+    } else if (thing < 0.33) {
+      // An oven of beaten drum where fish is smoked, trays of it on top
+      pole(g, q.x, q.y, q.z, q.x, q.y + 0.72, q.z, 0.34, 0x4b423b, 9);
+      g.piece('metal', v(q.x - 0.36, q.y + 0.74, q.z + 0.36), v(0.72, 0, 0), v(0, 0, -0.72), 0x6d665d);
+      for (let i = 0; i < 9; i++) pole(g, q.x - 0.24 + (i % 3) * 0.24, q.y + 0.77, q.z - 0.3 + Math.floor(i / 3) * 0.22, q.x - 0.22 + (i % 3) * 0.24, q.y + 0.78, q.z - 0.13 + Math.floor(i / 3) * 0.22, 0.045, 0x8a5a2b, 4);
+      smoke.push({ x: q.x, y: q.y + 0.85, z: q.z });
+    } else if (thing < 0.5) {
       // Firewood, stacked
       for (let i = 0; i < 7; i++) {
         const p = q.clone().addScaledVector(u, ((i % 4) - 1.5) * 0.13 + (i > 3 ? 0.06 : 0)).addScaledVector(UP, i > 3 ? 0.17 : 0.06);
         const e = p.clone().addScaledVector(n, -0.62);
         pole(g, p.x, p.y, p.z, e.x, e.y + 0.001, e.z, 0.055, 0x7c6248, 4);
       }
-    } else if (thing < 0.6) {
+    } else if (thing < 0.64) {
       // Basins of fish and of washing, one in another
       pole(g, q.x, q.y, q.z, q.x, q.y + 0.16, q.z, 0.3, pick([0xb3262a, 0x2d5fa8, 0xe9e4d8]), 10);
       g.piece('plain', v(q.x - 0.21, q.y + 0.14, q.z + 0.21), v(0.42, 0, 0), v(0, 0, -0.42), pick([0x8d8f8c, 0x4d6470, 0xcdbfa0]));
     } else if (thing < 0.78) {
       // A net hung up to dry
-      const p = at(0.1, 0.35, porch - 0.13);
-      g.piece('grass', p, U(Math.min(2.2, w - 0.3)), v(0, 1.15, 0), 0x31564c, { open: 0.5 });
-      g.piece('grass', p.clone().add(U(Math.min(2.2, w - 0.3))), U(-Math.min(2.2, w - 0.3)), v(0, 1.15, 0), 0x31564c, { open: 0.5 });
+      const wide = Math.min(2.2, w - 0.3);
+      const at2 = (a: number, b: number) => at(0.1 + a * wide, 0.3 + b * 1.25 - Math.sin(a * Math.PI) * 0.14 * b, porch - 0.13);
+      for (let i = -5; i < 9; i++) for (const e of [1, -1]) {
+        // (threads that run up to the left and up to the right, each a hair wide)
+        const [a0, a1] = e > 0 ? [i / 9, (i + 5) / 9] : [(i + 5) / 9, i / 9];
+        const cut = (a: number) => (a - a0) / (a1 - a0);
+        const [t0, t1] = [Math.max(0, Math.min(cut(0), cut(1))), Math.min(1, Math.max(cut(0), cut(1)))];
+        if (t1 <= t0) continue;
+        const [p, q] = [at2(a0 + (a1 - a0) * t0, t0), at2(a0 + (a1 - a0) * t1, t1)];
+        g.quad('plain', p, p.clone().addScaledVector(u, 0.02), q.clone().addScaledVector(u, 0.02), q, 0x2f5a4c, { open: 0.7 });
+      }
+      const [l, r] = [at2(0, 1), at2(1, 1)];
+      pole(g, l.x, l.y, l.z, r.x, r.y, r.z, 0.02, 0x3a6a58, 3);
     }
     // Washing on a line along the side
     if (rand() < 0.34) for (let i = 0; i < 4; i++) {
@@ -224,7 +278,7 @@ export function buildVillage(place: VillagePlace): Village {
       g.piece('plain', p, U(cw), v(0, ch, 0), cloth);
       g.piece('plain', p.clone().add(U(cw)), U(-cw), v(0, ch, 0), cloth);
     }
-    if (rand() < 0.22) lamps.push({ x: at(door + 0.4, 0, 0.2).x, y: y + 1.95, z: at(door + 0.4, 0, 0.2).z });
+    if (rand() < 0.5) lamps.push({ x: at(door + 0.4, 0, 0.2).x, y: y + 1.95, z: at(door + 0.4, 0, 0.2).z });
     if (porch > 0.9) {
       const sit = rand() < 0.5;
       const p = at(door < w / 2 ? w * 0.68 : w * 0.3, 0, sit ? porch - 0.1 : porch * 0.5);
@@ -242,7 +296,7 @@ export function buildVillage(place: VillagePlace): Village {
       const [xa, ma, xb, mb] = [x0 + (x1 - x0) * a, m0 + (m1 - m0) * a, x0 + (x1 - x0) * b, m0 + (m1 - m0) * b];
       const [ya, yb] = [water + height(xa, ma), water + height(xb, mb)];
       const g = pieceAt(ma);
-      const tint = pick(WOOD);
+      const tint = [0xa89a86, 0x9f907c, 0xb0a28e][i % 3];
       const half = WALK / 2;
       const p = alongX ? v(xa, ya, Z(ma) - half) : v(xa - half, ya, Z(ma));
       const q = alongX ? v(xb - xa, yb - ya, 0) : v(0, yb - ya, Z(mb) - Z(ma));
@@ -308,12 +362,19 @@ export function buildVillage(place: VillagePlace): Village {
     }
   }
 
+  // Canoes tied up along the edges of the channels and off the back rows, clear of the houses and of the way through
+  for (const at of CHANNELS) for (const e of [-1, 1]) for (let x = FROM + 4; x < TO - 6; x += 6 + rand() * 9) {
+    const m = at + e * (WIDE - 0.75);
+    if (OUT_AT.some((w) => Math.abs(x - w) < 4.5) || (Math.abs(x - (MARKET.x0 + MARKET.x1) / 2) < 20 && m > MARKET.m0 - 3 && m < MARKET.m1 + 2)) continue;
+    if (rand() < 0.62) moored.push({ x, z: Z(m), yaw: Math.PI / 2 + (rand() - 0.5) * 0.12, which: Math.floor(rand() * 4) });
+  }
   // The church: whitewashed boards, a new roof, a cross; its steps meet the middle lane
   {
     const g = pieceAt(CHURCH.m);
     const y = water + FLOOR;
     const [w, d] = [CHURCH.w, CHURCH.d];
     const s = -out;
+    homes.push({ minX: CHURCH.x - w / 2, maxX: CHURCH.x + w / 2, minZ: Z(CHURCH.m) - d / 2, maxZ: Z(CHURCH.m) + d / 2 });
     const o = v(CHURCH.x - (s * w) / 2, y, Z(CHURCH.m - d / 2));
     const u = v(s * w, 0, 0);
     const n = v(0, 0, s * d);
@@ -340,10 +401,9 @@ export function buildVillage(place: VillagePlace): Village {
       g.piece('roof', e > 0 ? top.clone().add(edge) : top.clone().add(edge).add(back), e > 0 ? back : back.clone().negate(), edge.clone().negate(), 0x9db0bd, { open: 0.95 });
       g.piece('roof', e > 0 ? top.clone() : top.clone().add(back), e > 0 ? back : back.clone().negate(), edge, 0x6d6258, { open: 0.35 });
     }
-    // (the gable end, in narrowing boards)
-    for (let k = 0; k < 6; k++) {
-      const [a, b] = [0.5 * (k / 6), 1 - 0.5 * (k / 6)];
-      g.piece('planks', o.clone().addScaledVector(u, a).addScaledVector(UP, h + k * 0.28), u.clone().multiplyScalar(b - a), v(0, 0.28, 0), white, { spin: true });
+    for (const [e, c] of [[0, 0], [1, 1]]) {
+      const [p, q] = [o.clone().addScaledVector(u, e).addScaledVector(n, -c).addScaledVector(UP, h), o.clone().addScaledVector(u, 1 - e).addScaledVector(n, -c).addScaledVector(UP, h)];
+      g.quad('planks', p, q, p.clone().add(q).multiplyScalar(0.5).addScaledVector(UP, 1.68), null, white, { spin: true });
     }
     const cross = top.clone().addScaledVector(n, -0.04);
     pole(g, cross.x, cross.y - 0.1, cross.z, cross.x, cross.y + 1.3, cross.z, 0.05, 0x26394f, 4);
@@ -351,7 +411,7 @@ export function buildVillage(place: VillagePlace): Village {
     lamps.push({ x: CHURCH.x, y: y + 2.6, z: Z(CHURCH.m - d / 2 - 0.4) });
   }
 
-  return { shape: pieces.map((g) => g.shape()), lamps, spots, lanes };
+  return { shape: pieces.map((g) => g.shape()), lamps, spots, lanes, homes, moored, smoke };
 }
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -373,19 +433,18 @@ export function canoeHull(length: number, beam: number, paint: number, stripe: n
     const [a, b] = [at(i), at(i + 1)];
     for (const e of [-1, 1]) {
       // Bottom board to the side, the side in two strakes: old wood, then the owner's paint
-      const strakes: Array<[number, number, number]> = [[0, 0.62, 0x6a5a48], [0.62, 1, i < 2 || i > 9 ? stripe : paint]];
+      const strakes: Array<[number, number, number]> = [[0, 0.62, 0x8a7862], [0.62, 1, i < 2 || i > 9 ? stripe : paint]];
       for (const [f, t, tint] of strakes) {
         const corner = (s: typeof a, k: number) => P(e * s.wide * (0.62 + 0.38 * k), s.low + (s.high - s.low) * k, s.z);
-        const [p, q, r] = [corner(a, f), corner(b, f), corner(a, t)];
-        // Outside, then inside
-        g.piece('planks', e > 0 ? q : p, e > 0 ? p.clone().sub(q) : q.clone().sub(p), e > 0 ? corner(b, t).sub(q) : r.clone().sub(p), tint, { low: 0.6 });
-        g.piece('planks', e > 0 ? p : q, e > 0 ? q.clone().sub(p) : p.clone().sub(q), e > 0 ? r.clone().sub(p) : corner(b, t).sub(q), 0x5d4e3e, { low: 0.4, open: 0.7 });
+        const [p, q, r, l] = e > 0 ? [corner(b, f), corner(a, f), corner(a, t), corner(b, t)] : [corner(a, f), corner(b, f), corner(b, t), corner(a, t)];
+        g.quad('planks', p, q, r, l, tint, { low: 0.6, spin: true });
+        g.quad('planks', q, p, l, r, 0x7d6c58, { low: 0.4, open: 0.7, spin: true });
       }
     }
     // The boards you stand on, just above the water in the bottom
-    const floor = (s: typeof a) => Math.max(0.05, s.low + 0.05);
-    const w = (s: typeof a) => s.wide * 0.66;
-    if (i > 0 && i < n - 1) g.piece('planks', P(-w(a), floor(a), b.z), P(w(a) * 2, 0, 0), P(0, floor(a) - floor(b), a.z - b.z), 0x54483a, { open: 0.55 });
+    const floor = (s: typeof a) => Math.max(0.15, s.low + 0.05);
+    const w = (s: typeof a) => s.wide * 0.86;
+    g.quad('planks', P(-w(b), floor(b), b.z), P(-w(a), floor(a), a.z), P(w(a), floor(a), a.z), P(w(b), floor(b), b.z), 0x6f604e, { open: 0.55 });
   }
   for (const t of [-0.62, -0.05, 0.5]) {
     const w = (beam / 2) * (1 - Math.abs(t) ** 2.4) * 0.93;

@@ -30,6 +30,27 @@ export async function run(browser, check) {
     later.visible && later.boats >= 14 && ['canoe', 'ferry', 'speedboat', 'barge'].every((k) => later.kinds.includes(k)) && moved && makoko.houses && makoko.tris < 120_000,
     { later, makoko, moved });
 
+  check('lagoon: there are log rafts too, over 150 houses with more than 60 people about, and no boat goes through a house',
+    later.kinds.includes('raft') && later.homes > 150 && later.people > 60 && !later.through.length, { homes: later.homes, people: later.people, through: later.through });
+
+  // In along the boardwalk on foot, over the channel to the lane with the church
+  await page.evaluate(() => { const g = window.game; g.player.stopMoving(); g.player.mesh.position.set(-66, 0, 2602.5); });
+  const way = [];
+  for (const [x, z] of [[-66, 2590], [-66, 2578], [-66, 2558], [-66, 2542.5], [-90, 2542.5], [-116, 2542.5]]) {
+    const at = await page.evaluate(async (x, z) => {
+      const g = window.game;
+      const p = g.player.mesh.position;
+      for (let i = 0; i < 900 && Math.hypot(p.x - x, p.z - z) > 0.35; i++) {
+        if (i % 90 === 0) g.player.setDestination(p.clone().set(x, 0, z));
+        g.player.update(1 / 30);
+      }
+      return [+p.x.toFixed(1), +p.y.toFixed(2), +p.z.toFixed(1)];
+    }, x, z);
+    way.push(at);
+  }
+  check('lagoon: the walkway from the shore can be walked into Makoko, down to the lanes, over the channel on its hump and along to the church',
+    way.every(([x, , z], i) => Math.hypot(x - [-66, -66, -66, -66, -90, -116][i], z - [2590, 2578, 2558, 2542.5, 2542.5, 2542.5][i]) < 0.6) && way[1][1] < -1.5 && way[2][1] > -0.5 && way[5][1] < -1.5, way);
+
   // Away up the expressway it is not drawn
   await page.evaluate(() => { const g = window.game; g.player.mesh.position.set(13, 0, 5200); });
   await play(page, 0.5);

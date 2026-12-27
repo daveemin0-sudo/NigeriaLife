@@ -8,6 +8,7 @@ import type { InteractiveObject } from '../World';
 import { EXPRESS } from './layout';
 import { CHURCH, buildVillage, canoeHull, type Village } from './Makoko';
 import { lampHalos } from '../street/NightGlow';
+import { Flight, Smoke, egret, ferry, hyacinth, logRaft, reeds, sandBoat, speedboat } from './LagoonLife';
 
 /**
  * The lagoon under the bridge, alive: fishing canoes paddled about, the yellow ferries going to
@@ -38,8 +39,35 @@ function seeded(seed: number): () => number {
   };
 }
 
+/** White water behind an engine: two arms that open and fade */
+const WAKE = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, depthWrite: false });
+function wakeShape(wide: number, long: number): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  const at: number[] = [];
+  const tint: number[] = [];
+  const index: number[] = [];
+  const n = 8;
+  // Across: outer edge, crest, churn in the middle, crest, outer edge
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const half = (wide / 2) * (0.22 + 0.78 * t);
+    [-1.15, -0.85, -0.3, 0, 0.3, 0.85, 1.15].forEach((x, k) => {
+      at.push(x * half, 0, -t * long);
+      tint.push(1, 1, 1, [0, 0.55, 0.16, 0.42 * (1 - t), 0.16, 0.55, 0][k] * (1 - t) ** 1.3 * (0.8 + ((i * 5 + k * 3) % 4) * 0.09));
+    });
+    if (i < n) for (let k = 0; k < 6; k++) {
+      const a = i * 7 + k;
+      index.push(a, a + 1, a + 7, a + 1, a + 8, a + 7);
+    }
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 4));
+  g.setIndex(index);
+  return g;
+}
+
 interface Boat {
-  kind: 'canoe' | 'ferry' | 'speedboat' | 'barge';
+  kind: 'canoe' | 'ferry' | 'speedboat' | 'barge' | 'raft';
   group: THREE.Group;
   curve: THREE.CatmullRomCurve3;
   length: number;
@@ -117,12 +145,17 @@ export class Lagoon {
     // Only those near enough to be seen move
     for (const f of this.people) {
       f.root.getWorldPosition(this.at);
-      const near = Math.hypot(this.at.x - player.x, this.at.z - player.z) < 130;
+      const near = Math.hypot(this.at.x - player.x, this.at.z - player.z) < 95;
       f.root.visible = near;
       if (near) f.tick(delta);
     }
+    for (const f of this.flights) f.update(this.time);
+    this.smoke?.update(this.time);
   }
   private readonly at = new THREE.Vector3();
+  private readonly flights: Flight[] = [];
+  private smoke: Smoke | null = null;
+  private homes: Village['homes'] = [];
 
   // --- Building it, the first time it is near -------------------------------------------------
 
@@ -170,62 +203,137 @@ export class Lagoon {
     };
     // Fishing canoes, slow, here and there on both sides of the bridge and in Makoko's channels
     const canoes: Array<Array<[number, number]>> = [
-      [[-80, 2540], [-130, 2515], [-170, 2470], [-120, 2455], [-75, 2495]],
-      [[-60, 2470], [-110, 2440], [-180, 2430], [-150, 2400], [-80, 2420]],
+      [[-56, SHORE + OUT * 40.4], [-120, SHORE + OUT * 40.4], [-184, SHORE + OUT * 40.4], [-206, SHORE + OUT * 42], [-184, SHORE + OUT * 43.8], [-120, SHORE + OUT * 43.8], [-56, SHORE + OUT * 43.8], [-50, SHORE + OUT * 42]],
+      [[-60, 2458], [-110, 2440], [-180, 2430], [-150, 2400], [-80, 2420]],
       [[-260, 2300], [-380, 2200], [-300, 2100], [-200, 2180]],
       [[-120, 1900], [-260, 1800], [-200, 1650], [-90, 1760]],
       [[-350, 1550], [-500, 1450], [-420, 1380], [-300, 1460]],
       [[120, 2450], [260, 2380], [220, 2250], [100, 2320]],
       [[300, 1700], [450, 1650], [420, 1520], [280, 1580]],
-      [[-60, 2565], [-90, 2575], [-120, 2560], [-90, 2550]],
+      [[-56, SHORE + OUT * 87.4], [-120, SHORE + OUT * 87.6], [-184, SHORE + OUT * 87.4], [-203, SHORE + OUT * 86], [-184, SHORE + OUT * 84.6], [-150, SHORE + OUT * 85], [-120, SHORE + OUT * 86], [-60, SHORE + OUT * 85]],
     ];
     canoes.forEach((pts, i) => {
       const c = this.canoe(i);
       add('canoe', c.group, loop(pts), 1.2 + rand() * 0.6, c.paddle);
     });
-    // The yellow ferries, between the jetties out of sight up the lagoon
+    const boat = (shape: THREE.BufferGeometry): THREE.Group => {
+      const body = new THREE.Mesh(shape, this.look);
+      body.name = 'real boat';
+      body.userData.surface = true;
+      this.photographed.push(body);
+      const group = new THREE.Group();
+      group.add(body);
+      return group;
+    };
+    const wake = (group: THREE.Group, wide: number, long: number, stern: number) => {
+      const foam = new THREE.Mesh(wakeShape(wide, long), WAKE);
+      foam.position.set(0, 0.07, -stern);
+      group.add(foam);
+    };
+    // The ferries, up and down past the bridge on both sides
     for (const [i, pts] of ([
-      [[160, 1500], [520, 1700], [600, 2200], [300, 2450], [140, 2000]],
-      [[-180, 1450], [-600, 1600], [-650, 2100], [-320, 2250], [-150, 1850]],
+      [[75, 1480], [150, 1700], [190, 2050], [150, 2330], [70, 2250], [58, 1850]],
+      [[-80, 1500], [-60, 1850], [-85, 2200], [-170, 2320], [-215, 2000], [-160, 1650]],
     ] as Array<Array<[number, number]>>).entries()) {
-      const b = new Builder();
-      b.box(0xfacc15, 4.2, 1.3, 15, 0, -0.4, 0).box(0x1d4ed8, 4.3, 0.3, 15.1, 0, 0.5, 0).box(0xf8fafc, 3.6, 2.0, 9, 0, 0.9, -1).box(0x0f172a, 3.65, 0.6, 8.6, 0, 1.75, -1).box(0x1d4ed8, 3.8, 0.15, 9.4, 0, 2.9, -1);
-      b.box(0xfacc15, 2.2, 1.3, 1.6, 0, -0.4, 8.1, { yaw: 0 }).box(0xdc2626, 0.5, 0.5, 0.5, 0, 3.05, 2.6, { glow: true });
-      const ferry = new THREE.Group();
-      ferry.add(b.build('ferry'));
+      const group = boat(ferry(15.5, i ? 0x1c5fa8 : 0xd8821e, 5 + i * 8));
       for (const side of [-1, 1]) {
-        const sign = signBoard(['LAGFERRY', i === 0 ? 'Ikorodu · CMS · Falomo' : 'Badore · Ijede · Five Cowries'], 5, 0.9, '#1d4ed8', '#facc15');
-        sign.position.set(side * 1.84, 1.25, -1);
+        const sign = signBoard([i === 0 ? 'LAGOON FERRIES  ·  Ikorodu  CMS  Falomo' : 'LAGOON FERRIES  ·  Badore  Ijede  Five Cowries'], 7.6, 0.34, '#f3f4ef', '#173f73');
+        sign.position.set(side * 1.66, 2.2, -1.25);
         sign.rotation.y = side * Math.PI / 2;
-        ferry.add(sign);
+        group.add(sign);
       }
-      add('ferry', ferry, loop(pts), 6.5);
+      wake(group, 5.5, 20, 7.6);
+      add('ferry', group, loop(pts), 6.5);
     }
-    // Speedboats with their wakes, fast and far out
-    for (const pts of [
-      [[100, 1350], [700, 1500], [720, 2300], [200, 2550], [60, 1900]],
-      [[-90, 1350], [-720, 1450], [-700, 2350], [-260, 2350], [-80, 1800]],
-      [[200, 1600], [400, 2000], [250, 2400], [120, 2050]],
-    ] as Array<Array<[number, number]>>) {
-      const b = new Builder();
-      b.box(0xf8fafc, 1.9, 0.6, 6, 0, -0.1, 0).box(0xf8fafc, 1.2, 0.5, 1.4, 0, -0.05, 3.5, { pitch: 0.3 }).box(0xdc2626, 1.95, 0.12, 6, 0, 0.1, 0).box(0x38bdf8, 1.6, 0.5, 0.08, 0, 0.5, 1.2, { pitch: -0.5 });
-      const boat = new THREE.Group();
-      boat.add(b.build('speedboat'));
-      const wake = new THREE.Mesh(new THREE.PlaneGeometry(4, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false }));
-      wake.rotation.x = -Math.PI / 2;
-      wake.position.set(0, 0.06, -10.5);
-      wake.scale.set(1, 1, 1);
-      boat.add(wake);
-      add('speedboat', boat, loop(pts), 14);
+    // The small fast boats with their wakes
+    for (const [i, pts] of ([
+      [[40, 1380], [230, 1500], [250, 2280], [110, 2470], [36, 1900]],
+      [[-40, 1380], [-250, 1500], [-235, 2300], [-110, 2360], [-38, 1800]],
+      [[120, 1600], [320, 2000], [210, 2400], [95, 2050]],
+    ] as Array<Array<[number, number]>>).entries()) {
+      const group = boat(speedboat([0x1f7a3f, 0xc7372f, 0x1c5fa8][i], i * 3));
+      group.children[0].rotation.x = -0.05;
+      wake(group, 3.6, 15, 3.5);
+      add('speedboat', group, loop(pts), 13);
     }
-    // A sand barge, low and slow
-    {
-      const b = new Builder();
-      b.box(0x57534e, 6.5, 1.2, 26, 0, -0.6, 0).dome(0xd6b27a, 3.2, 0, 0.5, -3).box(0x3f3f46, 2.4, 2.4, 3, 0, 0.6, 10.5).box(0xf59e0b, 0.3, 0.3, 9, 0, 3.2, 4, { pitch: -0.4 });
-      const barge = new THREE.Group();
-      barge.add(b.build('sand barge'));
-      add('barge', barge, loop([[350, 2350], [550, 2200], [500, 1900], [320, 2050]]), 1.6);
+    // The sand diggers under sail
+    for (const [i, pts] of ([
+      [[95, 2360], [230, 2250], [210, 1950], [90, 2060]],
+      [[-105, 1700], [-240, 1620], [-220, 1420], [-90, 1480]],
+      [[-240, 2350], [-330, 2150], [-250, 1950], [-190, 2150]],
+    ] as Array<Array<[number, number]>>).entries()) {
+      const group = boat(sandBoat(31 + i));
+      for (const [k, z, arms] of [[0, -4.1, 'reach'], [1, 3.6, 'rest']] as const) this.crew(group, `sand-${i}-${k}`, [0.1, z], 0.35, k ? 'sit' : 'stand', arms);
+      add('barge', group, loop(pts), 1.6);
     }
+    // Rafts of logs on their way to the sawmills, poled along
+    for (const [i, pts] of ([
+      [[-55, 2390], [-95, 2300], [-120, 2150], [-60, 2060], [-42, 2220]],
+      [[60, 1640], [110, 1540], [85, 1420], [48, 1520]],
+    ] as Array<Array<[number, number]>>).entries()) {
+      const group = boat(logRaft(71 + i));
+      for (const [k, x, z] of [[0, -2.2, 9.5], [1, 2, -10]] as const) {
+        this.crew(group, `raft-${i}-${k}`, [x, z], 0.2, 'stand', 'reach');
+        const b = new Builder();
+        b.cylinder(0x8d7354, 0.03, 5.2, x + 0.35, -1.9, z + 0.4, { sides: 5, solid: false });
+        const pole = b.build('pole');
+        pole.rotation.x = 0.12;
+        group.add(pole);
+      }
+      add('raft', group, loop(pts), 0.55);
+    }
+    this.buildShallows(rand);
+  }
+
+  /** A man at work on a boat */
+  private crew(group: THREE.Group, id: string, at: [number, number], y: number, legs: 'sit' | 'stand', arms: 'reach' | 'rest'): void {
+    const i = this.people.length;
+    const f = new Figure(group, `lagoon-${id}`, ['Sikiru', 'Bode', 'Kunle', 'Taofik'][i % 4], { gender: 'male', username: '', outfit: 'casual_tee', outfitColor: [0x9a3412, 0xe5e7eb, 0x1d4ed8, 0xca8a04][i % 4], trousersColor: 0x3f3f46, hairstyle: i % 3 ? 'short_crop' : 'fila', skinTone: ['#5e3a22', '#4a2e1c', '#3f2718'][i % 3] }, at, 0, y);
+    f.pose(legs, arms);
+    this.people.push(f);
+  }
+
+  /** Hyacinth in drifts, reeds along the shore, and the birds that live off them */
+  private buildShallows(rand: () => number): void {
+    const patches: Array<{ x: number; z: number; r: number }> = [];
+    const drift = (x: number, z: number, wide: number, long: number, n: number, r: number) => {
+      for (let i = 0; i < n; i++) patches.push({ x: x + (rand() - 0.5) * wide, z: z + (rand() - 0.5) * long, r: r * (0.45 + rand() * 0.8) });
+    };
+    // Against the shore, round the legs of the bridge and in the lee of the village
+    drift(48, 2588, 60, 12, 12, 3.6);
+    drift(-54, 2470, 10, 70, 8, 2.6);
+    drift(-230, 2520, 12, 120, 9, 3.4);
+    for (const z of [1330, 1520, 1760, 1990, 2210, 2410]) {
+      drift(26, z, 14, 26, 5, 2.2);
+      drift(-27, z + 60, 14, 26, 5, 2.2);
+    }
+    const near = (p: { z: number }) => (p.z < 1700 ? 0 : p.z < 2150 ? 1 : p.z < 2430 ? 2 : 3);
+    for (let k = 0; k < 4; k++) {
+      const m = new THREE.Mesh(hyacinth(patches.filter((p) => near(p) === k), WATER), this.look);
+      m.name = 'real hyacinth';
+      m.userData.surface = true;
+      this.photographed.push(m);
+      this.group.add(m);
+    }
+    const shore = new THREE.Mesh(reeds([[18, 130], [-34, -20], [-62, -44], [-210, -70]], SHORE, OUT, WATER), this.look);
+    shore.name = 'real reeds';
+    shore.userData.surface = true;
+    this.photographed.push(shore);
+    this.group.add(shore);
+    // Egrets fishing from the mats, a flight of them over the village, and kites high up over the bridge
+    const stand = patches.filter((_, i) => i % 2 === 0);
+    const egrets = new THREE.InstancedMesh(egret(), this.look, stand.length);
+    const m = new THREE.Matrix4();
+    stand.forEach((p, i) => egrets.setMatrixAt(i, m.makeRotationY(rand() * Math.PI * 2).scale(new THREE.Vector3().setScalar(1.1 + rand() * 0.25)).setPosition(p.x + (rand() - 0.5) * p.r, WATER + 0.06, p.z + (rand() - 0.5) * p.r)));
+    egrets.name = 'egrets';
+    egrets.userData.surface = true;
+    this.photographed.push(egrets);
+    this.group.add(egrets);
+    this.flights.push(
+      new Flight(14, (i) => [-120 + (i % 3) * 14, SHORE + OUT * (70 + (i % 4) * 9)], { body: 0xf3f1ea, wing: 0xf7f5ef }, [5, 13]),
+      new Flight(9, (i) => [(i % 2 ? 1 : -1) * (30 + (i % 3) * 25), 1500 + (i % 3) * 420], { body: 0x4a3626, wing: 0x5a4330 }, [16, 30]),
+    );
+    for (const f of this.flights) this.group.add(f.group);
   }
 
   /** Makoko itself (see Makoko.ts), its people, and the market moored along its southern channel */
@@ -248,7 +356,22 @@ export class Lagoon {
     church.position.set(CHURCH.x, WATER + 1.45 + 2.62, SHORE + OUT * (CHURCH.m - CHURCH.d / 2 - 0.06));
     church.rotation.y = OUT > 0 ? Math.PI : 0;
     this.group.add(church);
+    this.homes = village.homes;
     this.settle(village);
+    // Canoes tied up by the houses, one shape for each owner's paint
+    for (let k = 0; k < 4; k++) {
+      const mine = village.moored.filter((b) => b.which === k);
+      if (!mine.length) continue;
+      const tied = new THREE.InstancedMesh((this.canoe(k, 5.6, false).group.children[0] as THREE.Mesh).geometry, this.look, mine.length);
+      const at = new THREE.Matrix4();
+      mine.forEach((b, i) => tied.setMatrixAt(i, at.makeRotationY(b.yaw + (i % 2) * Math.PI).setPosition(b.x, WATER, b.z)));
+      tied.name = 'real canoes tied up';
+      tied.userData.surface = true;
+      this.photographed.push(tied);
+      this.group.add(tied);
+    }
+    this.smoke = new Smoke(village.smoke);
+    this.group.add(this.smoke.points);
     // The floating market: canoes moored together, basins of fish and baskets of produce, a trader in each
     const traders: Array<[HumanConfig, string]> = [
       [{ gender: 'female', username: '', outfit: 'blue_dress', outfitColor: 0x1f6f8b, hairstyle: 'gele', skinTone: '#6a4026' }, 'Iya Bose'],
@@ -287,13 +410,13 @@ export class Lagoon {
       return { gender: woman ? 'female' : 'male', username: '', outfit: woman && rand() < 0.6 ? 'blue_dress' : 'casual_tee', outfitColor: shirts[Math.floor(rand() * shirts.length)], trousersColor: [0x1f2937, 0x3f3f46, 0x57534e][i % 3], hairstyle: woman ? (rand() < 0.3 ? 'gele' : 'braids') : rand() < 0.25 ? 'fila' : 'short_crop', skinTone: skins[i % 5] } as HumanConfig;
     };
     // Spread through the village: every few porches along the lanes
-    const spots = village.spots.filter((_, i) => i % Math.max(1, Math.floor(village.spots.length / 26)) === 0).slice(0, 26);
+    const spots = village.spots.filter((_, i) => i % Math.max(1, Math.floor(village.spots.length / 44)) === 0).slice(0, 44);
     spots.forEach((at, i) => {
       const f = new Figure(this.group, `makoko-porch-${i}`, names[i % names.length], someone(i), [at.x, at.z], at.yaw, at.y);
       f.pose(at.sit ? 'sit' : 'stand', (['rest', 'talk', 'rest', 'carry', 'reach'] as const)[i % 5]);
       this.people.push(f);
     });
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 15; i++) {
       const lane = village.lanes[i % village.lanes.length];
       const x = lane.x0 + rand() * (lane.x1 - lane.x0);
       const f = new Figure(this.group, `makoko-walk-${i}`, names[(i + 5) % names.length], someone(i + 40), [x, lane.z + (rand() - 0.5) * 0.7], 0, lane.y);
@@ -482,6 +605,9 @@ export class Lagoon {
     return {
       built: this.built, visible: this.group.visible, boats: this.boats.length,
       kinds: [...new Set(this.boats.map((b) => b.kind))],
+      // Boats whose way takes them through a house or under the market's canoes
+      through: this.boats.filter((b) => Array.from({ length: 160 }, (_, i) => b.curve.getPointAt(i / 160)).some((p) => this.homes.some((h) => p.x > h.minX - 0.4 && p.x < h.maxX + 0.4 && p.z > h.minZ - 0.4 && p.z < h.maxZ + 0.4))).map((b) => b.kind),
+      homes: this.homes.length, people: this.people.length,
       riding: this.riding, rides: this.rides, fish: this.boughtFish,
       canoe: [+this.ferryCanoe.position.x.toFixed(1), +this.ferryCanoe.position.z.toFixed(1)],
       moving: this.boats.slice(0, 3).map((b) => [+b.group.position.x.toFixed(1), +b.group.position.z.toFixed(1)]),
