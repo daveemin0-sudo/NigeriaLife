@@ -54,19 +54,7 @@ export class CityDensityManager {
     this.createTrafficSign(-7.6, 0, 60, 'BUS STOP');
     this.createTrafficSign(7.6, 0, 95, 'NO PARKING');
 
-    // E. Traffic Safety Cones & Construction Barriers
-    this.createTrafficCone(-4.5, 0, 52);
-    this.createTrafficCone(-4.5, 0, 54);
-    this.createTrafficCone(-4.5, 0, 56);
-    this.createTrafficCone(4.2, 0, -28);
-    this.createTrafficCone(4.2, 0, -26);
-
-    // F. Asphalt Pothole Patches
-    for (let pz of [-72, -55, -12, 18, 48, 65]) {
-      this.createPotholePatch(pz % 2 === 0 ? -1.8 : 1.8, pz);
-    }
-
-    // G. Extra generator cage mid-corridor (lived-in power culture)
+    // E. Extra generator cage mid-corridor (lived-in power culture)
     this.createGenCage(14.5, 0, 48);
   }
 
@@ -171,38 +159,5 @@ export class CityDensityManager {
     sign.name = `TrafficSign_${label}`;
 
     this.group.add(sign);
-  }
-
-  // Striped Orange Traffic Cone
-  private createTrafficCone(x: number, y: number, z: number): void {
-    const coneGroup = new THREE.Group();
-    coneGroup.position.set(x, y, z);
-
-    const cone = new THREE.Mesh(
-      new THREE.ConeGeometry(0.24, 0.75, 12),
-      new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.3 })
-    );
-    cone.position.y = 0.38;
-    coneGroup.add(cone);
-
-    const base = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.06, 0.55),
-      new THREE.MeshStandardMaterial({ color: 0x111111 })
-    );
-    base.position.y = 0.03;
-    coneGroup.add(base);
-
-    this.group.add(coneGroup);
-  }
-
-  // Pothole Asphalt Repair Patch
-  private createPotholePatch(x: number, z: number): void {
-    const patch = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.4, 2.2),
-      new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.95 })
-    );
-    patch.rotation.x = -Math.PI / 2;
-    patch.position.set(x, 0.015, z);
-    this.group.add(patch);
   }
 }
