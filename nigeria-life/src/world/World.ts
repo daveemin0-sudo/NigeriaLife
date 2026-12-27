@@ -460,6 +460,18 @@ export class World {
     } catch (e) {
       this.realStreet.failed = true;
       console.warn('Broad Street stays as drawn:', e);
+      return;
+    }
+    // Then the streets round it
+    try {
+      const { fabric } = this.cityDensity;
+      await this.realStreet.openCity(fabric, detail, compile);
+      for (const old of [...fabric.houses, ...fabric.paved, ...this.roads.paved]) {
+        old.visible = false;
+        old.userData.redrawn = true;
+      }
+    } catch (e) {
+      console.warn('The rest of Lagos stays as drawn:', e);
     }
   }
 
@@ -685,7 +697,7 @@ export class World {
       this.wantsStreet = null;
       fetchIt();
     }
-    if (!inside) this.realStreet.update(this.sunLight, hour);
+    if (!inside) this.realStreet.update(this.sunLight, hour, playerPos);
     else leaveTheStreet();
     // On the real street the air is as hazy as it is there, and what lies past its ends is seen through it
     const near = this.realStreet.ready && this.realStreet.group.visible && playerPos && !inside

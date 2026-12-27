@@ -26,6 +26,8 @@ export class Roads {
 
   /** NEPA's light on this street: off, no lamp burns, whatever the hour */
   public powered = true;
+  /** What Broad Street's tarmac, paint, pavements, kerbs and gutters are drawn with, for the photographed ones to take the place of */
+  public readonly paved: THREE.Object3D[] = [];
 
   /** How bright the pools of lamp light are (0 by day, and in a NEPA cut) */
   public setLampGlow(level: number): void {
@@ -55,6 +57,7 @@ export class Roads {
     asphalt.position.y = 0.01;
     asphalt.receiveShadow = true;
     this.group.add(asphalt);
+    this.paved.push(asphalt);
 
     // 2. Yellow Double Center Dividing Line
     const dashMatrices: THREE.Matrix4[] = [];
@@ -84,6 +87,7 @@ export class Roads {
         walkway.position.set(side * (this.roadWidth / 2 + walkWidth / 2), 0.14, (zFrom + zTo) / 2);
         walkway.receiveShadow = true;
         this.group.add(walkway);
+        this.paved.push(walkway);
       }
     }
 
@@ -115,6 +119,7 @@ export class Roads {
     mesh.instanceMatrix.needsUpdate = true;
     mesh.receiveShadow = true;
     this.group.add(mesh);
+    this.paved.push(mesh);
   }
 
   private buildStreetLights(): void {
@@ -403,6 +408,7 @@ export class Roads {
         trough.position.set(gx, -0.08, (zFrom + zTo) / 2);
         trough.receiveShadow = true;
         this.group.add(trough);
+        this.paved.push(trough);
       }
 
       // Concrete Culvert Bridges (Planks across gutters for pedestrians to enter shops)

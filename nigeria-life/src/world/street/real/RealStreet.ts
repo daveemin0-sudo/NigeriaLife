@@ -5,6 +5,11 @@ import type { Obstruction } from '../../plan/CityPlan';
 import { assetUrl } from '../../../assets/assetUrl';
 import { nextFrame, sheetMaterial, streetPictures, surfaceMaterial } from './StreetSurfaces';
 import { StreetSun, streetSunIn } from './StreetSun';
+import { RealBlocks } from './RealBlocks';
+import { layBroad, layStreets } from './RealGround';
+import type { CityFabric } from '../../density/CityFabric';
+import { MAIN_JUNCTION_GAPS, MAIN_ROAD } from '../../density/StreetLayout';
+import type { StreetPictures } from './StreetSurfaces';
 import SOLID from './solid.json';
 
 /**
@@ -84,6 +89,10 @@ export class RealStreet {
   /** The photographed sky that came with it */
   public sky: THREE.Texture | null = null;
   private sun: StreetSun | null = null;
+  /** The buildings of the rest of Lagos in the same look, and its ground */
+  public readonly blocks = new RealBlocks();
+  private pics: StreetPictures | null = null;
+  private signs: THREE.Texture | null = null;
   public readonly renderer: THREE.WebGLRenderer;
 
   constructor(renderer: THREE.WebGLRenderer) {
@@ -114,6 +123,8 @@ export class RealStreet {
     sky.minFilter = THREE.LinearFilter;
     sky.colorSpace = THREE.SRGBColorSpace;
     this.sky = sky;
+    this.pics = pics;
+    this.signs = signs;
     const looks: Record<string, THREE.Material> = { main: surfaceMaterial(pics), sheet: sheetMaterial(signs, 'over'), things: sheetMaterial(things, 'cut') };
     const casters: ConstructorParameters<typeof StreetSun>[0] = [];
     gltf.scene.updateMatrixWorld(true);
@@ -140,6 +151,27 @@ export class RealStreet {
     await nextFrame();
     await this.sun.warm(this.renderer);
     this.ready = true;
+  }
+
+  /** The rest of Lagos in the same look: its other buildings and streets, once Broad Street itself is up */
+  public async openCity(fabric: CityFabric, detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): Promise<THREE.Object3D> {
+    const city = new THREE.Group();
+    city.name = 'real city';
+    await this.blocks.load(`${BASE}blocks.glb`, this.pics!, this.signs!, fabric.bodies.filter((b) => !covers((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2)));
+    this.blocks.reach = detail === 'full' ? 85 : 42;
+    const ground = layStreets(fabric.laid(), covers);
+    const [gap] = MAIN_JUNCTION_GAPS;
+    layBroad(ground, MAIN_ROAD.zMin, gap[0]);
+    layBroad(ground, gap[1], STRETCH.from);
+    layBroad(ground, STRETCH.to, MAIN_ROAD.zMax);
+    await nextFrame();
+    const paving = new THREE.Mesh(ground.shape(), surfaceMaterial(this.pics!));
+    paving.name = 'real ground';
+    paving.receiveShadow = true;
+    city.add(paving, this.blocks.group);
+    await compile(city);
+    this.group.add(city);
+    return city;
   }
 
   /** Takes the street drawn in code out of the way (it stays as what is solid, and what is tapped) */
@@ -190,8 +222,9 @@ export class RealStreet {
     return gone;
   }
 
-  public update(sunLight: THREE.DirectionalLight, hour: number): void {
+  public update(sunLight: THREE.DirectionalLight, hour: number, eye?: THREE.Vector3): void {
     if (!this.ready || !this.group.visible) return;
+    if (eye) this.blocks.update(eye);
     this.sun?.update(this.renderer, sunLight, hour);
     // In a narrow street the light comes back off every wall: shade there is bright and warm by day
     const day = THREE.MathUtils.clamp(Math.min(hour - 6.2, 18.9 - hour) / 1.4, 0, 1);
