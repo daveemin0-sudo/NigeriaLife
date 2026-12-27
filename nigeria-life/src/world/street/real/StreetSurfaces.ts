@@ -142,8 +142,17 @@ vPaint = color.rgb * color.rgb * 2.5;
 vShade = 0.2 + 0.8 * color.a;`;
 
 const PLACE_VERTEX = `#include <project_vertex>
-vStreetAt = (modelMatrix * vec4(transformed, 1.0)).xyz;
-vOut = normalize(mat3(modelMatrix) * objectNormal);`;
+{
+  mat4 stands = modelMatrix;
+  #ifdef USE_BATCHING
+    stands = modelMatrix * batchingMatrix;
+  #endif
+  #ifdef USE_INSTANCING
+    stands = modelMatrix * instanceMatrix;
+  #endif
+  vStreetAt = (stands * vec4(transformed, 1.0)).xyz;
+  vOut = normalize(mat3(stands) * objectNormal);
+}`;
 
 const SKY_PARS = `
 varying vec3 vStreetAt;

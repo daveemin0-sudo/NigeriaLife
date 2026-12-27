@@ -1,0 +1,207 @@
+import * as THREE from 'three';
+
+/**
+ * Ground in the look of Broad Street: tarmac, paving slabs, kerbs and bare yards from the same photographs, worn,
+ * dusty at the edges and stained as they are. Put together in the game from where the streets were laid, as one shape.
+ */
+
+/** Which photo, and how many metres of ground it shows (tools/street/layers.mjs) */
+const PHOTOS = { pavers: [0, 1.7], asphalt: [1, 3], slabs: [2, 2.4], concrete: [3, 3], dirtyConcrete: [4, 2.6], chipped: [6, 4], laterite: [20, 3], earth: [21, 2.6], plain: [23, 1] } as const;
+export type Photo = keyof typeof PHOTOS;
+export type Shade = (x: number, z: number, colour: THREE.Color) => void;
+
+export interface Laid {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  d: number;
+}
+
+const hash = (x: number, z: number): number => {
+  const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+const noise = (x: number, z: number): number => {
+  const [i, j] = [Math.floor(x), Math.floor(z)];
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  const [u, v] = [ease(x - i), ease(z - j)];
+  const near = hash(i, j) * (1 - u) + hash(i + 1, j) * u;
+  const far = hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u;
+  return near * (1 - v) + far * v;
+};
+/** Soft wandering patches, 0 to 1 */
+export const patches = (x: number, z: number): number => noise(x, z) * 0.55 + noise(x * 2.1 + 7, z * 2.1) * 0.3 + noise(x * 4.3, z * 4.3 + 3) * 0.15;
+
+const DUST = new THREE.Color(0.62, 0.52, 0.39);
+const c = new THREE.Color();
+
+/** Flat pieces gathered into one shape that `surfaceMaterial` can draw */
+export class Ground {
+  private readonly at: number[] = [];
+  private readonly normal: number[] = [];
+  private readonly uv: number[] = [];
+  private readonly colour: number[] = [];
+  private readonly layer: number[] = [];
+  private readonly index: number[] = [];
+
+  public get triangles(): number {
+    return this.index.length / 3;
+  }
+
+  /** A level piece. `open`: how much of the sky it sees */
+  public flat(photo: Photo, { x, y, z, w, d }: Laid, tint: number, { step = 2, open = 0.85, shade }: { step?: number; open?: number; shade?: Shade } = {}): void {
+    const [nx, nz] = [Math.max(1, Math.round(w / step)), Math.max(1, Math.round(d / step))];
+    const base = this.layer.length;
+    for (let j = 0; j <= nz; j++) {
+      for (let i = 0; i <= nx; i++) {
+        const [px, pz] = [x - w / 2 + (w * i) / nx, z - d / 2 + (d * j) / nz];
+        c.setHex(tint);
+        shade?.(px, pz, c);
+        this.corner(photo, px, y, pz, 0, 1, 0, px, -pz, open);
+      }
+    }
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const a = base + j * (nx + 1) + i;
+        this.index.push(a, a + nx + 1, a + nx + 2, a, a + nx + 2, a + 1);
+      }
+    }
+  }
+
+  /** An upright piece from one spot on the ground to another, facing left of the way it runs */
+  public side(photo: Photo, x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, tint: number, open = 0.6): void {
+    const long = Math.hypot(x1 - x0, z1 - z0);
+    const [nx, nz] = [(z1 - z0) / long, -(x1 - x0) / long];
+    const base = this.layer.length;
+    c.setHex(tint).multiplyScalar(0.75 + 0.5 * patches(x0 * 0.7, z0 * 0.7));
+    for (const [px, pz, u] of [[x0, z0, 0], [x1, z1, long]]) for (const py of [y0, y1]) this.corner(photo, px, py, pz, nx, 0, nz, u + x0 + z0, py, open * (py === y0 ? 0.75 : 1));
+    this.index.push(base, base + 1, base + 3, base, base + 3, base + 2);
+  }
+
+  private corner(photo: Photo, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, open: number): void {
+    const [layer, size] = PHOTOS[photo];
+    this.at.push(x, y, z);
+    this.normal.push(nx * 127, ny * 127, nz * 127, 0);
+    this.uv.push(u / size, v / size);
+    this.colour.push(...[c.r, c.g, c.b].map((q) => 255 * Math.min(1, Math.sqrt(Math.max(0, q) / 2.5))), 255 * open);
+    this.layer.push(layer);
+  }
+
+  public shape(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.at, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(this.normal), 4, true));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(this.colour), 4, true));
+    g.setAttribute('_layer', new THREE.Float32BufferAttribute(this.layer, 1));
+    g.setIndex(this.index);
+    return g;
+  }
+}
+
+/** Broad Street past the stretch that was built whole: the same paved road, kerbs, drain and pavements, from one line to another */
+export function layBroad(g: Ground, from: number, to: number, pavement = true): void {
+  const STEP = 8;
+  for (let z0 = from; z0 < to - 0.01; z0 += STEP) {
+    const d = Math.min(STEP, to - z0);
+    const z = z0 + d / 2;
+    g.flat('pavers', { x: 0, y: 0.012, z, w: 14, d }, 0xa29d94, {
+      step: 0.9,
+      shade: (x, pz, colour) => {
+        const n = patches(x * 0.35, pz * 0.22);
+        const m = patches(x * 1.1 + 9, pz * 0.8);
+        const wheels = Math.max(...[1.7, 3.4, 5.1].map((t) => Math.exp(-(((Math.abs(x) - t) / 0.42) ** 2))));
+        colour.multiplyScalar(0.86 + 0.34 * (n - 0.5) - 0.2 * wheels * (0.5 + n * 0.6));
+        colour.lerp(DUST, Math.min(0.75, Math.max(0, (Math.abs(x) - 5.2) / 1.8) * 0.55 * (0.4 + m) + 0.16 * m));
+      },
+    });
+    if (!pavement) continue;
+    for (const side of [-1, 1]) {
+      g.flat('slabs', { x: side * 10.69, y: 0.28, z, w: 5.62, d }, 0xc9c2b3, {
+        step: 1.1,
+        open: 0.78,
+        shade: (x, pz, colour) => {
+          const n = patches(x * 0.6 + 5, pz * 0.45);
+          const m = patches(x * 2, pz * 2);
+          colour.multiplyScalar(0.78 + 0.45 * n);
+          colour.lerp(DUST, Math.min(0.8, 0.12 + 0.17 * Math.max(0, Math.abs(x) - 11.6) * m + 0.3 * m * n));
+        },
+      });
+      // The drain under its slabs, then the kerb stones: black and yellow once
+      for (let s = z0; s < z0 + d - 0.01; s += 0.8) {
+        const long = Math.min(0.78, z0 + d - s);
+        g.flat('concrete', { x: side * 7.58, y: 0.285 + 0.012 * hash(s, side), z: s + long / 2, w: 0.6, d: long }, 0xb6b0a2, { step: 9, open: 0.8, shade: (_x, _z, colour) => colour.multiplyScalar(0.7 + 0.5 * hash(s * 3, side)) });
+      }
+      for (let s = z0; s < z0 + d - 0.01; s += 1) {
+        const paint = Math.floor(s / 2) & 1 ? 0xb59a3c : 0x3d3a36;
+        const worn = 0.75 + 0.45 * hash(s, side * 2);
+        g.flat('chipped', { x: side * 7.12, y: 0.3, z: s + 0.49, w: 0.27, d: 0.97 }, paint, { step: 9, open: 0.85, shade: (_x, _z, colour) => colour.multiplyScalar(worn) });
+        if (side > 0) g.side('chipped', 6.985, s + 0.975, 6.985, s, 0, 0.3, paint, 0.7);
+        else g.side('chipped', -6.985, s, -6.985, s + 0.975, 0, 0.3, paint, 0.7);
+      }
+    }
+  }
+  for (let z = Math.ceil(from / 6) * 6 + 1; z < to - 3; z += 6) {
+    for (const x of [-0.13, 0.13]) g.flat('plain', { x, y: 0.022, z: z + 1.5, w: 0.1, d: 3 }, 0xb8a24e, { step: 0.7, shade: (px, pz, colour) => colour.lerp(DUST, 0.2 + 0.5 * patches(px * 9, pz * 1.7)).multiplyScalar(0.8) });
+  }
+}
+
+/** Lagos's side streets, their pavements, and the yards the buildings stand in */
+export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid[]>, covered: (x: number, z: number) => boolean): Ground {
+  const g = new Ground();
+  const open = (list: Laid[]) => list.filter((p) => !covered(p.x, p.z));
+
+  // Bare ground first: swept earth here, broken concrete there
+  open(laid.yard).forEach((p, i) => {
+    const earth = hash(p.x, p.z);
+    const photo: Photo = earth < 0.4 ? 'dirtyConcrete' : earth < 0.72 ? 'earth' : 'laterite';
+    g.flat(photo, { ...p, y: 0.02 + (i % 7) * 0.0015 }, photo === 'laterite' ? 0xffffff : photo === 'earth' ? 0xe0d3bd : 0xa89f8e, {
+      step: 3,
+      open: 0.62,
+      shade: (x, z, colour) => colour.multiplyScalar(0.7 + 0.55 * patches(x * 0.5, z * 0.5)),
+    });
+  });
+
+  for (const p of open(laid.road)) {
+    const alongX = p.d > p.w;
+    const half = Math.max(p.w, p.d) / 2;
+    g.flat('asphalt', p, 0xb9b4ab, {
+      step: 1.3,
+      shade: (x, z, colour) => {
+        const across = Math.abs(alongX ? z - p.z : x - p.x);
+        const n = patches(x * 0.3, z * 0.3);
+        // Darker where the wheels go, sand blown up along the kerbs
+        const wheels = Math.exp(-(((across - half * 0.45) / 0.55) ** 2));
+        colour.multiplyScalar(0.72 + 0.5 * n - 0.12 * wheels);
+        colour.lerp(DUST, THREE.MathUtils.clamp((across - half * 0.72) / (half * 0.35) + (n - 0.5) * 0.9, 0, 0.62));
+      },
+    });
+  }
+  for (const p of open(laid.paint)) {
+    g.flat('plain', p, 0xd2cfc4, { step: 0.5, shade: (x, z, colour) => colour.multiplyScalar(1 - 0.62 * THREE.MathUtils.clamp(patches(x * 2, z * 2) * 1.8 - 0.4, 0, 1)) });
+  }
+
+  const walks = open(laid.walk);
+  const key = (x: number, z: number) => `${Math.round(x * 4)},${Math.round(z * 4)}`;
+  const there = new Set(walks.map((p) => key(p.x, p.z)));
+  const TOP = 0.28;
+  for (const p of walks) {
+    g.flat('slabs', { ...p, y: TOP }, 0xc9c2b3, {
+      step: 1.1,
+      open: 0.78,
+      shade: (x, z, colour) => {
+        const n = patches(x * 0.6 + 5, z * 0.45);
+        colour.multiplyScalar(0.76 + 0.45 * n);
+        colour.lerp(DUST, THREE.MathUtils.clamp(0.1 + (patches(x * 2, z * 2) - 0.4) * 0.8, 0, 0.55));
+      },
+    });
+    const [x0, x1, z0, z1] = [p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2];
+    const kerb = 0xb9b3a5;
+    if (!there.has(key(p.x - p.w, p.z))) g.side('concrete', x0, z1, x0, z0, 0, TOP, kerb);
+    if (!there.has(key(p.x + p.w, p.z))) g.side('concrete', x1, z0, x1, z1, 0, TOP, kerb);
+    if (!there.has(key(p.x, p.z - p.d))) g.side('concrete', x0, z0, x1, z0, 0, TOP, kerb);
+    if (!there.has(key(p.x, p.z + p.d))) g.side('concrete', x1, z1, x0, z1, 0, TOP, kerb);
+  }
+  return g;
+}

@@ -12,6 +12,7 @@ import { WeatherSystem } from './WeatherSystem';
 import { CityManager } from '../cities/CityManager';
 import { SkyEnvironmentManager } from './SkyEnvironmentManager';
 import { AtmosphereManager } from './AtmosphereManager';
+import { bareEarth } from '../materials/OpenGround';
 import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { markStillGroup } from '../graphics/StillMatrices';
 import { LagosStreetLifeSystem } from './LagosStreetLifeSystem';
@@ -460,6 +461,32 @@ export class World {
     } catch (e) {
       this.realStreet.failed = true;
       console.warn('Broad Street stays as drawn:', e);
+      return;
+    }
+    // Then the streets round it
+    try {
+      const { fabric } = this.cityDensity;
+      const trees: THREE.Object3D[] = [];
+      for (const root of [this.buildings.group, this.districts.group]) root.traverse((o) => void (o.userData.trees && trees.push(o)));
+      await this.realStreet.openCity(fabric, trees, detail, compile);
+      for (const old of [...trees, ...fabric.houses, ...fabric.paved, ...this.roads.paved]) {
+        old.visible = false;
+        old.userData.redrawn = true;
+      }
+      const lib = MaterialLibrary.getInstance();
+      const plaster = new Map<THREE.Material, THREE.Color>([
+        [lib.wallPlasterCream, new THREE.Color(0xd9cba9)],
+        [lib.wallPlasterOchre, new THREE.Color(0xc99f74)],
+        [lib.wallPlasterDistressedWhite, new THREE.Color(0xcfc4ad)],
+        [lib.wallPlasterTeal, new THREE.Color(0xb98468)],
+      ]);
+      const rest = [this.roads.group, this.buildings.group, this.cityDensity.group, this.districts.group, this.landmarks.group, this.atmosphere.group];
+      const plots = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), bareEarth());
+      plots.receiveShadow = true;
+      await this.realStreet.wear([...rest, this.groundMesh, plots], detail, plaster, compile);
+      await this.realStreet.shadeCity(rest, detail);
+    } catch (e) {
+      console.warn('The rest of Lagos stays as drawn:', e);
     }
   }
 
@@ -583,7 +610,9 @@ export class World {
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 4;
 
-    return new THREE.MeshStandardMaterial({ map, roughness: 0.97, metalness: 0 });
+    const ground = new THREE.MeshStandardMaterial({ map, roughness: 0.97, metalness: 0 });
+    ground.name = 'open ground';
+    return ground;
   }
 
   /**
@@ -685,7 +714,7 @@ export class World {
       this.wantsStreet = null;
       fetchIt();
     }
-    if (!inside) this.realStreet.update(this.sunLight, hour);
+    if (!inside && this.roads.group.visible) this.realStreet.update(this.sunLight, hour, playerPos);
     else leaveTheStreet();
     // On the real street the air is as hazy as it is there, and what lies past its ends is seen through it
     const near = this.realStreet.ready && this.realStreet.group.visible && playerPos && !inside

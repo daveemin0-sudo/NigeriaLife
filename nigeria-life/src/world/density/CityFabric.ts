@@ -51,7 +51,19 @@ interface Lot {
   front?: { dx: number; dz: number };
 }
 
-type FacadeKind = 'tenement' | 'commercial' | 'tower';
+export type FacadeKind = 'tenement' | 'commercial' | 'tower';
+
+/** A generated building as it stands: what it is, the ground it takes, the street it faces (if it has one) */
+export interface Body {
+  kind: FacadeKind;
+  floors: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  height: number;
+  front?: { dx: number; dz: number };
+}
 
 interface Archetype {
   kind: FacadeKind;
@@ -92,6 +104,16 @@ export class CityFabric {
   public buildingCount = 0;
   /** The ground each generated building stands on, for the city plan */
   public footprints: Array<{ minX: number; maxX: number; minZ: number; maxZ: number; height: number }> = [];
+  public bodies: Body[] = [];
+  /** What the generated buildings are drawn with (walls, roofs, balconies, tanks), apart from the streets round them */
+  public houses: THREE.Object3D[] = [];
+  /** What the side streets and yards are drawn with, for the photographed ones to take the place of */
+  public paved: THREE.Object3D[] = [];
+  /** The side streets as laid, piece by piece: middle and size of each stretch of road, pavement, paint and yard */
+  public laid(): Record<'road' | 'walk' | 'paint' | 'yard', Array<{ x: number; y: number; z: number; w: number; d: number }>> {
+    const read = (list: Inst[]) => list.map(({ m: { elements: e } }) => ({ x: e[12], y: e[13], z: e[14], w: e[0], d: e[10] }));
+    return { road: read(this.asphalt), walk: read(this.sidewalks), paint: read(this.paint), yard: read(this.pads) };
+  }
   /** Street lamp posts the fabric put on its walkways: nobody walks through a lamp post */
   public poles: Array<{ x: number; z: number }> = [];
   /** Roadside stalls the fabric put on its walkways */
@@ -109,8 +131,12 @@ export class CityFabric {
   private pads: Inst[] = [];
   private boxes: Inst[] = [];
   private cylinders: Inst[] = [];
+  private lampBoxes: Inst[] = [];
+  private lampPosts: Inst[] = [];
   private hipRoofs: Inst[] = [];
   private signs: Array<Inst & { atlas: number }> = [];
+  /** The shops' name boards, one to an instance */
+  public boards: THREE.InstancedMesh | null = null;
 
   public facadeMats?: Record<FacadeKind, THREE.MeshStandardMaterial>;
   /** Set once the street's people open and shut the stalls themselves (stage 3): night no longer hides the umbrellas */
@@ -389,15 +415,15 @@ export class CityFabric {
 
   private addStreetLamp(x: number, z: number, alongX: boolean, towardRoad: number): void {
     const steel = new THREE.Color(0x6b7280);
-    this.cylinders.push({ m: this.mat(x, 0, z, 0.16, 6.4, 0.16), c: steel });
+    this.lampPosts.push({ m: this.mat(x, 0, z, 0.16, 6.4, 0.16), c: steel });
     this.poles.push({ x, z });
     const reach = 1.5;
     const ax = alongX ? x : x + (towardRoad * reach) / 2;
     const az = alongX ? z + (towardRoad * reach) / 2 : z;
-    this.boxes.push({ m: this.mat(ax, 6.3, az, alongX ? 0.12 : reach, 0.1, alongX ? reach : 0.12), c: steel });
+    this.lampBoxes.push({ m: this.mat(ax, 6.3, az, alongX ? 0.12 : reach, 0.1, alongX ? reach : 0.12), c: steel });
     const hx = alongX ? x : x + towardRoad * reach;
     const hz = alongX ? z + towardRoad * reach : z;
-    this.boxes.push({ m: this.mat(hx, 6.16, hz, 0.42, 0.14, 0.42), c: new THREE.Color(0xfff3c4) });
+    this.lampBoxes.push({ m: this.mat(hx, 6.16, hz, 0.42, 0.14, 0.42), c: new THREE.Color(0xfff3c4) });
   }
 
   /** A stall on a narrow pavement is a shallower table, so people can still get past it. */
@@ -546,6 +572,7 @@ export class CityFabric {
     const wall = new THREE.Color(this.pick(palettes[arch.kind])).multiplyScalar(0.84 + this.rand() * 0.16);
     arch.items.push({ m: this.mat(cx, 0, cz, w, h, d), c: wall });
     this.footprints.push({ minX, maxX, minZ, maxZ, height: h });
+    this.bodies.push({ kind: arch.kind, floors: arch.floors, minX, maxX, minZ, maxZ, height: h, front: lot.front });
 
     // Paved yard under and around the building so no lawn shows between plots
     const ground = [0x9a9186, 0xa08468, 0x8f8a80, 0xa39a8c];
@@ -679,6 +706,10 @@ export class CityFabric {
     return mesh;
   }
 
+  private keep(list: THREE.Object3D[], mesh: THREE.InstancedMesh | null): void {
+    if (mesh) list.push(mesh);
+  }
+
   private commit(): void {
     const lib = MaterialLibrary.getInstance();
 
@@ -690,7 +721,7 @@ export class CityFabric {
 
     // --- Streets ---
     const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x3b3f47, roughness: 0.94 });
-    this.instanced(unitPlane, asphaltMat, this.asphalt, false, true);
+    this.keep(this.paved, this.instanced(unitPlane, asphaltMat, this.asphalt, false, true));
 
     const paverMap = lib.sidewalkMaterial.map ? lib.sidewalkMaterial.map.clone() : null;
     if (paverMap) {
@@ -698,14 +729,14 @@ export class CityFabric {
       paverMap.needsUpdate = true;
     }
     const sidewalkMat = new THREE.MeshStandardMaterial({ map: paverMap, color: paverMap ? 0xffffff : 0xb9ad9c, roughness: 0.95 });
-    this.instanced(unitBox, sidewalkMat, this.sidewalks, false, true);
+    this.keep(this.paved, this.instanced(unitBox, sidewalkMat, this.sidewalks, false, true));
 
     const paintMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.8 });
-    this.instanced(unitPlane, paintMat, this.paint, false, false);
+    this.keep(this.paved, this.instanced(unitPlane, paintMat, this.paint, false, false));
 
     // --- Ground pads ---
     const padMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1.0 });
-    this.instanced(unitPlane, padMat, this.pads, false, true);
+    this.keep(this.paved, this.instanced(unitPlane, padMat, this.pads, false, true));
 
     // --- Building bodies, one draw call per archetype ---
     const facadeMaps: Record<FacadeKind, THREE.CanvasTexture> = {
@@ -743,14 +774,17 @@ export class CityFabric {
       }),
     };
     for (const arch of this.archetypes) {
-      this.instanced(this.createBodyGeometry(arch.bays, arch.floors), this.facadeMats[arch.kind], arch.items, true, true);
+      this.keep(this.houses, this.instanced(this.createBodyGeometry(arch.bays, arch.floors), this.facadeMats[arch.kind], arch.items, true, true));
     }
 
     // --- Roofs, trim and street furniture ---
     const trimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
-    this.instanced(unitBox, trimMat, this.boxes, false, true);
-    this.instanced(unitCylinder, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }), this.cylinders, false, false);
-    this.instanced(unitHip, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, flatShading: true }), this.hipRoofs, true, false);
+    const pipeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+    this.instanced(unitBox, trimMat, this.lampBoxes, false, true);
+    this.instanced(unitCylinder, pipeMat, this.lampPosts, false, false);
+    this.keep(this.houses, this.instanced(unitBox, trimMat, this.boxes, false, true));
+    this.keep(this.houses, this.instanced(unitCylinder, pipeMat, this.cylinders, false, false));
+    this.keep(this.houses, this.instanced(unitHip, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, flatShading: true }), this.hipRoofs, true, false));
     // The roadside stalls, and what is solid of them (their tables)
     this.stallSet = new StreetStalls(this.stallSpots);
     this.group.add(this.stallSet.group);
@@ -1114,6 +1148,6 @@ export class CityFabric {
     });
     geo.setAttribute('aAtlas', new THREE.InstancedBufferAttribute(cells, 2));
 
-    this.instanced(geo, material, this.signs, false, false);
+    this.boards = this.instanced(geo, material, this.signs, false, false);
   }
 }

@@ -15,6 +15,7 @@ export function shutterShop(F, u, v, w, h, wallO, { open = 0, tint = '#9fb0b8', 
 }
 /** What can be seen past an open shopfront: a dim room with shelves of goods */
 export function shopInside(F, u, v, w, h, d, goods = 'mixed') {
+  if (making.far) { face(F, u, v, w, h, 0.02, { layer: 'plain', tint: '#3a362e', step: 99 }); return; }
   const D = 2.4, o = { layer: 'plaster', tint: '#8d8574', step: 9, k: 0.5 }; quad(at(F, u, v, -d - D), F.u.clone().multiplyScalar(w), F.v.clone().multiplyScalar(h), { ...o, k: 0.32, at: F.o });
   quad(at(F, u, v, -d - D), F.n.clone().multiplyScalar(D), F.v.clone().multiplyScalar(h), { ...o, at: F.o }); quad(at(F, u + w, v, -d), F.n.clone().multiplyScalar(-D), F.v.clone().multiplyScalar(h), { ...o, at: F.o });
   quad(at(F, u, v, -d), F.u.clone().multiplyScalar(w), F.n.clone().multiplyScalar(-D), { layer: 'tiles', tint: '#9c948a', k: 0.55, at: F.o }); quad(at(F, u, v + h, -d - D), F.u.clone().multiplyScalar(w), F.n.clone().multiplyScalar(D), { ...o, k: 0.3, at: F.o });
@@ -49,9 +50,9 @@ export function hipRoof(xl, xr, z0, z1, y, rise, { layer = 'rustRoof', tint = '#
   quad(V(xl, y - 0.02, z0), V(w, 0, 0), V(0, 0, d), { layer: 'planks', tint: '#8a8070', k: 0.7, step: 2.5 });
   for (const [p, q] of [[A, B], [B, C], [C, D], [D, A]]) tube([p.clone().add(V(0, -0.06, 0)), q.clone().add(V(0, -0.06, 0))], 0.07, { layer: 'planks', tint: '#d8d2c2' }, 4);
 }
-import { pieces, LAY, lin, Mesh } from './kit.mjs';
+import { LAY, lin, making, pieceOf } from './kit.mjs';
 function strip(a, b, c, d, uh, vh, o) { const m = quadless(a); const n = uh.clone().cross(vh).normalize(); const S = 2, k = lin(o.tint); const base = m.count; const nu = Math.max(1, Math.round(b.distanceTo(a) / 1.5)); for (const [p, q] of [[a, b], [d, c]]) for (let i = 0; i <= nu; i++) { const w = p.clone().lerp(q, i / nu); m.vert(w, n, w.dot(uh) / S, w.dot(vh) / S, k, LAY[o.layer]); } const w = nu + 1; for (let i = 0; i < nu; i++) { m.i.push(base + i, base + i + 1, base + i + w + 1, base + i, base + i + w + 1, base + i + w); } }
-const quadless = (p) => { const k = `main_${p.z < -8 ? 'n' : p.z < 16 ? 'm' : 's'}`; if (!pieces.has(k)) pieces.set(k, new Mesh(k)); return pieces.get(k); };
+const quadless = (p) => pieceOf('main', p);
 export function block(s) {
   const F = frames(s.side, s.x, s.z0, s.z1, s.depth); const w = F.front.w; const base = s.base ?? 3.6, fh = s.fh ?? 3.05, n = s.floors ?? 3; const H = base + fh * n; const wo = { layer: s.wall ?? 'chipped', tint: s.tint ?? '#d9cdb4' }, tr = { layer: s.trimL ?? 'mossy', tint: s.trim ?? '#cfc8ba' }; const over = s.over ?? 0;
   const up = over ? { ...F.front, o: at(F.front, 0, 0, over) } : F.front;
@@ -85,5 +86,5 @@ export function block(s) {
   // Pipes down the front, wires across it
   for (const u of s.pipes ?? [0.18]) tube([at(up, u, 0.4, 0.07), at(up, u, H, 0.07)], 0.05, { layer: 'plain', tint: pick(['#cfcabb', '#8f8b80']), at: up.o }, 6); return { F, up, H, base, fh };
 }
-function balcony(F, u, v, w, s, tr) { const d = 1.0; box(F, u, u + w, v - 0.12, v + 0.03, 0, d, tr, 'flrtd'); const o = { layer: 'metal', tint: s.rail ?? '#3a3d40', at: F.o }; if (s.solid) { box(F, u, u + w, v + 0.03, v + 0.95, d - 0.1, d, { layer: s.wall ?? 'chipped', tint: s.trim ?? '#cfc8ba' }, 'fbt'); box(F, u, u + 0.1, v + 0.03, v + 0.95, 0, d, tr, 'lrt'); box(F, u + w - 0.1, u + w, v + 0.03, v + 0.95, 0, d, tr, 'lrt'); } else { for (const y of [0.98, 0.12]) { tube([at(F, u, v + y, 0), at(F, u, v + y, d - 0.04), at(F, u + w, v + y, d - 0.04), at(F, u + w, v + y, 0)], 0.022, o, 4); } picture(F, u, v + 0.1, w, 0.88, d - 0.04, 'grille', { tint: s.rail ?? '#3a3d40' }); }
+function balcony(F, u, v, w, s, tr) { const d = 1.0; box(F, u, u + w, v - 0.12, v + 0.03, 0, d, tr, 'flrtd'); const o = { layer: 'metal', tint: s.rail ?? '#3a3d40', at: F.o }; if (s.solid) { box(F, u, u + w, v + 0.03, v + 0.95, d - 0.1, d, { layer: s.wall ?? 'chipped', tint: s.trim ?? '#cfc8ba' }, 'fbt'); box(F, u, u + 0.1, v + 0.03, v + 0.95, 0, d, tr, 'lrt'); box(F, u + w - 0.1, u + w, v + 0.03, v + 0.95, 0, d, tr, 'lrt'); } else { for (const y of [0.98, 0.12]) { tube([at(F, u, v + y, 0), at(F, u, v + y, d - 0.04), at(F, u + w, v + y, d - 0.04), at(F, u + w, v + y, 0)], 0.022, o, 4); } picture(F, u, v + 0.1, w, 0.88, d - 0.04, 'grille', { tint: s.rail ?? '#3a3d40' }); if (making.far) box(F, u, u + w, v + 0.1, v + 0.98, d - 0.3, d - 0.05, { ...o, step: 99 }, 'flr'); }
   if (rnd() < 0.5) { const C = ['#e8e4da', '#b23a48', '#3a6ea5', '#e3b23c', '#5b8c5a']; let q = u + 0.2; while (q < u + w - 0.5) { const s2 = between(0.35, 0.7); face(F, q, v + 1.05 - s2 * 0.4 + 0.3, s2, 0.75, d - 0.08 + rnd() * 0.02, { layer: 'plain', tint: pick(C), step: 9 }); q += s2 + 0.08; } tube([at(F, u, v + 1.72, d - 0.07), at(F, u + w, v + 1.72, d - 0.07)], 0.008, { layer: 'plain', tint: '#ddd', at: F.o }, 3); } }

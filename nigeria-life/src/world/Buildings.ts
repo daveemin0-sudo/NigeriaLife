@@ -7,7 +7,7 @@ import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { SignageLibrary } from '../materials/SignageLibrary';
 import { dressBuilding } from './FacadeKit';
 import { Builder } from './kit/ArchKit';
-import { plantAlmond, plantPalm } from './kit/Trees';
+import { plantAlmond, plantPalm, type TreeAt } from './kit/Trees';
 import { createCashMachine } from './kit/CashMachine';
 
 /** A door on the street that leads into a building's interior. */
@@ -1148,13 +1148,16 @@ export class Buildings {
         if (t.almond) plantAlmond(b, t.x, t.z, n, 1.12);
         else plantPalm(b, t.x, t.z, n, 6.6 + (n % 3) * 0.6);
       });
-      this.group.add(b.build(`Broad Street trees ${south ? 'south' : 'north'}`, { roughness: 0.8, scattered: true }));
+      const drawn = b.build(`Broad Street trees ${south ? 'south' : 'north'}`, { roughness: 0.8, scattered: true });
+      drawn.userData.trees = trees.filter((t) => t.z > 0 === south).map((t, n): TreeAt => ({ kind: t.almond ? 'almond' : 'palm', x: t.x, z: t.z, size: 1 + (n % 3) * 0.09 }));
+      this.group.add(drawn);
     }
     // What of each tree is walked round: its trunk
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 2.6, 6), new THREE.MeshStandardMaterial({ color: 0x78563a, roughness: 0.88, metalness: 0.05 }));
     for (const t of trees) {
       const foot = trunk.clone();
       foot.position.set(t.x, 1.3, t.z);
+      foot.userData.trees = []; // (a real tree has a trunk of its own)
       this.group.add(foot);
     }
   }

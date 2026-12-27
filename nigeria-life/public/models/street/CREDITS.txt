@@ -1,4 +1,4 @@
-Broad Street is made from photographs and scans given to the public domain (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/).
+Broad Street and the rest of Lagos are made from photographs and scans given to the public domain (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/).
 Changed for the game: made smaller, recoloured, packed together, put on shapes built by tools/street.
 
 Surfaces, scans and sky   Poly Haven    https://polyhaven.com    licence: https://polyhaven.com/license

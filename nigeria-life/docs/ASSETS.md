@@ -21,7 +21,7 @@ nigeria-life/
 
 | Asset Name | Target Path | Source / Creator | License | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Broad Street** | `public/models/street/*` | Poly Haven and ambientCG photographs and scans; buildings built by `tools/street` | CC0 1.0 Universal | Every file and where it came from: `tools/street/sources.tsv`; names in `public/models/street/CREDITS.txt` |
+| **Broad Street and the rest of Lagos** | `public/models/street/*` | Poly Haven and ambientCG photographs and scans; buildings built by `tools/street` | CC0 1.0 Universal | Every file and where it came from: `tools/street/sources.tsv`; names in `public/models/street/CREDITS.txt` |
 | **People** | `public/models/people/*` | Microsoft Rocketbox avatars, made over by `tools/people` | MIT | Notice in `public/models/people/LICENSE.txt` must stay |
 | **Okada rider, keke driver (traffic)** | `public/models/vehicles/okada_ride.far.glb`, `keke_man.far.glb` | The okada (see `public/models/vehicles/CREDITS.txt`) and a Rocketbox person, by `tools/vehicles/rider` | CC BY 4.0 (bike), MIT (person) | One light shape each |
 | **Human Male (player)** | `public/models/characters/human_male.glb` | Quaternius Characters_Matt | CC0 1.0 Universal | Idle / Walk / Run — see `docs/CHARACTER-PIPELINE.md` |
