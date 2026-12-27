@@ -1,3 +1,4 @@
+import { shadeTree } from '../kit/Trees';
 import * as THREE from 'three';
 import type { Builder } from '../kit/ArchKit';
 import type { PlaceHost } from '../../destinations/PlaceActions';
@@ -93,7 +94,7 @@ export function buildMorePlace(k: PlaceShape): Card | null {
       for (const dz of [-5, 5]) for (const dx of [-7, 7]) b.cylinder(0x1f2937, 0.2, 7, at(30) + dx, 0, place.z + dz);
       for (let r = 0; r < 5; r++) b.box(0x78716c, 3, 0.45, 18, at(18 - r * 2.5), 0, place.z, { solid: false });
       for (let i = 0; i < 6; i++) b.cone([0xdc2626, 0x2563eb, 0xfacc15][i % 3], 0.8, 3, at(6 + (i % 2) * 4), 0, z0 + 6 + i * 8, 5);
-      for (let i = 0; i < 8; i++) b.cylinder(0x78350f, 0.3, 5, at(4 + (i % 4) * 12), 0, i < 4 ? z0 + 3 : z0 + along - 3).dome(0x15803d, 3, at(4 + (i % 4) * 12), 4.5, i < 4 ? z0 + 3 : z0 + along - 3);
+      for (let i = 0; i < 8; i++) shadeTree(b, at(4 + (i % 4) * 12), i < 4 ? z0 + 3 : z0 + along - 3, 7.5, i);
       k.obstruct(Math.min(at(23), at(37)), Math.max(at(23), at(37)), place.z - 5, place.z + 5, 1.2);
       k.label('FREEDOM PARK', 'Arts · Music · History', '#92400e', 3.6, 18);
       return { name: 'Freedom Park', category: 'Arts & culture', description: 'A colonial prison turned into a park: live music on the open-air stage, art, food and history.' };
@@ -143,7 +144,7 @@ export function buildMorePlace(k: PlaceShape): Card | null {
       for (let i = 0; i < 40; i++) {
         const x = at(4 + (i * 13) % (place.depth - 6));
         const z = z0 + 3 + ((i * 29) % (along - 6));
-        b.cylinder(0x57534e, 0.3, 6 + (i % 4), x, 0, z).dome(i % 3 ? 0x166534 : 0x15803d, 2.6 + (i % 3), x, 5.5 + (i % 4), z);
+        shadeTree(b, x, z, 9 + (i % 4), i);
       }
       b.box(0x92400e, 2, 0.25, along - 10, at(10), 0.6, place.z);
       for (const t of [0.2, 0.5, 0.8]) b.box(0x78350f, 2.2, 16, 2.2, at(14 + t * 40), 0, z0 + along * t);

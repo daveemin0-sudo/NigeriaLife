@@ -1,3 +1,4 @@
+import type { TreeAt } from './Trees';
 import * as THREE from 'three';
 import { surface } from '../../materials/SurfaceDetail';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -56,6 +57,10 @@ export interface PartOptions {
 export class Builder {
   private solidParts: THREE.BufferGeometry[] = [];
   private glowParts: THREE.BufferGeometry[] = [];
+  /** Trees are drawn apart from the rest, so that real ones can take their place */
+  private treeParts: THREE.BufferGeometry[] = [];
+  private trees: TreeAt[] = [];
+  private growing = false;
   private readonly panes = new WindowSheet();
   private panesMade = 0;
   private readonly matrix = new THREE.Matrix4();
@@ -87,8 +92,17 @@ export class Builder {
     this.matrix.compose(new THREE.Vector3(x - this.originX, y, z - this.originZ), this.quaternion.setFromEuler(this.euler), this.one);
     flat.applyMatrix4(this.matrix);
     paint(flat, hex);
-    (options.glow ? this.glowParts : this.solidParts).push(flat);
+    (this.growing ? this.treeParts : options.glow ? this.glowParts : this.solidParts).push(flat);
     if (flat !== geometry) geometry.dispose();
+  }
+
+  /** A tree as `draw` draws it, written down so that a real one can stand there instead (world/street/real/RealBlocks) */
+  public tree(kind: TreeAt['kind'], x: number, z: number, size: number, draw: () => void): this {
+    this.trees.push({ kind, x: x - this.originX, z: z - this.originZ, size });
+    this.growing = true;
+    draw();
+    this.growing = false;
+    return this;
   }
 
   /** A box, given by its size and the point at the middle of its base. */
@@ -220,6 +234,16 @@ export class Builder {
       group.add(mesh);
       for (const part of this.glowParts) part.dispose();
     }
+    if (this.treeParts.length > 0) {
+      const mesh = new THREE.Mesh(mergeGeometries(this.treeParts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.04 }));
+      mesh.name = 'drawn trees';
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData.surface = true;
+      mesh.userData.trees = this.trees;
+      group.add(mesh);
+      for (const part of this.treeParts) part.dispose();
+    }
     const panes = this.panes.build();
     if (panes) {
       const mesh = new THREE.Mesh(panes, windowMaterial());
@@ -229,6 +253,8 @@ export class Builder {
     }
     this.solidParts = [];
     this.glowParts = [];
+    this.treeParts = [];
+    this.trees = [];
     // Many small things far apart, drawn as one: the box round them all is not a thing in the way (see CityFabric)
     if (finish.scattered) for (const child of group.children) child.userData.scattered = true;
     return group;

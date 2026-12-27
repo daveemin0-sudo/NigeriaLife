@@ -11,6 +11,9 @@ import { EXPRESS, roadsideAt } from './layout';
 import { SideStreets } from './SideStreets';
 import { Roadside } from './Roadside';
 import { Billboards } from './Billboards';
+import { parkedCars } from './Facades';
+import { palm } from '../landmarks/GrandTerminal';
+import type { Body } from '../density/CityFabric';
 import { Sequence, steps } from '../../interactions/Sequence';
 import { PlaceActions, type PlaceHost } from '../../destinations/PlaceActions';
 import type { InteractiveObject } from '../World';
@@ -88,14 +91,21 @@ const ADS = new Map<string, THREE.Texture>();
 // Long and deep enough to pull a car right in and out again (16 m, 9 m of it full depth, 3 m deep)
 export const LAYBY = { half: 8, core: 4.5, depth: 3 };
 
-/** A parked car in a lay-by: body, cabin, glass and wheels, nose along +z */
-function parkedCar(b: Builder, x: number, z: number, colour: number, flip: boolean): void {
-  const y = flip ? Math.PI : 0;
-  b.box(colour, 1.8, 0.62, 4.3, x, 0.3, z, { yaw: y });
-  b.box(colour, 1.62, 0.56, 2.3, x, 0.92, z - (flip ? -0.25 : 0.25), { yaw: y });
-  b.box(0x1e293b, 1.66, 0.42, 2.0, x, 0.99, z - (flip ? -0.25 : 0.25), { yaw: y });
-  for (const wz of [-1.35, 1.35]) for (const wx of [-0.86, 0.86]) b.cylinder(0x111827, 0.34, 0.24, x + wx, 0.34, z + wz, { roll: Math.PI / 2, sides: 10 });
-  b.box(0xfef3c7, 1.2, 0.12, 0.05, x, 0.62, z + (flip ? -2.16 : 2.16), { glow: true });
+/** What is drawn in code only until the real thing is there (world/street/real/LongRoad) */
+const NOTHING: Builder = new Proxy({} as Builder, { get: (_, key) => (key === 'build' ? () => new THREE.Group() : () => NOTHING) });
+
+/** The ground of one piece of the road, as it was laid */
+export interface RoadPiece {
+  z0: number;
+  z1: number;
+  water: boolean;
+  walks: Rect[];
+  bays: Rect[];
+  /** Where the raised strip down the middle runs, from and to */
+  medians: Array<[number, number]>;
+  /** What was drawn in code of it */
+  drawn: THREE.Object3D;
+  group: THREE.Group;
 }
 
 export class Expressway {
@@ -108,6 +118,11 @@ export class Expressway {
   private readonly pendingChunks: Array<{ z0: number; z1: number }> = [];
   private readonly pendingExtras: Array<{ z: number; build: () => void }> = [];
   private rand = seededRandom(4410);
+  /** The buildings down both sides, for the real ones that stand in their place */
+  private readonly houses: Body[] = [];
+  private readonly pieces: RoadPiece[] = [];
+  /** Set once the photographs are here: lays the real ground of a piece, and puts the photographs on whatever is built */
+  private real: { lay: (piece: RoadPiece) => THREE.Object3D[]; dress: (built: THREE.Object3D) => void } | null = null;
 
   /** The places along it: showroom, cathedral, mosque, beach, mall, hotel and the rest */
   public readonly roadside = new Roadside();
@@ -143,6 +158,41 @@ export class Expressway {
       { z: EXPRESS.toll, build: () => this.buildToll() },
       { z: EXPRESS.pylon, build: () => this.buildPylon() },
     );
+  }
+
+  /** Every building along the road and its side streets, whether or not that piece has been built yet */
+  public bodies(): Body[] {
+    if (!this.houses.length) {
+      const was = this.rand;
+      for (let z = EXPRESS.from; z < EXPRESS.to; z += CHUNK) {
+        const z1 = Math.min(EXPRESS.to, z + CHUNK);
+        if (Expressway.overWater((z + z1) / 2) || z1 <= 165) continue;
+        this.rand = seededRandom(4410 + Math.round(z));
+        this.buildFrontage(null, Math.max(z, 165), z1);
+      }
+      this.rand = was;
+    }
+    return [...this.houses, ...this.sideStreets.bodies];
+  }
+
+  /** The real road from here on: what is built already changes now, the rest as it is built */
+  public goReal(real: NonNullable<Expressway['real']>): void {
+    this.real = real;
+    for (const piece of this.pieces) this.relay(piece);
+    for (const root of [this.sideStreets.group, this.roadside.group, this.redLine.group]) real.dress(root);
+    this.sideStreets.drawn.forEach((o) => {
+      o.visible = false;
+      o.userData.redrawn = true;
+    });
+    this.roadside.onDrawn = real.dress;
+  }
+
+  private relay(piece: RoadPiece): void {
+    piece.drawn.visible = false;
+    piece.drawn.userData.redrawn = true;
+    for (const o of this.real!.lay(piece)) piece.group.add(o);
+    this.real!.dress(piece.group);
+    markStillGroup(piece.group);
   }
 
   /** Is z on the bridge over the lagoon? */
@@ -202,6 +252,7 @@ export class Expressway {
       this.group.add(chunk.group);
     }
     chunk.group.add(object);
+    this.real?.dress(object);
     markStillGroup(chunk.group);
   }
 
@@ -212,6 +263,9 @@ export class Expressway {
   private buildChunk(z0: number, z1: number): void {
     this.rand = seededRandom(4410 + Math.round(z0));
     const b = new Builder();
+    // What the real road takes the place of, kept apart
+    const o = this.real ? NOTHING : new Builder();
+    const piece: RoadPiece = { z0, z1, water: Expressway.overWater((z0 + z1) / 2), walks: [], bays: [], medians: [], drawn: new THREE.Group(), group: this.chunks.find((c) => c.z === z0)!.group };
     const mid = (z0 + z1) / 2;
     const len = z1 - z0;
     const water = Expressway.overWater(mid);
@@ -232,18 +286,20 @@ export class Expressway {
     } else {
       // The island's own buildings stand round the end of Broad Street: the frontage starts beyond them.
       // Where a car stops in front of a shop it pulls into a lay-by, never onto the road
-      const bays = z1 > 165 ? this.laybys(this.buildFrontage(b, Math.max(z0, 165), z1), z0, z1) : [];
+      const bays = z1 > 165 ? this.laybys(this.buildFrontage(o, Math.max(z0, 165), z1), z0, z1) : [];
       // Pavements, kerbs and the land behind
-      for (const side of [-1, 1]) this.pavement(b, side, z0, z1, bays.filter((bay) => bay.side === side));
-      for (const bay of bays) this.layby(b, bay);
-      b.box(0x8b7d62, 520, 0.02, len, 0, -0.06, mid);
+      for (const side of [-1, 1]) this.pavement(o, side, z0, z1, bays.filter((bay) => bay.side === side), piece);
+      for (const bay of bays) this.layby(b, o, bay);
+      const cars = parkedCars(bays.filter((bay) => bay.parked).map((bay) => ({ x: bay.side * (EXPRESS.half + LAYBY.depth / 2 + 0.05), z: bay.z + LAYBY.core - 2.4, yaw: bay.side > 0 ? Math.PI : 0 })), Math.round(z0), undefined, CAR_PAINT);
+      if (cars) this.add(z0, cars);
+      o.box(0x8b7d62, 520, 0.02, len, 0, -0.06, mid);
     }
-    b.box(0x2b2f36, H * 2, 0.02, len, 0, 0.0, mid);
+    o.box(0x2b2f36, H * 2, 0.02, len, 0, 0.0, mid);
     for (const side of [-1, 1]) {
       // Solid edge lines, and the dashes between lanes
-      b.box(0xf8fafc, 0.15, 0.01, len, side * (H - 0.35), 0.021, mid);
+      o.box(0xf8fafc, 0.15, 0.01, len, side * (H - 0.35), 0.021, mid);
       for (const x of [3.35, 6.45]) {
-        for (let z = z0 + 2; z < z1; z += 12) b.box(0xf8fafc, 0.13, 0.01, 4, side * x, 0.021, z);
+        for (let z = z0 + 2; z < z1; z += 12) o.box(0xf8fafc, 0.13, 0.01, 4, side * x, 0.021, z);
       }
     }
     // The median: a raised strip, painted kerbs and a concrete barrier, broken where cars may turn back
@@ -253,9 +309,10 @@ export class Expressway {
     for (const [a, c] of pieces) {
       const m = (a + c) / 2;
       const l = c - a;
-      b.box(0xa8a29e, EXPRESS.median * 2, 0.16, l, 0, 0, m);
+      piece.medians.push([a, c]);
+      o.box(0xa8a29e, EXPRESS.median * 2, 0.16, l, 0, 0, m);
       for (const side of [-1, 1]) {
-        for (let z = a; z < c - 0.5; z += 2) b.box(z % 4 < 2 ? 0xfacc15 : 0x111827, 0.06, 0.16, Math.min(2, c - z), side * EXPRESS.median, 0, z + Math.min(2, c - z) / 2);
+        for (let z = a; z < c - 0.5; z += 2) o.box(z % 4 < 2 ? 0xfacc15 : 0x111827, 0.06, 0.16, Math.min(2, c - z), side * EXPRESS.median, 0, z + Math.min(2, c - z) / 2);
       }
       b.box(0xd6d3d1, EXPRESS.barrier * 2, 0.9, l, 0, 0.16, m);
       b.box(0xe7e5e4, EXPRESS.barrier * 1.2, 0.08, l, 0, 1.06, m);
@@ -281,6 +338,12 @@ export class Expressway {
       if (mesh.isMesh) mesh.receiveShadow = true;
     });
     this.add(z0, built);
+    piece.drawn = o.build(`expressway ${z0}, drawn`);
+    piece.drawn.traverse((child) => void ((child as THREE.Mesh).isMesh && (child.receiveShadow = true)));
+    piece.group.add(piece.drawn);
+    this.pieces.push(piece);
+    if (this.real) this.relay(piece);
+    markStillGroup(piece.group);
     // Billboards every 200 m, a side each time, big, lit and turned to the traffic coming
     if (!water && Math.floor(z0 / 100) % 2 === 1) {
       const n = Math.floor(z0 / 200);
@@ -340,7 +403,7 @@ export class Expressway {
   }
 
   /** Shops, offices and houses along one stretch, both sides, facing the road; and where a car stands in front of one */
-  private buildFrontage(b: Builder, z0: number, z1: number): Array<{ side: number; z: number; colour: number; parked: boolean }> {
+  private buildFrontage(b: Builder | null, z0: number, z1: number): Array<{ side: number; z: number; colour: number; parked: boolean }> {
     const bays: Array<{ side: number; z: number; colour: number; parked: boolean }> = [];
     const front = EXPRESS.half + EXPRESS.walk;
     for (const side of [-1, 1]) {
@@ -364,13 +427,14 @@ export class Expressway {
         const cx = near + (side * depth) / 2;
         const cz = z + width / 2;
         const wall = tall ? (this.rand() < 0.5 ? 0x93c5fd : 0x94a3b8) : WALLS[Math.floor(this.rand() * WALLS.length)];
-        b.box(wall, depth, height, width, cx, 0, cz);
+        if (!b) this.house(side, z, width, near, depth, tall ? 'tower' : null, floors);
+        b?.box(wall, depth, height, width, cx, 0, cz);
         // Windows on the face to the road, a lit one here and there
         const faceX = near - side * 0.02;
         for (let f = 0; f < floors; f++) {
           for (let w = 1.4; w < width - 1; w += 2.4) {
             const lit = this.rand() < 0.3;
-            b.box(lit ? 0xfde68a : 0x1e293b, 0.05, 1.3, 1.3, faceX, f * 3.2 + 1.1, z + w, { glow: lit });
+            b?.box(lit ? 0xfde68a : 0x1e293b, 0.05, 1.3, 1.3, faceX, f * 3.2 + 1.1, z + w, { glow: lit });
           }
         }
         // A car parked in front of the shop, now and then (in a lay-by: see laybys)
@@ -380,12 +444,14 @@ export class Expressway {
         }
         if (!tall) {
           // A shop sign over the ground floor, and a roof
-          b.box(SIGNS[Math.floor(this.rand() * SIGNS.length)], 0.1, 0.9, width * 0.8, faceX - side * 0.04, 2.5, cz);
-          b.box(ROOFS[Math.floor(this.rand() * ROOFS.length)], depth + 0.6, 0.3, width + 0.6, cx, height, cz);
+          const board = SIGNS[Math.floor(this.rand() * SIGNS.length)];
+          b?.box(board, 0.1, 0.9, width * 0.8, faceX - side * 0.04, 2.5, cz);
+          const roof = ROOFS[Math.floor(this.rand() * ROOFS.length)];
+          b?.box(roof, depth + 0.6, 0.3, width + 0.6, cx, height, cz);
         } else {
-          b.box(0x334155, depth - 1, 1.2, width - 1, cx, height, cz);
+          b?.box(0x334155, depth - 1, 1.2, width - 1, cx, height, cz);
         }
-        this.solid('Expressway building', Math.min(near, near + side * depth), Math.max(near, near + side * depth), z, z + width, height, true);
+        if (b) this.solid('Expressway building', Math.min(near, near + side * depth), Math.max(near, near + side * depth), z, z + width, height, true);
         z += width + 1 + this.rand() * 4;
       }
     }
@@ -393,12 +459,29 @@ export class Expressway {
   }
 
   /**
+   * A building as the real ones are made: no wider or deeper than they can be stretched to (a long front is two of
+   * them side by side), and of as many floors as there is a model for.
+   */
+  private house(side: number, z: number, width: number, near: number, depth: number, kind: 'tower' | null, floors: number): void {
+    const parts = kind ? 1 : Math.max(1, Math.round(width / 11.5));
+    const deep = Math.min(depth, kind ? 16 : 13);
+    for (let i = 0; i < parts; i++) {
+      const pick = Math.abs(Math.sin(z * 12.9 + i * 7.3 + side)) * 10;
+      const shop = !kind && floors >= 3 && pick % 1 > 0.45;
+      const tall = kind ? (floors < 11 ? 9 : floors < 16 ? 13 : 18) : shop ? (floors === 3 ? 3 : 5) : Math.max(2, floors);
+      const height = tall * (kind ? 3.6 : shop ? 3.4 : 3.2);
+      const [a, c] = [z + (width * i) / parts, z + (width * (i + 1)) / parts - (i < parts - 1 ? 0.15 : 0)];
+      this.houses.push({ kind: kind ?? (shop ? 'commercial' : 'tenement'), floors: tall, minX: Math.min(near, near + side * deep), maxX: Math.max(near, near + side * deep), minZ: a, maxZ: c, height, front: { dx: -side, dz: 0 } });
+    }
+  }
+
+  /**
    * The lay-bys that fit: inside this stretch, clear of footbridge stairs, Red Line stations and
    * billboard poles, and not running into each other.
    */
-  private laybys(wanted: Array<{ side: number; z: number; colour: number }>, z0: number, z1: number): Array<{ side: number; z: number; colour: number }> {
+  private laybys(wanted: Array<{ side: number; z: number; colour: number; parked: boolean }>, z0: number, z1: number): Array<{ side: number; z: number; colour: number; parked: boolean }> {
     const board = Math.floor(z0 / 100) % 2 === 1 ? { side: Math.floor(z0 / 200) % 2 ? 1 : -1, z: (z0 + z1) / 2 } : null;
-    const kept: Array<{ side: number; z: number; colour: number }> = [];
+    const kept: Array<{ side: number; z: number; colour: number; parked: boolean }> = [];
     for (const bay of wanted) {
       if (bay.z - LAYBY.half < z0 || bay.z + LAYBY.half > z1) continue;
       if (EXPRESS_BRIDGES.some((bz) => Math.abs(bz - bay.z) < 19)) continue;
@@ -411,7 +494,7 @@ export class Expressway {
   }
 
   /** One side's pavement and kerb from z0 to z1, cut back at each lay-by (tapered in three steps at its ends) */
-  private pavement(b: Builder, side: number, z0: number, z1: number, bays: Array<{ z: number }>): void {
+  private pavement(b: Builder, side: number, z0: number, z1: number, bays: Array<{ z: number }>, piece: RoadPiece): void {
     const H = EXPRESS.half;
     const W = EXPRESS.walk;
     // How deep the pavement is cut along each stretch: [from, to, cut]
@@ -428,7 +511,10 @@ export class Expressway {
       b.box(0xbcb3a3, W - cut, 0.2, c - a, side * (H + cut + (W - cut) / 2), 0, m);
       const inner = side * (H + cut);
       const outer = side * (H + W);
-      this.pavements.push({ minX: Math.min(inner, outer), maxX: Math.max(inner, outer), minZ: a, maxZ: c });
+      const walk = { minX: Math.min(inner, outer), maxX: Math.max(inner, outer), minZ: a, maxZ: c };
+      this.pavements.push(walk);
+      piece.walks.push(walk);
+      if (cut > 0) piece.bays.push({ minX: Math.min(side * H, inner), maxX: Math.max(side * H, inner), minZ: a, maxZ: c });
       addPavement(Math.min(inner, outer), Math.max(inner, outer), a, c, 0.2);
       b.box(0xe5e7eb, 0.25, 0.22, c - a, side * (H + cut + 0.12), 0, m);
       // The floor of the bay: at the level of the road, and its colour
@@ -444,7 +530,7 @@ export class Expressway {
   }
 
   /** A lay-by: now and then a car standing in it, and a bench under a shade on the pavement behind it */
-  private layby(b: Builder, bay: { side: number; z: number; colour: number; parked?: boolean }): void {
+  private layby(b: Builder, o: Builder, bay: { side: number; z: number; colour: number; parked?: boolean }): void {
     const H = EXPRESS.half;
     const W = EXPRESS.walk;
     const s = bay.side;
@@ -452,11 +538,10 @@ export class Expressway {
       const carX = s * (H + LAYBY.depth / 2 + 0.05);
       // At the far end of the bay, leaving room to pull in behind it
       const carZ = bay.z + LAYBY.core - 2.4;
-      parkedCar(b, carX, carZ, bay.colour, s > 0);
       this.solid('Parked car', carX - 0.95, carX + 0.95, carZ - 2.2, carZ + 2.2, 1.4);
     }
     // The bay marked out: a broken white line where it leaves the road, a yellow L for the lay-by in it
-    for (let dz = -LAYBY.half + 0.5; dz < LAYBY.half - 0.5; dz += 1.6) b.box(0xf8fafc, 0.12, 0.01, 0.8, s * (H - 0.35), 0.022, bay.z + dz);
+    for (let dz = -LAYBY.half + 0.5; dz < LAYBY.half - 0.5; dz += 1.6) o.box(0xf8fafc, 0.12, 0.01, 0.8, s * (H - 0.35), 0.022, bay.z + dz);
     // The shade: two posts at the back of the pavement, a roof leaning out over the bench
     const back = s * (H + W - 0.25);
     const roofX = s * (H + LAYBY.depth + (W - LAYBY.depth) / 2 + 0.1);
@@ -653,7 +738,7 @@ export class Expressway {
     b.cylinder(0xe5e7eb, island + 0.3, 0.22, 0, 0, z, { sides: 48 });
     b.cylinder(0x4d7c0f, island, 0.25, 0, 0, z, { sides: 48 });
     b.box(0xd6d3d1, 3, 1.2, 3, 0, 0.25, z).box(0xe7e5e4, 1.4, 12, 1.4, 0, 1.45, z).box(0xfacc15, 1.6, 0.5, 1.6, 0, 13.45, z, { glow: true });
-    for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) b.cylinder(0x166534, 1.2, 3.5, Math.sin(a) * (island - 3), 0.25, z + Math.cos(a) * (island - 3), { topRadius: 0.2, sides: 6 });
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) palm(b, Math.sin(a) * (island - 3), z + Math.cos(a) * (island - 3), 6.4, a);
     b.box(0x8b7d62, 520, 0.02, road * 2 + 40, 0, -0.06, z);
     this.solid('Roundabout island', -island, island, z - island, z + island, 1.2, true);
     // The edge of the paving, all round outside the ring: a kerb

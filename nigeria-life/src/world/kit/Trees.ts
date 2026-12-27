@@ -121,3 +121,14 @@ export interface TreeAt {
   z: number;
   size: number;
 }
+
+/** How tall the almond tree is at size 1 */
+export const ALMOND_TALL = 8.5;
+
+/** A round shade tree so many metres tall, on a road or in a yard: a trunk and a crown of leaves, until the real one stands there */
+export function shadeTree(b: Builder, x: number, z: number, tall: number, n = 0): void {
+  b.tree('almond', x, z, tall / ALMOND_TALL, () => {
+    b.cylinder(0x57534e, 0.28, tall * 0.55, x, 0, z, { topRadius: 0.18, sides: 8 });
+    b.dome(n % 3 ? 0x166534 : 0x15803d, tall * 0.33, x, tall * 0.5, z, { solid: false });
+  });
+}

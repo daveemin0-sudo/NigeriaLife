@@ -1,3 +1,4 @@
+import { ALMOND_TALL, shadeTree } from '../kit/Trees';
 import * as THREE from 'three';
 import { Builder } from '../kit/ArchKit';
 import { sketch } from '../kit/Sketch';
@@ -180,6 +181,9 @@ export class Roadside {
     return this.undrawn.length;
   }
 
+  /** Told of each place once it is drawn */
+  public onDrawn: ((built: THREE.Object3D) => void) | null = null;
+
   private finish(place: Place): void {
     // Its walls and door were kept when it was sketched: the same code run again only draws
     const kept = this.obstructions;
@@ -190,6 +194,7 @@ export class Roadside {
       const drawn = this.obstructions.length;
       this.obstructions = kept;
       const sketched = kept.filter((o) => o.owner === place.id).length;
+      this.onDrawn?.(this.groups.get(place.id)!);
       if (drawn !== sketched) console.error(`[Roadside] ${place.id}: drawn with ${drawn} solids, sketched with ${sketched}`);
     }
   }
@@ -721,9 +726,11 @@ export class Roadside {
         for (const [dd, dz] of [[14, -20], [14, 22], [26, -30], [26, 30]] as const) {
           const tx = at(dd);
           const tz = place.z + dz;
-          b.cylinder(0x6b4a2b, 0.32, 3.2, tx, 0, tz, { sides: 10, topRadius: 0.22 });
+          b.tree('almond', tx, tz, 7.2 / ALMOND_TALL, () => {
+            b.cylinder(0x6b4a2b, 0.32, 3.2, tx, 0, tz, { sides: 10, topRadius: 0.22 });
+            for (const [lx, ly, lz, r] of [[0, 4.2, 0, 2.3], [1.2, 3.8, 0.7, 1.7], [-1.1, 3.9, -0.8, 1.8], [0.3, 5.2, -0.4, 1.6]] as const) b.shape([0x2f7d32, 0x3b8f3a, 0x27692a][Math.round(r * 10) % 3], new THREE.IcosahedronGeometry(r, 1), tx + lx, ly, tz + lz);
+          });
           obstruct(dd - 0.35, dd + 0.35, tz - 0.35, tz + 0.35, 3.2, false);
-          for (const [lx, ly, lz, r] of [[0, 4.2, 0, 2.3], [1.2, 3.8, 0.7, 1.7], [-1.1, 3.9, -0.8, 1.8], [0.3, 5.2, -0.4, 1.6]] as const) b.shape([0x2f7d32, 0x3b8f3a, 0x27692a][Math.round(r * 10) % 3], new THREE.IcosahedronGeometry(r, 1), tx + lx, ly, tz + lz);
           b.cylinder(0xe7e5e4, 1.0, 0.42, tx, 0, tz, { sides: 20, solid: false }).cylinder(colour, 1.06, 0.06, tx, 0.42, tz, { sides: 20, solid: false });
         }
         // The assembly ground: paving with the lines the classes stand on
@@ -869,7 +876,7 @@ export class Roadside {
           b.cylinder(0x65a30d, 4, 0.08, x, 0.02, z, { sides: 20 });
           b.cylinder(0xf8fafc, 0.04, 2.2, x, 0, z).box(0xdc2626, 0.04, 0.5, 0.8, x, 1.7, z + 0.4);
         }
-        for (let i = 0; i < 12; i++) b.cone(0x166534, 2.5, 6, faceX + s * (6 + (i % 4) * 22), 0, z0 + 3 + Math.floor(i / 4) * 40, 7);
+        for (let i = 0; i < 12; i++) shadeTree(b, faceX + s * (6 + (i % 4) * 22), z0 + 3 + Math.floor(i / 4) * 40, 7.5, i);
         b.box(0xfef3c7, 12, 5, 16, faceX + s * 7, 0, z0 + place.length - 12).cone(0x7f1d1d, 11, 3, faceX + s * 7, 5, z0 + place.length - 12, 4);
         this.obstructions.push({ owner: place.id, minX: faceX + s * 7 - 6, maxX: faceX + s * 7 + 6, minZ: z0 + place.length - 20, maxZ: z0 + place.length - 4, height: 5, structure: true });
         label('IKEJA GOLF CLUB', 'Members & guests · 9 holes', '#14532d', 4.2, 20);

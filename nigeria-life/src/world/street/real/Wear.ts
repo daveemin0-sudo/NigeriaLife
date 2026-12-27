@@ -37,6 +37,7 @@ vec2 wearAt = vStreetAt.xz / 2.6;
   vec3 skin = texture(uSurface, vec3(wearAt, 21.0)).rgb;
 #endif
 float wearShade = 0.88;
+float paneOf = 0.0;
 {
   float patchy = texture(uColour, vec3(vStreetAt.xz * 0.021, 4.0)).g + 0.35 * texture(uColour, vec3(vStreetAt.zx * 0.09, 4.0)).g;
   vec3 dry = texture(uColour, vec3(wearAt, 21.0)).rgb;
@@ -49,6 +50,7 @@ vec3 wearOut = normalize(vWearOut);
 vec2 wearAt;
 vec3 skin;
 float wearShade;
+float paneOf;
 {
   vec3 facing = abs(wearOut);
   vec3 pane = diffuseColor.rgb;
@@ -58,11 +60,15 @@ float wearShade;
   float sat = (hi - min(sc.r, min(sc.g, sc.b))) / max(hi, 1e-3);
   float level = step(0.7, facing.y);
   float green = step(1.25, sc.g / max(sc.r, 1e-3)) * step(1.4, sc.g / max(sc.b, 1e-3));
+  // Sky blue on a wall is glass; so is the near-black blue of a window drawn as a dark square
+  float skyPane = step(0.58, sat) * step(sc.r, sc.g) * step(sc.g * 1.25, sc.b) * step(0.3, lum) * step(lum, 0.72) * (1.0 - level);
+  float darkPane = step(lum, 0.035) * step(max(sc.r, 0.004) * 1.7, sc.b) * (1.0 - level);
+  paneOf = ${way === 'paint' ? 'max(skyPane, darkPane)' : '0.0'};
   // Half the walls are chipped paint, half stained plaster: which, by their colour
   float layer = 6.0, size = 3.1, grey = 0.6;
   if (fract(dot(sc, vec3(17.3, 31.7, 11.9))) > 0.42) { layer = 8.0; size = 3.4; grey = 0.52; }
   if (level > 0.5) {
-    if (green > 0.5) { layer = 21.0; size = 2.2; grey = 0.2; }
+    if (green > 0.5 && vStreetAt.y < 1.2) { layer = 24.0; size = 2.6; grey = 0.3; }
     else if (vStreetAt.y < 0.6 && lum < 0.09) { layer = 1.0; size = 3.0; grey = 0.16; }
     else if (vStreetAt.y < 0.6) { layer = 2.0; size = 2.4; grey = 0.26; }
     else { layer = 4.0; size = 2.6; grey = 0.42; }
@@ -76,10 +82,16 @@ float wearShade;
   sc = mix(vec3(lum), sc, 1.0 - 0.42 * smoothstep(0.35, 0.95, sat)) * mix(0.9, 0.72, smoothstep(0.3, 0.8, lum));
   float worn = dot(photo.rgb, vec3(0.3, 0.59, 0.11)) / grey;
   vec3 coat = sc * clamp(${way === 'over' ? 'mix(1.0, worn, 0.6)' : 'worn'}, 0.25, 1.5);
+  // Grass is as green as grass is
+  if (layer > 23.5) coat = photo.rgb * vec3(1.05, 1.12, 0.95) * (0.75 + 0.5 * texture(uColour, vec3(vStreetAt.xz * 0.03, 4.0)).g);
   // Where the paint is gone, what is under it shows
   float bare = (1.0 - level) * (1.0 - photo.a) * step(5.5, layer) * step(layer, 6.5) * ${way === 'over' ? '0.35' : '0.6'} * smoothstep(0.02, 0.2, lum);
   coat = mix(coat, photo.rgb, bare);
-  if (level < 0.5) {
+  if (paneOf > 0.5) {
+    // A curtain wall: panes and mullions from a photograph of one; a window: a dark room, a drawn curtain
+    vec3 seen = skyPane > 0.5 ? texture(uColour, vec3(vec2(facing.x > facing.z ? vStreetAt.z : vStreetAt.x, vStreetAt.y) / 13.0, 15.0)).rgb * 1.9 + 0.05 : texture(uColour, vec3(vec2(facing.x > facing.z ? vStreetAt.z : vStreetAt.x, vStreetAt.y) / 1.3, 22.0)).rgb * 1.25;
+    coat = seen;
+  } else if (level < 0.5) {
     // Rain runs down a wall, and dirt splashes up it
     float run = texture(uColour, vec3(wearAt.x * 1.7, vStreetAt.y * 0.045, 4.0)).g;
     coat *= mix(1.0, clamp(run * 2.1, 0.45, 1.15), 0.4);
@@ -132,7 +144,8 @@ function putOn(m: THREE.MeshStandardMaterial, way: Way, tint?: THREE.Color): voi
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>${flat ? '\n#define FLAT_WEAR' : ''}${HEAD}${tint ? '\nuniform vec3 uPlaster;' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>${LOOK(way)}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifndef FLAT_WEAR\nroughnessFactor = mix(roughnessFactor, skin.b, 0.6);\n#endif')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifndef FLAT_WEAR\nroughnessFactor = mix(roughnessFactor, skin.b, 0.6);\n#endif\nroughnessFactor = mix(roughnessFactor, 0.12, paneOf);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.62, paneOf);')
       .replace('#include <normal_fragment_maps>', BUMP)
       .replace('#include <lights_fragment_begin>', shadedLights('normalize(vWearOut)').replace('directLight.color *= streetSun(', 'directLight.color *= (1.0 - 0.55 * uNight) * streetSun('))
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= wearShade * uSkyLift;');
@@ -141,7 +154,7 @@ function putOn(m: THREE.MeshStandardMaterial, way: Way, tint?: THREE.Color): voi
   m.needsUpdate = true;
 }
 
-const NOT_THESE = /water|sea|airframe|livery|container|window|glass|street|real |crowd|person|wire|lights|tree|palm|sign|banner|flag/i;
+const NOT_THESE = /parked cars|water|sea|airframe|livery|container|window|glass|street|real |crowd|person|wire|lights|tree|palm|sign|banner|flag/i;
 
 function wayFor(o: THREE.Mesh, m: THREE.Material, plaster: ReadonlyMap<THREE.Material, THREE.Color>): Way | null {
   const s = m as THREE.MeshStandardMaterial;
@@ -197,3 +210,17 @@ export async function wearPhotos(roots: THREE.Object3D[], detail: 'phone' | 'ful
   for (const [m, way] of found) putOn(m, way, plaster.get(m));
   return found.size;
 }
+
+/** What is built after that (a stretch of the long road, a place along it) wears them too, with the shaders made ready then */
+export function wearLater(root: THREE.Object3D): void {
+  if (!pictures.uColour.value) return;
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      const way = wayFor(mesh, m, NONE);
+      if (way) putOn(m as THREE.MeshStandardMaterial, way);
+    }
+  });
+}
+const NONE: ReadonlyMap<THREE.Material, THREE.Color> = new Map();

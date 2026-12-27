@@ -467,8 +467,8 @@ export class World {
     try {
       const { fabric } = this.cityDensity;
       const trees: THREE.Object3D[] = [];
-      for (const root of [this.buildings.group, this.districts.group]) root.traverse((o) => void (o.userData.trees && trees.push(o)));
-      await this.realStreet.openCity(fabric, trees, detail, compile);
+      for (const root of [this.buildings.group, this.districts.group, this.landmarks.group]) root.traverse((o) => void (o.userData.trees && trees.push(o)));
+      await this.realStreet.openCity(fabric, this.expressway.bodies(), trees, detail, compile);
       for (const old of [...trees, ...fabric.houses, ...fabric.paved, ...this.roads.paved]) {
         old.visible = false;
         old.userData.redrawn = true;
@@ -483,7 +483,8 @@ export class World {
       const rest = [this.roads.group, this.buildings.group, this.cityDensity.group, this.districts.group, this.landmarks.group, this.atmosphere.group];
       const plots = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), bareEarth());
       plots.receiveShadow = true;
-      await this.realStreet.wear([...rest, this.groundMesh, plots], detail, plaster, compile);
+      await this.realStreet.wear([...rest, this.expressway.group, this.groundMesh, plots], detail, plaster, compile);
+      this.realStreet.openRoad(this.expressway);
       await this.realStreet.shadeCity(rest, detail);
     } catch (e) {
       console.warn('The rest of Lagos stays as drawn:', e);
