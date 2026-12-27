@@ -103,6 +103,13 @@ export function backLand(): { bodies: Body[]; trees: Array<{ tree: TreeAt; at: T
     if (rand() < 0.88) bodies.push({ kind, floors, minX: x, maxX: x + wide, minZ: z0, maxZ: z0 + 12, height: floors * (kind === 'commercial' ? 3.4 : 3.2), front: { dx: 0, dz: -1 } });
     x += wide + (rand() < 0.15 ? 7 : 1);
   }
+  // Shade round the ring, where people wait for a danfo
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2 + rand() * 0.12;
+    const r = ring + 5 + rand() * 2.5;
+    if (Math.cos(a) < -0.62) continue;
+    trees.push({ tree: { kind: rand() < 0.2 ? 'palm' : 'almond', x: 0, z: 0, size: 0.8 + rand() * 0.45 }, at: new THREE.Vector3(Math.sin(a) * r, 0, middle + Math.cos(a) * r) });
+  }
   for (const b of bodies) [b.minZ, b.maxZ, b.front] = [-b.maxZ, -b.minZ, b.front && { dx: b.front.dx, dz: -b.front.dz }];
   for (const t of trees) t.at.z = -t.at.z;
   return (made = { bodies, trees });

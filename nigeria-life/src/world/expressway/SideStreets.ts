@@ -4,7 +4,10 @@ import type { LampSpot } from '../street/NightGlow';
 import type { Obstruction } from '../plan/CityPlan';
 import type { InteractiveObject } from '../World';
 import type { Body } from '../density/CityFabric';
+import { StreetStalls, lagosStallSells, type StallSpot } from '../street/StreetStalls';
+import { PARK_IN } from '../density/StreetLayout';
 import { PlaceActions } from '../../destinations/PlaceActions';
+import { seededRandom } from '../../graphics/MeshBaker';
 import { EXPRESS, SIDE_ROADS, SIDE_PLACES, SIDE_WALK, metresUp, sideFront } from './layout';
 
 /**
@@ -27,6 +30,27 @@ const PLACES: Record<string, { name: string; category: string; description: stri
   'awolowo-school': { name: 'Ikeja Computer School', category: 'Training centre', description: 'Courses in coding, design and office skills, by the week.', wall: 0xdbeafe, sign: ['IKEJA COMPUTER SCHOOL', 'Coding · Design · Office skills', '#1d4ed8'], floors: 3 },
 };
 
+/** How far along a side street the nearest lamp on that pavement is (one every 25 m, the two sides in turn) */
+function lampAt(e: number, d: number): number {
+  const off = (((d - (e > 0 ? 12 : 0) - 12) % 25) + 25) % 25;
+  return Math.min(off, 25 - off);
+}
+
+/** Cars standing half up on the kerbs of the side streets, for the traffic to draw with its own: never across a door people go in by, or against a lamp post */
+export function sideParking(): Array<{ x: number; z: number; yaw: number; lift: number; roll: number }> {
+  const out: Array<{ x: number; z: number; yaw: number; lift: number; roll: number }> = [];
+  for (const road of SIDE_ROADS) {
+    const rand = seededRandom(metresUp(road.z) + 19);
+    const places = SIDE_PLACES.filter((p) => p.road === road.id);
+    for (const e of [-1, 1]) for (let d = 15; d < road.length - 8; d += 6.2 + rand() * 1.6) {
+      if (rand() < 0.3 || lampAt(e, d) < 2.9 || places.some((p) => p.side === e && Math.abs(p.at - d) < 5.2)) continue;
+      const yaw = e > 0 ? Math.PI / 2 : -Math.PI / 2;
+      out.push({ x: road.side * (EXPRESS.half + EXPRESS.walk + d), z: road.z + e * (road.half - PARK_IN), yaw, lift: 0.1, roll: Math.sign(e * -Math.sin(yaw)) * Math.atan2(0.2, 1.72) });
+    }
+  }
+  return out;
+}
+
 export class SideStreets {
   public readonly group = new THREE.Group();
   public readonly obstructions: Array<Obstruction & { pole?: boolean }> = [];
@@ -38,6 +62,9 @@ export class SideStreets {
   public readonly drawn: THREE.Object3D[] = [];
   /** The heads of the lamps down both sides */
   public readonly lamps: LampSpot[] = [];
+
+  /** Where people walk and stand along them */
+  public readonly stalls: StallSpot[] = [];
 
   constructor() {
     this.group.name = 'side streets';
@@ -127,6 +154,7 @@ export class SideStreets {
       }
     }
 
+    this.liven(road, group, b);
     this.laid.push({ road, x0: Math.min(x0, x1), x1: Math.max(x0, x1), group });
     const drawn = o.build(`${road.id}, drawn`);
     this.drawn.push(drawn);
@@ -139,6 +167,52 @@ export class SideStreets {
     group.visible = false;
     this.group.add(group);
     this.parts.push({ group, z: road.z });
+  }
+
+  /** What a street of shops in Ikeja is full of: cars half up on the kerb, traders under umbrellas, poles and their wires */
+  private liven(road: (typeof SIDE_ROADS)[number], group: THREE.Group, b: Builder): void {
+    const s = road.side;
+    const start = EXPRESS.half + EXPRESS.walk;
+    const rand = seededRandom(metresUp(road.z) + 77);
+    const places = SIDE_PLACES.filter((p) => p.road === road.id);
+    // Traders on the pavement with their backs to the shops
+    const spots: StallSpot[] = [];
+    for (const e of [-1, 1]) for (let d = 9 + rand() * 8; d < road.length - 6; d += 17 + rand() * 16) {
+      if (lampAt(e, d) < 2 || places.some((p) => p.side === e && Math.abs(p.at - d) < p.length / 2 + 1)) continue;
+      spots.push({ x: s * (start + d), z: road.z + e * (road.half + SIDE_WALK - 0.55), yaw: e > 0 ? Math.PI : 0, sells: lagosStallSells(spots.length + 3), narrow: true });
+    }
+    this.stalls.push(...spots);
+    const set = new StreetStalls(spots);
+    set.group.name = 'side street stalls';
+    group.add(set.group);
+    for (const box of set.boxes) this.solid('Trader on the pavement', box.minX, box.maxX, box.minZ, box.maxZ, 1, false);
+    // Poles along one pavement, wires sagging from one to the next and over the road into the houses
+    const z = road.z + road.half + SIDE_WALK - 0.25;
+    const at: number[] = [];
+    for (let d = 7; d < road.length; d += 32) {
+      let put = d;
+      while (lampAt(1, put) < 1 || spots.some((p) => p.z > road.z && Math.abs(p.x - s * (start + put)) < 1.4) || places.some((p) => p.side === 1 && Math.abs(p.at - put) < 2.5)) put += 1;
+      at.push(put);
+    }
+    const wire = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, sag: number) => {
+      const steps = 5;
+      const p = (t: number) => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - 4 * t * (1 - t) * sag, z0 + (z1 - z0) * t];
+      for (let k = 0; k < steps; k++) {
+        const [a, c] = [p(k / steps), p((k + 1) / steps)];
+        const [dx, dy, dz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        const flat = Math.hypot(dx, dz);
+        b.box(0x16181b, 0.03, 0.03, Math.hypot(flat, dy) + 0.02, (a[0] + c[0]) / 2, (a[1] + c[1]) / 2 - 0.015, (a[2] + c[2]) / 2, { yaw: Math.atan2(dx, dz), pitch: -Math.atan2(dy, flat), solid: false });
+      }
+    };
+    at.forEach((d, i) => {
+      const x = s * (start + d);
+      b.cylinder(0x9b958a, 0.14, 8.6, x, 0.2, z, { topRadius: 0.1, sides: 8, solid: false }).box(0x5f5a52, 0.1, 0.1, 1.3, x, 8.4, z, { solid: false });
+      for (const dz of [-0.58, 0, 0.58]) b.cylinder(0x6d3b2a, 0.045, 0.16, x, 8.5, z + dz, { sides: 6, solid: false });
+      this.solid(`${road.name} pole`, x - 0.15, x + 0.15, z - 0.15, z + 0.15, 8, false, true);
+      if (i % 3 === 1) b.box(0x6f7b80, 0.8, 0.95, 0.7, x, 5.4, z - 0.5, { solid: false }).box(0x59646a, 1, 0.08, 0.9, x, 5.32, z - 0.5, { solid: false });
+      if (i + 1 < at.length) for (const dz of [-0.58, 0, 0.58]) wire(x, 8.66, z + dz, s * (start + at[i + 1]), 8.66, z + dz, 0.5);
+      for (const [e, off] of [[-1, -7], [-1, 5], [1, 4]] as const) wire(x, 8.3, z, x + off, 5.8 + rand() * 0.8, e < 0 ? road.z - (road.half + SIDE_WALK + 1.2) : z + 1.5, 0.35);
+    });
   }
 
   private buildPlace(b: Builder, group: THREE.Group, place: (typeof SIDE_PLACES)[number]): void {

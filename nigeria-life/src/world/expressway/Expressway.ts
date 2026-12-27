@@ -7,7 +7,7 @@ import { seededRandom } from '../../graphics/MeshBaker';
 import { markStillGroup } from '../../graphics/StillMatrices';
 import type { Obstruction, Rect } from '../plan/CityPlan';
 import { EXPRESS_BRIDGE, EXPRESS_BRIDGES } from '../density/StreetLayout';
-import { EXPRESS, SIDE_ROADS, SIDE_WALK, metresUp, roadsideAt } from './layout';
+import { EXPRESS, ROADSIDE, SIDE_ROADS, SIDE_WALK, metresUp, roadsideAt } from './layout';
 import { lampHalos, lampPools, lightAtNight, poolMaterial, type GroundPatch, type LampSpot } from '../street/NightGlow';
 import { fences, powerLines } from './RoadsideThings';
 import { SideStreets } from './SideStreets';
@@ -175,7 +175,6 @@ export class Expressway {
       { z: EXPRESS.ring.z, build: () => this.buildRoundabout() },
       { z: (EXPRESS.lagoonFrom + EXPRESS.lagoonTo) / 2, build: () => this.buildLagoon() },
       { z: EXPRESS.toll, build: () => this.buildToll() },
-      { z: EXPRESS.pylon, build: () => this.buildPylon() },
     );
   }
 
@@ -226,6 +225,16 @@ export class Expressway {
   /** Is z on the bridge over the lagoon? */
   public static overWater(z: number): boolean {
     return z > EXPRESS.lagoonFrom && z < EXPRESS.lagoonTo;
+  }
+
+  /** Does a building standing here hang out shop boards: every front on a street does, a few on the lanes behind; the places have their own */
+  public static shopsAt(x: number, z: number): 'shops' | 'quiet' | null {
+    const front = EXPRESS.half + EXPRESS.walk;
+    const ax = Math.abs(x);
+    if (z > -168) return null;
+    if (ROADSIDE.some((p) => p.side === Math.sign(x) && Math.abs(z - p.z) < p.length / 2 && ax < front + p.depth)) return null;
+    if (ax < front + 14 || SIDE_ROADS.some((r) => r.side === Math.sign(x) && ax < front + r.length && Math.abs(z - r.z) < r.half + SIDE_WALK + 12)) return 'shops';
+    return 'quiet';
   }
 
   /** Ensures all chunks and landmarks near `playerZ` are built before they enter draw range. */
@@ -559,7 +568,10 @@ export class Expressway {
     for (let i = 0; i < parts; i++) {
       const pick = Math.abs(Math.sin(z * 12.9 + i * 7.3 + side)) * 10;
       const shop = !kind && floors >= 3 && pick % 1 > 0.45;
-      const tall = kind ? (floors < 11 ? 9 : floors < 16 ? 13 : 18) : shop ? (floors === 3 ? 3 : 5) : Math.max(2, floors);
+      let tall = kind ? (floors < 11 ? 9 : floors < 16 ? 13 : 18) : shop ? (floors === 3 ? 3 : 5) : Math.max(2, floors);
+      // Two alike never stand side by side: the next one has a floor more, or fewer
+      const before = this.houses[this.houses.length - 1];
+      if (!kind && !shop && before && before.floors === tall && Math.sign(before.minX) === side) tall = tall === 2 ? (pick % 1 > 0.4 ? 3 : 4) : tall - 1;
       const height = tall * (kind ? 3.6 : shop ? 3.4 : 3.2);
       const [a, c] = [z + (width * i) / parts, z + (width * (i + 1)) / parts - (i < parts - 1 ? 0.15 : 0)];
       this.houses.push({ kind: kind ?? (shop ? 'commercial' : 'tenement'), floors: tall, minX: Math.min(near, near + side * deep), maxX: Math.max(near, near + side * deep), minZ: a, maxZ: c, height, front: { dx: -side, dz: 0 } });
@@ -808,44 +820,6 @@ export class Expressway {
   }
 
   /** The tower of the cable-stayed bridge, an A over the road, with its cables fanned to the deck */
-  private buildPylon(): void {
-    const z = EXPRESS.pylon;
-    const H = EXPRESS.half;
-    const top = 62;
-    const legs = new THREE.Group();
-    const concrete = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.6 });
-    for (const side of [-1, 1]) {
-      const footX = side * (H + 1.6);
-      const len = Math.hypot(footX, top);
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(1.6, len, 2.4), concrete);
-      leg.position.set(footX / 2, top / 2, z);
-      leg.rotation.z = side * Math.atan2(Math.abs(footX), top);
-      legs.add(leg);
-      this.solid('Bridge tower', footX - 0.9, footX + 0.9, z - 1.3, z + 1.3, 30);
-    }
-    const crown = new THREE.Mesh(new THREE.BoxGeometry(2.4, 8, 2.8), concrete);
-    crown.position.set(0, top + 3, z);
-    legs.add(crown);
-    const cable = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.6, roughness: 0.3 });
-    for (let i = 1; i <= 9; i++) {
-      for (const dir of [-1, 1]) {
-        for (const side of [-1, 1]) {
-          const from = new THREE.Vector3(0, top - i * 2.2, z);
-          const to = new THREE.Vector3(side * (H + 0.4), 1, z + dir * i * 11);
-          const length = from.distanceTo(to);
-          const c = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, length, 5), cable);
-          c.position.copy(from).add(to).multiplyScalar(0.5);
-          c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
-          legs.add(c);
-        }
-      }
-    }
-    legs.name = 'Cable-stayed tower';
-    this.add(Math.floor(z / CHUNK) * CHUNK, legs);
-    // Seen from further along the bridge too
-    for (const near of [z - CHUNK, z + CHUNK]) this.add(Math.floor(near / CHUNK) * CHUNK, legs.clone());
-  }
-
   /** The roundabout at the end, round an island with a monument on it */
   private buildRoundabout(): void {
     const { z, island, road } = EXPRESS.ring;
@@ -874,6 +848,15 @@ export class Expressway {
         b.box(i % 2 ? 0xd9d5c8 : 0x3a3835, every - 0.04, 0.3, 0.3, x, 0, zz, { yaw: a, solid: false });
       }
     }
+    // Chevrons on the island, facing whoever comes up the road: turn right here
+    const near = z + island - 0.9;
+    for (const x of [-4.8, -1.6, 1.6, 4.8]) {
+      const zz = z + Math.sqrt((island - 0.9) ** 2 - x * x);
+      for (const e of [-1, 1]) b.cylinder(0x8d9298, 0.05, 1.3, x + e * 0.9, 0.2, zz, { sides: 6, solid: false });
+      b.box(0xf0c30c, 2.6, 0.85, 0.06, x, 0.85, zz, { solid: false });
+      for (const dx of [-0.8, 0, 0.8]) for (const e of [-1, 1]) b.box(0x141414, 0.2, 0.52, 0.05, x + dx, 1.27 + (e > 0 ? 0 : -0.4), zz + 0.03, { roll: (e * Math.PI) / 4, solid: false });
+    }
+    this.solid('Chevron boards', -6.2, 6.2, near - 1.4, near + 0.3, 1.7);
     // The houses round the end of the road
     for (const h of backLand().bodies) if (h.minZ < MEETS_RING) this.solid('House behind the road', h.minX, h.maxX, h.minZ, h.maxZ, h.height, true);
     this.add(Math.floor((z - road) / CHUNK) * CHUNK, b.build('roundabout'));

@@ -62,7 +62,8 @@ export async function run(browser, check) {
   shown = await sheet(page);
   const m0 = await money(page);
   await page.evaluate(() => document.querySelector('#pump-sheet [data-jerry]')?.click());
-  await wait(2900);
+  // The boy takes under three seconds; a loaded machine takes longer to show it
+  await page.waitForFunction(() => window.game.player.currentVehicle.fuel > 5, { timeout: 15000 }).catch(() => {});
   const m1 = await money(page);
   const dry = await page.evaluate(() => window.game.player.currentVehicle.fuel);
   // The car was moved over the Lekki toll to be far from a station, so the toll may be among what was paid

@@ -73,8 +73,9 @@ export function lockups(b: Builder, sheet: SignSheet, at: Frame, faceYaw: number
     b.box(0x78350f, alongX ? 1.0 : 0.6, 0.8, alongX ? 0.6 : 1.0, tx, 0, tz, { solid: false });
     for (let j = 0; j < 4; j++) b.box([0x52525b, 0xa16207, 0x111827, 0xdc2626][j], 0.14, 0.08, 0.14, tx + (alongX ? -0.35 + j * 0.23 : 0), 0.81, tz + (alongX ? 0 : -0.35 + j * 0.23), { solid: false });
     const [name, sub, bg] = PART_SHOPS[(i + seed) % PART_SHOPS.length];
-    const [sx, sz] = at(u, side * (front - 0.05));
-    sheet.add([name, sub], bg, '#ffffff', width - 0.3, 0.7, sx, 3.65, sz, faceYaw);
+    const [sx, sz] = at(u, side * (front - 0.47));
+    // (clear of the roof's edge, which comes out over the front)
+    sheet.add([name, sub], bg, '#ffffff', width - 0.3, 0.7, sx, 3.58, sz, faceYaw);
     b.occupy(Math.min(fx, bx) - (alongX ? width / 2 : 0.1), Math.max(fx, bx) + (alongX ? width / 2 : 0.1), Math.min(fz, bz) - (alongX ? 0.1 : width / 2), Math.max(fz, bz) + (alongX ? 0.1 : width / 2), 3.2);
     out.push([fx, fz]);
   }

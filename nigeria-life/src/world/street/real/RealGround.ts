@@ -71,11 +71,11 @@ export class Ground {
   }
 
   /** A level ring (or, from nothing, a round) about a middle */
-  public ring(photo: Photo, cx: number, cz: number, y: number, from: number, to: number, tint: number, { step = 3, open = 0.85, shade }: { step?: number; open?: number; shade?: Shade } = {}): void {
-    const [na, nr] = [Math.max(12, Math.round((Math.PI * 2 * to) / step)), Math.max(1, Math.round((to - from) / step))];
+  public ring(photo: Photo, cx: number, cz: number, y: number, from: number, to: number, tint: number, { step = 3, open = 0.85, shade, turn = 0, span = Math.PI * 2 }: { step?: number; open?: number; shade?: Shade; turn?: number; span?: number } = {}): void {
+    const [na, nr] = [Math.max(span < 1 ? 2 : 12, Math.round((span * to) / step)), Math.max(1, Math.round((to - from) / step))];
     const base = this.layer.length;
     for (let j = 0; j <= nr; j++) for (let i = 0; i <= na; i++) {
-      const [r, a] = [from + ((to - from) * j) / nr, (i * Math.PI * 2) / na];
+      const [r, a] = [from + ((to - from) * j) / nr, turn + (i * span) / na];
       const [px, pz] = [cx + Math.sin(a) * r, cz + Math.cos(a) * r];
       c.setHex(tint);
       shade?.(px, pz, c);
@@ -256,6 +256,12 @@ export function layRing(g: Ground, at: { z: number; island: number; road: number
       colour.lerp(DUST, THREE.MathUtils.clamp((r - at.road + 2.4) / 2.4, 0, 1) * 0.5);
     },
   });
+  // Two broken lines make three lanes of it, half worn away
+  for (const t of [0.36, 0.68]) {
+    const r = at.island + (at.road - at.island) * t;
+    const n = Math.round((Math.PI * 2 * r) / 6);
+    for (let i = 0; i < n; i++) g.ring('plain', 0, at.z, 0.04, r - 0.07, r + 0.07, 0xd6d2c6, { step: 1, turn: (i * Math.PI * 2) / n, span: 2.6 / r, shade: (x, z, colour) => void worn(x, z, colour) });
+  }
   for (const r of [at.island + 0.5, at.road - 0.6]) g.ring('plain', 0, at.z, 0.04, r, r + 0.15, 0xd6d2c6, { step: 2, shade: (x, z, colour) => void worn(x, z, colour) });
 }
 

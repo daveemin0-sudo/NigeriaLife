@@ -114,16 +114,18 @@ export function powerLines(b: Builder, z0: number, z1: number, bays: ReadonlyArr
       out.push({ x, z });
     }
     // The wires hang to the next pole, and on to the ends of the piece where the next one takes them up
-    const ends = [Math.max(z0, EXPRESS.from), ...at, Math.min(z1, -178)];
+    // (where the next piece has none, by the water, the bridge or the roundabout, the last pole is the end of the line)
+    const bare = (z: number) => z > -178 || z < EXPRESS.from + 60 || (z < EXPRESS.lagoonTo + 90 && z > EXPRESS.lagoonFrom - 10) || ROADSIDE.some((p) => p.side === side && /^station-|terminal|mall|village|interchange|marina|beach|airfield/.test(p.id) && Math.abs(p.z - z) < p.length / 2 + 14);
+    const ends = [...(bare(z0 - 25) ? [] : [Math.max(z0, EXPRESS.from)]), ...at, ...(bare(z1 + 25) ? [] : [Math.min(z1, -178)])];
     if (!at.length) continue;
     for (let i = 0; i + 1 < ends.length; i++) {
       const [a, c] = [ends[i], ends[i + 1]];
-      const whole = i > 0 && i + 2 < ends.length;
+      const whole = at.includes(a) && at.includes(c);
       if (c - a < 0.5) continue;
       for (const [dx, y] of [[-0.68, HIGH - 0.1], [0.68, HIGH - 0.1], [-0.68, HIGH - 0.9], [0, HIGH - 0.9], [0.68, HIGH - 0.9]]) {
         // Half a span hangs down to the join, a whole one down and up again
         const steps = whole ? 6 : 3;
-        const drop = (t: number) => (whole ? 4 * t * (1 - t) : i === 0 ? 1 - t * t : 1 - (1 - t) * (1 - t)) * 0.55;
+        const drop = (t: number) => (whole ? 4 * t * (1 - t) : !at.includes(a) ? 1 - t * t : 1 - (1 - t) * (1 - t)) * 0.55;
         for (let k = 0; k < steps; k++) {
           const [t0, t1] = [k / steps, (k + 1) / steps];
           const [p, q] = [a + (c - a) * t0, a + (c - a) * t1];

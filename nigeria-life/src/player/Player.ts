@@ -838,7 +838,7 @@ export class Player {
       // Half-way up they are on the bridge; back near the bottom they are on the street again
       if (height > fb.shape.top * 0.5) this.onBridge = true;
       else if (height < 0.9) this.onBridge = false;
-      return height;
+      return Math.max(height, this.pavements?.() ? groundAt(x, z) : 0);
     }
     const overDeck = Math.abs(x) <= fb.shape.halfSpan && Math.abs(z - fb.z) <= fb.shape.halfWidth;
     if (overDeck && this.onBridge) return fb.shape.top;

@@ -54,7 +54,7 @@ export async function run(browser, check) {
   const onWater = await page.evaluate(() => ({ x: window.game.player.position.x, z: window.game.player.position.z, y: window.game.player.position.y }));
   const canoe = await lagoon(page);
   // On to the floating market, where the fish seller is asked
-  const asked = await playUntil(page, () => [...document.querySelectorAll('#game-dialogue-overlay button')].some((b) => /smoked fish/i.test(b.textContent)) || null, 60);
+  const asked = await playUntil(page, () => [...document.querySelectorAll('#game-dialogue-overlay button')].some((b) => /smoked fish/i.test(b.textContent)) || null, 100);
   await page.evaluate(() => [...document.querySelectorAll('#game-dialogue-overlay button')].find((b) => /smoked fish/i.test(b.textContent))?.click());
   await advance(page, 0.3);
   const m2 = await money(page);

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { signBoard, type Builder } from '../kit/ArchKit';
 import { buildKitCar } from '../vehicles/KitCar';
 import { bakeToGeometry } from '../../graphics/MeshBaker';
@@ -60,30 +59,103 @@ export function palms(b: Builder, x: number, z0: number, z1: number, every = 9):
 
 const MODELS = ['luxury_sedan', 'sedan', 'gwagon', 'hilux', 'corolla_2008', 'range_rover', 'corolla_2008', 'gwagon', 'luxury_sedan', 'sedan', 'cullinan', 'corolla_2008'];
 const PAINTS = [0xf8fafc, 0x111827, 0x9ca3af, 0x1e3a8a, 0x7f1d1d, 0xe5e7eb, 0x374151, 0x14532d, 0xf8fafc, 0x111827];
-const baked = new Map<string, THREE.BufferGeometry | null>();
+const baked = new Map<string, { near: THREE.BufferGeometry; far: THREE.BufferGeometry } | null>();
 
-/** The cars standing in the bays: real models in their own paint, one mesh for them all */
+/** The same shape in far fewer triangles: corners within `cell` metres of each other become one */
+function coarse(g: THREE.BufferGeometry, cell: number): THREE.BufferGeometry {
+  const src = g.index ? g.toNonIndexed() : g;
+  const at = src.getAttribute('position');
+  const spots = new Map<string, { x: number; y: number; z: number; n: number; id: number }>();
+  const of: number[] = [];
+  const list: Array<{ x: number; y: number; z: number; n: number; id: number }> = [];
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const key = `${Math.round(x / cell)},${Math.round(y / cell)},${Math.round(z / cell)}`;
+    let s = spots.get(key);
+    if (!s) {
+      spots.set(key, (s = { x: 0, y: 0, z: 0, n: 0, id: list.length }));
+      list.push(s);
+    }
+    s.x += x;
+    s.y += y;
+    s.z += z;
+    s.n += 1;
+    of.push(s.id);
+  }
+  const keep: number[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < at.count; i += 3) {
+    const t = [of[i], of[i + 1], of[i + 2]];
+    if (t[0] === t[1] || t[1] === t[2] || t[0] === t[2]) continue;
+    const key = [...t].sort((p, q) => p - q).join();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    keep.push(i, i + 1, i + 2);
+  }
+  const out = new THREE.BufferGeometry();
+  for (const [name, attribute] of Object.entries(src.attributes)) {
+    const a = attribute as THREE.BufferAttribute;
+    const array = new (a.array.constructor as Float32ArrayConstructor)(keep.length * a.itemSize);
+    keep.forEach((v, k) => {
+      for (let c = 0; c < a.itemSize; c++) array[k * a.itemSize + c] = a.array[v * a.itemSize + c];
+      if (name !== 'position') return;
+      const s = list[of[v]];
+      array.set([s.x / s.n, s.y / s.n, s.z / s.n], k * 3);
+    });
+    out.setAttribute(name, new THREE.BufferAttribute(array, a.itemSize, a.normalized));
+  }
+  return out;
+}
+
+/** The cars standing in the bays: real models in their own paint, one draw for them all */
 export function parkedCars(bays: Bay[], seed: number, models: string[] = MODELS, paints: number[] = PAINTS): THREE.Mesh | null {
   if (sketch.on) return null;
   const r = rnd(seed);
-  const parts: THREE.BufferGeometry[] = [];
-  const q = new THREE.Quaternion();
+  const stand: Array<{ key: string; m: THREE.Matrix4 }> = [];
   const up = new THREE.Vector3(0, 1, 0);
   const one = new THREE.Vector3(1, 1, 1);
   for (const bay of bays) {
     const model = models[Math.floor(r() * models.length) % models.length];
     const paint = paints[Math.floor(r() * paints.length) % paints.length];
     const key = `${model}|${paint}`;
-    if (!baked.has(key)) baked.set(key, bakeToGeometry(buildKitCar(model, paint, { light: true }).group));
-    const geo = baked.get(key);
-    if (!geo) continue;
-    const copy = geo.clone();
-    copy.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(bay.x, 0, bay.z), q.setFromAxisAngle(up, bay.yaw), one));
-    parts.push(copy);
+    if (!baked.has(key)) {
+      const made = bakeToGeometry(buildKitCar(model, paint, { light: true }).group);
+      const near = made?.index ? made.toNonIndexed() : made;
+      baked.set(key, near && { near, far: coarse(near, 0.2) });
+    }
+    if (!baked.get(key)) continue;
+    stand.push({ key, m: new THREE.Matrix4().compose(new THREE.Vector3(bay.x, 0, bay.z), new THREE.Quaternion().setFromAxisAngle(up, bay.yaw), one) });
   }
-  if (!parts.length) return null;
-  const mesh = new THREE.Mesh(mergeGeometries(parts, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.35 }));
-  for (const p of parts) p.dispose();
+  if (!stand.length) return null;
+  // One draw for the whole car park; a car more than a few steps off is drawn in its coarse shape
+  const keys = [...new Set(stand.map((c) => c.key))];
+  const shapes = keys.map((k) => baked.get(k)!);
+  const mesh = new THREE.BatchedMesh(stand.length, shapes.reduce((n, g) => n + g.near.getAttribute('position').count + g.far.getAttribute('position').count, 0), 0, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.35 }));
+  mesh.sortObjects = false;
+  const ids = shapes.map((g) => ({ near: mesh.addGeometry(g.near), far: mesh.addGeometry(g.far) }));
+  const cars = stand.map(({ key, m }) => {
+    const shape = ids[keys.indexOf(key)];
+    const id = mesh.addInstance(shape.far);
+    mesh.setMatrixAt(id, m);
+    return { id, shape, at: new THREE.Vector3().setFromMatrixPosition(m), near: false };
+  });
+  mesh.computeBoundingSphere();
+  const from = new THREE.Vector3(Infinity, 0, 0);
+  const eye = new THREE.Vector3();
+  const cull = mesh.onBeforeRender;
+  mesh.onBeforeRender = (renderer, scene, camera, geometry, material, group) => {
+    mesh.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld));
+    if (eye.distanceToSquared(from) > 9 || from.x === Infinity) {
+      from.copy(eye);
+      for (const car of cars) {
+        const near = car.at.distanceToSquared(eye) < (car.near ? 38 * 38 : 33 * 33);
+        if (near === car.near) continue;
+        car.near = near;
+        mesh.setGeometryIdAt(car.id, near ? car.shape.near : car.shape.far);
+      }
+    }
+    cull.call(mesh, renderer, scene, camera, geometry, material, group);
+  };
   mesh.name = 'parked cars';
   // Measured for the city plan through each car's footprint (the bays), not the box round them all
   mesh.userData.surface = true;
