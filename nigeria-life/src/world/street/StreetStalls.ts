@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { AssetManager } from '../../assets/AssetManager';
+import { assetUrl } from '../../assets/assetUrl';
+import { FireAndSmoke } from './FireAndSmoke';
 
 /**
  * The roadside stalls of a city, drawn as a few instanced meshes and opened up and packed away one
@@ -11,6 +14,8 @@ import * as THREE from 'three';
  *
  * Shut, a stall's umbrella is furled on its pole and a tarpaulin tied over the table; the coals and
  * the lantern go out. Only the instances that change are written, when a trader arrives or leaves.
+ *
+ * Plain shapes stand there until the real ones have come (public/models/street/stalls.glb, made by tools/street/stalls.mjs).
  */
 export type StallSells = 'goods' | 'food' | 'suya';
 
@@ -41,6 +46,39 @@ const TARP = new THREE.Color(0x1d4ed8);
 const WOOD = new THREE.Color(0x8b5a2b);
 const STEEL = new THREE.Color(0x4b5563);
 
+/** The shapes, plain numbers and all, shared by every street */
+let shapes: Promise<Map<string, THREE.BufferGeometry> | null> | null = null;
+export function stallShapes(): Promise<Map<string, THREE.BufferGeometry> | null> {
+  return (shapes ??= AssetManager.getInstance().instantiate(assetUrl('models/street/stalls.glb')).then((scene) => {
+    if (!scene) return null;
+    scene.updateMatrixWorld(true);
+    const out = new Map<string, THREE.BufferGeometry>();
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const g = new THREE.BufferGeometry();
+      for (const name of ['position', 'normal', 'color']) {
+        const a = mesh.geometry.getAttribute(name);
+        const plain = new Float32Array(a.count * 3);
+        for (let i = 0; i < a.count; i++) plain.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3);
+        g.setAttribute(name, new THREE.BufferAttribute(plain, 3));
+      }
+      g.setIndex(new THREE.BufferAttribute(new Uint16Array(mesh.geometry.index!.array), 1));
+      g.applyMatrix4(mesh.matrixWorld);
+      out.set(mesh.name, g);
+    });
+    return out;
+  }).catch(() => null));
+}
+export const stallLook = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.05, side: THREE.DoubleSide });
+/** Coals and lanterns light themselves: they are seen at night, and breathe a little */
+export const coalLook = new THREE.MeshBasicMaterial({ vertexColors: true });
+/** What the pavement stands above the road */
+const GROUND = 0.25;
+const CLOTHS = [0x3f6fae, 0x9c3a3a, 0x3f7d58, 0xb98a3a, 0xd9d3c4, 0x6b4a7d];
+/** What is laid out at the stalls that sell goods, one after another */
+const LAID = ['provisions', 'fruit', 'phones', 'fruit', 'clothes', 'provisions'];
+
 interface Part {
   mesh: THREE.InstancedMesh;
   open: THREE.Matrix4[];
@@ -56,6 +94,8 @@ interface Stall {
   extra: number[];
   glow: number[];
   open: boolean;
+  /** Of the real shapes: what stands there open, and what shut */
+  shown?: { open: number[]; shut: number[]; fire: number };
 }
 
 export class StreetStalls {
@@ -69,6 +109,7 @@ export class StreetStalls {
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly up = new THREE.Vector3(0, 1, 0);
+  private real: { things: THREE.BatchedMesh; glow: THREE.BatchedMesh | null; fire: FireAndSmoke | null } | null = null;
 
   constructor(spots: readonly StallSpot[]) {
     // Drawn things only: the street's own lists say what is solid (see `boxes`)
@@ -132,10 +173,103 @@ export class StreetStalls {
     this.part(unitCylinder, solid, pots, potColors, false);
     // Coals and lanterns light themselves: they are seen at night
     this.glowPart = this.part(unitBox, new THREE.MeshBasicMaterial({ color: 0xff8a3d }), glows, glows.map(() => null), false);
+    void stallShapes().then((got) => got && spots.length && this.become(got));
+  }
+
+  /** The real shapes in the plain ones' place: all of them one draw, each left out when it is off the screen */
+  private become(got: Map<string, THREE.BufferGeometry>): void {
+    const plain = [...this.group.children];
+    const uses: Array<{ i: number; piece: string; tint?: number; at: THREE.Matrix4; when: 'open' | 'shut' | 'both'; glow?: boolean }> = [];
+    const fires: Array<{ x: number; y: number; z: number; long: number; yaw: number; smoke: number }> = [];
+    this.stalls.forEach((st, i) => {
+      const { x, z, yaw, sells, narrow } = st.spot;
+      const wide = narrow ? 0.8 : 1;
+      const put = (piece: string, when: 'open' | 'shut' | 'both' = 'open', tint?: number, turn = yaw, y = GROUND, deep = wide, glow = false) => uses.push({ i, piece, when, tint, glow, at: this.mat(x, y, z, 1, 1, deep, turn) });
+      const canopy = st.spot.canopy ?? (sells === 'suya' ? 0x9c3a1c : CANOPIES[i % CANOPIES.length]);
+      put('pole', 'both', undefined, 0, GROUND, 1);
+      put('umbrella', 'open', canopy, st.spot.spin ?? i * 1.3, GROUND, 1);
+      put('furled', 'shut', canopy, 0, GROUND, 1);
+      put('tarp', 'shut', [0x2450a0, 0x2f6b4a, 0x8a8578][i % 3]);
+      if (sells === 'suya') {
+        put('suya');
+        put('coals', 'open', undefined, yaw, GROUND, wide, true);
+        const [side, front] = [0.42, -0.1];
+        const at = [x + Math.cos(yaw) * side + Math.sin(yaw) * front, z - Math.sin(yaw) * side + Math.cos(yaw) * front];
+        for (const piece of ['lantern', 'flame']) uses.push({ i, piece, when: 'open', glow: piece === 'flame', at: this.mat(at[0], GROUND + 1.72, at[1], 1, 1, 1, yaw) });
+        st.shown = { open: [], shut: [], fire: fires.length };
+        fires.push({ x, y: GROUND + 0.84, z, long: 0.9, yaw, smoke: 1 });
+        return;
+      }
+      put('table', 'both');
+      const laid = sells === 'food' ? 'food' : LAID[(i * 5 + 2) % LAID.length];
+      put(laid);
+      if (laid !== 'fruit' && laid !== 'food') put('cloth', 'open', CLOTHS[(i * 7 + 3) % CLOTHS.length]);
+      st.shown = { open: [], shut: [], fire: sells === 'food' ? fires.length : -1 };
+      if (sells === 'food') fires.push({ x: x - Math.cos(yaw) * 0.36 - Math.sin(yaw) * 0.66 * wide, y: GROUND + 0.05, z: z + Math.sin(yaw) * 0.36 - Math.cos(yaw) * 0.66 * wide, long: 0.2, yaw, smoke: 0.55 });
+    });
+    const batch = (glow: boolean, look: THREE.Material) => {
+      const mine = uses.filter((u) => !!u.glow === glow);
+      if (!mine.length) return null;
+      const kinds = [...new Set(mine.map((u) => u.piece))];
+      const size = (of: (g: THREE.BufferGeometry) => number) => kinds.reduce((n, k) => n + of(got.get(k)!), 0);
+      const all = new THREE.BatchedMesh(mine.length, size((g) => g.getAttribute('position').count), size((g) => g.index!.count), look);
+      const ids = new Map(kinds.map((k) => [k, all.addGeometry(got.get(k)!)]));
+      const tint = new THREE.Color();
+      for (const u of mine) {
+        const id = all.addInstance(ids.get(u.piece)!);
+        all.setMatrixAt(id, u.at);
+        if (!glow) all.setColorAt(id, tint.setHex(u.tint ?? 0xffffff));
+        const shown = this.stalls[u.i].shown!;
+        const key = glow ? -1 - id : id;
+        if (u.when !== 'shut') shown.open.push(key);
+        if (u.when !== 'open') shown.shut.push(key);
+      }
+      all.name = glow ? 'coals and lanterns' : 'stalls';
+      all.userData.surface = true;
+      // (it knows itself which of its stalls the real street has taken over)
+      all.userData.streetLife = 'moving';
+      all.castShadow = false;
+      all.receiveShadow = !glow;
+      all.layers.mask = plain[0].layers.mask;
+      this.group.add(all);
+      return all;
+    };
+    const things = batch(false, stallLook)!;
+    const glow = batch(true, coalLook);
+    const fire = fires.length ? new FireAndSmoke(fires) : null;
+    if (fire) {
+      fire.userData.streetLife = 'moving';
+      fire.layers.mask = plain[0].layers.mask;
+      this.group.add(fire);
+    }
+    this.real = { things, glow, fire };
+    // (the plain ones are kept, unseen: other things measure the street by them)
+    for (const o of plain) o.visible = false;
+    this.stalls.forEach((_, i) => this.show(i));
+  }
+
+  private show(i: number): void {
+    const st = this.stalls[i];
+    if (!this.real || !st.shown) return;
+    const { things, glow, fire } = this.real;
+    const gone = !!this.isElsewhere?.(st.spot.x, st.spot.z);
+    const on = new Set(gone ? [] : st.open ? st.shown.open : st.shown.shut);
+    for (const id of new Set([...st.shown.open, ...st.shown.shut])) {
+      if (id < 0) glow?.setVisibleAt(-1 - id, on.has(id));
+      else things.setVisibleAt(id, on.has(id));
+    }
+    if (st.shown.fire >= 0) fire?.light(st.shown.fire, st.open && !gone);
   }
 
   /** Stalls that something else draws (the real street has its own) */
-  public elsewhere?: (x: number, z: number) => boolean;
+  public set elsewhere(is: ((x: number, z: number) => boolean) | undefined) {
+    this.isElsewhere = is;
+    this.stalls.forEach((_, i) => this.show(i));
+  }
+  public get elsewhere(): ((x: number, z: number) => boolean) | undefined {
+    return this.isElsewhere;
+  }
+  private isElsewhere?: (x: number, z: number) => boolean;
 
   public get count(): number {
     return this.stalls.length;
@@ -154,6 +288,7 @@ export class StreetStalls {
     const st = this.stalls[i];
     if (!st || st.open === open) return;
     st.open = open;
+    this.show(i);
     if (this.elsewhere?.(st.spot.x, st.spot.z)) return;
     const { x, z, yaw } = st.spot;
     const c = this.canopyPart;

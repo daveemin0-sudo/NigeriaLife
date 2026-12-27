@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { coalLook, stallLook, stallShapes } from './street/StreetStalls';
+import { FireAndSmoke } from './street/FireAndSmoke';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   createSoftCircleTexture,
@@ -272,6 +274,15 @@ export class AtmosphereManager {
     suyaGroup.add(grate);
 
     this.group.add(suyaGroup);
+    // The real drum, with sticks of meat over the coals, once its shape has come
+    void stallShapes().then((got) => {
+      if (!got) return;
+      suyaGroup.clear();
+      const [drum, coals] = [new THREE.Mesh(got.get('suya')!, stallLook), new THREE.Mesh(got.get('coals')!, coalLook)];
+      const fire = new FireAndSmoke([{ x: 0, y: 0.84, z: 0, long: 0.9, yaw: 0, smoke: 1 }]);
+      for (const m of [drum, coals, fire]) m.userData.surface = true;
+      suyaGroup.add(drum, coals, fire);
+    });
   }
 
   // =========================================================================
@@ -286,7 +297,7 @@ export class AtmosphereManager {
     // Generator exhaust point: (8.78, 0.70, 24.22)
     // Suya grill point: (-8.8, 1.10, 16.5)
     for (let i = 0; i < this.smokeCount; i++) {
-      const isGenerator = i < this.smokeCount / 2;
+      const isGenerator = true; // (the grill has its own smoke: FireAndSmoke)
       const originX = isGenerator ? 8.78 : -8.8;
       const originY = isGenerator ? 0.70 : 1.12;
       const originZ = isGenerator ? 24.22 : 16.5;
@@ -379,7 +390,7 @@ export class AtmosphereManager {
     const sVel = this.smokeVelocities;
 
     for (let i = 0; i < this.smokeCount; i++) {
-      const isGenerator = i < this.smokeCount / 2;
+      const isGenerator = true; // (the grill has its own smoke: FireAndSmoke)
       const originX = isGenerator ? 8.78 : -8.8;
       const originY = isGenerator ? 0.70 : 1.12;
       const originZ = isGenerator ? 24.22 : 16.5;
