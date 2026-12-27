@@ -2,7 +2,7 @@
 // the page itself always asked of the network first, so a new version is what opens.
 // Models and other public assets are cache-first after the first fetch; bump CACHE when the
 // worker changes so a new deploy replaces stale copies.
-const CACHE = 'nigeria-life-v5';
+const CACHE = 'nigeria-life-v7';
 
 function isModelOrStaticAsset(pathname) {
   // GLB/GLTF models and other public binaries that are content-addressed by path
