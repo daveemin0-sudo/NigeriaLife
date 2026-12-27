@@ -208,8 +208,8 @@ export function raise(type: BuildingType, building: Pick<PlotBuilding, 'x' | 'z'
     const site = siteMesh(`${type.name}, going up`, (g) => {
       const ground = { x: cx, y: 0.06, z: cz, w, d };
       if (stage === 'cleared') {
-        g.flat('laterite', ground, 0xd8cbb4);
-        heap(g, 'earth', cx - w / 4, cz - d / 4, 1.25, 0.8, 0xd2b27e, seed);
+        g.flat('earth', ground, 0xe0a876);
+        heap(g, 'dirtyConcrete', cx - w / 4, cz - d / 4, 1.25, 0.8, 0xe0bd86, seed);
         blockStack(g, cx + w / 4, cz + d / 5, 1.35, 0.9, 4);
         rods(g, cx, cz + d / 3, Math.min(6, w * 0.7), true);
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) stick(g, new THREE.Vector3(cx + (sx * w) / 2, 0, cz + (sz * d) / 2), new THREE.Vector3(cx + (sx * w) / 2, 0.75, cz + (sz * d) / 2), 0.035, 0xb59d78);

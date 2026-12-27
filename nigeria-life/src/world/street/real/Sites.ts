@@ -72,18 +72,20 @@ export function buildSites(plots: ReadonlySet<Body>): THREE.BufferGeometry[] {
   const plaza = new Ground();
   // The plaza: three slabs up, walls on the first two, scaffolded to the street
   goingUp(plaza, { x0: PLAZA.x - 3.6, x1: PLAZA.x + 5.4, z0: PLAZA.z - 5.8, z1: PLAZA.z + 5.8, base: 0.16, floors: 5, floorHeight: 3.2, poured: 4, walled: 2, face: { dx: -1, dz: 0 }, seed: 11, scaffold: true, openFront: true });
-  heap(plaza, 'earth', PLAZA.x - 6.2, PLAZA.z - 3.3, 1.75, 1.05, 0xd2b27e, 1);
+  heap(plaza, 'dirtyConcrete', PLAZA.x - 6.2, PLAZA.z - 3.3, 1.75, 1.05, 0xe0bd86, 1);
   heap(plaza, 'slabs', PLAZA.x - 6.2, PLAZA.z + 3.6, 1.65, 0.95, 0x8d8f90, 2);
   mixer(plaza, PLAZA.x - 6.4, PLAZA.z + 0.4);
   barrow(plaza, PLAZA.x - 6.3, PLAZA.z - 1);
   cement(plaza, PLAZA.x - 2.4, PLAZA.z + 4.4);
   // The yard: trodden earth, stacks of block, sand, rods, planks, a drum of water, zinc down its far side
   const [x, z] = [YARD.x, YARD.z];
-  plaza.flat('laterite', { x, y: 0.03, z, w: 11.2, d: 7 }, 0xd8cbb4);
+  plaza.flat('earth', { x, y: 0.03, z, w: 11.2, d: 7 }, 0xe0a876);
   zincFence(plaza, x + 5.55, z + 3.45, x + 5.55, z - 3.45, 2.2, 4);
   blockStack(plaza, x + 3.6, z - 2.1, 1.35, 0.9, 4);
   blockStack(plaza, x + 1.9, z - 2.7, 1.35, 0.45, 5);
-  heap(plaza, 'earth', x + 3.9, z + 0.4, 1.0, 0.7, 0xd2b27e, 3);
+  heap(plaza, 'dirtyConcrete', x + 3.9, z + 0.4, 1.0, 0.7, 0xe0bd86, 3);
+  // The job board on its two posts
+  for (const d of [1.25, 3.15]) stick(plaza, V(x - 5.32, 0, z + d), V(x - 5.32, 3.05, z + d), 0.045, 0x8f7a58, 6);
   drum(plaza, x + 5, z - 0.9);
   barrow(plaza, x + 0.6, z - 2.7);
   rods(plaza, x + 2.2, z + 0.4, 3.4, false);
@@ -100,10 +102,10 @@ export function buildSites(plots: ReadonlySet<Body>): THREE.BufferGeometry[] {
     const poured = 1 + (seed % b.floors);
     // Set back from the pavement, so that the scaffold and the heaps stand on its own ground
     const [x0, x1] = side < 0 ? [b.minX + 1.9, b.maxX - 0.3] : [b.minX + 0.3, b.maxX - 1.9];
-    g.flat('laterite', { x: (b.minX + b.maxX) / 2, y: 0.215, z: (b.minZ + b.maxZ) / 2, w: b.maxX - b.minX, d: b.maxZ - b.minZ }, 0xd8cbb4);
+    g.flat('earth', { x: (b.minX + b.maxX) / 2, y: 0.215, z: (b.minZ + b.maxZ) / 2, w: b.maxX - b.minX, d: b.maxZ - b.minZ }, 0xe0a876);
     goingUp(g, { x0, x1, z0: b.minZ + 0.35, z1: b.maxZ - 0.35, base: 0.35, floors: b.floors, floorHeight: 3.1, poured, walled: Math.max(0, poured - (seed % 3 ? 1 : 0)), face: { dx: side, dz: 0 }, seed, scaffold: poured > 1, openFront: false });
     const edge = side < 0 ? b.minX : b.maxX;
-    heap(g, 'earth', edge - side * 0.85, b.minZ + 1.3, 0.8, 0.6, 0xd2b27e, seed);
+    heap(g, 'dirtyConcrete', edge - side * 0.85, b.minZ + 1.3, 0.8, 0.6, 0xe0bd86, seed);
     blockStack(g, edge - side * 0.75, b.maxZ - 1.3, 0.9, 0.5, 4, true);
   }
   out.push(...[...parts.values()].map((g) => g.shape()));
