@@ -33,7 +33,7 @@ export async function run(browser, check) {
       const p = g.player.mesh;
       return { x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2), yaw: +p.rotation.y.toFixed(3), inside: g.solidsHere().at(p.position.x, p.position.z, 0.3), cash: g.hud.backend.getData().walletCash, version: g.hud.backend.getData().schemaVersion, old: localStorage.getItem(`${key}__backup_old_lagos`) };
     }, SAVE_KEY);
-    landed.push({ area: s.area, at, to: s.to, ok: Math.hypot(at.x - s.to.x, at.z - s.to.z) < 1 && turn(at.yaw, s.to.yaw) < 0.05 && !at.inside && at.cash === 4321 && at.version === 7 && at.old === text && !log.errors.length, errors: log.errors.slice(0, 2) });
+    landed.push({ area: s.area, at, to: s.to, ok: Math.hypot(at.x - s.to.x, at.z - s.to.z) < 1 && turn(at.yaw, s.to.yaw) < 0.05 && !at.inside && at.cash === 4321 && at.version === 8 && at.old === text && !log.errors.length, errors: log.errors.slice(0, 2) });
     // The last of them: closed and opened again, it is moved once only
     if (s === STOOD[STOOD.length - 1]) {
       await advance(page, 1);
@@ -53,19 +53,25 @@ export async function run(browser, check) {
 
   // ------------------------------------------------------------------ What else is kept as a spot on the ground
   const car = (id, parkedAt) => ({ id, ownerId: 'usr_eko_001', parkedAt });
-  const registry = { vehicles: { a: car('a', { x: 16, z: 720, yaw: 0 }), b: car('b', { x: 14, z: 10, yaw: 2 }), c: car('c', { x: 50, z: 300, yaw: 1, city: 'abuja' }), d: car('d', { x: 16, z: -500, yaw: 0, map: 2 }) } };
-  const save = { ...base, businesses: [{ id: 'reg_mine', name: 'Ada Stores', owned: true, cityId: 'lagos', streetPosition: { x: -18, y: 0, z: 500 } }] };
+  const registry = { vehicles: { a: car('a', { x: 16, z: 490, yaw: 0 }), b: car('b', { x: 14, z: 10, yaw: 2 }), c: car('c', { x: 50, z: 300, yaw: 1, city: 'abuja' }), d: car('d', { x: 16, z: -500, yaw: 0, map: 2 }), e: car('e', { x: 92, z: -30, yaw: 1, map: 3 }), f: car('f', { x: 520, z: -700, yaw: 1, map: 4 }) }, buildings: { 'lag-banana-w1': { plotId: 'lag-banana-w1', typeId: 'duplex', x: 92, z: -36, turns: 3, builderId: 'usr_eko_001', cost: 1, hoursNeeded: 1, startedAt: 1 } } };
+  const save = { ...base, businesses: [{ id: 'reg_mine', name: 'Ada Stores', owned: true, cityId: 'lagos', streetPosition: { x: -18, y: 0, z: 500 } }, { id: 'reg_ikoyi', name: 'Ada Ikoyi', owned: true, cityId: 'lagos', districtId: 'Ikoyi', streetPosition: { x: 72, y: 0, z: 8 } }] };
   const ctx = await newPlayer(browser);
   const { page, log } = await open(ctx, { before: `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('${SAVE_KEY}', ${JSON.stringify(JSON.stringify(save))}); localStorage.setItem('${REGISTRY_KEY}', ${JSON.stringify(JSON.stringify(registry))}); }` });
   await closeDialogs(page);
   const rest = await page.evaluate((key) => {
     const reg = window.game.registry.peek().vehicles;
     const biz = window.game.hud.backend.getData().businesses.find((b) => b.id === 'reg_mine');
-    return { cars: Object.fromEntries(Object.entries(reg).map(([id, v]) => [id, v.parkedAt ?? null])), shop: biz?.streetPosition ?? null, old: localStorage.getItem(`${key}__backup_old_lagos`) };
+    const house = window.game.registry.peek().buildings['lag-banana-w1'];
+    const plot = window.game.land.plot('lag-banana-w1').rect;
+    const ikoyi = window.game.hud.backend.getData().businesses.find((b) => b.id === 'reg_ikoyi')?.streetPosition;
+    return { house: house && [house.x, house.z], onPlot: house && house.x > plot.minX && house.x < plot.maxX && house.z > plot.minZ && house.z < plot.maxZ, ikoyi, cars: Object.fromEntries(Object.entries(reg).map(([id, v]) => [id, v.parkedAt ?? null])), shop: biz?.streetPosition ?? null, old: localStorage.getItem(`${key}__backup_old_lagos`) };
   }, REGISTRY_KEY);
   check('new Lagos: a parked car and a registered shop go with the road; a car on the island, one in Abuja and one parked since the move stay put; the old registry is kept',
-    Math.abs(rest.cars.a?.z + 720) < 0.1 && Math.abs(rest.cars.b?.z - 10) < 0.1 && rest.cars.c?.z === 300 && rest.cars.d?.z === -500
+    Math.abs(rest.cars.a?.z + 490) < 0.1 && Math.abs(rest.cars.b?.z - 10) < 0.1 && rest.cars.c?.z === 300 && rest.cars.d?.z === -500
       && Math.abs(rest.shop?.z + 500) < 0.1 && rest.shop.x === -18 && rest.old === JSON.stringify(registry) && !log.errors.length, { ...rest, errors: log.errors.slice(0, 2) });
+
+  check('new Lagos: a house built on Banana Island Road and a car parked by it went with the land to the real Banana Island, and a shop registered in Ikoyi stands in Ikoyi',
+    rest.house?.join() === '496,-832' && rest.onPlot && rest.cars.e?.x === 496 && rest.cars.e.z === -826 && rest.cars.f?.x === 520 && rest.cars.f.z === -700 && rest.ikoyi?.x === 306.5 && rest.ikoyi.z === -78, rest);
 
   // ------------------------------------------------------------------ One compass
   const lie = await page.evaluate(() => {
@@ -91,5 +97,16 @@ export async function run(browser, check) {
   check('new Lagos: a save made before Victoria Island was built opens at Quilox, the hotel and the library where they are now, facing their doors; one made on the road stays there',
     !!since && Math.hypot(since.quilox[0] - 648, since.quilox[1] - 331.2) < 0.2 && Math.abs(since.quilox[2]) < 0.05 && Math.hypot(since.hotel[0] - 500, since.hotel[1] - 649.6) < 0.2
       && Math.hypot(since.library[0] - 120, since.library[1] - 630.4) < 0.2 && since.broad.join() === '10,20,1' && since.road.join() === '5,-1090,0' && since.again.x === 648 && since.again.z === 331, since);
+  const east = await page.evaluate(() => {
+    const { parseSavedAccount } = window.game.modules.saves;
+    const saved = JSON.parse(localStorage.getItem('nigeria_life_account_data_v1'));
+    const from = (v, x, z, yaw) => { const w = parseSavedAccount(JSON.stringify({ ...saved, schemaVersion: v, worldState: { cityId: 'lagos', x, z, rotationY: yaw } })).account.worldState; return [+w.x.toFixed(1), +w.z.toFixed(1), +w.rotationY.toFixed(2)]; };
+    const free = (p) => !window.game.solidsHere().at(p[0], p[1], 0.3);
+    const out = { gym: from(7, 14, -720, Math.PI / 2), passport: from(7, 14, -880, Math.PI / 2), plot: from(7, 110, -36, 1), estate: from(7, 230, -66, 0), oldest: from(5, 14, 720, Math.PI / 2), quilox: from(7, 648, 331, 0), since: from(8, 92, -36, 1) };
+    return { ...out, free: Object.entries(out).filter(([k, p]) => k !== 'since' && !free(p)).map(([k]) => k) };
+  });
+  check('new Lagos: a save made before Ikoyi was built opens at the gym and the passport office in Ikoyi, on Banana Island if it was there, and otherwise where it was; never in a wall, and moved once',
+    Math.hypot(east.gym[0] - 449, east.gym[1] + 52.4) < 0.3 && Math.hypot(east.passport[0] - 215, east.passport[1] + 206.6) < 0.3 && east.plot.join() === '514,-832,1' && east.estate[0] === 522.2 && east.oldest.join() === east.gym.join()
+      && east.quilox.join() === '648,331,0' && east.since.join() === '92,-36,1' && !east.free.length, east);
   await ctx.close();
 }

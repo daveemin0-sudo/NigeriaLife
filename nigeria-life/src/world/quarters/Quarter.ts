@@ -1,7 +1,11 @@
 import * as THREE from 'three';
-import { Builder } from '../kit/ArchKit';
+import { Builder, signBoard } from '../kit/ArchKit';
+import { lampHalos, type LampSpot } from '../street/NightGlow';
 import { markStillGroup } from '../../graphics/StillMatrices';
 import { wearLater } from '../street/real/Wear';
+import { seededRandom } from '../../graphics/MeshBaker';
+import { layPlot, villaOn, type Plot } from './Plots';
+import { standVillas } from './Villas';
 import { buildGrid, type GridStyle } from '../../cities/CityGrid';
 import type { Obstruction, Rect } from '../plan/CityPlan';
 import type { Body } from '../density/CityFabric';
@@ -34,6 +38,27 @@ export interface GroundLaid {
   lane: Rect[];
 }
 
+/** A bridge that carries a street running north and south over the creek */
+export interface BridgeSpec {
+  name: string;
+  x: number;
+  from: number;
+  to: number;
+  shoreNorth: number;
+  shoreSouth: number;
+  half: number;
+  walk: number;
+  /** How far out from the middle the pavement goes before the north shore, and where the line between the lanes is */
+  landWalk: number;
+  divide: number;
+  /** Boards over the road: where, for the traffic on which side (right of it), what they say */
+  signs: Array<[number, 1 | -1, string[]]>;
+}
+
+const CONCRETE = 0xbdb9b0;
+/** A builder that builds nothing: for what a drawing says of walls and cars, without the drawing */
+const NO_DRAWING: Builder = new Proxy({} as Builder, { get: () => () => NO_DRAWING });
+
 /** A square of it. What is drawn in it from the start is in `group`; what is heavy is made when somebody comes near (`makes`), and put away again (`made`) */
 interface Tile { group: THREE.Group; minX: number; maxX: number; minZ: number; maxZ: number; makes: Array<() => THREE.Object3D[]>; made: THREE.Group | null }
 /** Heavy things are made this much before they come into sight, and put away this much after they have gone out of it */
@@ -47,6 +72,7 @@ export abstract class Quarter {
   public readonly drawnGround: THREE.Object3D[] = [];
   protected readonly tiles: Tile[] = [];
   private readonly carTiles: Tile[] = [];
+  private readonly bridges: BridgeSpec[] = [];
 
   /** Is it near enough to be drawn at all? */
   protected abstract near(x: number, z: number): boolean;
@@ -150,7 +176,7 @@ export abstract class Quarter {
   /** The streets with their lamps, and the paved ground before the fronts. `more`: other tar laid with them */
   protected layStreets(more: Rect[] = []): void {
     const roads = this.drawnRoads();
-    const grid = buildGrid(`${this.name} streets`, roads, QUARTER_STYLE);
+    const grid = buildGrid(`${this.name} streets`, this.roads, QUARTER_STYLE);
     this.group.add(grid.group);
     this.drawnGround.push(grid.group.children[0]);
     this.obstructions.push(...grid.obstructions.map((o) => ({ ...o, pole: o.height > 5 && o.maxX - o.minX < 0.6 })));
@@ -167,6 +193,21 @@ export abstract class Quarter {
     const yards = b.build('forecourts');
     this.group.add(yards);
     this.drawnGround.push(yards);
+  }
+
+  /** Big houses in their gardens: walls, gates and houses solid from the start, drawn as somebody comes near */
+  protected gardens(plots: readonly Plot[], nameOf: (i: number) => string, seed: number): void {
+    const byTile = new Map<string, number[]>();
+    plots.forEach((p, i) => {
+      const key = `${Math.floor(p.x / TILE)},${Math.floor(p.z / TILE)}`;
+      byTile.set(key, [...(byTile.get(key) ?? []), i]);
+      layPlot(NO_DRAWING, p, this.town, (owner, r, height, structure) => this.solid(owner, r.minX, r.maxX, r.minZ, r.maxZ, height, structure), nameOf(i), seededRandom(seed + i));
+    });
+    for (const list of byTile.values()) this.later(plots[list[0]].x, plots[list[0]].z, () => {
+      const b = new Builder();
+      for (const i of list) layPlot(b, plots[i], { ...this.town, yards: [], trees: [] }, () => {}, '', seededRandom(seed + i));
+      return [b.build('gardens', { kept: true }), ...standVillas(list.map((i) => villaOn(plots[i])))];
+    });
   }
 
   /** A street that ends: a row of barriers across it and its pavements, whole and solid */
@@ -211,8 +252,77 @@ export abstract class Quarter {
     }
   }
 
-  /** Ground of its own to be laid with the rest (a bridge's pavements, a turning place) */
-  protected alsoLaid(_at: (r: Rect) => GroundLaid, _cut: (a: number, b: number, step: number, each: (p: number, q: number) => void) => void): void {}
+  /** A bridge over the creek, running north and south: the street carried on to the shore, its deck, piers, parapets, lamps, the names over the road */
+  protected raiseBridge(spec: BridgeSpec): void {
+    const { x: X, from, to, shoreNorth, shoreSouth, half, landWalk: outer, divide } = spec;
+    const OUT = half + spec.walk;
+    this.bridges.push(spec);
+    const whole = new THREE.Group();
+    whole.name = spec.name;
+    whole.position.x = X;
+    this.group.add(whole);
+    const b = new Builder();
+    const o = new Builder();
+    const len = to - from;
+    const mid = (from + to) / 2;
+    const top = QUARTER_STYLE.top;
+    o.box(QUARTER_STYLE.asphalt, half * 2, 0.012, len, 0, 0, mid);
+    for (let z = from + 2; z < to - 2; z += 6) o.ground(0xf8fafc, 0.16, 3, 0, 0.016, z + 1.5);
+    for (const side of [-1, 1]) {
+      for (let z = from + 4; z < to - 3; z += 10) o.ground(0xf8fafc, 0.14, 4, side * divide, 0.016, z + 2);
+      o.ground(0xf8fafc, 0.15, len, side * (half - 0.38), 0.016, mid);
+    }
+    const drawn = o.build('bridge road');
+    whole.add(drawn);
+    this.drawnGround.push(drawn);
+    const lamps: LampSpot[] = [];
+    for (const side of [-1, 1]) {
+      const slab = (z0: number, z1: number, edge: number) => {
+        b.box(QUARTER_STYLE.pavement, edge - half, top, z1 - z0, (side * (half + edge)) / 2, 0, (z0 + z1) / 2, { solid: false });
+        b.box(QUARTER_STYLE.kerb, 0.25, top + 0.02, z1 - z0, side * (half + 0.12), 0, (z0 + z1) / 2, { solid: false });
+        const [p, q] = [side * half, side * edge];
+        addPavement(X + Math.min(p, q), X + Math.max(p, q), z0, z1, top);
+      };
+      slab(from, shoreNorth, outer);
+      slab(shoreNorth, to, OUT);
+      // The parapet: a concrete wall with a rail on it, and the side of the deck under it
+      const x = side * (OUT + 0.15);
+      b.box(CONCRETE, 0.3, 0.95, shoreSouth - shoreNorth, x, 0, (shoreNorth + shoreSouth) / 2, { solid: false });
+      b.cylinder(0x64748b, 0.05, shoreSouth - shoreNorth, x, 1.2 - (shoreSouth - shoreNorth) / 2, (shoreNorth + shoreSouth) / 2, { pitch: Math.PI / 2, sides: 8, solid: false });
+      for (let z = shoreNorth + 1; z < shoreSouth; z += 4) b.box(0x64748b, 0.08, 0.3, 0.08, x, 0.94, z, { solid: false });
+      b.box(0xa8a398, 0.5, 0.75, shoreSouth - shoreNorth, x + side * 0.1, -0.72, (shoreNorth + shoreSouth) / 2, { solid: false });
+      this.solid('Parapet of the bridge', X + x - 0.2, X + x + 0.2, shoreNorth - 0.3, shoreSouth + 0.5, 1.3);
+      for (let z = from + 14; z < to - 6; z += 28) {
+        const px = side * (half + 0.6);
+        b.cylinder(0x6b7280, 0.1, 7.6, px, top, z, { sides: 8, solid: false });
+        b.box(0x6b7280, 1.9, 0.1, 0.1, px - side * 0.9, top + 7.5, z, { solid: false });
+        b.box(0xfff3c4, 0.6, 0.12, 0.3, px - side * 1.7, top + 7.42, z, { glow: true });
+        lamps.push({ x: px - side * 1.7, y: top + 7.35, z });
+        this.solid('Lamp on the bridge', X + px - 0.12, X + px + 0.12, z - 0.12, z + 0.12, 7.6, false, true);
+      }
+    }
+    // The piers in the water, a wide foot to each
+    for (let z = shoreNorth + 10; z < shoreSouth - 4; z += 19) {
+      b.box(0x8f8b82, OUT * 2 - 1, 1.6, 1.7, 0, -2.2, z, { solid: false });
+      for (const x of [-7.5, 7.5]) b.box(0x7f7b73, 3.6, 0.5, 4.2, x, -1.25, z, { solid: false });
+    }
+    b.box(0x8a857b, OUT * 2, 0.35, shoreSouth - shoreNorth, 0, -0.38, (shoreNorth + shoreSouth) / 2, { solid: false });
+    // Signs over the road, on a gantry at each end: they stand on the right of the traffic they are for
+    for (const [z, right, lines] of spec.signs) {
+      const post = right * (Math.max(z < shoreNorth ? outer : OUT, OUT) - 0.6 + (z > shoreSouth ? 2 : 0));
+      b.box(0x6b7280, 0.3, 7.6, 0.3, post, 0, z, { solid: false }).box(0x6b7280, Math.abs(post) + 0.2, 0.28, 0.28, post / 2, 7.3, z, { solid: false });
+      this.solid('Sign gantry', X + post - 0.2, X + post + 0.2, z - 0.2, z + 0.2, 7.6, false, true);
+      const board = signBoard(lines, 8.6, 2.1, '#166534');
+      board.position.set(right * Math.min(4.6, half - 3), 6.3, z - right * -0.2);
+      board.rotation.y = right < 0 ? Math.PI : 0;
+      whole.add(board);
+    }
+    whole.add(b.build(spec.name), lampHalos(lamps, 3.6, 0xffc98a));
+  }
+
+
+  /** Ground of its own to be laid with the rest (a turning place) */
+  protected alsoLaid(_at: (r: Rect) => GroundLaid): void {}
 
   /** The ground as laid, square by square, for the photographs to be put on */
   public laid(): Map<string, GroundLaid> {
@@ -266,7 +376,15 @@ export abstract class Quarter {
     }
     for (const p of this.town.paved) at(p).fore.push(p);
     for (const p of this.town.lanes) at(p).lane.push(p);
-    this.alsoLaid(at, cut);
+    // The bridges' own pavements, wider before them on the shore
+    for (const s of this.bridges) for (const side of [-1, 1]) for (const [a, b, edge] of [[s.from, s.shoreNorth, s.landWalk], [s.shoreNorth, s.to, s.half + s.walk]]) {
+      cut(a, b, 6, (p, q) => {
+        const [c, d] = [side * (s.half + 0.25), side * edge];
+        const r = { minX: s.x + Math.min(c, d), maxX: s.x + Math.max(c, d), minZ: p, maxZ: q };
+        at(r).walk.push(r);
+      });
+    }
+    this.alsoLaid(at);
     return out;
   }
 }

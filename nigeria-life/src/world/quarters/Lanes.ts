@@ -1,14 +1,16 @@
-import { SOUTH_ROADS } from './SouthLayout';
+import { SOUTH_ROADS } from '../south/SouthLayout';
+import { IKOYI_ROADS } from '../ikoyi/IkoyiLayout';
 import { gridTraffic, junctionsOf, type GridRoad } from '../plan/GridRoads';
 
 /**
- * Which way the traffic of Victoria Island goes. Every lane leads into another, so no car comes out
+ * Which way the traffic of Victoria Island and Ikoyi goes. Every lane leads into another, so no car comes out
  * of nowhere or drives into a wall: Ozumba Mbadiwe's go its whole length and turn back at each end;
- * so do the outer lanes of Akin Adesola and Adetokunbo Ademola Streets; the inner lanes go round the
+ * so do the outer lanes of Adetokunbo Ademola Street, and those of Akin Adesola Street, which
+ * run on over Falomo Bridge and up Alfred Rewane Road; the inner lanes go round the
  * block between those two, Adeola Odeku Street and Ajose Adeogun Street, one ring each way.
  * (Ahmadu Bello Way carries Broad Street's own traffic: see TrafficSpawner.)
  */
-export interface SouthLane {
+export interface QuarterLane {
   id: string;
   axis: 'x' | 'z';
   /** Its line, and where it starts and ends along it */
@@ -27,15 +29,18 @@ const LIGHTS: Array<[string, string]> = [
   ['ahmadu-bello', 'ozumba'], ['ahmadu-bello', 'adetokunbo'],
   ['akin-adesola', 'ozumba'], ['akin-adesola', 'adeola-odeku'], ['akin-adesola', 'adetokunbo'],
   ['ajose', 'adeola-odeku'], ['ajose', 'adetokunbo'],
+  ['rewane', 'bourdillon'], ['rewane', 'gerrard'], ['rewane', 'oyinkan'],
+  ['alexander', 'bourdillon'], ['alexander', 'gerrard'],
 ];
 
-const road = (id: string): GridRoad => SOUTH_ROADS.find((r) => r.id === id)!;
-const LIT = junctionsOf(SOUTH_ROADS).filter((j) => LIGHTS.some(([a, b]) => j.ns.id === a && j.ew.id === b));
+const ROADS: readonly GridRoad[] = [...SOUTH_ROADS, ...IKOYI_ROADS];
+const road = (id: string): GridRoad => ROADS.find((r) => r.id === id)!;
+const LIT = junctionsOf(ROADS).filter((j) => LIGHTS.some(([a, b]) => j.ns.id === a && j.ew.id === b));
 
 /** The stop lines before the lights on a stretch of a street, for traffic going `dir` along it */
-export function stopsOn(id: string, dir: 1 | -1, from = -Infinity, to = Infinity): SouthLane['stops'] {
+export function stopsOn(id: string, dir: 1 | -1, from = -Infinity, to = Infinity): QuarterLane['stops'] {
   const r = road(id);
-  const out: SouthLane['stops'] = [];
+  const out: QuarterLane['stops'] = [];
   for (const j of LIT) {
     if (j.ns !== r && j.ew !== r) continue;
     const other = j.ns === r ? j.ew : j.ns;
@@ -46,21 +51,28 @@ export function stopsOn(id: string, dir: 1 | -1, from = -Infinity, to = Infinity
   return out.sort((a, b) => a.u - b.u);
 }
 
-function lane(id: string, on: string, off: number, start: number, end: number, into: string, gap: number, heavy = false): SouthLane {
-  const r = road(on);
+/** `on`: the street, or the streets it runs along one after another in a line */
+function lane(id: string, on: string | string[], off: number, start: number, end: number, into: string, gap: number, heavy = false): QuarterLane {
+  const streets = Array.isArray(on) ? on : [on];
+  const r = road(streets[0]);
   const dir = end > start ? 1 : -1;
   // To the right of the middle: going +z that is -x, going +x it is +z
   const side = r.axis === 'z' ? -dir : dir;
-  return { id, axis: r.axis, fixed: r.fixed + side * off, start, end, stops: stopsOn(on, dir as 1 | -1, start, end), heavy, gap, into };
+  return { id, axis: r.axis, fixed: r.fixed + side * off, start, end, stops: streets.flatMap((s) => stopsOn(s, dir as 1 | -1, start, end)).sort((a, b) => a.u - b.u), heavy, gap, into };
 }
 
-export const SOUTH_LANES: SouthLane[] = [
+/** One line from Victoria Island to the north of Ikoyi */
+const FALOMO = ['akin-adesola', 'rewane'];
+/** And one from the end of Martins Street to the end of Bourdillon Road */
+const IKOYI_LINE = ['bourdillon', 'awolowo-road'];
+
+export const QUARTER_LANES: QuarterLane[] = [
   lane('oz-e1', 'ozumba', 2.7, -110, 1043, 'oz-w1', 46),
   lane('oz-w1', 'ozumba', 2.7, 1043, -110, 'oz-e1', 46),
   lane('oz-e2', 'ozumba', 6.4, -110, 1043, 'oz-w2', 40, true),
   lane('oz-w2', 'ozumba', 6.4, 1043, -110, 'oz-e2', 40, true),
-  lane('ak-n', 'akin-adesola', 5.9, 624, 335, 'ak-s', 60, true),
-  lane('ak-s', 'akin-adesola', 5.9, 335, 624, 'ak-n', 60, true),
+  lane('ak-n', FALOMO, 5.9, 624, -588, 'ak-s', 58, true),
+  lane('ak-s', FALOMO, 5.9, -588, 624, 'ak-n', 58, true),
   lane('ad-e', 'adetokunbo', 5.3, 20, 752, 'ad-w', 64, true),
   lane('ad-w', 'adetokunbo', 5.3, 752, 20, 'ad-e', 64, true),
   // Round the block, by right turns: east, south, west, north
@@ -73,10 +85,22 @@ export const SOUTH_LANES: SouthLane[] = [
   lane('l2', 'akin-adesola', 2.6, 478, 630, 'l3', 120),
   lane('l3', 'adetokunbo', 1.9, 268, 552, 'l4', 120),
   lane('l4', 'ajose', 2.2, 630, 478, 'l1', 120),
+  // Ikoyi: Awolowo and Bourdillon Roads' own, and two rounds by right turns: Gerrard Road, Alexander Avenue, Bourdillon and Rewane Roads;
+  // and Oyinkan Abayomi Drive, Alexander Avenue, Gerrard and Rewane Roads
+  lane('bo-e', IKOYI_LINE, 5.3, 152, 836, 'bo-w', 74, true),
+  lane('bo-w', IKOYI_LINE, 5.3, 836, 152, 'bo-e', 74, true),
+  lane('i1', 'gerrard', 2.2, 271, 692, 'i2', 110),
+  lane('i2', 'alexander', 2.2, -290, -73, 'i3', 110),
+  lane('i3', 'bourdillon', 1.9, 690, 271, 'i4', 120),
+  lane('i4', 'rewane', 2.6, -72, -290, 'i1', 120),
+  lane('j1', 'oyinkan', 2.2, 271, 692, 'j2', 130),
+  lane('j2', 'alexander', 2.2, -550, -310, 'j3', 130),
+  lane('j3', 'gerrard', 2.2, 690, 271, 'j4', 130),
+  lane('j4', 'rewane', 2.6, -312, -550, 'j1', 130),
 ];
 
 /** The posts of the lights */
-export const SOUTH_SIGNALS = LIT.flatMap((j) => {
+export const QUARTER_SIGNALS = LIT.flatMap((j) => {
   const only = { ...j.ns, traffic: true };
   const also = { ...j.ew, traffic: true };
   return gridTraffic([only, also]).signals.filter((s) => {

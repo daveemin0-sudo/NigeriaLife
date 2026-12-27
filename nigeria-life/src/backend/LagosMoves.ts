@@ -10,8 +10,10 @@
  * the same side. The island's streets stay where they were.
  * Layout 3 (27 Dec 2026): Victoria Island lies over a bridge from the south end of Broad Street. Eight
  * places of it left the expressway for its streets, and Quilox left Broad Street for Ozumba Mbadiwe.
+ * Layout 4 (27 Dec 2026): Ikoyi lies east of the island, and Banana Island off its north shore. Three places
+ * left the expressway for Ikoyi's streets; Banana Island Road, its plots and what is built on them went whole.
  */
-export const LAGOS_LAYOUT = 3;
+export const LAGOS_LAYOUT = 4;
 
 export interface Spot { x: number; z: number; yaw: number }
 
@@ -65,6 +67,17 @@ const TO_VICTORIA_ISLAND: Array<[number, number, number, number, number, number,
   [1, -980, 28, 22, -58, 427.6, 's'], // Visa desk
 ];
 
+/** Layout 3's places that went to Ikoyi, in the same way */
+const TO_IKOYI: typeof TO_VICTORIA_ISLAND = [
+  [1, -3680, 30, 22, 190, -72.6, 'n'], // EFCC
+  [1, -720, 34, 26, 449, -51.4, 's'], // i-Fitness
+  [1, -880, 32, 24, 215, -207.6, 'n'], // Passport office
+];
+/** Banana Island Road with the plots down both sides, as it was off Martins Street, and how far it went */
+const BANANA_ROAD = { minX: 84, maxX: 155, minZ: -48, maxZ: 13, x: 404, z: -796 };
+/** The estate behind it was drawn afresh: whoever was in it stands on the causeway to the island now, one behind the other */
+const OLD_ESTATE = { minX: 155, maxX: 320, minZ: -152, maxZ: 152 };
+
 /** Turned a quarter about the vertical, as three.js turns things: x, z and a heading */
 function turned(x: number, z: number, yaw: number, by: number): Spot {
   const [c, s] = [Math.round(Math.cos(by)), Math.round(Math.sin(by))];
@@ -78,7 +91,12 @@ function toLayout3(spot: Spot): Spot {
     const at = turned(x - 24, z - 103, yaw, -Math.PI / 2);
     return { x: 648 + at.x, z: 340.4 + at.z, yaw: at.yaw };
   }
-  for (const [side, at, length, depth, toX, toZ, out] of TO_VICTORIA_ISLAND) {
+  return toPlaces(spot, TO_VICTORIA_ISLAND);
+}
+
+function toPlaces(spot: Spot, places: typeof TO_VICTORIA_ISLAND): Spot {
+  const { x, z, yaw } = spot;
+  for (const [side, at, length, depth, toX, toZ, out] of places) {
     const back = x * side - FRONT;
     const along = Math.abs(z - at);
     // On its ground, or at its door on the pavement
@@ -89,10 +107,29 @@ function toLayout3(spot: Spot): Spot {
   return spot;
 }
 
+/** The pitches of shops registered in three areas, which stood on Lagos Island before the areas were built */
+const PITCHES: Array<[number, number, number, number]> = [[48, 42, 606, 297], [72, 8, 306.5, -78], [96, 64, 502, -571.5]];
+
+/** What stands on one of Banana Island's plots, where the plot is now (what is there already stays) */
+export function carryBananaPlot<T extends { x: number; z: number }>(at: T): T {
+  const B = BANANA_ROAD;
+  return at.x >= B.minX && at.x <= B.maxX && at.z >= B.minZ && at.z <= B.maxZ ? { ...at, x: at.x + B.x, z: at.z + B.z } : at;
+}
+
+function toLayout4(spot: Spot): Spot {
+  const pitch = PITCHES.find(([x, z]) => x === spot.x && z === spot.z);
+  if (pitch) return { x: pitch[2], z: pitch[3], yaw: spot.yaw };
+  const E = OLD_ESTATE;
+  if (spot.x > E.minX && spot.x < E.maxX && spot.z > E.minZ && spot.z < E.maxZ) return { x: 522.2, z: -712 + spot.z * 0.35, yaw: spot.yaw };
+  const moved = carryBananaPlot(spot);
+  return moved === spot ? toPlaces(spot, TO_IKOYI) : moved;
+}
+
 /** A spot in Lagos saved under layout `from`, where it is in the Lagos of now */
 export function carryLagosSpot(spot: Spot, from: number): Spot {
   let at = spot;
   if (from < 2) at = toLayout2(at);
   if (from < 3) at = toLayout3(at);
+  if (from < 4) at = toLayout4(at);
   return at;
 }

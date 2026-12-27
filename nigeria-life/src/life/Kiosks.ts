@@ -20,9 +20,10 @@ export const KIOSK_SPOTS: KioskSpot[] = [
   { cityId: 'lagos', area: 'Yaba', x: -36, z: -70 },
   { cityId: 'lagos', area: 'Lagos Island', x: 8, z: 18 },
   { cityId: 'lagos', area: 'Lekki', x: 150, z: 70 },
-  { cityId: 'lagos', area: 'Victoria Island', x: 48, z: 42 },
-  { cityId: 'lagos', area: 'Ikoyi', x: 72, z: 8 },
-  { cityId: 'lagos', area: 'Banana Island', x: 96, z: 64 },
+  // Across Ozumba Mbadiwe from Quilox; before the flats on Bourdillon Road; by the road to Banana Island's gate
+  { cityId: 'lagos', area: 'Victoria Island', x: 606, z: 297 },
+  { cityId: 'lagos', area: 'Ikoyi', x: 306.5, z: -78 },
+  { cityId: 'lagos', area: 'Banana Island', x: 502, z: -571.5 },
   { cityId: 'abuja', area: 'Wuse', x: -150, z: 200 },
   { cityId: 'abuja', area: 'Garki', x: -240, z: 430 },
   { cityId: 'abuja', area: 'Maitama', x: 70, z: 280 },
