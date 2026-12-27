@@ -101,7 +101,7 @@ export function farCar(specId: string, paint: number): THREE.Group | null {
   const group = new THREE.Group();
   group.name = `far ${specId}`;
   group.add(new THREE.Mesh(f.rest, farRest));
-  if (f.paint) group.add(new THREE.Mesh(f.paint, new THREE.MeshStandardMaterial({ color: paint, roughness: 0.28, metalness: 0.4, side: THREE.DoubleSide })));
+  if (f.paint) group.add(new THREE.Mesh(f.paint, new THREE.MeshStandardMaterial({ color: paint, roughness: 0.28, metalness: 0.4, side: THREE.DoubleSide, vertexColors: (REAL[specId]?.file ?? '') === 'keke' })));
   if (specId === 'keke_man') return group;
   if (specId === 'okada_ride') {
     const head = nightLamp(headLamp);
@@ -141,6 +141,37 @@ export function danfoBands(): THREE.Group {
   return group;
 }
 const DANFO_FLANK = 0.976;
+
+/** What keke men have written across the back of the hood */
+const SAYINGS = ['NO FOOD FOR LAZY MAN', 'GOD\'S TIME IS THE BEST', 'WHO KNOWS TOMORROW?', 'SLOW BUT SURE', 'MAMA\'S PRAYER', 'E GO BETTER', 'PATIENCE PAYS', 'NO CONDITION IS PERMANENT'];
+let sayings: THREE.CanvasTexture | null = null;
+let said = 0;
+export function kekeSaying(n = said++): THREE.Mesh {
+  if (!sayings) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 64 * SAYINGS.length;
+    const c = canvas.getContext('2d')!;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    SAYINGS.forEach((words, i) => {
+      c.font = `italic 800 ${words.length > 20 ? 34 : words.length > 14 ? 40 : 50}px "Trebuchet MS", sans-serif`;
+      c.fillStyle = ['#f2efe4', '#ffd54a', '#ff8a65', '#c5e1a5'][i % 4];
+      c.fillText(words, 256, 64 * i + 34, 500);
+    });
+    sayings = new THREE.CanvasTexture(canvas);
+    sayings.colorSpace = THREE.SRGBColorSpace;
+  }
+  const g = new THREE.PlaneGeometry(0.92, 0.115);
+  const uv = g.getAttribute('uv');
+  const k = n % SAYINGS.length;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (k + 1 - uv.getY(i)) / SAYINGS.length);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: sayings, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.name = 'keke saying';
+  m.position.set(0, 1.0, -1.305);
+  m.rotation.y = Math.PI;
+  return m;
+}
 
 /** An ambulance's bands and the lights on its roof, on the white van */
 export function ambulanceMarks(): THREE.Group {
@@ -244,13 +275,15 @@ export const hasRealCar = (specId: string): boolean => specId in REAL;
 /** The painted material of each model in each colour, shared by every car that wears it */
 const painted = new Map<string, THREE.Material>();
 
-function paintOf(base: THREE.MeshStandardMaterial, key: string, paint: number): THREE.Material {
-  const at = `${key}|${paint}`;
+function paintOf(base: THREE.MeshStandardMaterial, key: string, paint: number, shaded = false): THREE.Material {
+  const at = `${key}|${paint}|${shaded}`;
   let m = painted.get(at);
   if (!m) {
     const made = new THREE.MeshPhysicalMaterial({ color: paint, metalness: 0.45, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06, side: THREE.DoubleSide });
     made.envMapIntensity = Math.max(1, base.envMapIntensity);
     made.name = 'paint';
+    // (some models carry the shade in their corners, and the dust, in the vertices)
+    made.vertexColors = shaded;
     painted.set(at, (m = made));
   }
   return m;
@@ -379,7 +412,7 @@ export async function dressRealCar(group: THREE.Object3D, parts: THREE.Object3D[
     const m = mesh.material as THREE.MeshStandardMaterial;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
-    if (m.name === 'paint') mesh.material = paintOf(m, real.file, paint);
+    if (m.name === 'paint') mesh.material = paintOf(m, real.file, paint, real.file === 'keke' && !!mesh.geometry.getAttribute('color'));
     else if (real.key && m.map) mesh.material = keyedOf(m, `${real.file}|${m.name}|${paint}`, real.key, paint);
     else if (real.white && m.name === 'tex_2') mesh.material = whiteOf(m, `${real.file}|${m.name}|${paint}`, paint);
     if (m.name === 'glass') m.depthWrite = false;

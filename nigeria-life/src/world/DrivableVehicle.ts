@@ -25,7 +25,7 @@ import type { AutoDrive } from './AutoDrive';
 import { BikeRider } from './vehicles/BikeRider';
 import { CarLights } from './vehicles/CarLights';
 import { CarDamage, type Face } from './vehicles/CarDamage';
-import { ambulanceMarks, danfoBands, dressRealCar } from './vehicles/RealCars';
+import { ambulanceMarks, danfoBands, dressRealCar, kekeSaying } from './vehicles/RealCars';
 import {
   ASSIST_HANDS_ON, MOST_SLIP, REVERSE_PAUSE, SLIDE_SPEED, assistYawRate, followRate, handlingOf, nextSpeed, roadUnder, slideAfter, sliderAngle, turnWheel, turnWheelTo, weightOf, wheelAngle, yawRate,
 } from './VehicleHandling';
@@ -480,7 +480,7 @@ export class DrivableVehicle {
         // Its bars, where the driver holds them
         const bars = buildKekeSteer();
         bars.position.set(0, 0.93, 0.47);
-        this.mesh.add(bars);
+        this.mesh.add(bars, kekeSaying());
       });
     } else if (this.type === 'okada') {
       this.buildOkada();
