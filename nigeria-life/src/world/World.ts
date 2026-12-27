@@ -276,6 +276,7 @@ export class World {
     // hours the doors keep; the stalls go up when their traders arrive and are packed away at dusk.
     this.cityPopulation.onStall = (i, open) => this.cityDensity.fabric.setStallOpen(i, open);
     this.cityDensity.fabric.stallsKept = true;
+    if (this.cityDensity.fabric.stallSet) this.cityDensity.fabric.stallSet.group.visible = true;
     this.cityPopulation.giveLives(
       'lagos',
       this.interactiveObjects

@@ -31,7 +31,7 @@ const plank = (node, w, h, d, x, y, z, tint, turn = 0) => put(node, 'plain', new
   put('umbrella', 'plain', new THREE.SphereGeometry(0.04, 6, 4).translate(0, RIM + 0.62, 0), 0xffffff);
   // Pole, ribs, the runner, and the paint tin of concrete it is planted in
   put('pole', 'plain', new THREE.CylinderGeometry(0.022, 0.022, RIM + 0.6, 7).translate(0, (RIM + 0.6) / 2, 0), 0xb4b6b8);
-  for (let i = 0; i < N; i++) { const a = (i / N) * TAU; put('pole', 'plain', rod([0, 1.72, 0], [Math.cos(a) * R * 0.52, RIM + 0.33, Math.sin(a) * R * 0.52], 0.006, 3), 0x8e9194); }
+  for (let i = 0; i < N; i++) { const a = (i / N) * TAU; put('ribs', 'plain', rod([0, 1.72, 0], [Math.cos(a) * R * 0.52, RIM + 0.33, Math.sin(a) * R * 0.52], 0.006, 3), 0x8e9194); }
   put('pole', 'plain', new THREE.CylinderGeometry(0.035, 0.035, 0.09, 7).translate(0, 1.7, 0), 0x3a3b3d);
   put('pole', 'plain', lathe([[0.001, 0.24], [0.15, 0.23], [0.155, 0.25], [0.15, 0.24], [0.145, 0]], 12), 0xb9b4a6);
   // Furled: the cloth folded round the pole and tied

@@ -188,6 +188,7 @@ export class StreetStalls {
       const canopy = st.spot.canopy ?? (sells === 'suya' ? 0x9c3a1c : CANOPIES[i % CANOPIES.length]);
       put('pole', 'both', undefined, 0, GROUND, 1);
       put('umbrella', 'open', canopy, st.spot.spin ?? i * 1.3, GROUND, 1);
+      put('ribs', 'open', undefined, st.spot.spin ?? i * 1.3, GROUND, 1);
       put('furled', 'shut', canopy, 0, GROUND, 1);
       put('tarp', 'shut', [0x2450a0, 0x2f6b4a, 0x8a8578][i % 3]);
       if (sells === 'suya') {

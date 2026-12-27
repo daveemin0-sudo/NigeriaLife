@@ -1078,7 +1078,8 @@ export class CityFabric {
       }
     }
     // (Before the street's people kept the stalls, night simply hid them all)
-    if (this.stallSet && !this.stallsKept) this.stallSet.group.visible = !isNight;
+    // (and a game opened at night must not leave them hidden for good)
+    if (this.stallSet) this.stallSet.group.visible = this.stallsKept || !isNight;
   }
 
   /** How many roadside stalls the street has, in the order of `stallSpots` */

@@ -221,6 +221,8 @@ interface Life {
   serve?: number;
   /** Eating beside a food stall: seconds left before they move on */
   eat?: number;
+  /** Where they stand to eat it */
+  spot?: { x: number; z: number };
 }
 
 /** Commuters, who have somewhere to be; everyone else walks the streets in their hours */
@@ -1812,11 +1814,20 @@ export class CityPopulation {
   private eatBy(a: Agent, l: Life, place: Place, left = 600 + hash01(a.id, 61) * 600): void {
     const yaw = place.yaw ?? 0;
     const f = place.front ?? place;
-    const k = a.id % 6;
-    const side = (k % 2 ? 1 : -1) * (1.3 + Math.floor(k / 2) * 0.55);
-    const out = 0.3 + (a.id % 3) * 0.35;
-    a.x = f.x + Math.cos(yaw) * side + Math.sin(yaw) * out;
-    a.z = f.z - Math.sin(yaw) * side + Math.cos(yaw) * out;
+    // The nearest spot that nobody else is standing in: out to either side of the counter, then a second row
+    const taken = this.agents.filter((o) => o !== a && (o.life?.state === 'eat' || o.life?.state === 'buy') && Math.abs((o.life.spot ?? o).x - f.x) < 6 && Math.abs((o.life.spot ?? o).z - f.z) < 6).map((o) => o.life!.spot ?? o);
+    const first = a.id % 2;
+    let [x, z] = [f.x, f.z];
+    for (let k = 0; k < 16; k++) {
+      const side = ((k + first) % 2 ? 1 : -1) * (1.35 + (Math.floor(k / 2) % 5) * 0.72);
+      const out = 0.25 + ((k >> 1) % 2) * 0.4 + (k >= 10 ? 0.85 : 0);
+      x = f.x + Math.cos(yaw) * side + Math.sin(yaw) * out;
+      z = f.z - Math.sin(yaw) * side + Math.cos(yaw) * out;
+      if (!taken.some((o) => Math.hypot(o.x - x, o.z - z) < 0.62)) break;
+    }
+    l.spot = { x, z };
+    // (nobody looking, they are simply there)
+    if (!this.nowSeen) [a.x, a.z] = [x, z];
     a.yaw = Math.atan2(f.x - a.x, f.z - a.z);
     a.mode = 'talk';
     l.state = 'eat';
@@ -1826,9 +1837,26 @@ export class CityPopulation {
 
   /** Eating: when the food is finished, on their way (back to their pavement, to work, or home) */
   private eating(a: Agent, l: Life, delta: number): void {
+    // Over to where they will eat it, plate in hand, then round to face the stall
+    if (l.spot) {
+      const [dx, dz] = [l.spot.x - a.x, l.spot.z - a.z];
+      const d = Math.hypot(dx, dz);
+      if (d > 0.06) {
+        const step = Math.min(d, 1.1 * delta);
+        a.x += (dx / d) * step;
+        a.z += (dz / d) * step;
+        a.mode = 'walk';
+        a.yaw = Math.atan2(dx, dz);
+      } else if (a.mode === 'walk') {
+        const f = this.places[l.place]?.front ?? this.places[l.place];
+        a.mode = 'talk';
+        if (f) a.yaw = Math.atan2(f.x - a.x, f.z - a.z);
+      }
+    }
     l.eat = (l.eat ?? 0) - delta * (this.nowSeen ? 1 : Math.min(this.clockRate, 60));
     if (l.eat > 0) return;
     l.eat = undefined;
+    l.spot = undefined;
     this.moveOn(a, l);
   }
 
@@ -1845,8 +1873,9 @@ export class CityPopulation {
     const f = place.front ?? place;
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
-    const back = Math.min(n, 4) * 0.75;
-    const side = n === 0 ? 0 : (n % 2 ? 0.35 : -0.15);
+    // (a long queue turns the corner and goes on along the pavement, never two in one place)
+    const back = Math.min(n, 3) * 0.75;
+    const side = n === 0 ? 0 : n > 3 ? 0.35 + (n - 3) * 0.7 : n % 2 ? 0.35 : -0.15;
     return { x: f.x + fx * back + Math.cos(yaw) * side, z: f.z + fz * back - Math.sin(yaw) * side };
   }
 
@@ -1877,7 +1906,7 @@ export class CityPopulation {
     }
     a.yaw = (place.yaw ?? 0) + Math.PI;
     if (n > 0) {
-      a.mode = 'idle';
+      a.mode = d > 0.25 ? 'walk' : 'idle';
       return;
     }
     // At the counter: being served
@@ -2391,7 +2420,9 @@ export class CityPopulation {
           rax = stride * 0.5;
           bob = Math.abs(stride) * 0.035;
         } else if (a.mode === 'walk') {
-          if (this.advanceWalker(a, delta)) continue;
+          // (a few steps up a queue, or aside to eat, are taken where those are worked out)
+          if (a.life?.state === 'buy' || a.life?.state === 'eat') a.phase += delta;
+          else if (this.advanceWalker(a, delta)) continue;
           if (a.xing?.phase === 'wait') {
             // Standing at the kerb, looking at the lights
             a.phase += delta;
