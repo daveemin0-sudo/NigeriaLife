@@ -84,6 +84,11 @@ export function lightAtNight(object: THREE.Object3D, material: THREE.Material & 
   shown.push({ object, material, full });
 }
 
+let dark = 0;
+/** How dark it is out: 0 by day, 1 at night, power cut or no */
+export const darkness = (): number => dark;
+export const setDarkness = (level: number): void => void (dark = level);
+
 /** 0 by day, 1 through the night, between the two at dusk and dawn; 0 in a power cut */
 export function setNightGlow(level: number): void {
   if (Math.abs(level - last) < 0.004 && (level > 0) === (last > 0)) return;

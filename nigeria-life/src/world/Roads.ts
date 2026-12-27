@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { SignageLibrary } from '../materials/SignageLibrary';
-import { lampHalos, lampPools, setNightGlow, softSpot, type LampSpot } from './street/NightGlow';
+import { lampHalos, lampPools, setDarkness, setNightGlow, softSpot, type LampSpot } from './street/NightGlow';
 import { isInJunctionGap, splitAroundJunctions, FOOTBRIDGE, FOOTBRIDGES, bridgeNear, blocksCrossing } from './density/StreetLayout';
 
 export class Roads {
@@ -240,6 +240,7 @@ export class Roads {
     else if (h >= 17.8 && h < 19.6) glow = this.smooth01((h - 17.8) / 1.8) * nightGlow;
     else if (h >= 5.7 && h < 6.9) glow = (1 - this.smooth01((h - 5.7) / 1.2)) * nightGlow;
 
+    setDarkness(glow);
     if (!this.powered) glow = 0;
     this.setLampGlow(glow);
 

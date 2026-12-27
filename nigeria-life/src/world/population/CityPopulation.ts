@@ -292,8 +292,9 @@ const RIDER_AWAY = 120;
 const BOARDING_SPEED = 1.7;
 
 const SKIN_TONES = [
-  '#1c1008', '#2a180e', '#3b2416', '#4a2c1d', '#5c3722',
-  '#6b4226', '#7a4a2b', '#8d5a3b', '#9a6a48', '#a87852',
+  // (as a Lagos street is: most of it deep and middle browns, a fair face here and there)
+  '#1c1008', '#2a180e', '#3b2416', '#3f2718', '#4a2c1d',
+  '#52301f', '#5c3722', '#6b4226', '#7a4a2b', '#8d5a3b',
 ];
 const TROUSERS = [0x1e293b, 0x1f2937, 0x334155, 0x57534e, 0x1e3a8a, 0x292524, 0x0f172a, 0x44403c];
 

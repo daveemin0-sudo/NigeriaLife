@@ -180,7 +180,7 @@ export class StreetStalls {
   private become(got: Map<string, THREE.BufferGeometry>): void {
     const plain = [...this.group.children];
     const uses: Array<{ i: number; piece: string; tint?: number; at: THREE.Matrix4; when: 'open' | 'shut' | 'both'; glow?: boolean }> = [];
-    const fires: Array<{ x: number; y: number; z: number; long: number; yaw: number; smoke: number }> = [];
+    const fires: Array<{ x: number; y: number; z: number; long: number; yaw: number; high?: number; smoke: number }> = [];
     this.stalls.forEach((st, i) => {
       const { x, z, yaw, sells, narrow } = st.spot;
       const wide = narrow ? 0.8 : 1;
@@ -206,7 +206,7 @@ export class StreetStalls {
       put(laid);
       if (laid !== 'fruit' && laid !== 'food') put('cloth', 'open', CLOTHS[(i * 7 + 3) % CLOTHS.length]);
       st.shown = { open: [], shut: [], fire: sells === 'food' ? fires.length : -1 };
-      if (sells === 'food') fires.push({ x: x - Math.cos(yaw) * 0.36 - Math.sin(yaw) * 0.66 * wide, y: GROUND + 0.05, z: z + Math.sin(yaw) * 0.36 - Math.cos(yaw) * 0.66 * wide, long: 0.2, yaw, smoke: 0.55 });
+      if (sells === 'food') fires.push({ x: x - Math.cos(yaw) * 0.36 - Math.sin(yaw) * 0.66 * wide, y: GROUND + 0.05, z: z + Math.sin(yaw) * 0.36 - Math.cos(yaw) * 0.66 * wide, long: 0.2, yaw, high: 0.05, smoke: 0.55 });
     });
     const batch = (glow: boolean, look: THREE.Material) => {
       const mine = uses.filter((u) => !!u.glow === glow);
