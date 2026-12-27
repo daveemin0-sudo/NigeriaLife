@@ -174,7 +174,8 @@ export class RealStreet {
     shops.flipY = false;
     shops.anisotropy = detail === 'full' ? 8 : 2;
     this.renderer.initTexture(shops);
-    city.add(shopBoards(this.blocks.fronts, shops, more.shops));
+    this.boards = shopBoards(this.blocks.fronts, shops, more.shops);
+    city.add(this.boards);
     const ground = layStreets(fabric.laid(), covers);
     const [gap] = MAIN_JUNCTION_GAPS;
     layBroad(ground, MAIN_ROAD.zMin, gap[0]);
@@ -234,9 +235,12 @@ export class RealStreet {
     await this.sun!.widen(this.renderer, [solid, this.blocks.shade()], detail === 'full' ? 75 : 55);
   }
   public shadeTriangles = 0;
+  private boards: THREE.Group | null = null;
 
   /** The road out over the lagoon, the mainland and Ikeja: its ground, its trees and the places along it */
   public openRoad(road: Expressway): void {
+    // (made ready with the city, they belong to the road: a stretch of them is drawn when it is in view)
+    if (this.boards) road.group.add(this.boards);
     openLongRoad(road, this.blocks, this.pics!);
   }
 
