@@ -6,7 +6,7 @@ import * as THREE from 'three';
  */
 
 /** Which photo, and how many metres of ground it shows (tools/street/layers.mjs) */
-const PHOTOS = { pavers: [0, 1.7], asphalt: [1, 3], slabs: [2, 2.4], concrete: [3, 3], dirtyConcrete: [4, 2.6], chipped: [6, 4], laterite: [20, 3], earth: [21, 2.6], plain: [23, 1], roof: [9, 2], rustRoof: [10, 2], metal: [13, 2], planks: [14, 1.6], grass: [24, 2.6] } as const;
+const PHOTOS = { pavers: [0, 1.7], asphalt: [1, 3], slabs: [2, 2.4], concrete: [3, 3], dirtyConcrete: [4, 2.6], chipped: [6, 4], laterite: [20, 3], earth: [21, 2.6], plain: [23, 1], roof: [9, 2], rustRoof: [10, 2], metal: [13, 2], planks: [14, 1.6], grass: [24, 2.6], blocks: [25, 2.7] } as const;
 export type Photo = keyof typeof PHOTOS;
 export type Shade = (x: number, z: number, colour: THREE.Color) => void;
 
