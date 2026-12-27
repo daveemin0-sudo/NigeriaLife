@@ -1723,6 +1723,11 @@ export class Buildings {
     const lasSign = new THREE.Mesh(lasSignGeo, this.signLib.laspppaConstructionSignMaterial);
     lasSign.position.set(-6.82, 2.1, 0);
     lasSign.rotation.y = -Math.PI / 2; // Facing the street
+    // (all of it gives way to the photographed site once that is there, but for the board)
+    const drawn = new THREE.Group();
+    drawn.userData.siteDrawn = true;
+    drawn.add(...conGroup.children);
+    conGroup.add(drawn);
     conGroup.add(lasSign);
 
     this.group.add(conGroup);

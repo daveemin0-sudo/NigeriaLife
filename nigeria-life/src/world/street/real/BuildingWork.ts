@@ -232,3 +232,18 @@ export function goingUp(g: Ground, w: Work): void {
     }
   }
 }
+
+/** What the building sites are covered in, once the photographs are there (until then they are plain) */
+export const siteLook: { material: THREE.Material | null } = { material: null };
+
+/** A piece of building work as a mesh of its own, or null before the photographs are there */
+export function siteMesh(name: string, make: (g: Ground) => void): THREE.Mesh | null {
+  if (!siteLook.material) return null;
+  const g = new Ground();
+  make(g);
+  const mesh = new THREE.Mesh(g.shape(), siteLook.material);
+  mesh.name = name;
+  mesh.userData.surface = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}

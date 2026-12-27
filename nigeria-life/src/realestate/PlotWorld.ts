@@ -1,5 +1,6 @@
 import { bareEarth } from '../materials/OpenGround';
 import * as THREE from 'three';
+import { blockStack, goingUp, heap, rods, siteLook, siteMesh, stick } from '../world/street/real/BuildingWork';
 import type { InteractiveObject } from '../world/World';
 import type { Obstruction } from '../world/plan/CityPlan';
 import { RENDER_LAYERS } from '../interiors/InteriorTypes';
@@ -201,6 +202,32 @@ export function raise(type: BuildingType, building: Pick<PlotBuilding, 'x' | 'z'
     }
   };
 
+  // Photographed blocks, timber and concrete for whatever is still going up, once they are there
+  if (stage !== 'finished' && type.look !== 'tower') {
+    const seed = Math.round(Math.abs(cx * 7 + cz * 3));
+    const site = siteMesh(`${type.name}, going up`, (g) => {
+      const ground = { x: cx, y: 0.06, z: cz, w, d };
+      if (stage === 'cleared') {
+        g.flat('laterite', ground, 0xd8cbb4);
+        heap(g, 'earth', cx - w / 4, cz - d / 4, 1.25, 0.8, 0xd2b27e, seed);
+        blockStack(g, cx + w / 4, cz + d / 5, 1.35, 0.9, 4);
+        rods(g, cx, cz + d / 3, Math.min(6, w * 0.7), true);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) stick(g, new THREE.Vector3(cx + (sx * w) / 2, 0, cz + (sz * d) / 2), new THREE.Vector3(cx + (sx * w) / 2, 0.75, cz + (sz * d) / 2), 0.035, 0xb59d78);
+        return;
+      }
+      const through = Math.min(1, Math.max(0, (done - 0.38) / 0.36));
+      const poured = stage === 'foundation' ? 0 : stage === 'structure' ? Math.max(1, Math.ceil(through * type.floors)) : type.floors;
+      goingUp(g, {
+        x0: rect.minX, x1: rect.maxX, z0: rect.minZ, z1: rect.maxZ, base: 0.35, floors: type.floors, floorHeight: type.floorHeight,
+        poured, walled: stage === 'exterior' ? type.floors : Math.max(0, poured - 2), face: facing, seed, scaffold: poured > 0, openFront: stage !== 'exterior',
+      });
+    });
+    if (site) {
+      group.add(site);
+      return group;
+    }
+  }
+
   if (stage === 'cleared') {
     box(group, 0x8a6f47, w, 0.06, d, cx, 0.07, cz, { shadow: false });
     // Sand, a stack of blocks and the pegs that mark out the corners
@@ -395,7 +422,7 @@ export class PlotWorld {
       const lines = this.describe(plot);
       // Work is redrawn when it reaches the next storey, not for every hour
       const progress = building && !isFinished(building) ? Math.floor((hoursDone(building) / building.hoursNeeded) * 12) : -1;
-      const signature = JSON.stringify([lines, building?.typeId, building?.x, building?.z, building?.turns, building ? stageOf(building) : null, progress]);
+      const signature = JSON.stringify([lines, building?.typeId, building?.x, building?.z, building?.turns, building ? stageOf(building) : null, progress, progress >= 0 && !!siteLook.material]);
       if (signature === entry.drawn) continue;
       entry.drawn = signature;
       this.draw(plot, entry.root, lines, building);
@@ -410,6 +437,8 @@ export class PlotWorld {
         const mesh = obj as THREE.Mesh;
         if (!mesh.isMesh) return;
         mesh.geometry.dispose();
+        // (the photographs belong to the whole city)
+        if (mesh.material === siteLook.material) return;
         const material = mesh.material as THREE.Material & { map?: THREE.Texture | null };
         if (material === bareEarth()) return;
         material.map?.dispose();

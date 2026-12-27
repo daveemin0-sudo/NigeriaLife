@@ -487,6 +487,12 @@ export class World {
       plots.receiveShadow = true;
       await this.realStreet.wear([...rest, this.expressway.group, this.groundMesh, plots], detail, plaster, compile);
       this.realStreet.openRoad(this.expressway);
+      // The building sites drawn before stay as what is solid and what is tapped
+      for (const root of [this.buildings.group, this.landmarks.group]) root.traverse((o) => {
+        if (!o.userData.siteDrawn) return;
+        o.visible = false;
+        o.userData.redrawn = true;
+      });
       this.lagoon.wear(this.realStreet.surface());
       await this.realStreet.shadeCity(rest, detail);
     } catch (e) {

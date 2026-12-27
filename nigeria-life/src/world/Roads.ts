@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { advert } from './expressway/Hoardings';
 import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { SignageLibrary } from '../materials/SignageLibrary';
 import { lampHalos, lampPools, setNightGlow, softSpot, type LampSpot } from './street/NightGlow';
@@ -695,11 +696,13 @@ export class Roads {
     const bbH = 2.8;
 
     // North Face: NLGTV / LLTV Entertainment Board (facing southbound cars)
-    const northGeo = new THREE.PlaneGeometry(bbW, bbH);
-    const northBoard = new THREE.Mesh(northGeo, signs.pedestrianBridgeBillboardMaterial);
-    northBoard.position.set(0, deckY + 1.45, -1.65);
-    northBoard.rotation.y = Math.PI; // Faces toward negative Z (facing oncoming traffic)
-    bridgeGroup.add(northBoard);
+    // (two sheets side by side)
+    for (const [i, ad] of [1, 3].entries()) {
+      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(bbW / 2 - 0.08, bbH), new THREE.MeshBasicMaterial({ map: advert(ad), color: 0xe9e7e2, toneMapped: false }));
+      sheet.position.set((i ? -1 : 1) * (bbW / 4), deckY + 1.45, -1.65);
+      sheet.rotation.y = Math.PI; // Faces toward negative Z (facing oncoming traffic)
+      bridgeGroup.add(sheet);
+    }
 
     // South Face: LASTMA Safety Caution Billboard (facing northbound cars)
     const southGeo = new THREE.PlaneGeometry(bbW, bbH);

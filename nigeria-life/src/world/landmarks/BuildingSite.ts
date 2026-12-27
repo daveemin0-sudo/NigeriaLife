@@ -5,6 +5,8 @@ import { Employment } from '../../jobs/Employment';
 import { createHandWork } from '../../jobs/HandWork';
 import { PLACE_HOURS, isOpen, clockTime } from '../../destinations/Hours';
 import { RENDER_LAYERS } from '../../interiors/InteriorTypes';
+import { Figure } from '../../interiors/places/Worship';
+import type { HumanConfig } from '../../graphics/HumanMeshBuilder';
 
 /**
  * The yard of a building site, where the block work is done: a pallet of sandcrete blocks
@@ -46,13 +48,6 @@ export function createBuildingSite(options: BuildingSiteOptions): Landmark {
   const b = new Builder().around(site.x, site.z);
   const X = (x: number) => site.x + x;
   const Z = (z: number) => site.z + z;
-  const person = (x: number, z: number, shirt: number, hat: number) => {
-    b.box(0x1f2937, 0.42, 0.8, 0.3, X(x), 0, Z(z));
-    b.box(shirt, 0.5, 0.62, 0.34, X(x), 0.8, Z(z));
-    b.box(0x6b4226, 0.3, 0.3, 0.3, X(x), 1.43, Z(z));
-    b.box(hat, 0.4, 0.16, 0.4, X(x), 1.73, Z(z));
-  };
-
   // --- The yard: trodden earth, the footing of the wall, and what a block gang works with ---
   b.ground(0xb8a888, HALF_X * 2, HALF_Z * 2, X(0), 0.02, Z(0));
   b.box(0x9ca3af, 6.4, FOOTING, 0.6, X(0.25), 0, Z(WALL_Z));
@@ -72,15 +67,27 @@ export function createBuildingSite(options: BuildingSiteOptions): Landmark {
   // Posts and tape along the pavement, with the way in between
   for (const z of [-3.3, -2.6, 0.9, 3.3]) b.box(0xf97316, 0.1, 1.1, 0.1, X(-HALF_X + 0.1), 0, Z(z));
   b.box(0xfde047, 0.03, 0.08, 0.7, X(-HALF_X + 0.1), 0.9, Z(-2.95)).box(0xfde047, 0.03, 0.08, 2.4, X(-HALF_X + 0.1), 0.9, Z(2.1));
-  // The mason at the wall, and the supervisor by the way in
-  person(4.4, 2.2, 0x9a3412, 0xfacc15);
   const supervisorAt = { x: -4.3, z: 1.9 };
-  person(supervisorAt.x, supervisorAt.z, 0xf97316, 0xf8fafc);
   // Posts for the board
   for (const z of [1.2, 3.2]) b.box(0x44403c, 0.1, 3, 0.1, X(-HALF_X + 0.25), 0, Z(z));
 
-  const group = b.build(options.id);
+  const group = new THREE.Group();
+  group.name = options.id;
   group.position.set(site.x, 0, site.z);
+  const drawn = b.build(`${options.id}, drawn`);
+  drawn.userData.siteDrawn = true;
+  group.add(drawn);
+  // The gang: a mason at the wall, one by the heap, one bringing sand, and the supervisor by the way in
+  const gang = ([
+    ['Mason Kayode', { gender: 'male', username: '', outfit: 'casual_tee', outfitColor: 0x7c5a3a, trousersColor: 0x3f3f46, hairstyle: 'hardhat', skinTone: '#3f2718' }, 4.35, 2.05, -Math.PI / 2 + 0.6, 'reach'],
+    ['Femi', { gender: 'male', username: '', outfit: 'casual_tee', outfitColor: 0x5b6b7a, trousersColor: 0x57534e, hairstyle: 'short_crop', skinTone: '#4a2e1c' }, 2.7, -0.4, 1.9, 'reach'],
+    ['Musa', { gender: 'male', username: '', outfit: 'casual_tee', outfitColor: 0xb8a88a, trousersColor: 0x1f2937, hairstyle: 'short_crop', skinTone: '#5e3a22' }, 1.9, -2.0, -2.6, 'carry'],
+    ['Supervisor Amaka', { gender: 'female', username: '', outfit: 'casual_tee', outfitColor: 0xd9641b, trousersColor: 0x1f2937, hairstyle: 'hardhat', skinTone: '#5e3a22' }, supervisorAt.x, supervisorAt.z, -Math.PI / 2, 'talk'],
+  ] as Array<[string, HumanConfig, number, number, number, 'reach' | 'carry' | 'talk']>).map(([name, look, x, z, yaw, arms], i) => {
+    const f = new Figure(group, `${options.id}-gang-${i}`, name, look, [x, z], yaw);
+    f.pose('stand', arms);
+    return f;
+  });
 
   const board = signBoard([options.name.toUpperCase(), 'Hands wanted for block work: see the supervisor'], 2.3, 0.9, '#f8fafc', '#9a3412');
   board.position.set(-HALF_X + 0.19, 2.5, 2.2);
@@ -242,7 +249,12 @@ export function createBuildingSite(options: BuildingSiteOptions): Landmark {
       },
     },
     doors: [{ name: `Way in to the yard of ${options.name}`, x: site.x - HALF_X - 1, z: site.z - 0.8 }],
-    update(_delta, now) {
+    update(delta, now) {
+      // (after hours only the supervisor is left)
+      gang.forEach((f, i) => {
+        f.root.visible = i === 3 || isOpen(hours, now);
+        if (f.root.visible) f.tick(delta);
+      });
       hour = now;
     },
     status: () => ({
