@@ -30,14 +30,20 @@ const PLACES: Record<string, { name: string; category: string; description: stri
   'awolowo-school': { name: 'Ikeja Computer School', category: 'Training centre', description: 'Courses in coding, design and office skills, by the week.', wall: 0xdbeafe, sign: ['IKEJA COMPUTER SCHOOL', 'Coding · Design · Office skills', '#1d4ed8'], floors: 3 },
 };
 
-/** Cars standing half up on the kerbs of the side streets, for the traffic to draw with its own: never across a door people go in by */
+/** How far along a side street the nearest lamp on that pavement is (one every 25 m, the two sides in turn) */
+function lampAt(e: number, d: number): number {
+  const off = (((d - (e > 0 ? 12 : 0) - 12) % 25) + 25) % 25;
+  return Math.min(off, 25 - off);
+}
+
+/** Cars standing half up on the kerbs of the side streets, for the traffic to draw with its own: never across a door people go in by, or against a lamp post */
 export function sideParking(): Array<{ x: number; z: number; yaw: number; lift: number; roll: number }> {
   const out: Array<{ x: number; z: number; yaw: number; lift: number; roll: number }> = [];
   for (const road of SIDE_ROADS) {
     const rand = seededRandom(Math.round(road.z) + 19);
     const places = SIDE_PLACES.filter((p) => p.road === road.id);
     for (const e of [-1, 1]) for (let d = 15; d < road.length - 8; d += 6.2 + rand() * 1.6) {
-      if (rand() < 0.3 || places.some((p) => p.side === e && Math.abs(p.at - d) < 5.2)) continue;
+      if (rand() < 0.3 || lampAt(e, d) < 2.9 || places.some((p) => p.side === e && Math.abs(p.at - d) < 5.2)) continue;
       const yaw = e > 0 ? Math.PI / 2 : -Math.PI / 2;
       out.push({ x: road.side * (EXPRESS.half + EXPRESS.walk + d), z: road.z + e * (road.half - PARK_IN), yaw, lift: 0.1, roll: Math.sign(e * -Math.sin(yaw)) * Math.atan2(0.2, 1.72) });
     }
@@ -169,10 +175,6 @@ export class SideStreets {
     const start = EXPRESS.half + EXPRESS.walk;
     const rand = seededRandom(Math.round(road.z) + 77);
     const places = SIDE_PLACES.filter((p) => p.road === road.id);
-    const lampAt = (e: number, d: number) => {
-      const off = (((d - (e > 0 ? 12 : 0) - 12) % 25) + 25) % 25;
-      return Math.min(off, 25 - off);
-    };
     // Traders on the pavement with their backs to the shops
     const spots: StallSpot[] = [];
     for (const e of [-1, 1]) for (let d = 9 + rand() * 8; d < road.length - 6; d += 17 + rand() * 16) {
