@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { hoarding } from './expressway/Hoardings';
-import { waterMaterial } from '../graphics/Water';
+import { EKO_TOWER } from './south/SouthLayout';
 import type { InteractiveObject } from './World';
 import { createColorCanvasTexture } from '../utils/TextureUtils';
 import { MaterialLibrary } from '../materials/MaterialLibrary';
@@ -13,8 +13,6 @@ export class Districts {
   public group: THREE.Group;
   public interactiveList: InteractiveObject[] = [];
 
-  // Ocean water animation
-  private oceanMesh!: THREE.Mesh;
   private animTime: number = 0;
 
   // Generator smoke
@@ -86,7 +84,6 @@ export class Districts {
     const center = new THREE.Vector3();
     const size = new THREE.Vector3();
     const animated = new Set<THREE.Object3D>([
-      ...(this.oceanMesh ? [this.oceanMesh] : []),
       ...this.smokeParticles,
       ...this.marketStallUmbrellas,
       ...this.marketFabricRolls,
@@ -110,24 +107,14 @@ export class Districts {
   }
 
   // =========================================================================
-  // 1. VICTORIA ISLAND & EKO ATLANTIC WATERFRONT (South: Z +60 to +140)
+  // 1. EKO ATLANTIC'S CORPORATE TOWER (over the creek: see south/)
   // =========================================================================
   private buildVictoriaIsland(): void {
     const viGroup = new THREE.Group();
-    viGroup.position.set(0, 0, 95);
-
-    // Atlantic Ocean Water Surface
-    const oceanGeo = new THREE.PlaneGeometry(160, 60, 32, 16);
-    // The Atlantic: real water (ripples, the sky on it), the deep blue-green of the open sea
-    const oceanMat = waterMaterial(0x0f5e7a);
-    this.oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
-    this.oceanMesh.rotation.x = -Math.PI / 2;
-    this.oceanMesh.position.set(0, -0.15, 35);
-    viGroup.add(this.oceanMesh);
-
-    // Eko Atlantic High-Rise Glass Skyscraper
+    // Eko Atlantic High-Rise Glass Skyscraper, its front to Eko Boulevard on the north
     const towerGroup = new THREE.Group();
-    towerGroup.position.set(-25, 0, 0);
+    viGroup.position.set(EKO_TOWER.x, 0, EKO_TOWER.z);
+    viGroup.rotation.y = Math.PI / 2;
 
     const towerGeo = new THREE.BoxGeometry(16, 38, 16);
     const towerMat = new THREE.MeshStandardMaterial({
@@ -171,23 +158,10 @@ export class Districts {
       mesh: towerGroup,
       id: 'vi-tower',
       name: 'Eko Atlantic Corporate Tower',
-      category: 'Victoria Island Landmark',
+      category: 'Eko Atlantic Landmark',
       description: 'Ultra-modern 30-floor glass monolith housing venture funds, crypto desks, and multinational oil firms.',
-      interactionPoint: new THREE.Vector3(-14, 0, 95),
+      interactionPoint: new THREE.Vector3(EKO_TOWER.x, 0, EKO_TOWER.z - 11),
     });
-
-    // The palms along the front of the nightclub, which is a landmark of its own (world/landmarks/Club)
-    const loungeGroup = new THREE.Group();
-    loungeGroup.position.set(24, 0, 8);
-
-    // Beach palm trees lining the ocean promenade
-    const promenade = new Builder();
-    [-10, 0, 10, 20].forEach((pz, n) => plantPalm(promenade, 13, pz, n + 3));
-    const palms = promenade.build('promenade palms', { roughness: 0.8, scattered: true });
-    palms.userData.trees = [-10, 0, 10, 20].map((z, n): TreeAt => ({ kind: 'palm', x: 13, z, size: 1 + (n % 3) * 0.08 }));
-    loungeGroup.add(palms);
-
-    viGroup.add(loungeGroup);
 
     this.group.add(viGroup);
   }
@@ -1055,9 +1029,6 @@ export class Districts {
     }
 
     // Ocean ripple effect
-    if (this.oceanMesh && this.oceanMesh.parent?.visible !== false) {
-      this.oceanMesh.position.y = -0.15 + Math.sin(this.animTime * 1.8) * 0.08;
-    }
 
     // Generator smoke pulse (throttled on low-end quality)
     this.smokeTick++;

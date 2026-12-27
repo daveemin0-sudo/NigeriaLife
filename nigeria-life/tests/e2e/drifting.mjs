@@ -99,14 +99,14 @@ export async function run(browser, check) {
     const t = g.world.trafficSpawner;
     t.abroad = 1;
     const p = v.mesh.position;
-    const lane = t.lanes.find((l) => l.axis === 'z' && l.dir === 1 && l.fixed === -1.8 && l.uMax > 1000);
+    const lane = t.lanes.find((l) => l.axis === 'z' && l.dir === 1 && l.fixed === -1.8 && l.uMin < -1000);
     let pick = null;
     lane.cars.forEach((c, i) => {
       const behind = lane.cars[i + 1];
       const ahead = lane.cars[i - 1];
       const clear = (!behind || c.u - behind.u > 24) && (!ahead || ahead.u - c.u > 26);
       const kind = t.batches[c.kind].spec.kind;
-      if (!pick && clear && !c.hit && c.u > 500 && c.u < 2600 && /sedan|taxi|suv|pickup|danfo/.test(kind)) pick = c;
+      if (!pick && clear && !c.hit && c.u < -500 && c.u > -2600 && /sedan|taxi|suv|pickup|danfo/.test(kind)) pick = c;
     });
     if (!pick) return null;
     window.__put(lane.fixed + off, pick.u - pick.length / 2 - 5, 0, speed);

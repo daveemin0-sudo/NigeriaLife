@@ -125,7 +125,7 @@ export async function run(browser, check) {
   await wait(800);
   const inspected = await a.evaluate(() => ({ open: window.game.hud.phoneModal.isOpen, title: document.getElementById('phone-title').textContent, facts: document.getElementById('land-facts')?.textContent.replace(/\s+/g, ' ') ?? '', buy: document.getElementById('land-buy')?.textContent ?? null }));
   check('standing at a plot\'s board and pressing E opens what the land registry knows about it: owner, size, permitted building, restrictions and price',
-    prompt.target === `plot_${P1}` && /Inspect/.test(prompt.label) && /LAND FOR SALE/.test(prompt.board) && inspected.open && inspected.title === '9 Odunlami Street'
+    prompt.target === `plot_${P1}` && /The plot at 9 Odunlami Street/.test(prompt.label) && /LAND FOR SALE/.test(prompt.board) && inspected.open && inspected.title === '9 Odunlami Street'
       && /Lagos State/.test(inspected.facts) && /up to 4 floors/.test(inspected.facts) && /never on the road/.test(inspected.facts) && /Buy from Lagos State/.test(inspected.buy), { prompt, inspected });
 
   // ------------------------------------------------------------------ Buying from the state, through the app

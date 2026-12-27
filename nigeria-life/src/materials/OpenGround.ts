@@ -10,3 +10,14 @@ export function bareEarth(): THREE.MeshStandardMaterial {
   }
   return bare;
 }
+
+const others = new Map<string, THREE.MeshStandardMaterial>();
+/** Open ground of another kind: beach and filled `sand`; the yards of a built-up `town`, swept sand and old concrete with grass coming through; `lawn` */
+export function openGround(kind: 'sand' | 'town' | 'lawn'): THREE.MeshStandardMaterial {
+  let m = others.get(kind);
+  if (!m) {
+    others.set(kind, (m = new THREE.MeshStandardMaterial({ color: { sand: 0xdcc796, town: 0xa79d86, lawn: 0x587a3c }[kind], roughness: 1 })));
+    m.name = `open ${kind}`;
+  }
+  return m;
+}

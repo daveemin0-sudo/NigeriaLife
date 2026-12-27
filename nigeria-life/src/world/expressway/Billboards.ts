@@ -77,8 +77,9 @@ export const Billboards = {
     faces.set(face.id, face);
   },
 
+  /** From the island out */
   all(): BoardFace[] {
-    return [...faces.values()].sort((a, b) => a.z - b.z || a.face.localeCompare(b.face));
+    return [...faces.values()].sort((a, b) => b.z - a.z || a.face.localeCompare(b.face));
   },
 
   get(id: string): BoardFace | null {

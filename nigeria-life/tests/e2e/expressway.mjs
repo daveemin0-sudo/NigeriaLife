@@ -1,4 +1,4 @@
-// The expressway: Broad Street carries on south for four kilometres, over the lagoon, to a
+// The expressway: Broad Street carries on north for seven kilometres, over the lagoon, to a
 // roundabout. A car can be driven its length; the toll is paid once passing the plaza; nobody
 // walks onto it; the places along it each have something to do; the traffic is out on it.
 import { open, newPlayer, closeDialogs, advance, wait, playUntil } from './lib.mjs';
@@ -14,14 +14,14 @@ export async function run(browser, check) {
     const roads = g.world.expressway;
     const zones = g.waysHere ? null : null;
     const traffic = [];
-    g.world.trafficSpawner.cars(0, 2000, 2200, traffic);
+    g.world.trafficSpawner.cars(0, -2000, 2200, traffic);
     return {
       pieces: roads.group.children.length,
       places: roads.roadside.interactive.map((o) => o.id),
       inWorld: roads.roadside.interactive.every((o) => g.world.interactiveObjects.includes(o)),
-      carsOut: traffic.filter((c) => c.z > 300 && !c.parked).length,
-      barrier: g.solidsHere().at(0, 600, 0),
-      lane: !g.solidsHere().at(-4.9, 600, 1.2),
+      carsOut: traffic.filter((c) => c.z < -300 && !c.parked).length,
+      barrier: g.solidsHere().at(0, -600, 0),
+      lane: !g.solidsHere().at(4.9, -600, 1.2),
     };
   });
   // (the number only grows as places are added)
@@ -38,18 +38,18 @@ export async function run(browser, check) {
     g.player.mesh.position.copy(v.mesh.position);
     g.enterVehicle(v);
     v.constructor.ignoreBodies = true;
-    v.mesh.position.set(-4.9, 0, 700);
-    v.mesh.rotation.y = 0;
-    v.velocityDirection.set(0, 1);
+    v.mesh.position.set(4.9, 0, -700);
+    v.mesh.rotation.y = Math.PI;
+    v.velocityDirection.set(0, -1);
     const before = g.hud.backend.getData();
     const money0 = before.walletCash + before.bank.balance;
     g.input.keys.w = true;
     for (let i = 0; i < 110; i++) await g.advance(0.25);
     g.input.keys.w = false;
     const after = g.hud.backend.getData();
-    return { z: +v.mesh.position.z.toFixed(1), x: +v.mesh.position.x.toFixed(2), paid: money0 - (after.walletCash + after.bank.balance), overWater: v.mesh.position.z > 1300 };
+    return { z: +v.mesh.position.z.toFixed(1), x: +v.mesh.position.x.toFixed(2), paid: money0 - (after.walletCash + after.bank.balance), overWater: v.mesh.position.z < -1300 };
   });
-  check('expressway: a car driven from before the toll goes on down the expressway and out over the lagoon, keeping its lane', drive.z > 1300 && Math.abs(drive.x + 4.9) < 1.5, drive);
+  check('expressway: a car driven from before the toll goes on up the expressway and out over the lagoon, keeping its lane', drive.z < -1300 && Math.abs(drive.x - 4.9) < 1.5, drive);
   check('expressway: passing the toll plaza pays ₦400, once', drive.paid === 400, drive);
 
   // Out of the car on the shoulder: no walking across
@@ -58,8 +58,8 @@ export async function run(browser, check) {
     g.exitVehicle?.();
     await g.advance(0.5);
     g.player.stopMoving();
-    g.player.mesh.position.set(-13, 0.28, 520);
-    g.player.targetPosition = new (g.player.mesh.position.constructor)(5, 0.28, 520);
+    g.player.mesh.position.set(-13, 0.28, -520);
+    g.player.targetPosition = new (g.player.mesh.position.constructor)(5, 0.28, -520);
     g.player.isMoving = true;
     g.player.nearest = Infinity;
     g.player.sinceNearer = 0;
@@ -137,10 +137,10 @@ export async function run(browser, check) {
       const mapAway = d.mapPosition ? Math.hypot(d.mapPosition.x - d.streetPosition.x, d.mapPosition.z - d.streetPosition.z) : 0;
       if (!booked.ok || away > 4 || mapAway > 4) bad.push({ id, name: d.name, booked: booked.ok, away: +away.toFixed(1), mapAway: +mapAway.toFixed(1), streetZ: Math.round(d.streetPosition.z) });
     }
-    // Dangote must land in Lekki Free Zone (expressway ~3500), never Apapa (~z 58 / map -65,70)
+    // Dangote must land in Lekki Free Zone (3,500 m up the expressway), never Apapa (~z 58 / map -65,70)
     const ref = registry.getById('dest_lagos_refinery');
     const apapa = registry.getById('dest_lagos_apapa_fuel_depot');
-    const dangoteOk = !!ref && /dangote/i.test(ref.name) && /lekki/i.test(ref.districtName || '') && ref.streetPosition.z > 3000
+    const dangoteOk = !!ref && /dangote/i.test(ref.name) && /lekki/i.test(ref.districtName || '') && ref.streetPosition.z < -3000
       && !!apapa && /apapa/i.test(apapa.name) && Math.abs(apapa.streetPosition.z) < 200;
     return { bad, dangoteOk, refName: ref?.name, refZ: ref ? Math.round(ref.streetPosition.z) : null, apapaName: apapa?.name };
   });
@@ -151,7 +151,7 @@ export async function run(browser, check) {
   const crossed = await page.evaluate(async () => {
     const g = window.game;
     const p = g.player;
-    const z = 800;
+    const z = -800;
     const S = { stairX: 13.2, foot: z - 1.3 - 12 * 0.7, top: z - 1.3 };
     p.stopMoving();
     p.onBridge = false;
@@ -183,8 +183,8 @@ export async function run(browser, check) {
   const onMap = await page.evaluate(async () => {
     const g = window.game;
     const pins = [...document.querySelectorAll('.map-pin-road')].map((p) => p.dataset.place);
-    g.world.worldMap.focusOn?.(0, 3500);
-    g.world.worldMap.frame(-80, 80, 3440, 3560, 0);
+    g.world.worldMap.focusOn?.(0, -3500);
+    g.world.worldMap.frame(-80, 80, -3560, -3440, 0);
     for (let i = 0; i < 4; i++) await new Promise((r) => requestAnimationFrame(r));
     const refinery = document.querySelector('.map-pin[data-place="roadside-dangote-refinery"]');
     return { pins: pins.length, refineryShown: !!refinery && refinery.style.display !== 'none', focus: Math.round(g.world.worldMap.focusZ) };

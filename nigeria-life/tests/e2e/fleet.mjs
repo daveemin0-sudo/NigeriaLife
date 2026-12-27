@@ -33,7 +33,7 @@ export async function run(browser, check) {
     return { mine, at: craft ? { x: craft.position.x, z: craft.position.z } : null };
   });
   const m1 = await money();
-  check('fleet: a Challenger 350 is bought once, for ₦43bn, with its name painted on, and stands at the airfield', jet.mine?.label === 'OGA FLIES' && m0 - m1 === 43_000_000_000 && jet.at && jet.at.z > 2700 && jet.at.z < 2950, { jet, paid: m0 - m1 });
+  check('fleet: a Challenger 350 is bought once, for ₦43bn, with its name painted on, and stands at the airfield', jet.mine?.label === 'OGA FLIES' && m0 - m1 === 43_000_000_000 && jet.at && jet.at.z < -2700 && jet.at.z > -2950, { jet, paid: m0 - m1 });
 
   // Drawn at her real size, and cheaply
   const shapes = await page.evaluate(() => {
@@ -98,11 +98,11 @@ export async function run(browser, check) {
     const fun0 = g.hud.backend.getData().stats.fun;
     g.hud.backend.modifyNeed('fun', -50);
     const fun1 = g.hud.backend.getData().stats.fun;
-    g.player.mesh.position.set(60, 0.28, 1318);
+    g.player.mesh.position.set(60, 0.28, -1318);
     g.world.expressway.roadside.hooks.cruise(uid);
     let far = 0;
     for (let i = 0; i < 180; i++) { await g.advance(0.25); far = Math.max(far, craft.position.distanceTo(home)); }
-    return { far: Math.round(far), back: craft.position.distanceTo(home) < 0.5, fun: g.hud.backend.getData().stats.fun - fun1, onPier: Math.abs(g.player.position.z - 1322) < 2, fun0 };
+    return { far: Math.round(far), back: craft.position.distanceTo(home) < 0.5, fun: g.hud.backend.getData().stats.fun - fun1, onPier: Math.abs(g.player.position.z + 1322) < 2, fun0 };
   });
   check('fleet: the yacht goes out on the lagoon and comes back to its berth, the player on the pier after, happier', cruise.far > 100 && cruise.back && cruise.fun >= 30 && cruise.onPier, cruise);
 

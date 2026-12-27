@@ -156,10 +156,10 @@ export async function run(browser, check) {
   // ---- Street: ensure expressway lay-bys exist, rebuild Solids, then prove containers + benches ----
   const street = await page.evaluate(() => {
     const g = window.game;
-    // Build expressway chunks that carry lay-bys (z > 165), then invalidate Solids cache
-    g.world.expressway.ensureChunksNear(220);
-    g.world.expressway.ensureChunksNear(320);
-    g.world.expressway.ensureChunksNear(420);
+    // Build expressway chunks that carry lay-bys (z < -165), then invalidate Solids cache
+    g.world.expressway.ensureChunksNear(-220);
+    g.world.expressway.ensureChunksNear(-320);
+    g.world.expressway.ensureChunksNear(-420);
     g.solidsByCity?.clear?.();
     g.waysByCity?.clear?.();
     g.kerbsByCity?.clear?.();

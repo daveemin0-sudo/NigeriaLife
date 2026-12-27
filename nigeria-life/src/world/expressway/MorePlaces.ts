@@ -203,7 +203,7 @@ export function buildMorePlace(k: PlaceShape): Card | null {
       const fx = at(place.depth - 12);
       const fz = z0 + along - 12;
       b.cylinder(0xb91c1c, 0.8, 55, fx, 0, fz, { sides: 10 }).cone(0xf97316, 2.2, 7, fx, 55, fz, 8, { glow: true }).cone(0xfde047, 1.2, 4.5, fx, 55, fz, 8, { glow: true });
-      for (let z = z0 + 8; z < z0 + along - 4; z += 6) b.box(0x71717a, 22, 0.6, 0.6, at(20), 3 + (z % 3), z);
+      for (let z = z0 + 8; z < z0 + along - 4; z += 6) b.box(0x71717a, 22, 0.6, 0.6, at(20), 3 + (Math.abs(z) % 3), z);
       b.box(0x6b7280, 0.2, 2.6, along, at(0.5), 0, place.z);
       k.obstruct(Math.min(at(0.3), at(0.7)), Math.max(at(0.3), at(0.7)), z0, z0 + along / 2 - 4, 2.6);
       k.obstruct(Math.min(at(0.3), at(0.7)), Math.max(at(0.3), at(0.7)), z0 + along / 2 + 4, z0 + along, 2.6);

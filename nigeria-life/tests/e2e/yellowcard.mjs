@@ -57,7 +57,7 @@ export async function run(browser, check) {
   });
   await page.evaluate(() => window.game.hud.hideInteractionCard());
   check('yellowcard: Port Health stands on Airport Road before MMIA',
-    !!door?.found && /Go inside/.test(door.label) && door.z > 6100 && door.z < 6220,
+    !!door?.found && /Go inside/.test(door.label) && door.z < -6100 && door.z > -6220,
     door);
 
   // Without passport: refuse, no charge

@@ -302,7 +302,7 @@ export function layRing(g: Ground, at: { z: number; island: number; road: number
 }
 
 /** Lagos's side streets, their pavements, and the yards the buildings stand in */
-export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid[]>, covered: (x: number, z: number) => boolean, TOP = 0.28): Ground {
+export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid[]> & { fore?: Laid[]; lane?: Laid[] }, covered: (x: number, z: number) => boolean, TOP = 0.28): Ground {
   const g = new Ground();
   const open = (list: Laid[]) => list.filter((p) => !covered(p.x, p.z));
 
@@ -316,6 +316,23 @@ export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid
       shade: (x, z, colour) => colour.multiplyScalar(0.7 + 0.55 * patches(x * 0.5, z * 0.5)),
     });
   });
+
+  // Paved ground before offices and shops: slabs before some, concrete before others, the same for a stretch together
+  for (const p of open(laid.fore ?? [])) {
+    const slabs = hash(Math.floor(p.x / 48), Math.floor(p.z / 48)) < 0.6;
+    g.flat(slabs ? 'slabs' : 'dirtyConcrete', { ...p, y: 0.02 }, slabs ? 0xb5ab9a : 0xb3aa9a, { step: 3, shade: (x, z, colour) => colour.multiplyScalar(0.74 + 0.42 * patches(x * 0.5, z * 0.5)) });
+  }
+  // Lanes between the houses: old tar, sand blown over it from both sides
+  for (const p of open(laid.lane ?? [])) {
+    g.flat('asphalt', { ...p, y: 0.004 }, 0xb9b4ab, {
+      step: 2,
+      open: 0.5,
+      shade: (x, z, colour) => {
+        const across = Math.abs(p.w > p.d ? z - p.z : x - p.x) / (Math.min(p.w, p.d) / 2);
+        colour.multiplyScalar(0.8 + 0.4 * patches(x * 0.3, z * 0.3)).lerp(DUST, THREE.MathUtils.clamp(across * 0.8 - 0.25 + (patches(x * 0.7, z * 0.7) - 0.5), 0, 0.85));
+      },
+    });
+  }
 
   for (const p of open(laid.road)) {
     const alongX = p.d > p.w;

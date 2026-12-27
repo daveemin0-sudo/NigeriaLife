@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Builder } from '../world/kit/ArchKit';
 import { EXPRESS, ROADSIDE, SIDE_PLACES, sideFront } from '../world/expressway/layout';
+import { placeFrame } from '../world/expressway/PlaceFrame';
 import { PlaceActions } from '../destinations/PlaceActions';
 import type { InteractiveObject } from '../world/World';
 import { Album, AGAMAS } from './Album';
@@ -50,7 +51,10 @@ export class Agamas {
       // Clear of the shopfront panels that stand a little proud of the wall
       const faceX = place.side * (EXPRESS.half + EXPRESS.walk + 2) - place.side * 0.2;
       const along = (i % 2 ? 1 : -1) * Math.min(place.length / 2 - 3, place.length * 0.3);
-      spots.push({ id: `agama-${place.id}`, at: new THREE.Vector3(faceX, 1.5 + (i % 3) * 0.5, place.z + along), normal: new THREE.Vector3(-place.side, 0, 0) });
+      const frame = placeFrame(place);
+      const wall = frame.point(faceX, place.z + along);
+      const off = frame.point(faceX - place.side, place.z + along);
+      spots.push({ id: `agama-${place.id}`, at: new THREE.Vector3(wall.x, 1.5 + (i % 3) * 0.5, wall.z), normal: new THREE.Vector3(off.x - wall.x, 0, off.z - wall.z).round() });
     });
     // The side streets
     for (const place of SIDE_PLACES) {

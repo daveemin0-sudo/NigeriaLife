@@ -8,7 +8,8 @@ import type { Obstruction } from '../plan/CityPlan';
 import type { InteractiveObject } from '../World';
 import { PlaceActions, type PlaceHost } from '../../destinations/PlaceActions';
 import { buildKitCar } from '../vehicles/KitCar';
-import { EXPRESS, ROADSIDE } from './layout';
+import { AIRPORT_KERB_AT, EXPRESS, ROADSIDE } from './layout';
+import { placeDoor, placeFrame, placeGround } from './PlaceFrame';
 import { palm } from '../landmarks/GrandTerminal';
 import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, tower, block, type Bay } from './Facades';
 import { buildYacht } from './FleetModels';
@@ -45,7 +46,7 @@ export interface RoadsideHooks {
 }
 
 /** Where the airfield's stands and the marina's berths are */
-export const MARINA = { pierZ: 1322, berths: [52, 92, 132, 172] };
+export const MARINA = { pierZ: -1322, berths: [52, 92, 132, 172] };
 
 type Place = (typeof ROADSIDE)[number];
 
@@ -100,12 +101,12 @@ export class Roadside {
   public obstructions: Obstruction[] = [];
   public readonly interactive: InteractiveObject[] = [];
   /** Each place's own group, for drawing only the ones near */
-  private readonly parts: Array<{ group: THREE.Group; z: number }> = [];
+  private readonly parts: Array<{ group: THREE.Group; x: number; z: number }> = [];
   /** The places sketched (walls, door, card, name) but not yet drawn, and each one's group */
   private readonly undrawn: Place[] = [];
   private readonly groups = new Map<string, THREE.Group>();
-  /** Where the player last was along the road: the nearest undrawn place is drawn first */
-  private playerZ = 0;
+  /** Where the player last was: the nearest undrawn place is drawn first */
+  private readonly player = { x: 0, z: 0 };
   /** What each place is called on its card */
   private readonly names = new Map<string, string>();
 
@@ -134,7 +135,7 @@ export class Roadside {
     for (const place of ROADSIDE) {
       if (!place.id.startsWith('station-')) continue;
       const { faceX } = this.front(place);
-      STATIONS.push({ id: place.id, name: this.names.get(place.id) ?? 'NaijaPetro', x: faceX + place.side * FORECOURT_DEPTH, z: place.z, city: 'lagos' });
+      STATIONS.push({ id: place.id, name: this.names.get(place.id) ?? 'NaijaPetro', ...placeFrame(place).point(faceX + place.side * FORECOURT_DEPTH, place.z), city: 'lagos' });
     }
     // The phone's and the map's places: a ride there, or a pin, goes to the door of the one built here
     const registry = DestinationRegistry.getInstance();
@@ -142,8 +143,8 @@ export class Roadside {
       const place = ROADSIDE.find((p) => p.id === placeId);
       const d = registry.getById(destination);
       if (!place || !d) continue;
-      const { standX } = this.front(place);
-      const at = new THREE.Vector3(standX, 0, place.z);
+      const door = placeDoor(place);
+      const at = new THREE.Vector3(door.x, 0, door.z);
       d.streetPosition = at.clone();
       d.mapPosition = at.clone();
       if (d.entrance) d.entrance.position = at.clone();
@@ -170,7 +171,7 @@ export class Roadside {
     yachts.slice(0, MARINA.berths.length).forEach((yacht, i) => {
       const mesh = buildYacht(yacht.length, yacht.paint, yacht.name);
       const beam = yacht.length * 0.24;
-      mesh.position.set(MARINA.berths[i] + yacht.length * 0.5 - 18, -3.6, MARINA.pierZ + 2.2 + beam / 2);
+      mesh.position.set(MARINA.berths[i] + yacht.length * 0.5 - 18, -3.6, MARINA.pierZ - 2.2 - beam / 2);
       mesh.userData.home = mesh.position.clone();
       this.fleetGroup.add(mesh);
       this.craft.set(yacht.uid, mesh);
@@ -181,7 +182,7 @@ export class Roadside {
   public prepareIdleStep(): boolean {
     if (!this.undrawn.length) return false;
     let best = 0;
-    for (let i = 1; i < this.undrawn.length; i++) if (Math.abs(this.undrawn[i].z - this.playerZ) < Math.abs(this.undrawn[best].z - this.playerZ)) best = i;
+    for (let i = 1; i < this.undrawn.length; i++) if (this.away(this.undrawn[i]) < this.away(this.undrawn[best])) best = i;
     this.finish(this.undrawn.splice(best, 1)[0]);
     return true;
   }
@@ -214,17 +215,23 @@ export class Roadside {
     }
   }
 
-  public update(playerZ: number): void {
-    this.playerZ = playerZ;
-    for (let i = this.undrawn.length - 1; i >= 0; i--) if (Math.abs(this.undrawn[i].z - playerZ) < DRAW_AHEAD) this.finish(this.undrawn.splice(i, 1)[0]);
-    for (const part of this.parts) part.group.visible = Math.abs(part.z - playerZ) < 340;
+  /** How far the player is from a place's door */
+  private away(place: Place): number {
+    const door = placeDoor(place);
+    return Math.max(Math.abs(door.x - this.player.x), Math.abs(door.z - this.player.z));
+  }
+
+  public update({ x: playerX, z: playerZ }: { x: number; z: number }): void {
+    this.player.x = playerX;
+    this.player.z = playerZ;
+    for (let i = this.undrawn.length - 1; i >= 0; i--) if (this.away(this.undrawn[i]) < DRAW_AHEAD) this.finish(this.undrawn.splice(i, 1)[0]);
+    for (const part of this.parts) part.group.visible = Math.max(Math.abs(part.x - playerX), Math.abs(part.z - playerZ)) < 340;
     for (const mesh of this.craft.values()) mesh.visible = Math.abs(mesh.position.z - playerZ) < 420;
   }
 
-  /** Where a place's front is, on the pavement, and the x of its face */
-  private front(place: Place): { faceX: number; standX: number } {
-    const faceX = place.side * (EXPRESS.half + EXPRESS.walk + 2);
-    return { faceX, standX: place.side * (EXPRESS.half + EXPRESS.walk - 1) };
+  /** The x of a place's face, in its drawing */
+  private front(place: Place): { faceX: number } {
+    return { faceX: place.side * (EXPRESS.half + EXPRESS.walk + 2) };
   }
 
   /** Sketches a place (`draw` false: walls, door, card) or draws it (`draw` true, once sketched) */
@@ -233,7 +240,10 @@ export class Roadside {
     const group = draw ? this.groups.get(place.id)! : new THREE.Group();
     group.name = place.id;
     const b = draw ? new Builder() : SKETCH;
-    const { faceX, standX } = this.front(place);
+    const { faceX } = this.front(place);
+    const frame = placeFrame(place);
+    const solidsBefore = this.obstructions.length;
+    const wholeBefore = whole.length;
     const s = place.side;
     const depthMid = faceX + (s * place.depth) / 2;
     const z0 = place.z - place.length / 2;
@@ -992,10 +1002,10 @@ export class Roadside {
         windowRow(b, faceX + s * 2, place.z - 10, toRoad(s), 19, 5, 1, 4, 2, 1.9, 0xffffff);
         for (const e of [-1, 1]) windowRow(b, faceX + s * 8, place.z - 10 + e * 10, e > 0 ? 0 : Math.PI, 11, 3, 1, 4, 1.8, 1.9, 0xffffff);
         this.obstructions.push({ owner: place.id, minX: faceX + s * 2, maxX: faceX + s * 14, minZ: place.z - 20, maxZ: place.z, height: 4, structure: true });
-        b.box(0xa16207, 4, 0.3, 26, 34, -0.3, EXPRESS.lagoonFrom + 11);
+        b.box(0xa16207, 4, 0.3, 26, 34, -0.3, EXPRESS.lagoonTo - 11);
         b.box(0xa16207, 170, 0.3, 4, 105, -0.3, MARINA.pierZ);
         for (let x = 22; x <= 190; x += 8) for (const dz of [-1.8, 1.8]) b.cylinder(0x78350f, 0.18, 3.4, x, -3.6, MARINA.pierZ + dz);
-        for (const x of MARINA.berths) b.box(0xfacc15, 0.4, 0.5, 0.4, x - 15, 0, MARINA.pierZ + 1.7, { glow: true });
+        for (const x of MARINA.berths) b.box(0xfacc15, 0.4, 0.5, 0.4, x - 15, 0, MARINA.pierZ - 1.7, { glow: true });
         label('EKO MARINA', 'Berths · Fuel · Yacht club', '#0e7490', 5, 20);
         card = { name: 'Eko Marina', category: 'Marina', description: 'Yachts and speedboats on the lagoon. Buy one, berth it here, take your people out on the water.' };
         break;
@@ -1039,9 +1049,22 @@ export class Roadside {
       return;
     }
     group.visible = false;
+    // Drawn as if on the long road, and set down where it stands (see PlaceFrame)
+    group.position.set(frame.origin.x, 0, frame.origin.z);
+    group.rotation.y = frame.yaw;
+    if (place.at) {
+      for (let i = solidsBefore; i < this.obstructions.length; i++) this.obstructions[i] = frame.rect(this.obstructions[i]);
+      for (let i = wholeBefore; i < whole.length; i++) {
+        const body = whole[i];
+        const to = body.front && frame.point(body.front.dx, body.front.dz);
+        whole[i] = { ...frame.rect(body), ...(to ? { front: { dx: Math.round(to.x - frame.origin.x), dz: Math.round(to.z - frame.origin.z) } } : {}) };
+      }
+    }
     this.group.add(group);
     this.groups.set(place.id, group);
-    this.parts.push({ group, z: place.z });
+    const ground = placeGround(place);
+    const door = placeDoor(place);
+    this.parts.push({ group, x: (ground.minX + ground.maxX) / 2, z: (ground.minZ + ground.maxZ) / 2 });
 
     // The card: walk up to the front and see what can be done here
     const marker = new THREE.Mesh(new THREE.BoxGeometry(3, 4, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
@@ -1049,14 +1072,14 @@ export class Roadside {
     group.add(marker);
     const id = `roadside-${place.id}`;
     this.names.set(place.id, card.name);
-    this.interactive.push({ mesh: marker, id, name: card.name, category: card.category, description: card.description, interactionPoint: new THREE.Vector3(standX, 0, place.z) });
+    this.interactive.push({ mesh: marker, id, name: card.name, category: card.category, description: card.description, interactionPoint: new THREE.Vector3(door.x, 0, door.z) });
     PlaceActions.register(id, this.actionFor(place.id, card.name));
   }
 
   /** Where a place's door is on the pavement, where the player comes out */
   private doorOf(placeId: string): THREE.Vector3 {
-    const place = ROADSIDE.find((p) => p.id === placeId)!;
-    return new THREE.Vector3(this.front(place).standX, 0, place.z);
+    const door = placeDoor(ROADSIDE.find((p) => p.id === placeId)!);
+    return new THREE.Vector3(door.x, 0, door.z);
   }
 
   /** The harbour master: take one of the player's yachts out, or buy one */
@@ -1166,7 +1189,7 @@ export class Roadside {
     // The airport is one terminal: its door on Ikorodu Road goes into it (out at its kerb when done), as its
     // own front door does. Its airline and FAAN staff work from an office, offered to those who work there.
     if (placeId === 'mmia-terminal') {
-      const kerb = new THREE.Vector3(-53, 0, 6268.8);
+      const kerb = new THREE.Vector3(AIRPORT_KERB_AT.x, 0, AIRPORT_KERB_AT.z);
       const intoTerminal = (host: PlaceHost) => host.enter('airport', kerb);
       return {
         label: () => '✈️ Go into the terminal',

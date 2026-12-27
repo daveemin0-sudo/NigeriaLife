@@ -14,7 +14,7 @@ export async function run(browser, check) {
   await page.evaluate(() => { const g = window.game; g.hud.backend.data.walletCash += 100_000; g.hud.backend.saveData(); g.world.skyEnvironment.setHour(10); });
 
   // From the bridge
-  await page.evaluate(() => { const g = window.game; g.player.stopMoving(); g.player.mesh.position.set(13, 0, 2420); });
+  await page.evaluate(() => { const g = window.game; g.player.stopMoving(); g.player.mesh.position.set(13, 0, -2420); });
   await play(page, 1);
   const first = await lagoon(page);
   await play(page, 3);
@@ -34,9 +34,9 @@ export async function run(browser, check) {
     later.kinds.includes('raft') && later.homes > 150 && later.people > 60 && !later.through.length, { homes: later.homes, people: later.people, through: later.through });
 
   // In along the boardwalk on foot, over the channel to the lane with the church
-  await page.evaluate(() => { const g = window.game; g.player.stopMoving(); g.player.mesh.position.set(-66, 0, 2602.5); });
+  await page.evaluate(() => { const g = window.game; g.player.stopMoving(); g.player.mesh.position.set(-66, 0, -2602.5); });
   const way = [];
-  for (const [x, z] of [[-66, 2590], [-66, 2578], [-66, 2558], [-66, 2542.5], [-90, 2542.5], [-116, 2542.5]]) {
+  for (const [x, z] of [[-66, -2590], [-66, -2578], [-66, -2558], [-66, -2542.5], [-90, -2542.5], [-116, -2542.5]]) {
     const at = await page.evaluate(async (x, z) => {
       const g = window.game;
       const p = g.player.mesh.position;
@@ -49,10 +49,10 @@ export async function run(browser, check) {
     way.push(at);
   }
   check('lagoon: the walkway from the shore can be walked into Makoko, down to the lanes, over the channel on its hump and along to the church',
-    way.every(([x, , z], i) => Math.hypot(x - [-66, -66, -66, -66, -90, -116][i], z - [2590, 2578, 2558, 2542.5, 2542.5, 2542.5][i]) < 0.6) && way[1][1] < -1.5 && way[2][1] > -0.5 && way[5][1] < -1.5, way);
+    way.every(([x, , z], i) => Math.hypot(x - [-66, -66, -66, -66, -90, -116][i], z - [-2590, -2578, -2558, -2542.5, -2542.5, -2542.5][i]) < 0.6) && way[1][1] < -1.5 && way[2][1] > -0.5 && way[5][1] < -1.5, way);
 
   // Away up the expressway it is not drawn
-  await page.evaluate(() => { const g = window.game; g.player.mesh.position.set(13, 0, 5200); });
+  await page.evaluate(() => { const g = window.game; g.player.mesh.position.set(13, 0, -5200); });
   await play(page, 0.5);
   const far = await lagoon(page);
   check('lagoon: away up at Ikeja the lagoon’s boats are not drawn', !far.visible, far);
@@ -89,7 +89,7 @@ export async function run(browser, check) {
   check('lagoon: the canoe is paddled out through Makoko with the player in it',
     Math.hypot(onWater.x - start.x, onWater.z - start.z) > 8 && onWater.y < -2.5 && canoe.riding, { start, onWater, canoe: canoe.canoe });
   check('lagoon: at the floating market smoked fish is bought canoe to canoe (₦4,000, into the bag), and the canoe brings the player back to the jetty, on their feet',
-    !!asked && m1.total - m2.total === 4000 && fish && !!home && Math.abs(end.y) < 0.05 && end.legs === 'stand' && Math.hypot(end.x + 40, end.z - 2606) < 2 && !after.riding && after.rides === 1 && card >= 1,
+    !!asked && m1.total - m2.total === 4000 && fish && !!home && Math.abs(end.y) < 0.05 && end.legs === 'stand' && Math.hypot(end.x + 40, end.z + 2606) < 2 && !after.riding && after.rides === 1 && card >= 1,
     { fishPaid: m1.total - m2.total, fish, end, after, card });
 
   check('lagoon: no errors in the page', log.errors.length === 0, log.errors.slice(0, 5));

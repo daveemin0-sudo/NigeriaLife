@@ -13,10 +13,10 @@ const shot = async (name) => { await advance(page, 0.6); await wait(400); await 
 await page.click('#nav-btn-map');
 await wait(1800);
 await shot('open');
-await page.evaluate(() => document.querySelector('.map-rail-stop[data-z="1950"]')?.click());
+await page.evaluate(() => document.querySelector('.map-rail-stop[data-z="-1950"]')?.click());
 await advance(page, 2.5);
 await shot('lagoon');
-await page.evaluate(() => document.querySelector('.map-rail-stop[data-z="4400"]')?.click());
+await page.evaluate(() => document.querySelector('.map-rail-stop[data-z="-4400"]')?.click());
 await advance(page, 2.5);
 await shot('ikeja');
 // Search for a roadside place
@@ -26,7 +26,7 @@ await shot('search');
 await page.evaluate(() => document.getElementById('btn-map-close')?.click());
 await wait(800);
 // Out on the road: a billboard and the lamps under the viaduct
-for (const [name, z, yaw] of [['billboard', 310, 0.9], ['viaduct', 3470, 0.4]]) {
+for (const [name, z, yaw] of [['billboard', -310, 2.24], ['viaduct', -3470, 2.74]]) {
   await page.evaluate(([z, yaw]) => { const g = window.game; g.player.stopMoving(); g.player.mesh.position.set(-13, 0.28, z); g.cameraManager.rotate?.(yaw); }, [z, yaw]);
   await advance(page, 1.5);
   await shot(name);

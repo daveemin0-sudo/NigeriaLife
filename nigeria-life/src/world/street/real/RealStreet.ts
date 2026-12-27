@@ -9,7 +9,9 @@ import { siteLook } from './BuildingWork';
 import { buildSites, unfinished } from './Sites';
 import { StreetSun, streetSunIn } from './StreetSun';
 import { RealBlocks, type Grown } from './RealBlocks';
-import { openLongRoad } from './LongRoad';
+import { openLongRoad, uproot } from './LongRoad';
+import { openQuarter } from './RealQuarter';
+import type { Quarter } from '../../quarters/Quarter';
 import type { Expressway } from '../../expressway/Expressway';
 import { wearPhotos } from './Wear';
 import { layBroad, layStreets } from './RealGround';
@@ -264,6 +266,11 @@ export class RealStreet {
     return (this.photographs ??= surfaceMaterial(this.pics!));
   }
   private photographs: THREE.Material | null = null;
+  /** Over the creek: the ground of Victoria Island, and the real buildings in the plain ones' place */
+  public async openQuarter(quarter: Quarter): Promise<void> {
+    this.blocks.plant(uproot(quarter.group));
+    await openQuarter(quarter, this.pics!);
+  }
 
   /** Everything else that stands in the city keeps its shape and wears the photographs */
   public wear(roots: THREE.Object3D[], detail: 'phone' | 'full', plaster: ReadonlyMap<THREE.Material, THREE.Color>, compile: (group: THREE.Object3D) => Promise<unknown>): Promise<number> {

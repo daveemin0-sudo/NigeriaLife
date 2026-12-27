@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { QUILOX_AT } from '../world/south/SouthLayout';
 import type { 
   DestinationDefinition, 
   TransportOption 
@@ -300,13 +301,13 @@ export class DestinationRegistry {
       city: 'lagos',
       district: 'airport',
       districtName: 'Ikeja Aviation Corridor',
-      mapPosition: new THREE.Vector3(-63, 0, 6255),
+      mapPosition: new THREE.Vector3(-63, 0, -6255),
       mapVisualType: 'airport',
       mapIcon: '✈️',
       exteriorType: 'airport_terminal',
-      streetPosition: new THREE.Vector3(-53, 0, 6268.8),
+      streetPosition: new THREE.Vector3(-53, 0, -6255.2),
       entrance: {
-        position: new THREE.Vector3(-53, 0, 6268.8),
+        position: new THREE.Vector3(-53, 0, -6255.2),
         promptLabel: 'Enter Murtala Muhammed Airport Terminal (LOS)',
         triggerRadius: 6.5,
       },
@@ -479,20 +480,20 @@ export class DestinationRegistry {
       city: 'lagos',
       district: 'victoria_island',
       districtName: 'Victoria Island',
-      mapPosition: new THREE.Vector3(24, 0, 103),
+      mapPosition: new THREE.Vector3(QUILOX_AT.x, 0, QUILOX_AT.z),
       mapVisualType: 'club',
       mapIcon: '🎶',
       exteriorType: 'nightclub',
-      streetPosition: new THREE.Vector3(14.8, 0, 103),
+      streetPosition: new THREE.Vector3(QUILOX_AT.x, 0, QUILOX_AT.z - 9.2),
       entrance: {
-        position: new THREE.Vector3(14.8, 0, 103),
+        position: new THREE.Vector3(QUILOX_AT.x, 0, QUILOX_AT.z - 9.2),
         promptLabel: 'Go in to Quilox',
         triggerRadius: 6.5,
       },
       interiorId: 'club',
       hours: PLACE_HOURS.club,
       shortDescription: 'Dance floor, DJ, bar and lounge. Gate fee at the desk inside.',
-      destinationDescription: 'A nightclub on Victoria Island. Pay the gate fee at the desk, then the bar, the dance floor and (with a bottle) the lounge are yours until closing. Shut through the day.',
+      destinationDescription: 'A nightclub on Ozumba Mbadiwe Avenue, Victoria Island. Pay the gate fee at the desk, then the bar, the dance floor and (with a bottle) the lounge are yours until closing. Shut through the day.',
       services: ['Gate fee, once a night', 'Drinks at the bar', 'Dance floor', 'Lounge tables with a bottle'],
       transportAvailability: defaultTransports,
       npcPopulation: [],
