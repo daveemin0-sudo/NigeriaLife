@@ -1104,7 +1104,7 @@ const SPECS: PlaceSpec[] = [
     ] },
   ], [{ at: [-2, 5], facing: Math.PI, outfit: 0x0ea5e9, sit: true }], [18, 16]),
   // Lagos VI bureau: naira ↔ dollars / pounds (hard currency for high-roller spraying)
-  venue('bureau-fx', 'Victoria Island Bureau de Change', 'Victoria Island · FX desk', 'USD · GBP · Parallel rates', '#0f766e', 0xecfdf5, 0xf0fdfa, (b) => {
+  venue('bureau-fx', 'Adeola Odeku Bureau de Change', 'Victoria Island · FX desk', 'USD · GBP · Parallel rates', '#0f766e', 0xecfdf5, 0xf0fdfa, (b) => {
     counter(b, 0, -5, 8, 0x0f766e, 0xf8fafc);
     desk(b, -6, 2, 0xd1fae5); desk(b, 6, 2, 0xd1fae5);
     b.box(0x0f172a, 2.4, 1.6, 0.08, 0, 1.2, -7.2);

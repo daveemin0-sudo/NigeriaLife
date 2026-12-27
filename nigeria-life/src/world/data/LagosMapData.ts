@@ -265,7 +265,7 @@ export const LAGOS_DISTRICTS: DistrictData[] = [
     subtitle: 'Futuristic Oceanfront Megacity',
     tagline: 'Reclaimed Atlantic Ocean Coastline & Glass Monoliths',
     zone: 'Island',
-    center: new THREE.Vector3(175, 0, 817),
+    center: new THREE.Vector3(300, 0, 850),
     bounds: { minX: -90, maxX: 440, minZ: 735, maxZ: 900 },
     color: 0x06b6d4,
     populationEstimate: '250K ultra-high-net-worth',
@@ -390,7 +390,7 @@ export const LAGOS_LANDMARKS: MapLandmark[] = [
   },
   {
     id: 'eko_atlantic_tower',
-    name: 'Eko Atlantic Corporate Monolith',
+    name: 'Eko Atlantic Corporate Tower',
     districtId: 'eko_atlantic',
     type: 'landmark',
     position: new THREE.Vector3(120, 0, 818),
@@ -465,12 +465,12 @@ export const LAGOS_LANDMARKS: MapLandmark[] = [
   },
   {
     id: 'quilox_vi',
-    name: 'Quilox VIP Nightclub & Waterfront Lounge',
+    name: 'Quilox Nightclub',
     districtId: 'victoria_island',
     type: 'culture',
     position: new THREE.Vector3(648, 0, 340.4),
     icon: '🍾',
-    title: 'Quilox VIP Nightclub',
+    title: 'Quilox Nightclub',
     subtitle: 'Afrobeats Celebrities & Waterfront Cocktails',
     description: 'Premier Victoria Island entertainment landmark where music stars, sports champions, and executives unwind.',
     actions: [
@@ -1025,7 +1025,7 @@ export const LAGOS_BUSINESSES: MapBusiness[] = [
   },
   {
     id: 'biz_quilox_club',
-    name: 'Quilox VIP Waterfront Nightclub',
+    name: 'Quilox Nightclub',
     cityId: 'lagos',
     districtId: 'victoria_island',
     propertyId: 'prop_vi_luxury_apt',

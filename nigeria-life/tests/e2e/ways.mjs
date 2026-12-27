@@ -53,16 +53,16 @@ export async function run(browser, check) {
     const stadium = timed(10, 0, -60, 20);
     const quay = timed(10, 0, -60, 70);
     const across = timed(112, 0, -50, 48);
-    // The Lagos airport now stands in Ikeja: it is drawn round (-100, -125) and put down 27 east, 6,370 north
+    // The Lagos airport now stands in Ikeja: it is drawn round (-100, -125) and put down 27 east, 6,154 north (north is -z)
     const AX = 27;
-    const AZ = 6370;
+    const AZ = -6154;
     const straight = Math.hypot(-60 - 10, 20 - 0);
     const end = (way) => way.points[way.points.length - 1];
     return {
       stadium: { metres: +stadium.way.metres.toFixed(1), straight: +straight.toFixed(1), reaches: stadium.way.reaches, brushes: brushes(10, 0, stadium.way), byTheGate: stadium.way.points.some((p) => p.x < -42 && p.x > -54 && Math.abs(p.z - 5) < 4), ms: +stadium.ms.toFixed(1) },
       quay: { reaches: quay.way.reaches, brushes: brushes(10, 0, quay.way), byTheGate: quay.way.points.some((p) => p.x < -42 && p.x > -50 && Math.abs(p.z - 48) < 4.5) },
       across: { reaches: across.way.reaches, brushes: brushes(112, 0, across.way), metres: +across.way.metres.toFixed(1), ms: +across.ms.toFixed(1) },
-      airside: { fence: solids.at(-135 + AX, -90.4 + AZ, 0.3), street: solids.at(-135 + AX, -84 + AZ, 0), apron: solids.at(-125 + AX, -110 + AZ, 0) },
+      airside: { fence: solids.at(-166 + AX, -117 + AZ, 0.3), street: solids.at(-135 + AX, -84 + AZ, 0), apron: solids.at(-125 + AX, -110 + AZ, 0) },
     };
   });
   check('the way from Broad Street to a seat inside the stadium goes round its wall and in at Gate A: it reaches, it is longer than the crow flies, and no step of it touches a wall',
@@ -85,7 +85,7 @@ export async function run(browser, check) {
   const onPavement = along.filter((s) => s.on === 'pavement').length / along.length;
   // Pavement sits at sidewalkTop (0.28); "street level" means not on the bridge (same as streets suite).
   check('a long walk down Broad Street keeps to the pavement, steps into the road only where a side street crosses, and stays on the ground under the footbridge',
-    Math.hypot(alongEnd.x - 10, alongEnd.z - 106) < 0.5 && onPavement > 0.85 && along.every((s) => !s.inside && s.y < 0.35), { alongEnd, onPavement: +onPavement.toFixed(2), steps: along.length });
+    Math.hypot(alongEnd.x - 10, alongEnd.z - 106) < 0.5 && onPavement > 0.85 && along.every((s) => !s.inside && s.y < 0.35), { alongEnd, onPavement: +onPavement.toFixed(2), steps: along.length, off: along.filter((s) => s.inside || s.y >= 0.35).slice(0, 4) });
 
   await put(page, 8.5, -22);
   const atBank = await follow(page, 16, -22, 20);

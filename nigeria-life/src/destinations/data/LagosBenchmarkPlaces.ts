@@ -359,7 +359,7 @@ export function getLagosBenchmarkDestinations(defaultTransports: TransportOption
     {
       id: 'dest_lagos_bureau_fx',
       aliases: ['bureau_fx', 'bureau_de_change_vi', 'lagos_fx', 'vi_bdc'],
-      name: 'Victoria Island Bureau de Change',
+      name: 'Adeola Odeku Bureau de Change',
       category: 'Civic',
       city: 'lagos',
       district: 'victoria_island',

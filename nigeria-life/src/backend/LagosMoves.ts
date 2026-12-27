@@ -107,8 +107,8 @@ function toPlaces(spot: Spot, places: typeof TO_VICTORIA_ISLAND): Spot {
   return spot;
 }
 
-/** The pitches of shops registered in three areas, which stood on Lagos Island before the areas were built */
-const PITCHES: Array<[number, number, number, number]> = [[48, 42, 606, 297], [72, 8, 306.5, -78], [96, 64, 502, -571.5]];
+/** The pitches of shops registered in four areas, which stood on Lagos Island and east of it before the areas were built */
+const PITCHES: Array<[number, number, number, number]> = [[180, -220, 19, -7035], [48, 42, 606, 297], [72, 8, 306.5, -78], [96, 64, 502, -571.5]];
 
 /** What stands on one of Banana Island's plots, where the plot is now (what is there already stays) */
 export function carryBananaPlot<T extends { x: number; z: number }>(at: T): T {
