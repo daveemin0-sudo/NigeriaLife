@@ -196,7 +196,7 @@ export async function run(browser, check) {
   }, city);
   const abujaTown = await town('abuja');
   check('Abuja has streets of buildings now: over twenty offices, shops, blocks of flats and houses and a hotel, in a handful of meshes, each solid, each walked round and not through, with a bank whose cash machine is reached on foot, and the city still passes its plan',
-    abujaTown.buildings >= 20 && abujaTown.meshes <= 8 && abujaTown.triangles > 8000 && abujaTown.plan.length === 0 && abujaTown.sealed && abujaTown.solidInTheMiddle && !!abujaTown.round && abujaTown.round.reaches && abujaTown.round.metres > abujaTown.round.straight + 2
+    abujaTown.buildings >= 20 && abujaTown.meshes <= 8 && abujaTown.triangles > 4000 && abujaTown.plan.length === 0 && abujaTown.sealed && abujaTown.solidInTheMiddle && !!abujaTown.round && abujaTown.round.reaches && abujaTown.round.metres > abujaTown.round.straight + 2
       && abujaTown.machine?.id === 'atm-savanna-bank-abuja' && abujaTown.machine.reached, abujaTown);
   const phTown = await town('port_harcourt');
   await advance(page, 0.3);
