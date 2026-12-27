@@ -92,8 +92,8 @@ export class Vehicles {
         friction: 2.8,
         hornText: '📢 PII-PII! KEKE DEY PASS!',
       },
-      // In the kerbside bay with the ambulance and the okadas, not across the pavement where people walk
-      new THREE.Vector3(12.4, 0, 12.5),
+      // Half up on the kerb, as they wait in Lagos: the shop fronts come out to 11 m and leave no bay behind
+      new THREE.Vector3(8.3, 0, 19),
       0
     );
 
@@ -148,8 +148,8 @@ export class Vehicles {
         friction: 2.1,
         hornText: '📢 PEEP-PEEP! RIDE-HAILING ARRIVED!',
       },
-      new THREE.Vector3(12.5, 0, -6.5),
-      Math.PI / 2
+      new THREE.Vector3(8.4, 0, -8.5),
+      0
     );
 
     // 6. Mercedes-AMG G63 G-Wagon parked outside VIP Lounge
@@ -166,8 +166,8 @@ export class Vehicles {
         friction: 1.9,
         hornText: '📢 BOOM-BOOM! HEAVY CONVOY MOVING!',
       },
-      // Along the wall north of the footbridge, not across the pavement beside its stairs
-      new THREE.Vector3(12.4, 0, 33.0),
+      // Along the kerb past the footbridge, clear of its stairs
+      new THREE.Vector3(8.4, 0, 43.5),
       0
     );
 
@@ -185,7 +185,7 @@ export class Vehicles {
         friction: 1.6,
         hornText: '📢 BEEP-BEEP! TRACK SPEC!',
       },
-      new THREE.Vector3(-8.5, 0, -22.0),
+      new THREE.Vector3(-9.0, 0, -17.2),
       Math.PI
     );
 
@@ -203,7 +203,7 @@ export class Vehicles {
         friction: 2.1,
         hornText: '🚨 WEE-WOO! EMERGENCY PASSING!',
       },
-      new THREE.Vector3(12.0, 0, 1.5),
+      new THREE.Vector3(8.6, 0, 4.4),
       0
     );
 
@@ -294,13 +294,13 @@ export class Vehicles {
     // (men waiting on their bikes for the next passenger)
     const okada1 = farCar('okada_ride', 0xffffff) ?? this.createOkada(0xef4444).group; // Red courier box
     // Against the wall, out of the way of people walking and of the footbridge stairs
-    okada1.position.set(12.3, 0, 8);
+    okada1.position.set(8.2, 0, 15.2);
     okada1.rotation.y = 0;
     okada1.rotation.z = -0.12; // tilted on kickstand
     this.group.add(okada1);
 
     const okada2 = farCar('okada_ride', 0xffffff) ?? this.createOkada(0x10b981).group; // Emerald courier box
-    okada2.position.set(13.1, 0, 8);
+    okada2.position.set(9.1, 0, 15.2);
     okada2.rotation.y = 0;
     okada2.rotation.z = -0.12;
     this.group.add(okada2);
