@@ -39,6 +39,8 @@ export async function prepareFarCars(): Promise<void> {
         const a = mesh.geometry.getAttribute(name);
         const plain = new Float32Array(a.count * 3);
         for (let i = 0; i < a.count; i++) plain.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3);
+        // (one of the bus's hubs came to us bright blue: the grey of the others)
+        if (file === 'bus' && name === 'color') for (let i = 0; i < plain.length; i += 3) if (plain[i + 2] > 0.3 && plain[i] < 0.1) plain.fill(plain[i + 2] * 0.35, i, i + 3);
         g.setAttribute(name, new THREE.BufferAttribute(plain, 3));
       }
       g.setIndex(mesh.geometry.index!.clone());

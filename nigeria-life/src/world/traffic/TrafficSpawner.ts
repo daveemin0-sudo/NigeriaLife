@@ -1615,8 +1615,8 @@ export class TrafficSpawner {
   private tailOf(batch: Batch): { x: number; y: number; size: number } {
     return (batch.tail ??= (() => {
       const kind = batch.spec.kind;
-      const own = lampsOf(batch.spec.body ?? (kind === 'delivery_van' ? 'van' : kind))?.tail;
-      if (own) return { x: own.x, y: own.y, size: Math.max(own.w, own.h) * 2.1 };
+      const own = lampsOf(batch.spec.body ?? (kind === 'delivery_van' ? 'van' : kind === 'brt' ? 'bus' : kind))?.tail;
+      if (own) return { x: own.x, y: own.y, size: Math.max(own.w, own.h) * 1.6 };
       return { x: batch.width * 0.36, y: kind === 'brt' || kind === 'truck' || kind === 'tanker' ? 1.0 : 0.82, size: 0.5 };
     })());
   }
