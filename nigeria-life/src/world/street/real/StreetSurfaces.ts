@@ -96,12 +96,15 @@ class Layers {
   public put({ at, size, data }: Layer): void {
     const gl = this.gl;
     this.bind();
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
-    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
-    gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+    // Through three.js, which remembers how it left these: set behind its back, the next picture
+    // painted on a canvas (a shop's name) went up upside down
+    const state = this.renderer.state as unknown as { pixelStorei(name: number, value: number | boolean): void };
+    state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    state.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    state.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    state.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+    state.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    state.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
     gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, at, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
   }
 
