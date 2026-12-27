@@ -8,7 +8,7 @@ await closeDialogs(page);
 const play = async (seconds) => { for (let t = 0; t < seconds; t += 0.5) { await advance(page, 0.5); await wait(15); } };
 const cam = (yaw, pitch, distance) => page.evaluate(({ yaw, pitch, distance }) => { const c = window.game.cameraManager; c.yaw = yaw; c.pitch = pitch; c.distance = distance; }, { yaw, pitch, distance });
 
-await page.evaluate(() => { const g = window.game; g.hud.backend.data.walletCash += 100_000; g.world.skyEnvironment.setHour(16); g.player.mesh.position.set(-13, 0, 2470); g.player.mesh.rotation.y = -Math.PI / 2; });
+await page.evaluate(() => { const g = window.game; g.hud.backend.data.walletCash += 100_000; g.world.skyEnvironment.setHour(16); g.player.mesh.position.set(-13, 0, -2470); g.player.mesh.rotation.y = -Math.PI / 2; });
 await cam(Math.PI / 2, 0.25, 16);
 await play(3);
 await wait(800);

@@ -12,7 +12,7 @@ import { EXPRESS } from './layout';
 /**
  * The Red Line: a railway on a viaduct over the middle of Ikorodu Road, from Oyingbo at the
  * mainland end of the bridge up through Yaba, Mushin, Oshodi and Ikeja to Agege. Each station is
- * a pair of raised platforms either side of the tracks, a concourse across the road at its south
+ * a pair of raised platforms either side of the tracks, a concourse across the road at its north
  * end, and stairs down to both pavements. Six trains of four cars go round one loop: north on the
  * east track, across at Agege, south on the west track, across at Oyingbo.
  *
@@ -23,12 +23,12 @@ import { EXPRESS } from './layout';
  */
 
 export const STATIONS: Array<{ id: string; name: string; z: number }> = [
-  { id: 'oyingbo', name: 'Oyingbo', z: 2990 },
-  { id: 'yaba', name: 'Yaba', z: 3470 },
-  { id: 'mushin', name: 'Mushin', z: 4200 },
-  { id: 'oshodi', name: 'Oshodi', z: 5000 },
-  { id: 'ikeja', name: 'Ikeja', z: 5800 },
-  { id: 'agege', name: 'Agege', z: 6600 },
+  { id: 'oyingbo', name: 'Oyingbo', z: -2990 },
+  { id: 'yaba', name: 'Yaba', z: -3470 },
+  { id: 'mushin', name: 'Mushin', z: -4200 },
+  { id: 'oshodi', name: 'Oshodi', z: -5000 },
+  { id: 'ikeja', name: 'Ikeja', z: -5800 },
+  { id: 'agege', name: 'Agege', z: -6600 },
 ];
 /** The top of the viaduct's deck, and the floor of the cars and the platforms, level with each other */
 const DECK = 8.6;
@@ -36,7 +36,7 @@ const FLOOR = DECK + 0.95;
 const TRACK = 2.1;
 const PLATFORM = { inner: 3.7, outer: 7.0, half: 52 };
 /**
- * The concourse crosses the road under the viaduct, south of the platforms, high enough for a
+ * The concourse crosses the road under the viaduct, north of the platforms, high enough for a
  * lorry under it: stairs come up to it from both pavements, and a flight goes on up from it to
  * each platform.
  */
@@ -52,8 +52,12 @@ const doorOf = (c: number) => carMid(c) + 5;
 const standIn = (c: number) => carMid(c) + 2;
 const RUN = { top: 22, accel: 1.1, dwell: 16 };
 const TRAINS = 6;
-const LINE_FROM = STATIONS[0].z - 160;
-const LINE_TO = STATIONS[STATIONS.length - 1].z + 160;
+/** The line runs north, toward -z: a train's heading is the way it goes along z */
+const NORTH = -1;
+const SOUTH = 1;
+/** The far end of the line, past Agege, and the end by the bridge, before Oyingbo */
+const LINE_FROM = STATIONS[STATIONS.length - 1].z - 160;
+const LINE_TO = STATIONS[0].z + 160;
 /** Where the viaduct runs over the road: no lamp posts up through it (its own lights hang under the deck) */
 export const VIADUCT = { from: LINE_FROM - 10, to: LINE_TO + 10 };
 const FARE_BASE = 500;
@@ -118,18 +122,18 @@ const LOOP: Leg[] = (() => {
   };
   const last = STATIONS.length - 1;
   for (let i = 0; i <= last; i++) {
-    dwell(i, 1, TRACK);
-    if (i < last) run(stopAt(i, 1), stopAt(i + 1, 1), TRACK, TRACK, 1);
+    dwell(i, NORTH, TRACK);
+    if (i < last) run(stopAt(i, NORTH), stopAt(i + 1, NORTH), TRACK, TRACK, NORTH);
   }
   // Across at Agege: on over the crossover to the end of the line, then into the west platform the other way
-  run(stopAt(last, 1), LINE_TO, TRACK, -TRACK, 1);
-  run(LINE_TO - TRAIN_LENGTH, stopAt(last, -1), -TRACK, -TRACK, -1);
+  run(stopAt(last, NORTH), LINE_FROM, TRACK, -TRACK, NORTH);
+  run(LINE_FROM + TRAIN_LENGTH, stopAt(last, SOUTH), -TRACK, -TRACK, SOUTH);
   for (let i = last; i >= 0; i--) {
-    dwell(i, -1, -TRACK);
-    if (i > 0) run(stopAt(i, -1), stopAt(i - 1, -1), -TRACK, -TRACK, -1);
+    dwell(i, SOUTH, -TRACK);
+    if (i > 0) run(stopAt(i, SOUTH), stopAt(i - 1, SOUTH), -TRACK, -TRACK, SOUTH);
   }
-  run(stopAt(0, -1), LINE_FROM, -TRACK, TRACK, -1);
-  run(LINE_FROM + TRAIN_LENGTH, stopAt(0, 1), TRACK, TRACK, 1);
+  run(stopAt(0, SOUTH), LINE_TO, -TRACK, TRACK, SOUTH);
+  run(LINE_TO - TRAIN_LENGTH, stopAt(0, NORTH), TRACK, TRACK, NORTH);
   return legs;
 })();
 export const LOOP_SECONDS = LOOP.reduce((s, l) => s + l.seconds, 0);
@@ -496,13 +500,13 @@ export class RedLine {
     if (host.director.interrupt(host.actor) === 'locked') return;
     this.build();
     const actor = host.actor;
-    const heading: 1 | -1 = to > from ? 1 : -1;
+    const heading: 1 | -1 = to > from ? NORTH : SOUTH;
     /** The east platform serves trains going north, the west going south */
-    const platform = heading > 0 ? 1 : -1;
+    const platform = heading === NORTH ? 1 : -1;
     const st = STATIONS[from];
     const end = STATIONS[to];
     const fare = fareBetween(from, to);
-    const terminus = STATIONS[heading > 0 ? STATIONS.length - 1 : 0].name;
+    const terminus = STATIONS[heading === NORTH ? STATIONS.length - 1 : 0].name;
     const v = (x: number, y: number, z: number) => () => new THREE.Vector3(x, y, z);
     const edge = platform * (PLATFORM.inner + 0.9);
     const car = this.carFor(from, heading);

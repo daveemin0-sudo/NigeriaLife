@@ -1,0 +1,83 @@
+// Lagos laid out afresh (the expressway now runs north off Broad Street): a save made anywhere in the
+// old Lagos opens at the same place in the new one, facing the same way along the road, and the save as
+// it was is kept. The road, the maps and the south end of Broad Street agree with each other.
+import { open, reload, newPlayer, closeDialogs, advance } from './lib.mjs';
+
+const SAVE_KEY = 'nigeria_life_account_data_v1';
+const REGISTRY_KEY = 'nigeria_life_world_registry_v1';
+
+/** Where somebody stood in the old Lagos (z grew up the road), and where that is now */
+const STOOD = [
+  { area: 'Broad Street', x: 10, z: 20, yaw: 1, to: { x: 10, z: 20, yaw: 1 } },
+  { area: 'the toll', x: 13, z: 700, yaw: 0, to: { x: 13, z: -700, yaw: Math.PI } },
+  { area: '1004 Estate', x: -13.5, z: 976, yaw: -Math.PI / 2, to: { x: -13.5, z: -976, yaw: -Math.PI / 2 } },
+  { area: 'Third Mainland Bridge', x: 13, z: 1900, yaw: Math.PI, to: { x: 13, z: -1900, yaw: 0 } },
+  { area: 'the airfield', x: 40, z: 2810, yaw: 0, to: { x: 40, z: -2850, yaw: 0 } },
+  { area: 'Lekki Phase 1', x: -13.5, z: 2950, yaw: 0, to: { x: -13.5, z: -2950, yaw: Math.PI } },
+  { area: 'Computer Village', x: 13.5, z: 4320, yaw: Math.PI / 2, to: { x: 13.5, z: -4320, yaw: Math.PI / 2 } },
+  { area: 'the airport', x: -14, z: 6320, yaw: 0, to: { x: -14, z: -6320, yaw: Math.PI } },
+  { area: 'the Ikeja end', x: 13, z: 6790, yaw: 0, to: { x: 13, z: -6790, yaw: Math.PI } },
+];
+const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+export async function run(browser, check) {
+  const base = { id: 'usr_eko_001', username: 'Ada', walletCash: 4321, schemaVersion: 5, originDestiny: 'tech_bro', destinyTitle: 'Yaba Tech Bro' };
+  const landed = [];
+  let kept = null;
+  for (const s of STOOD) {
+    const text = JSON.stringify({ ...base, worldState: { cityId: 'lagos', x: s.x, z: s.z, rotationY: s.yaw, savedAt: Date.now() } });
+    const ctx = await newPlayer(browser);
+    const { page, log } = await open(ctx, { settle: 600, before: `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('${SAVE_KEY}', ${JSON.stringify(text)}); }` });
+    const at = await page.evaluate((key) => {
+      const g = window.game;
+      const p = g.player.mesh;
+      return { x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2), yaw: +p.rotation.y.toFixed(3), inside: g.solidsHere().at(p.position.x, p.position.z, 0.3), cash: g.hud.backend.getData().walletCash, version: g.hud.backend.getData().schemaVersion, old: localStorage.getItem(`${key}__backup_old_lagos`) };
+    }, SAVE_KEY);
+    landed.push({ area: s.area, at, to: s.to, ok: Math.hypot(at.x - s.to.x, at.z - s.to.z) < 1 && turn(at.yaw, s.to.yaw) < 0.05 && !at.inside && at.cash === 4321 && at.version === 6 && at.old === text && !log.errors.length, errors: log.errors.slice(0, 2) });
+    // The last of them: closed and opened again, it is moved once only
+    if (s === STOOD[STOOD.length - 1]) {
+      await advance(page, 1);
+      await page.evaluate(() => { window.game.saveWorldState(); window.game.hud.backend.saveData(); });
+      await reload(page);
+      kept = await page.evaluate((key) => { const p = window.game.player.mesh.position; return { x: +p.x.toFixed(1), z: +p.z.toFixed(1), old: localStorage.getItem(`${key}__backup_old_lagos`) }; }, SAVE_KEY);
+      kept.sameOld = kept.old === text;
+      delete kept.old;
+    }
+    await ctx.close();
+  }
+  for (const l of landed) l.at.old = l.at.old ? 'kept' : null;
+  check('new Lagos: a save made in any part of the old Lagos opens at the same place in the new one, facing the same way, out of the walls, with its money and the old save kept',
+    landed.every((l) => l.ok), landed.filter((l) => !l.ok));
+  check('new Lagos: opened a second time, the player is where they were left (the move is made once) and the old copy is still the old one',
+    Math.abs(kept.x - 13) < 1.5 && Math.abs(kept.z + 6790) < 1.5 && kept.sameOld, kept);
+
+  // ------------------------------------------------------------------ What else is kept as a spot on the ground
+  const car = (id, parkedAt) => ({ id, ownerId: 'usr_eko_001', parkedAt });
+  const registry = { vehicles: { a: car('a', { x: 16, z: 720, yaw: 0 }), b: car('b', { x: 14, z: 10, yaw: 2 }), c: car('c', { x: 50, z: 300, yaw: 1, city: 'abuja' }), d: car('d', { x: 16, z: -500, yaw: 0, map: 2 }) } };
+  const save = { ...base, businesses: [{ id: 'reg_mine', name: 'Ada Stores', owned: true, cityId: 'lagos', streetPosition: { x: -18, y: 0, z: 500 } }] };
+  const ctx = await newPlayer(browser);
+  const { page, log } = await open(ctx, { before: `if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('${SAVE_KEY}', ${JSON.stringify(JSON.stringify(save))}); localStorage.setItem('${REGISTRY_KEY}', ${JSON.stringify(JSON.stringify(registry))}); }` });
+  await closeDialogs(page);
+  const rest = await page.evaluate((key) => {
+    const reg = window.game.registry.peek().vehicles;
+    const biz = window.game.hud.backend.getData().businesses.find((b) => b.id === 'reg_mine');
+    return { cars: Object.fromEntries(Object.entries(reg).map(([id, v]) => [id, v.parkedAt ?? null])), shop: biz?.streetPosition ?? null, old: localStorage.getItem(`${key}__backup_old_lagos`) };
+  }, REGISTRY_KEY);
+  check('new Lagos: a parked car and a registered shop go with the road; a car on the island, one in Abuja and one parked since the move stay put; the old registry is kept',
+    Math.abs(rest.cars.a?.z + 720) < 0.1 && Math.abs(rest.cars.b?.z - 10) < 0.1 && rest.cars.c?.z === 300 && rest.cars.d?.z === -500
+      && Math.abs(rest.shop?.z + 500) < 0.1 && rest.shop.x === -18 && rest.old === JSON.stringify(registry) && !log.errors.length, { ...rest, errors: log.errors.slice(0, 2) });
+
+  // ------------------------------------------------------------------ One compass, and an end to Broad Street
+  const lie = await page.evaluate(() => {
+    const g = window.game;
+    const at = (id) => g.rides.destinations().find((d) => d.id === id || new RegExp(id, 'i').test(d.name))?.streetPosition ?? null;
+    const solids = g.solidsHere();
+    const across = [];
+    for (let x = -16; x <= 16; x += 0.5) across.push([134, 135, 136, 137].some((z) => solids.at(x, z, 0.45)));
+    const lanes = g.world.trafficSpawner.lanes.filter((l) => l.axis === 'z' && l.uMin < -1000);
+    return { airport: at('murtala|mmia|airport'), across: across.every(Boolean), north: lanes.filter((l) => l.dir === -1).every((l) => l.fixed > 0), south: lanes.filter((l) => l.dir === 1).every((l) => l.fixed < 0), lanes: lanes.length };
+  });
+  check('new Lagos: the road runs north (the airport up at the -z end), traffic keeps right on it, and nobody walks or drives off the south end of Broad Street',
+    !!lie.airport && lie.airport.z < -6000 && lie.across && lie.lanes > 0 && lie.north && lie.south, lie);
+  await ctx.close();
+}

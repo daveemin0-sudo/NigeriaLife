@@ -8,7 +8,7 @@ import { EXPRESS } from '../expressway/layout.ts';
 /**
  * The footbridge over Broad Street, in one place: the road furniture is built from it and
  * whoever walks over it is carried by it. The deck crosses the road; a flight of stairs
- * comes up to it from the pavement on each side, climbing northward to the deck's south edge.
+ * comes up to it from the pavement on each side, climbing southward (+z) to the deck's north edge.
  */
 export const FOOTBRIDGE = {
   /** Where the deck crosses, along the road */
@@ -35,14 +35,15 @@ export type BridgeShape = Omit<typeof FOOTBRIDGE, 'z'>;
 
 /**
  * The expressway's footbridges: wider, higher, their stairs on the pavement beyond the kerb.
- * They are climbed the same way: from the foot of the stairs, northward, up to the deck.
+ * They are climbed the same way: from the foot of the stairs, southward (+z), up to the deck.
  */
 export const EXPRESS_BRIDGE: BridgeShape = { halfSpan: EXPRESS.half + 3.5, halfWidth: 1.3, top: 6.55, stairX: EXPRESS.half + 2.2, stairHalfWidth: 1.0, steps: 12, run: 0.7 };
 export const EXPRESS_BRIDGES: number[] = (() => {
   const out: number[] = [];
-  for (let z = 400; z < EXPRESS.to; z += 400) {
+  // Every 400 m up the road, from the island out
+  for (let z = -400; z > EXPRESS.from; z -= 400) {
     const water = z > EXPRESS.lagoonFrom - 20 && z < EXPRESS.lagoonTo + 20;
-    if (z > EXPRESS.from + 100 && Math.abs(z - EXPRESS.toll) > 60 && !water) out.push(z);
+    if (z < EXPRESS.to - 100 && Math.abs(z - EXPRESS.toll) > 60 && !water) out.push(z);
   }
   return out;
 })();
@@ -90,6 +91,12 @@ export const MAIN_ROAD = {
   zMax: 120,
   sidewalkTop: 0.28,
 };
+
+/**
+ * The south end of Broad Street: a turning head, then the fenced works where the bridge over Five
+ * Cowries Creek to Victoria Island is going up, and the water. Nothing else is built there.
+ */
+export const SOUTH_END = { halfWidth: 17, head: 132, fence: 136, to: 160 };
 
 /**
  * Raised ground in Lagos, recorded as it is built: the side streets' pavements, the expressway's, the

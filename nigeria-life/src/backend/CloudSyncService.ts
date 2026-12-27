@@ -477,6 +477,8 @@ export class CloudSyncService {
       profileKey('nigeria_life_account_id'),
       profileKey('nigeria_life_network_player_id'),
       DEVICE_KEY,
+      profileKey('nigeria_life_account_data_v1__backup_old_lagos'),
+      'nigeria_life_world_registry_v1__backup_old_lagos',
       'nigeria_life_world_server',
       'nigeria_life_world_server_key',
     ]);

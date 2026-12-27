@@ -354,7 +354,7 @@ const LAGOS_CROWD: CrowdPlan = {
     streets: SIDE_ROADS.map((r) => ({ side: r.side, z: r.z, from: EXPRESS.half + EXPRESS.walk + 3, to: EXPRESS.half + EXPRESS.walk + r.length - 4, near: r.half + 0.5, far: r.half + SIDE_WALK - 1.15 })),
     kerb: EXPRESS.half,
     back: EXPRESS.half + EXPRESS.walk,
-    open: (z) => z > 172 && z < EXPRESS.to - 4 && (z < EXPRESS.lagoonFrom - 8 || z > EXPRESS.lagoonTo + 8),
+    open: (z) => z < -172 && z > EXPRESS.from + 4 && (z < EXPRESS.lagoonFrom - 8 || z > EXPRESS.lagoonTo + 8),
     // Thickest by a market, a station or a footbridge; thin where there is nothing to stop for
     busy: (z) => (BUSY.some((b) => Math.abs(b.z - z) < b.reach) ? 1 : EXPRESS_BRIDGES.some((b) => Math.abs(b - z) < 40) ? 0.85 : 0.55),
     crowds: ROADSIDE.filter((p) => CROWDS[p.id]).map((p) => {

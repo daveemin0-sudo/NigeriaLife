@@ -6,6 +6,7 @@ import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy,
 import { duplex, plasticChair, table, toRoad, umbrella, windowRow } from './PlaceParts';
 import { shadeTree } from '../kit/Trees';
 import type { Card, PlaceShape } from './MorePlaces';
+import { AIRPORT_ROAD_Z } from './layout';
 import { sketch } from '../kit/Sketch';
 
 /**
@@ -347,7 +348,7 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       // The airport's gateway on the road: lawns and palms either side of the airport road, and a tall
       // sign at its mouth. The terminal itself (one building: departures, arrivals, everything) stands
       // up that road, its glass end and its great roof seen from here (see landmarks/GrandTerminal)
-      const road = 6300;
+      const road = AIRPORT_ROAD_Z;
       for (const [from, to] of [[z0 + 2, road - 5], [road + 5, z0 + along - 2]]) b.ground(0x4d7c0f, 21, to - from, at(12.5), 0.012, (from + to) / 2);
       for (const z of [z0 + 10, z0 + 30, z0 + 50, z0 + 70, road - 10, road + 10, road + 25]) palm(b, at(4), z, 7, z);
       for (const z of [z0 + 20, z0 + 40, z0 + 60]) palm(b, at(16), z, 8, z * 0.7);

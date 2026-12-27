@@ -1,3 +1,4 @@
+import { LAGOS_LAYOUT } from '../backend/LagosMoves';
 import * as THREE from 'three';
 import { DrivableVehicle } from '../world/DrivableVehicle';
 import type { World, InteractiveObject } from '../world/World';
@@ -199,7 +200,7 @@ export class OwnedVehicles {
       this.world.removeVehicle(existing.vehicle, existing.card);
       this.spawned.delete(vehicleId);
     }
-    const at = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, yaw: Math.round(yaw * 100) / 100, city };
+    const at = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, yaw: Math.round(yaw * 100) / 100, city, map: LAGOS_LAYOUT };
     record.parkedAt = at;
     const peek = Registry.get().peek();
     if (peek.vehicles[vehicleId]) peek.vehicles[vehicleId].parkedAt = at;

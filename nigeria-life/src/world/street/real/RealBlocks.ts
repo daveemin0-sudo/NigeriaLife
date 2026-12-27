@@ -167,7 +167,7 @@ export class RealBlocks {
       const warm = (rand() - 0.5) * 0.16;
       tint.setRGB(k * (1 + warm), k, k * (1 - warm));
       // On the mainland many are painted: cream, blue, pink, ochre, green, washed out by the sun
-      if (z > 170) tint.multiply(PAINTS[Math.floor(rand() * PAINTS.length)]);
+      if (z < -170) tint.multiply(PAINTS[Math.floor(rand() * PAINTS.length)]);
       const id = this.walls!.addInstance(this.shapes[model].far);
       this.walls!.setMatrixAt(id, m);
       this.walls!.setColorAt(id, tint);

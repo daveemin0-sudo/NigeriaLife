@@ -118,7 +118,7 @@ export class MiniMap {
     g.closePath();
     g.fill();
     g.stroke();
-    // North (+z) on the rim, inside the circle so narrow phones do not clip "N" past the screen
+    // North (-z) on the rim, inside the circle so narrow phones do not clip "N" past the screen
     // (The rim is measured once a second: reading the page's layout every frame costs a phone more than the drawing)
     const n = (this.northEl ??= this.el.querySelector<HTMLElement>('.nl-minimap-north'));
     if (n) {
@@ -127,7 +127,7 @@ export class MiniMap {
         this.rimPx = this.el.clientWidth;
       }
       const rim = Math.max(28, this.rimPx * 0.5 - 12);
-      n.style.transform = `translate(calc(-50% + ${(sin * rim).toFixed(1)}px), calc(-50% + ${(-cos * rim).toFixed(1)}px))`;
+      n.style.transform = `translate(calc(-50% + ${(-sin * rim).toFixed(1)}px), calc(-50% + ${(cos * rim).toFixed(1)}px))`;
     }
   }
 }

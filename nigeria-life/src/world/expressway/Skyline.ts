@@ -31,7 +31,7 @@ export class Skyline {
     picture.colorSpace = THREE.SRGBColorSpace;
     picture.wrapS = THREE.RepeatWrapping;
     // The island's towers are in the middle of the picture, and the island is where the road came from
-    const island = Math.sign(EXPRESS.from - EXPRESS.lagoonFrom) < 0 ? Math.PI : 0;
+    const island = EXPRESS.to < EXPRESS.lagoonTo ? Math.PI : 0;
     this.land = this.band(picture, 0.5, 1, island);
     this.shore = this.band(picture, 0, 0.5, island);
     // Under it the ground and the water run out into the haze

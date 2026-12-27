@@ -1,3 +1,4 @@
+import { LAGOS_LAYOUT } from '../backend/LagosMoves';
 import { BackendService } from '../backend/BackendService';
 import type { VehicleConfig, VehicleType } from '../world/DrivableVehicle';
 import { AssetMarket, type AssetProvider } from './AssetMarket';
@@ -330,7 +331,7 @@ export class Garage {
       record.mileage = Math.round((record.mileage + kilometres) * 100) / 100;
       // To the hundredth, so a short trip still wears the car a little
       record.condition = Math.max(20, Math.round((record.condition - kilometres * 0.2) * 100) / 100);
-      if (parkedAt) record.parkedAt = { x: Math.round(parkedAt.x * 10) / 10, z: Math.round(parkedAt.z * 10) / 10, yaw: Math.round(parkedAt.yaw * 100) / 100, city: parkedAt.city ?? 'lagos' };
+      if (parkedAt) record.parkedAt = { x: Math.round(parkedAt.x * 10) / 10, z: Math.round(parkedAt.z * 10) / 10, yaw: Math.round(parkedAt.yaw * 100) / 100, city: parkedAt.city ?? 'lagos', map: LAGOS_LAYOUT };
     });
   }
 }

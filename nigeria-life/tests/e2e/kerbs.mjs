@@ -124,7 +124,7 @@ export async function run(browser, check) {
   check('kerbs: on a side street of the island too the car is kept off the pavement', !!sideRun && sideRun.framesOnPavement === 0 && sideRun.moved > 2, { side: side && { start: side.start, pavement: side.pavement }, sideRun });
 
   // 4. The expressway
-  const express = await testSpot(page, { zFrom: 400, zTo: 1100 });
+  const express = await testSpot(page, { zFrom: -1100, zTo: -400 });
   const expressRun = express ? await crawl(page, express.start, express.yaw) : null;
   check('kerbs: on the expressway the car is kept off the pavement (lay-bys and the places that take cars stay open)', !!expressRun && expressRun.framesOnPavement === 0 && expressRun.moved > 2, { start: express?.start, expressRun });
 

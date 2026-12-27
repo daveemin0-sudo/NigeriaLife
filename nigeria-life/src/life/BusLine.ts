@@ -25,7 +25,7 @@ export interface BusRoute {
 }
 
 export const BUS_ROUTES: BusRoute[] = [
-  { id: 'brt-ikorodu', cityId: 'lagos', name: 'BRT · CMS to Ikorodu', fare: 400, anHour: 80, from: { x: -8, z: 40 }, to: { x: 12, z: -180 } },
+  { id: 'brt-ikorodu', cityId: 'lagos', name: 'BRT · CMS to Ikorodu', fare: 400, anHour: 80, from: { x: 5, z: 40 }, to: { x: 5, z: -300 } },
   { id: 'nyanya-wuse', cityId: 'abuja', name: 'Nyanya to Wuse', fare: 300, anHour: 60, from: { x: 40, z: -80 }, to: { x: -160, z: 180 } },
   { id: 'mile1-rumuokoro', cityId: 'port_harcourt', name: 'Mile 1 to Rumuokoro', fare: 250, anHour: 70, from: { x: -80, z: 20 }, to: { x: 40, z: 160 } },
 ];

@@ -36,9 +36,9 @@ const CRATES = 3;
 
 /** The city's western shore (world x): the sea is everything west of it, and west of the quay at the port */
 const WEST_SHORE = -160;
-/** How far north and south (world z) the sea runs along that shore: up to where the lagoon begins */
-const SEA_FROM_Z = -600;
-const SEA_TO_Z = 1290;
+/** How far north (-z) and south the sea runs along that shore: up to where the lagoon begins */
+const SEA_FROM_Z = -1290;
+const SEA_TO_Z = 600;
 
 
 function seeded(start: number): () => number {

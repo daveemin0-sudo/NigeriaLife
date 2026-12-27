@@ -55,7 +55,7 @@ export async function run(browser, check) {
   });
   await page.evaluate(() => window.game.hud.hideInteractionCard());
   check('hardcash: VI bureau stands on the Lagos roadside near Ivory Rooftop',
-    !!door?.found && /Go inside/.test(door.label) && door.z > 560 && door.z < 620,
+    !!door?.found && /Go inside/.test(door.label) && door.z < -560 && door.z > -620,
     door);
 
   // Buy $100 for ₦160,000

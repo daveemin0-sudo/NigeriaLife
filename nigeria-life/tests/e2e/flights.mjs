@@ -89,7 +89,7 @@ export async function run(browser, check) {
     be.addItem({ id: 'yellow_card', name: 'Yellow fever vaccination card', icon: '💛', price: 25000, category: 'document', usable: false, description: 'test yellow card' });
   });
   // Murtala Muhammed is in Ikeja, on Ikorodu Road: the test starts on the pavement near it
-  await page.evaluate(() => { const g = window.game; g.player.stopMoving(); g.player.mesh.position.set(-14, 0, 6320); });
+  await page.evaluate(() => { const g = window.game; g.player.stopMoving(); g.player.mesh.position.set(-14, 0, -6204); });
   await advance(page, 0.5);
   const start = await money(page);
 

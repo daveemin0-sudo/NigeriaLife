@@ -63,7 +63,7 @@ export class WorldMapUI {
   /** Glides the map along the road to a point (set by the HUD) */
   public onRailTo?: (z: number) => void;
   private railEl: HTMLDivElement | null = null;
-  private railReach = { minZ: -160, maxZ: 7235 };
+  private railReach = { minZ: -7235, maxZ: 160 };
 
   /**
    * Down the side of Lagos's map: the road from Broad Street to Agege as a line with its stops,
@@ -75,7 +75,7 @@ export class WorldMapUI {
       const rail = document.createElement('div');
       rail.id = 'map-rail';
       rail.className = 'map-rail';
-      const stops: Array<[string, number]> = [['Broad Street', 0], ['Victoria Island', 560], ['Third Mainland', 1950], ['Mainland', 3300], ['Ikeja', 4400], ['Oshodi', 4950], ['Airport', 6262], ['Agege', 6900]];
+      const stops: Array<[string, number]> = [['Agege', -6900], ['Airport', -6262], ['Oshodi', -4950], ['Ikeja', -4400], ['Mainland', -3300], ['Third Mainland', -1950], ['Victoria Island', -560], ['Broad Street', 0]];
       rail.innerHTML = `<div class="map-rail-track"><div class="map-rail-view" id="map-rail-view"></div><div class="map-rail-me" id="map-rail-me" title="You"></div></div>${stops.map(([name, at]) => `<button type="button" class="map-rail-stop" data-z="${at}"><span class="map-rail-dot"></span><span class="map-rail-name">${name}</span></button>`).join('')}`;
       this.container.appendChild(rail);
       this.railEl = rail;

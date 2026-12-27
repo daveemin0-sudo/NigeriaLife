@@ -34,7 +34,7 @@ export async function run(browser, check) {
     const g = window.game;
     const bad = new Set();
     let steps = 0;
-    for (let z = 120; z <= 7100; z += 40) {
+    for (let z = -120; z >= -7100; z -= 40) {
       g.player.mesh.position.set(9, 0, z);
       g.player.position.copy(g.player.mesh.position);
       await g.advance(0.05);

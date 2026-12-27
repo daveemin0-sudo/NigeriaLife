@@ -6,11 +6,12 @@ import { PlaceActions } from '../../destinations/PlaceActions';
 import { createStadium, type StadiumLandmark } from './Stadium';
 import { createPort } from './Port';
 import { createAirport, type AirportLandmark } from './Airport';
+import { AIRPORT_KERB_AT, AIRPORT_ROAD_Z } from '../expressway/layout';
 
 /** Where the Lagos airport's drawing goes: Ikeja, west of Ikorodu Road at Murtala Muhammed (drawn at -100, -125) */
-export const LAGOS_AIRPORT = { x: -73, z: 6245 };
+export const LAGOS_AIRPORT = { x: -73, z: AIRPORT_ROAD_Z - 55 };
 /** Its kerb, outside the terminal's front door, where the drawing put it at (-80, -101.2) */
-export const LAGOS_AIRPORT_KERB = { x: -80 + 27, z: -101.2 + 6370 };
+export const LAGOS_AIRPORT_KERB = AIRPORT_KERB_AT;
 import { createClub } from './Club';
 import { createMotorPark, type MotorParkLandmark } from './MotorPark';
 import { createBuildingSite } from './BuildingSite';
