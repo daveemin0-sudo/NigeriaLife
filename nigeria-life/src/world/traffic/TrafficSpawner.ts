@@ -382,6 +382,8 @@ const DRAW_DISTANCE = 150;
 /** Martins Street's lane centres, out from its middle on each side (half the road is 4.5 m) */
 export const MARTINS_LANES = [1.15, 3.35];
 
+/** From a stop line to the far side of the junction, metres */
+const ACROSS = 20;
 const AMBER = 3;
 const ALL_RED = 1.5;
 
@@ -419,6 +421,7 @@ export class TrafficSpawner {
   private readonly resting: Car[] = [];
   /** Cars on their way over into the next lane, still partly in this one */
   private readonly leaving: Array<{ car: Car; lane: Lane }> = [];
+  private readonly wide: Array<{ car: Car; lane: Lane }> = [];
   private hour = 12;
   private flowClock = 0;
   private flowTurn = 0;
@@ -1048,6 +1051,27 @@ export class TrafficSpawner {
     this.flowTurn += 1;
   }
 
+  /** The lane next to this one toward the kerb, if there is one there */
+  private outside(lane: Lane, u: number): Lane | undefined {
+    return this.lanes.find((l) => l.axis === 'z' && l.dir === lane.dir && Math.abs(l.fixed - lane.fixed + lane.dir * 3.2) < 0.5 && u > l.uMin - 8 && u < l.uMax + 8);
+  }
+
+  /** How far a car can pull over toward the kerb: to the edge of the road, and no nearer than a hand to whoever is beside it there */
+  private roomAside(lane: Lane, car: Car): number {
+    const half = this.batches[car.kind].width / 2;
+    const outer = this.outside(lane, car.u);
+    if (!outer) {
+      const mine = Math.abs(lane.fixed);
+      return mine > 20 ? 2.3 : THREE.MathUtils.clamp((mine > 6 ? EXPRESS.half : MAIN_ROAD.halfRoad) - mine - half, 0, 2.3);
+    }
+    let most = 2.3;
+    for (const c of outer.cars) {
+      if (Math.abs(c.u - car.u) > (c.length + car.length) / 2 + 1.5) continue;
+      most = Math.min(most, (c.aside ?? 0) + Math.abs(outer.fixed - lane.fixed) - half - this.batches[c.kind].width / 2 - 0.15);
+    }
+    return Math.max(0, most);
+  }
+
   private mayUse(lane: Lane, car: Car): boolean {
     const kind = this.batches[car.kind].spec.kind;
     if (kind === 'brt' || kind === 'tanker' || kind === 'truck') return lane.heavy;
@@ -1064,7 +1088,8 @@ export class TrafficSpawner {
     for (const way of only ? [first] : [first, -first]) {
       const next = this.lanes.find((l) => l.axis === 'z' && l.dir === lane.dir && Math.abs(l.fixed - lane.fixed - way * out * 3.2) < 0.5);
       if (!next || !this.mayUse(next, car) || car.u < next.uMin + 6 || car.u > next.uMax - (next.ends ? 220 : 30)) continue;
-      if (next.stops.some((stop) => stop.u > car.u - 5 && stop.u - car.u < 30)) continue;
+      // (nobody changes lane coming up to a light, or in the middle of the junction)
+      if (next.stops.some((stop) => stop.u > car.u - ACROSS - car.length && stop.u - car.u < 30)) continue;
       const clear = (other: Car) => {
         const gap = Math.abs(other.u - car.u) - (other.length + car.length) / 2;
         // Closing on whoever is in front, or closed on by whoever is behind: three seconds of it, and a car's length
@@ -1370,6 +1395,14 @@ export class TrafficSpawner {
     }
     this.keepFlow(delta, playerPos);
     for (let i = this.leaving.length - 1; i >= 0; i--) if (Math.abs(this.leaving[i].car.off ?? 0) < 1.1) this.leaving.splice(i, 1);
+    // Those pulled over for a siren are half in the lane outside theirs
+    this.wide.length = 0;
+    if (this.sirens.length) for (const lane of this.lanes) {
+      if (lane.axis === 'z') for (const car of lane.cars) if ((car.aside ?? 0) > 0.7) {
+        const outer = this.outside(lane, car.u);
+        if (outer) this.wide.push({ car, lane: outer });
+      }
+    }
     const moved = this.movers;
     moved.length = 0;
     const walkers = this.walkers;
@@ -1379,6 +1412,7 @@ export class TrafficSpawner {
     const seenReach2 = Math.max(this.drawDistance, BRAKE_REACH) ** 2;
     for (const lane of this.lanes) {
       let leaderRear = Infinity;
+      let leaderSlow = false;
       // Those on foot in this lane, as places along it
       // (pairs: place along the lane, distance from its middle)
       ahead.length = 0;
@@ -1409,6 +1443,7 @@ export class TrafficSpawner {
           car.owed = (car.owed ?? 0) + delta;
           if ((ci + turn) % FAR_CAR_EVERY !== 0) {
             leaderRear = car.u - car.length / 2;
+            leaderSlow = car.v < 3;
             continue;
           }
           dt = car.owed;
@@ -1446,13 +1481,27 @@ export class TrafficSpawner {
         }
         // Someone on their way over into the next lane is still in this one
         for (const l of this.leaving) if (l.lane === lane && l.car.u > car.u) limit = Math.min(limit, l.car.u - l.car.length / 2 - 1.8 - car.length / 2);
+        for (const l of this.wide) if (l.lane === lane && l.car.u > car.u) limit = Math.min(limit, l.car.u - l.car.length / 2 - 1.8 - car.length / 2);
+        // ... and they themselves keep behind whoever they are going round, until they are clear of that one's side
+        const old = car.off ? this.leaving.find((l) => l.car === car)?.lane : undefined;
+        if (old) {
+          let front: Car | undefined;
+          for (const c of old.cars) {
+            if (c.u <= car.u) break;
+            front = c;
+          }
+          const apart = Math.abs(lane.fixed + car.off! - old.fixed);
+          if (front && apart < (this.batches[car.kind].width + this.batches[front.kind].width) / 2 + 0.12) limit = Math.min(limit, front.u - (front.length + car.length) / 2 - 0.9);
+        }
         if (lane.ends) limit = Math.min(limit, lane.uMax - 2 - car.length / 2);
         for (const stop of lane.stops) {
           const front = car.u + car.length / 2;
           // While it is green, a car too close to pull up if the light changed now is let through
           // when it does (it could not stop in time); every other car stops at red, and at amber
-          if (open[stop.group]) car.committed = front > stop.u - (car.v * car.v) / (2 * 6) - 0.5;
-          if (!open[stop.group] && !car.committed && front <= stop.u + 0.6) {
+          // Green, but the queue beyond the junction has not left room for it: it waits at the line, not in the middle
+          const full = open[stop.group] && leaderSlow && front <= stop.u + 0.6 && leaderRear > stop.u && leaderRear < stop.u + ACROSS + car.length + 1.5;
+          if (open[stop.group]) car.committed = !full && front > stop.u - (car.v * car.v) / (2 * 6) - 0.5;
+          if (full || (!open[stop.group] && !car.committed && front <= stop.u + 0.6)) {
             limit = Math.min(limit, stop.u - car.length / 2);
           }
         }
@@ -1463,7 +1512,7 @@ export class TrafficSpawner {
 
         // Moving over: into the middle of the new lane, a stride a second and no faster than it rolls
         if (car.off) {
-          const by = Math.min(1.5, 0.25 + car.v * 0.16) * dt;
+          const by = Math.min(1.5, (old ? 0.6 : 0.25) + car.v * 0.16) * dt;
           car.off = Math.abs(car.off) <= by ? 0 : car.off - Math.sign(car.off) * by;
         }
         if (car.settle) car.settle = Math.max(0, car.settle - dt);
@@ -1493,6 +1542,7 @@ export class TrafficSpawner {
             }
           }
         }
+        const over = yielding ? this.roomAside(lane, car) : 0;
         if (yielding) target = Math.min(target, cruise * 0.3);
         // Hooted at from behind, with nowhere to go: on with it, if the road ahead is free
         let hooted = false;
@@ -1501,7 +1551,7 @@ export class TrafficSpawner {
           hooted = true;
           if (room > 25 && car.dwell <= 0) target = Math.max(target, Math.min(cruise * 1.35, Math.sqrt(2 * 4.5 * room)));
         }
-        car.aside = THREE.MathUtils.clamp((car.aside ?? 0) + (yielding ? 2.4 : -1.6) * dt, 0, 2.3);
+        car.aside = (car.aside ?? 0) + THREE.MathUtils.clamp(over - (car.aside ?? 0), -1.6 * dt, 2.4 * dt);
 
         if (car.dwell > 0) {
           car.dwell -= dt;
@@ -1526,6 +1576,7 @@ export class TrafficSpawner {
         }
 
         leaderRear = car.u - car.length / 2;
+        leaderSlow = car.v < 3;
       }
 
       // Those who would move over, now that everyone in the lane has had their step
