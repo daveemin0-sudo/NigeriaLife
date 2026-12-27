@@ -46,7 +46,7 @@ export const IKOYI_ROADS: GridRoad[] = [
   { id: 'cooper', name: 'Cooper Road', axis: 'z', fixed: 505, from: -62, to: 118, ...INNER },
   { id: 'ruxton', name: 'Ruxton Road', axis: 'z', fixed: 675, from: -62, to: 118, ...INNER },
   // Over the causeway and in at the gate (the road that was a stub off Martins Street, set down whole)
-  { id: 'banana-road', name: 'Banana Island Road', axis: 'z', fixed: 516, from: -847, to: -560, halfRoad: 4.8, walk: 2.2, lanes: [2.3], median: 0, traffic: false, lampEvery: 30 },
+  { id: 'banana-road', name: 'Banana Island Road', axis: 'z', fixed: 516, from: -847, to: -560, halfRoad: 4.8, walk: 2.2, lanes: [2.3], median: 0, traffic: false, lampEvery: 48 },
 ];
 
 /** Where the road to Banana Island went when the island went where it is: everything on it by as much */
