@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CharacterConfig } from '../../player/CharacterCustomization';
-import { loadSkinnedCharacter, type SkinnedCharacterHandle } from '../../graphics/people/SkinnedCharacter';
+import { type SkinnedCharacterHandle } from '../../graphics/people/SkinnedCharacter';
+import { loadSelf } from '../../graphics/people/real/RealPerson';
 import { flattenFoot, reachTwoBone, type TwoBone } from '../../transit/RideDriver';
 
 /** Where a rider is on a bike or in a keke, in its own space (it faces +z) */
@@ -61,7 +62,7 @@ export class BikeRider {
       this.handle = null;
     }
     this.gender = gender;
-    void loadSkinnedCharacter(gender, config).then((handle) => {
+    void loadSelf(gender, config).then((handle) => {
       if (!handle) return;
       if (this.bike !== bike || this.handle) {
         handle.dispose();

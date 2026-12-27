@@ -1,3 +1,4 @@
+import { personShadowMesh } from '../PersonShadow';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { HumanConfig, HumanRig } from '../HumanMeshBuilder';
@@ -334,11 +335,7 @@ export function buildPerson(config: HumanConfig, nameTag: (username: string) => 
   }
 
   // Ground shadow
-  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false });
-  materials.push(shadowMat);
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.55, 18), shadowMat);
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.01;
+  const shadow = personShadowMesh();
   group.add(shadow);
 
   // ---------------------------------------------------------------- Torso (8-head with natural shoulder→waist→hip mass)

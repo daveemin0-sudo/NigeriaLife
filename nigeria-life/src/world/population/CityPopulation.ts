@@ -1,3 +1,4 @@
+import { personShadow } from '../../graphics/PersonShadow';
 import * as THREE from 'three';
 import { BUS_STOPS, stopAt } from '../../transit/Fares';
 import { HumanMeshBuilder, type HumanConfig } from '../../graphics/HumanMeshBuilder';
@@ -404,7 +405,6 @@ export class CityPopulation {
   /** An empty shape: the looks of a crowd drawn as character models are never moulded into figures */
   private static readonly NO_SHAPE = new THREE.BufferGeometry();
   private static material: THREE.MeshStandardMaterial | null = null;
-  private static blobMaterial: THREE.MeshBasicMaterial | null = null;
   private agents: Agent[] = [];
   private shadows?: THREE.InstancedMesh;
 
@@ -855,9 +855,8 @@ export class CityPopulation {
     }
 
     // One shared contact-shadow blob under every pedestrian
-    const blobGeo = new THREE.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2);
-    const blobMat = (CityPopulation.blobMaterial ??= new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
-    this.shadows = new THREE.InstancedMesh(blobGeo, blobMat, Math.max(1, this.agents.length));
+    const under = personShadow();
+    this.shadows = new THREE.InstancedMesh(under.geometry, under.material, Math.max(1, this.agents.length));
     this.shadows.frustumCulled = false;
     this.group.add(this.shadows);
   }
@@ -2258,7 +2257,7 @@ export class CityPopulation {
         const cycle = mode === 'walk' ? (a.phase * 1.35) / (1.2 * a.scale) : a.phase / 3;
         if (this.baked.draw(a.id, dress.look, dress.key, ax, ground, az, a.yaw, a.scale, mode, cycle) && this.shadows) {
           base.makeScale(a.scale, 1, a.scale);
-          base.setPosition(ax, ground + 0.015, az);
+          base.setPosition(ax, ground + 0.03, az);
           this.shadows.setMatrixAt(shadowCount++, base);
         }
         continue;
@@ -2291,7 +2290,7 @@ export class CityPopulation {
 
       if (this.shadows) {
         base.makeScale(a.scale, 1, a.scale);
-        base.setPosition(ax, ground + 0.015, az);
+        base.setPosition(ax, ground + 0.03, az);
         this.shadows.setMatrixAt(shadowCount++, base);
       }
     }

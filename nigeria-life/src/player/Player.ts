@@ -11,10 +11,11 @@ import type { GameCamera } from '../game/Camera';
 import type { HumanRig } from '../graphics/HumanMeshBuilder';
 import { SoundEngine } from '../audio/SoundEngine';
 import {
-  loadSkinnedCharacter,
   type SkinnedAnimState,
   type SkinnedCharacterHandle,
 } from '../graphics/people/SkinnedCharacter';
+import { personShadowMesh } from '../graphics/PersonShadow';
+import { loadSelf } from '../graphics/people/real/RealPerson';
 import { bridgeNear, groundAt, onWater } from '../world/density/StreetLayout';
 import type { Solids } from '../world/plan/Solids';
 import { closestFreeOnSolids, WALKER_RADIUS } from '../world/plan/CollisionSpace';
@@ -123,7 +124,7 @@ export class Player {
     // 2. Production skinned humanoid (docs/CHARACTER-PIPELINE.md)
     const gen = ++this.skinnedLoadGen;
     const gender = (this.config.gender || 'male') as 'male' | 'female';
-    loadSkinnedCharacter(gender, this.config).then((handle) => {
+    loadSelf(gender, this.config, this.uniform).then((handle) => {
       if (!handle || gen !== this.skinnedLoadGen) {
         handle?.dispose();
         return;
@@ -133,6 +134,8 @@ export class Player {
       this.glbModel = handle.root;
       this.mixer = handle.mixer;
       this.mesh.add(handle.root);
+      this.groundShadow ??= personShadowMesh();
+      this.mesh.add(this.groundShadow);
       handle.play('idle', 0);
       this.mesh.traverse((child) => {
         child.layers.set(RENDER_LAYERS.PLAYER);
@@ -144,10 +147,13 @@ export class Player {
     });
   }
 
+  /** The shape they throw on the ground (src/graphics/PersonShadow.ts) */
+  private groundShadow?: THREE.Mesh;
+
   public playAnimation(clipName: string, fadeDuration: number = 0.25): void {
     if (this.skinned) {
       // Emotes with no clip of their own are acted with the nearest one there is
-      const EMOTE: Record<string, SkinnedAnimState> = { zanku: 'dance', groove: 'dance', salute: 'interact', wave: 'interact', greet: 'interact' };
+      const EMOTE: Record<string, SkinnedAnimState> = { zanku: 'dance2', groove: 'dance', salute: 'wave', wave: 'wave', greet: 'wave' };
       const name = clipName.toLowerCase();
       this.skinned.play(EMOTE[name] ?? (name as SkinnedAnimState), fadeDuration);
       return;

@@ -4,8 +4,8 @@ import type { CityPopulation } from '../population/CityPopulation';
 import { convoyCar, lightBar, type ConvoyCar } from '../convoy/Convoys';
 import { ambulanceMarks, dressRealCar } from '../vehicles/RealCars';
 import { Builder } from '../kit/ArchKit';
-import { applyStreetLook, loadSkinnedCharacter, type SkinnedAnimState, type SkinnedCharacterHandle, type StreetLook } from '../../graphics/people/SkinnedCharacter';
-import type { CharacterConfig } from '../../player/CharacterCustomization';
+import { applyStreetLook, type SkinnedAnimState, type SkinnedCharacterHandle, type StreetLook } from '../../graphics/people/SkinnedCharacter';
+import { loadPerson } from '../../graphics/people/real/RealPerson';
 
 /**
  * Someone knocked down by the player's car, and what follows in the street. They are thrown and
@@ -544,7 +544,7 @@ export class RoadAccidents {
       holder.visible = false;
       holder.name = 'paramedic';
       const medic: Medic = { holder, handle: null };
-      void loadSkinnedCharacter(look.gender, { gender: look.gender } as CharacterConfig).then((handle) => {
+      void loadPerson(look.gender).then((handle) => {
         if (!handle) return;
         applyStreetLook(handle.root, look);
         handle.root.traverse((o) => {

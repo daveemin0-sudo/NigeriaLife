@@ -56,6 +56,9 @@ const FRAGMENT = /* glsl */ `
   uniform float uNight;
   uniform float uDrift;
   uniform sampler2D uClouds;
+  uniform sampler2D uPhoto;
+  uniform float uPhotoOn;
+  uniform float uPhotoDay;
   varying vec3 vDir;
 
   float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -79,7 +82,21 @@ const FRAGMENT = /* glsl */ `
     }
 
     // Clouds drift slowly with the wind; lit like the sky round them, dark at night
-    if (up > 0.0) {
+    if (up > 0.0 && uPhotoOn > 0.0) {
+      // The sky as it was photographed: by day as it is, else its clouds in the colours of the hour
+      vec2 at = vec2(fract(atan(dir.z, dir.x) / 6.2831853 + 0.5 + uDrift), asin(min(up, 1.0)) / 1.5707963);
+      vec4 seen = texture2D(uPhoto, at);
+      float cloud = clamp((seen.a - 0.157) * 1.186, 0.0, 1.0) * smoothstep(0.0, 0.06, up);
+      float shape = dot(seen.rgb, vec3(0.3, 0.6, 0.1));
+      vec3 cloudCol = mix(mix(uHorizon, uGlow, 0.45), uMid * 0.6, uNight * 0.85) * (0.45 + shape);
+      vec3 byHour = mix(col, cloudCol, cloud * 0.8);
+      // Lagos air: white with damp and dust low down, and never a hard blue
+      float low = pow(1.0 - up, 5.0);
+      vec3 day = mix(seen.rgb, vec3(dot(seen.rgb, vec3(0.3, 0.6, 0.1))), 0.22) * 1.12;
+      day = mix(day, vec3(0.80, 0.83, 0.86), min(0.95, 0.12 + low * 0.95));
+      day += uGlow * pow(sun, 60.0) * 0.18 * (1.0 - uGrey);
+      col = mix(byHour, day, uPhotoDay);
+    } else if (up > 0.0) {
       vec2 uv = vec2(atan(dir.z, dir.x) / 6.2831853 + 0.5 + uDrift, clamp(up / 0.6, 0.0, 1.0));
       float cloud = texture2D(uClouds, uv).a * smoothstep(0.0, 0.12, up) * (1.0 - smoothstep(0.45, 0.6, up));
       vec3 cloudCol = mix(mix(uHorizon, vec3(1.0), 0.65), uMid * 0.6, uNight * 0.85);
@@ -158,6 +175,9 @@ export class SkyDome {
         uNight: { value: 0 },
         uDrift: { value: 0 },
         uClouds: { value: cloudTexture() },
+        uPhoto: { value: null },
+        uPhotoOn: { value: 0 },
+        uPhotoDay: { value: 0 },
       },
     });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), this.material);
@@ -165,6 +185,12 @@ export class SkyDome {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -1000;
     this.mesh.matrixAutoUpdate = false;
+  }
+
+  /** A photographed sky (its upper half; in its alpha, where there is cloud) in place of the drawn clouds */
+  public usePhoto(t: THREE.Texture): void {
+    this.material.uniforms.uPhoto.value = t;
+    this.material.uniforms.uPhotoOn.value = 1;
   }
 
   /** The colour at the horizon now (linear), for whatever the dome does not cover. */
@@ -204,6 +230,7 @@ export class SkyDome {
     u.uGrey.value = THREE.MathUtils.clamp(grey, 0, 0.85);
     // Stars come out after dusk and fade before dawn
     u.uNight.value = h < 5.5 ? 1 : h < 6.3 ? 1 - (h - 5.5) / 0.8 : h > 20.5 ? 1 : h > 19.4 ? (h - 19.4) / 1.1 : 0;
-    u.uDrift.value = (seconds * 0.0015) % 1;
+    u.uDrift.value = (seconds * (u.uPhotoOn.value ? 0.0004 : 0.0015)) % 1;
+    u.uPhotoDay.value = THREE.MathUtils.clamp(Math.min(h - 7, 17.6 - h) / 1.3, 0, 1);
   }
 }

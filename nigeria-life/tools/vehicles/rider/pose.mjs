@@ -1,0 +1,18 @@
+// pose.mjs  a real person on the real okada, taken out of the game's own code as triangles with their colours
+const kind = process.argv[2] ?? 'okada'; import fs from 'fs';
+const { launch } = await import('../../../tests/e2e/lib.mjs'); const b = await launch(); const page = await b.newPage(); page.on('pageerror', (e) => console.log('ERR', e.message)); page.on('console', (m) => m.type() === 'error' && console.log(m.text().slice(0, 200)));
+await page.goto('http://localhost:4313/manifest.json'); 
+const out = await page.evaluate(async (kind) => {
+  const THREE = await import('/node_modules/.vite/deps/three.js').catch(() => null) ?? await import('/@id/three');
+  const [{ BikeRider, RIDER_PLACES }, { dressRealCar }, { PeopleLibrary }] = await Promise.all([import('/src/world/vehicles/BikeRider.ts'), import('/src/world/vehicles/RealCars.ts'), import('/src/graphics/people/real/PeopleLibrary.ts')]);
+  RIDER_PLACES.okada.grip = { x: 0.35, y: 1.04, z: 0.4 }; RIDER_PLACES.okada.hips.z = -0.3; RIDER_PLACES.okada.lean = 0.4; await PeopleLibrary.prepare(); const bike = new THREE.Group(); await dressRealCar(bike, [], kind, 0x9c1c1c); const r = new BikeRider();
+  r.seat(bike, kind, { gender: 'male', skinTone: '#5b3a29', outfit: 'casual_tee', shirtColor: '#c9702a', topColor: '#c9702a', trouserColor: '#2b3240', pantsColor: '#2b3240', shoesColor: '#222222', hairColor: '#111111', face: kind === 'keke' ? 'm3' : 'm2', hat: 'none' });
+  await new Promise((q) => setTimeout(q, 6000)); r.pose(0); bike.updateMatrixWorld(true);
+  const res = []; const px = new Map(); const read = (t) => { if (!t?.image) return null; if (!px.has(t)) { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(t.image, 0, 0, 512, 512); px.set(t, { d: g.getImageData(0, 0, 512, 512).data, t }); } return px.get(t); };
+  const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); const inv = bike.matrixWorld.clone().invert();
+  bike.traverse((o) => { if (!o.isMesh || !o.visible || o.name === 'car shadow') return; const g = o.geometry, m = o.material, p = g.getAttribute('position'), uv = g.getAttribute('uv'), part = g.getAttribute('part'), col = g.getAttribute('color'); if (!p || m.name === 'glass') return; const M = inv.clone().multiply(o.matrixWorld); const v = new THREE.Vector3(); const P = [], C = []; const im = read(m.map); const own = m.userData.own; const tint = (i) => { if (!part || !own) return [m.color.r, m.color.g, m.color.b]; const k = part.getX(i); const c = k < 0.5 ? null : k < 1.5 ? own.P_SKIN.value : k < 2.5 ? own.P_TOP.value : own.P_BOTTOM.value; return c ? [c.r, c.g, c.b] : [1, 1, 1]; };
+    const matrices = []; if (o.isSkinnedMesh) { o.skeleton.update(); }
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (o.isSkinnedMesh) o.applyBoneTransform(i, v); v.applyMatrix4(M); P.push(+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)); let c = [1, 1, 1], a = 1; if (im && uv) { let x = uv.getX(i), y = uv.getY(i); x -= Math.floor(x); y -= Math.floor(y); if (im.t.flipY) y = 1 - y; const q = (Math.min(511, (y * 512) | 0) * 512 + Math.min(511, (x * 512) | 0)) * 4; c = [lin(im.d[q] / 255), lin(im.d[q + 1] / 255), lin(im.d[q + 2] / 255)]; } const t = tint(i); C.push(...c.map((q, k) => +(q * t[k] * (col ? [col.getX(i), col.getY(i), col.getZ(i)][k] : 1)).toFixed(4))); }
+    res.push({ name: o.name, mat: m.name, skin: !!o.isSkinnedMesh, metal: m.metalness, P, C, I: Array.from(g.index ? g.index.array : [...Array(p.count).keys()]) }); });
+  return res; }, kind);
+fs.writeFileSync('raw-' + kind + '.json', JSON.stringify(out)); for (const o of out) console.log(o.name, o.mat, o.skin, o.P.length / 3, o.I.length / 3); await b.close();

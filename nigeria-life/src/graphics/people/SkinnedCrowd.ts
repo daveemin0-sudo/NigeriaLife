@@ -1,7 +1,8 @@
+import { personShadowMesh } from '../PersonShadow';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { CharacterConfig } from '../../player/CharacterCustomization';
-import { applyStreetLook, loadSkinnedCharacter, type SkinnedCharacterHandle, type StreetLook } from './SkinnedCharacter';
+import { loadPerson } from './real/RealPerson';
+import { applyStreetLook, type SkinnedCharacterHandle, type StreetLook } from './SkinnedCharacter';
 
 /**
  * The street people nearest the player, drawn as full character models (the player's own build:
@@ -42,11 +43,8 @@ interface Slot {
   /** The walker shown, or -1 */
   id: number;
   lookKey: number;
-  /** Too small to see from across the road: drawn only up close */
-  fine: THREE.Object3D[];
-  /** The head and hands, in full and as their light copy, changed over ten metres away */
-  head: THREE.Object3D[];
-  headLight: THREE.Object3D[];
+  /** How fast they are going (metres a second), smoothed */
+  speed: number;
 }
 
 /**
@@ -143,14 +141,10 @@ export class SkinnedCrowd {
       }
       const handle = slot.handle!;
       if (slot.lookKey !== o.lookKey) {
-        applyStreetLook(handle.root, o.look);
+        applyStreetLook(handle.root, o.look, o.id);
         slot.lookKey = o.lookKey;
       }
       slot.holder.visible = true;
-      for (const f of slot.fine) f.visible = o.d2 < 36;
-      const light = o.d2 > 100 && slot.headLight.length > 0;
-      for (const h of slot.head) h.visible = !light;
-      for (const h of slot.headLight) h.visible = light;
       if (o.parent) {
         // Inside the character's own group: it carries the model wherever it goes
         if (slot.holder.parent !== o.parent) o.parent.add(slot.holder);
@@ -162,6 +156,10 @@ export class SkinnedCrowd {
         slot.holder.scale.set(width, height, width);
       } else {
         if (slot.holder.parent !== this.group) this.group.add(slot.holder);
+        if (o.mode === 'walk' && delta > 0) {
+          const made = Math.hypot(o.x - slot.holder.position.x, o.z - slot.holder.position.z) / delta;
+          if (made < 4) slot.speed += (made / o.scale - slot.speed) * Math.min(1, delta * 5);
+        }
         slot.holder.position.set(o.x, o.y, o.z);
         slot.holder.rotation.set(0, o.yaw, 0);
         // The crowd's own height for this person (so the far figure and the near model agree), and their build
@@ -169,6 +167,7 @@ export class SkinnedCrowd {
         slot.holder.scale.set(o.scale * width, o.scale, o.scale * width);
       }
       if (o.mode) handle.play(o.mode, 0.3);
+      if (o.mode === 'walk') handle.pace?.(slot.speed);
       handle.update(delta);
     }
     this.offers = [];
@@ -192,10 +191,10 @@ export class SkinnedCrowd {
     const holder = new THREE.Group();
     holder.name = `crowd_model_${gender}`;
     holder.visible = false;
-    const slot: Slot = { handle: null, holder, gender, id: -1, lookKey: -1, fine: [], head: [], headLight: [] };
+    const slot: Slot = { handle: null, holder, gender, id: -1, lookKey: -1, speed: 1.2 };
     this.slots.push(slot);
     this.group.add(holder);
-    void loadSkinnedCharacter(gender, { gender } as CharacterConfig)
+    void loadPerson(gender)
       .then((handle) => {
         if (!handle) return;
         // Drawn on the crowd's own layers, so it shows wherever the crowd shows
@@ -204,13 +203,13 @@ export class SkinnedCrowd {
         handle.root.traverse((o) => {
           const mesh = o as THREE.Mesh;
           if (mesh.isMesh) mesh.castShadow = false;
-          if (o.name === 'Body_c00000') slot.head.push(o);
-          if (o.name === 'LOD_Body_c00000') slot.headLight.push(o);
-          if (mesh.isMesh && /^Eyebrows/.test(o.name)) slot.fine.push(o);
         });
         const shadow = plainShadow();
         shadow.layers.mask = this.group.layers.mask;
         holder.add(shadow);
+        const under = personShadowMesh();
+        under.layers.mask = this.group.layers.mask;
+        holder.add(under);
         holder.add(handle.root);
         slot.handle = handle;
       })

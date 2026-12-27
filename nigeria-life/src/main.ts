@@ -123,6 +123,8 @@ void Promise.all([fontsReady, peopleReady, carsReady]).then(async () => {
     void game.warmShaders(12_000).finally(() => {
       markLoad('shaders');
       splashStep('Ready', 1);
+      // Then Broad Street as it really looks takes the drawn one's place
+      game.openRealStreet();
       noteLoad({ programs: game.renderer.info.programs?.length ?? 0 });
       lift();
     });

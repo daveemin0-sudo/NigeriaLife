@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   createSoftCircleTexture,
   createSmokeParticleTexture,
@@ -151,6 +152,7 @@ export class AtmosphereManager {
   private createGeneratorAndSuyaProps(): void {
     // A. "I Pass My Neighbor" Tiger Generator outside Bet9ja shop
     this.generatorMesh = new THREE.Group();
+    this.generatorMesh.name = 'generator';
     this.generatorMesh.position.set(8.5, 0.28, 24.0);
 
     // Tubular roll-cage frame (black steel)
@@ -159,7 +161,14 @@ export class AtmosphereManager {
       roughness: 0.6,
       metalness: 0.7,
     });
-    const frameGeo = new THREE.BoxGeometry(0.82, 0.62, 0.62);
+    // A cage of bent tube, open all round, as they are
+    const tubes: THREE.BufferGeometry[] = [];
+    for (const side of [-0.3, 0.3]) {
+      const hoop = [[-0.36, -0.3], [0.36, -0.3], [0.41, -0.24], [0.41, 0.24], [0.36, 0.3], [-0.36, 0.3], [-0.41, 0.24], [-0.41, -0.24]];
+      tubes.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hoop.map(([x, y]) => new THREE.Vector3(x, y, side)), true, 'catmullrom', 0.1), 32, 0.016, 6, true));
+    }
+    for (const [x, y] of [[-0.36, -0.3], [0.36, -0.3], [-0.36, 0.3], [0.36, 0.3]]) tubes.push(new THREE.CylinderGeometry(0.016, 0.016, 0.6, 6).rotateX(Math.PI / 2).translate(x, y, 0));
+    const frameGeo = mergeGeometries(tubes)!;
     const frame = new THREE.Mesh(frameGeo, frameMat);
     frame.position.y = 0.31;
     frame.castShadow = true;
@@ -212,6 +221,7 @@ export class AtmosphereManager {
 
     // B. Mama Put Outdoor Suya Charcoal Barbecue Drum Grill
     const suyaGroup = new THREE.Group();
+    suyaGroup.name = 'suya grill';
     suyaGroup.position.set(-8.8, 0.28, 16.5);
 
     // Half oil-drum barbecue grill (black scorched steel)
@@ -405,9 +415,12 @@ export class AtmosphereManager {
     }
   }
 
+  /** Less where the air itself is hazy already (over the real street, dust in blobs looked like snow) */
+  public dustShare = 1;
+
   public setDustIntensity(opacity: number): void {
     if (this.dustPoints && this.dustPoints.material) {
-      (this.dustPoints.material as THREE.PointsMaterial).opacity = opacity;
+      (this.dustPoints.material as THREE.PointsMaterial).opacity = opacity * this.dustShare;
     }
   }
 

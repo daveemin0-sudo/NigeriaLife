@@ -35,18 +35,13 @@ const look = (page) => page.evaluate(() => {
   return { level: g.graphics.level, fancyInWorld: fancy, materials: people, physical, seeThrough, textured, colours, faint, listed };
 });
 
-/** The player's own clothes: still drawn by the fabric shader */
+/** The player's own clothes: still drawn with their own colours, prints and wear */
 const playerFabric = (page) => playUntil(page, () => {
-  const g = window.game;
   let n = 0, fabric = 0;
-  g.player.mesh.traverse((o) => {
-    if (!o.isSkinnedMesh || !o.visible) return;
-    for (const m of [].concat(o.material || [])) {
-      // Trims (collars, cuffs) are a plain copy on every level; the garment's own cloth is the fabric shader
-      if (!/^Cloth_/.test(m.name || '') || /^Cloth_Trim/.test(m.name)) continue;
-      n += 1;
-      if (g.modules.SkinnedCharacterApi.fabricUniforms(m)) fabric += 1;
-    }
+  window.game.player.mesh.traverse((o) => {
+    if (!o.isSkinnedMesh || !o.visible || o.name !== 'body') return;
+    n += 1;
+    if (o.material.userData.own?.uWorn && 'OWN_CLOTHES' in (o.material.defines ?? {})) fabric += 1;
   });
   return n > 0 ? { clothes: n, fabric } : null;
 }, 30);

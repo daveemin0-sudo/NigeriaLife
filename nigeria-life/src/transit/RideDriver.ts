@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { applyStreetLook, loadSkinnedCharacter, type SkinnedCharacterHandle, type StreetLook } from '../graphics/people/SkinnedCharacter';
+import { applyStreetLook, type SkinnedCharacterHandle, type StreetLook } from '../graphics/people/SkinnedCharacter';
+import { loadPerson } from '../graphics/people/real/RealPerson';
 import type { RideVehicle } from './RideModels';
 
 export type RideDriverKind = 'taxi' | 'keke' | 'okada' | 'car';
@@ -17,7 +18,7 @@ const SCALE: Record<RideDriverKind, number> = { taxi: 0.94, keke: 0.94, okada: 0
 /** From the wrist to the middle of the palm, which is what closes on the grip */
 const PALM = 0.07;
 /** From the ankle bone to the sole that rests on the mat (body/shoe mesh hangs below the bone) */
-const SOLE = 0.18;
+const SOLE = 0.215;
 
 export interface TwoBone {
   upper: THREE.Bone;
@@ -138,7 +139,7 @@ export class RideDriver {
       this.attach();
       return;
     }
-    this.loading ??= loadSkinnedCharacter('male', { gender: 'male' } as Parameters<typeof loadSkinnedCharacter>[1]).then((handle) => {
+    this.loading ??= loadPerson('male').then((handle) => {
       if (!handle) return;
       this.handle = handle;
       this.holder.add(handle.root);
@@ -182,7 +183,9 @@ export class RideDriver {
       ride.driver.root.worldToLocal(s);
       this.holder.position.copy(s).multiplyScalar(-1);
       // In a car, sat up to the wheel so both arms reach it with the elbows bent
-      if (this.kind === 'taxi' || this.kind === 'car') this.holder.position.z += 0.08;
+      if (this.kind === 'taxi' || this.kind === 'car') this.holder.position.z += 0.1;
+      // On an okada, leant into the bars
+      if (this.kind === 'okada') this.holder.position.z += 0.1;
       ride.body.updateMatrixWorld(true);
     }
     for (const arm of this.arms) {

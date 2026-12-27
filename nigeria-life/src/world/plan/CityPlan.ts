@@ -220,7 +220,8 @@ export function obstructionsOf(things: THREE.Object3D[], label: string, owner?: 
     const name = owner ? owner(child, index) : child.name || `${label} #${index} near (${Math.round(child.position.x)}, ${Math.round(child.position.z)})`;
     child.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
-      if (!mesh.isMesh || !mesh.geometry || !mesh.visible) return;
+      // (`redrawn`: the real street is drawn in its place, but it is still what stands there)
+      if (!mesh.isMesh || !mesh.geometry || (!mesh.visible && !mesh.userData.redrawn)) return;
       // Part of the ground itself (a speed bump), or trim fixed to a wall (awnings, cornices, signs)
       if (mesh.userData.surface || mesh.name.startsWith('facade_')) return;
       // Something drawn with nothing: a box that only marks where to click
@@ -231,7 +232,9 @@ export function obstructionsOf(things: THREE.Object3D[], label: string, owner?: 
       const instanced = obj as THREE.InstancedMesh;
       if (instanced.isInstancedMesh) {
         for (let i = 0; i < instanced.count; i++) {
-          instanced.getMatrixAt(i, instanceMatrix);
+          const stood = mesh.userData.stoodAt as Float32Array | undefined;
+          if (stood) instanceMatrix.fromArray(stood, i * 16);
+          else instanced.getMatrixAt(i, instanceMatrix);
           instanceMatrix.premultiply(mesh.matrixWorld);
           scratch.copy(local).applyMatrix4(instanceMatrix);
           addBox(out, scratch, name);

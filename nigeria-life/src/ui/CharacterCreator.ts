@@ -1,5 +1,6 @@
 import { TRAITS, isTraitId, traitById, type TraitId } from '../life/Traits';
 import { LookPreview } from './LookPreview';
+import { FACES, faceOf } from '../graphics/people/real/Cast';
 import { ClothingStudio } from './ClothingStudio';
 import {
   ATTIRE_PRESETS,
@@ -143,12 +144,19 @@ export class CharacterCreatorModal {
 
   /** The studio pictures of the look as it is now */
   private showPreview(): void {
-    const shot = LookPreview.shoot(this.player.config);
-    if (!shot) return;
-    const full = document.getElementById('look-full') as HTMLImageElement | null;
-    const face = document.getElementById('look-face') as HTMLImageElement | null;
-    if (full) full.src = shot.full;
-    if (face) face.src = shot.face;
+    const cfg = { ...this.player.config };
+    void LookPreview.shoot(cfg).then(async (shot) => {
+      const full = document.getElementById('look-full') as HTMLImageElement | null;
+      const face = document.getElementById('look-face') as HTMLImageElement | null;
+      if (shot && full) full.src = shot.full;
+      if (shot && face) face.src = shot.face;
+      // Then the faces there are, one after the other
+      for (const pic of Array.from(this.container.querySelectorAll<HTMLImageElement>('img[data-face]'))) {
+        if (!pic.isConnected) return;
+        const url = await LookPreview.portrait(cfg, pic.dataset.face!);
+        if (url) pic.src = url;
+      }
+    });
   }
 
   /** The face and the hair: head shapes, hairstyles and colours, beards, the build, the skin */
@@ -157,32 +165,15 @@ export class CharacterCreatorModal {
     const female = cfg.gender === 'female';
     const opt = (key: string, value: string, label: string, on: boolean, art = '') =>
       `<button type="button" class="look-opt${on ? ' is-on' : ''}" data-key="${key}" data-value="${value}">${art}<span>${label}</span></button>`;
-    const heads: Array<[string, string, string]> = [
-      ['round', 'Round', 'M20 6c8 0 13 6 13 14s-5 15-13 15S7 28 7 20 12 6 20 6z'],
-      ['oval', 'Oval', 'M20 4c7 0 11 7 11 15s-4 17-11 17S9 27 9 19 13 4 20 4z'],
-      ['long', 'Long', 'M20 3c6 0 10 6 10 15s-3 19-10 19-10-10-10-19S14 3 20 3z'],
-      ['square', 'Square', 'M10 8c3-3 17-3 20 0 2 4 2 18-1 23-4 4-14 4-18 0-3-5-3-19-1-23z'],
-      ['heart', 'Heart', 'M8 9c4-5 20-5 24 0 1 9-4 21-12 26C12 30 7 18 8 9z'],
-      ['diamond', 'Diamond', 'M20 3c4 4 11 9 11 15s-6 14-11 18C15 32 9 24 9 18S16 7 20 3z'],
-    ];
-    const headArt = (d: string) => `<svg viewBox="0 0 40 40" width="34" height="34"><path d="${d}" fill="#d8b49a" stroke="#6b4430" stroke-width="2"/></svg>`;
-    const hairs: Array<[string, string]> = female
-      ? [['box_braids', 'Box braids'], ['cornrows', 'Cornrows'], ['bun', 'Bun'], ['ponytail', 'Ponytail'], ['afro', 'Afro'], ['twists', 'Twists'], ['bantu_knots', 'Bantu knots'], ['bob_wig', 'Bob wig'], ['long_wig', 'Long wig'], ['dreads', 'Locs'], ['low_cut', 'Low cut']]
-      : [['low_cut', 'Low cut'], ['waves', '360 waves'], ['fade', 'Fade'], ['buzz', 'Buzz'], ['afro', 'Afro'], ['high_top', 'High-top'], ['twists', 'Twists'], ['dreads', 'Locs'], ['cornrows', 'Cornrows'], ['bald', 'Bald']];
-    const colours: Array<[string, string]> = [['#0b0908', 'Black'], ['#2b1b12', 'Dark brown'], ['#5a2e1b', 'Auburn'], ['#b07a3b', 'Honey blonde'], ['#5c1a2b', 'Burgundy'], ['#8a8a8a', 'Grey']];
-    const beards: Array<[string, string]> = [['none', 'Clean'], ['stubble', 'Stubble'], ['moustache', 'Moustache'], ['goatee', 'Goatee'], ['full', 'Full beard'], ['chinstrap', 'Chinstrap']];
+    const mine = faceOf(female ? 'female' : 'male', cfg.face, cfg.hair);
     const builds: Array<[string, string]> = [['slim', 'Slim'], ['average', 'Average'], ['broad', 'Broad']];
     const skins: Array<[string, string]> = [['#3b2416', 'Deep'], ['#4a2c1d', 'Dark'], ['#5c3722', 'Rich'], ['#6b4430', 'Brown'], ['#7a4b33', 'Warm'], ['#8d5a3b', 'Caramel'], ['#a36d4a', 'Honey'], ['#c08a63', 'Light']];
-    const currentHair = cfg.hair ?? (female ? 'box_braids' : 'low_cut');
     return `
       <div class="look-studio">
         <div class="look-photos"><img id="look-full" alt="You, full length" /><img id="look-face" alt="Your face" /></div>
         <div class="look-section"><div class="look-title">You are</div><div class="look-row">${opt('gender', 'male', 'Man', !female)}${opt('gender', 'female', 'Woman', female)}</div></div>
-        <div class="look-section"><div class="look-title">Head shape</div><div class="look-row">${heads.map(([v, l, d]) => opt('headShape', v, l, (cfg.headShape ?? (female ? 'oval' : 'round')) === v, headArt(d))).join('')}</div></div>
+        <div class="look-section"><div class="look-title">Face and hair</div><div class="look-row look-faces">${FACES[female ? 'female' : 'male'].map((f) => opt('face', f.id, f.label, f.id === mine, `<img class="look-portrait" data-face="${f.id}" alt="" />`)).join('')}</div></div>
         <div class="look-section"><div class="look-title">Skin</div><div class="look-row">${skins.map(([v, l]) => opt('skinTone', v, l, cfg.skinTone === v, `<i class="look-dot" style="background:${v}"></i>`)).join('')}</div></div>
-        <div class="look-section"><div class="look-title">Hairstyle</div><div class="look-row">${hairs.map(([v, l]) => opt('hair', v, l, currentHair === v)).join('')}</div></div>
-        <div class="look-section"><div class="look-title">Hair colour</div><div class="look-row">${colours.map(([v, l]) => opt('hairColor', v, l, (cfg.hairColor ?? '#0b0908') === v, `<i class="look-dot" style="background:${v}"></i>`)).join('')}</div></div>
-        ${female ? '' : `<div class="look-section"><div class="look-title">Beard</div><div class="look-row">${beards.map(([v, l]) => opt('beard', v, l, (cfg.beard ?? 'none') === v)).join('')}</div></div>`}
         <div class="look-section"><div class="look-title">Build</div><div class="look-row">${builds.map(([v, l]) => opt('build', v, l, (cfg.build ?? 'average') === v)).join('')}</div></div>
         <div class="look-hint">Hats from the wardrobe (a fila, a gele) are worn over your hair.</div>
       </div>`;

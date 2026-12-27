@@ -291,14 +291,15 @@ export class Vehicles {
     this.group.add(mechCar);
 
     // E. 2 Dispatch Okadas parked side-by-side near Bet9ja
-    const { group: okada1 } = this.createOkada(0xef4444); // Red courier box
+    // (men waiting on their bikes for the next passenger)
+    const okada1 = farCar('okada_ride', 0xffffff) ?? this.createOkada(0xef4444).group; // Red courier box
     // Against the wall, out of the way of people walking and of the footbridge stairs
     okada1.position.set(12.3, 0, 8);
     okada1.rotation.y = 0;
     okada1.rotation.z = -0.12; // tilted on kickstand
     this.group.add(okada1);
 
-    const { group: okada2 } = this.createOkada(0x10b981); // Emerald courier box
+    const okada2 = farCar('okada_ride', 0xffffff) ?? this.createOkada(0x10b981).group; // Emerald courier box
     okada2.position.set(13.1, 0, 8);
     okada2.rotation.y = 0;
     okada2.rotation.z = -0.12;
@@ -330,6 +331,8 @@ export class Vehicles {
         return { group, wheels, lane: 'north', speed: 9, type };
       }
       case 'okada': {
+        const real = farCar('okada_ride', 0xffffff);
+        if (real) return { group: real, wheels: [], lane: 'north', speed: 14, type };
         const { group, wheels } = this.createOkada(colorHex ?? 0x3b82f6);
         return { group, wheels, lane: 'north', speed: 14, type };
       }
@@ -506,6 +509,11 @@ export class Vehicles {
     const real = farCar('keke', 0xf5b301);
     if (real) {
       // Its driver, seen through the open side
+      const man = farCar('keke_man', 0xffffff);
+      if (man) {
+        real.add(man);
+        return { group: real, wheels: [] };
+      }
       const add = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, tilt = 0) => {
         const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
         m.position.set(x, y, z);

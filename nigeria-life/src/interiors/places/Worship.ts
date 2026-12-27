@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { HumanMeshBuilder, type HumanConfig, type HumanRig } from '../../graphics/HumanMeshBuilder';
 import { bakeToGeometry } from '../../graphics/MeshBaker';
-import { applyStreetLook, loadSkinnedCharacter, type SkinnedCharacterHandle, type StreetLook } from '../../graphics/people/SkinnedCharacter';
+import { applyStreetLook, type SkinnedCharacterHandle, type StreetLook } from '../../graphics/people/SkinnedCharacter';
+import { loadPerson } from '../../graphics/people/real/RealPerson';
 import { buildOf } from '../../graphics/people/SkinnedCrowd';
-import type { CharacterConfig } from '../../player/CharacterCustomization';
 import { Builder, signBoard } from '../../world/kit/ArchKit';
 import { Actor } from '../../interactions/Actor';
 import { InteractionDirector } from '../../interactions/InteractionDirector';
@@ -343,7 +343,7 @@ export class Figure {
 
   private loadModel(id: string, look: HumanConfig): void {
     const gender = look.gender === 'female' ? 'female' : 'male';
-    void loadSkinnedCharacter(gender, { gender } as CharacterConfig).then((handle) => {
+    void loadPerson(gender).then((handle) => {
       if (!handle) return;
       applyStreetLook(handle.root, { ...look, gender } as StreetLook);
       // Drawn on the same layers as the rig it replaces (rooms draw their own layers)

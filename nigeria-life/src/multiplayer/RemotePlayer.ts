@@ -1,3 +1,4 @@
+import { personShadowMesh } from '../graphics/PersonShadow';
 import * as THREE from 'three';
 import type { PublicProfile } from '../social/Profile';
 import type { PlayerNetState } from './types';
@@ -63,13 +64,7 @@ export class RemotePlayer {
   }
 
   private createShadow(): void {
-    const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.55, 16),
-      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })
-    );
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = 0.02;
-    this.mesh.add(shadow);
+    this.mesh.add(personShadowMesh());
   }
 
   /** Builds the body for their chosen look, only when that look has changed. */

@@ -1,6 +1,6 @@
 import { WARDROBE_CATALOGUE, type CharacterConfig } from '../player/CharacterCustomization';
 import {
-  CONDITION_LABELS, FABRIC_LABELS, GRAPHICS, LOGO_SHAPES, MAX_OUTFITS, PALETTES, PATTERN_LABELS, STITCH_COLOURS,
+  CONDITION_LABELS, GRAPHICS, LOGO_SHAPES, MAX_OUTFITS, PALETTES, PATTERN_LABELS, STITCH_COLOURS,
   cleanLogoText, deleteOutfit, equipOutfit, fabricChoices, patternChoices, renameOutfit, saveOutfit, updateOutfit,
   type Condition, type GarmentSlot, type GarmentStyle, type PatternKind,
 } from '../player/ClothingStyle';
@@ -99,7 +99,6 @@ export class ClothingStudio {
     const regions: [Region, string][] = [['main', 'Main colour']];
     if (pk !== 'plain') regions.push(['colour2', pk === 'graphic' || pk === 'logo' ? 'Ink' : 'Pattern colour']);
     if (['stripes', 'check', 'camo', 'ankara', 'graphic', 'logo'].includes(pk)) regions.push(['colour3', pk === 'logo' ? 'Badge colour' : pk === 'graphic' ? 'Second ink' : 'Accent colour']);
-    if (fabric !== 'rubber') regions.push(['stitch', 'Stitching']);
     if (!regions.some(([r]) => r === this.region)) this.region = 'main';
     const chip = (cls: string, data: string, label: string, on: boolean, extra = '') => `<button type="button" class="cs-chip ${cls}${on ? ' is-on' : ''}" ${data}>${extra}${label}</button>`;
     const outfits = this.cfg.outfits ?? [];
@@ -123,11 +122,6 @@ export class ClothingStudio {
             <div class="cs-row">${regions.map(([r, l]) => chip('cs-region', `data-region="${r}"`, l, this.region === r)).join('')}</div>
             <div class="cs-row cs-palettes">${PALETTES.map((x) => chip('cs-pal', `data-pal="${x.id}"`, x.label, x.id === pal.id)).join('')}</div>
             <div class="cs-swatches" id="cs-swatches">${this.swatches(pal.colours)}</div>
-          </div>
-
-          <div class="cs-section">
-            <div class="cs-title">Cloth</div>
-            <div class="cs-row">${fabrics.map((f) => chip('cs-fabric', `data-fabric="${f}"`, FABRIC_LABELS[f], f === fabric)).join('')}</div>
           </div>
 
           <div class="cs-section">

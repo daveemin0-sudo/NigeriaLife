@@ -1,0 +1,12 @@
+Broad Street is made from photographs and scans given to the public domain (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/).
+Changed for the game: made smaller, recoloured, packed together, put on shapes built by tools/street.
+
+Surfaces, scans and sky   Poly Haven    https://polyhaven.com    licence: https://polyhaven.com/license
+  concrete_wall_008, dirty_concrete, worn_mossy_plasterwall, worn_corrugated_iron, rusty_corrugated_iron, painted_metal_shutter,
+  rusted_shutter, green_metal_rust, weathered_planks, square_tiles, red_laterite_soil_stones, dry_ground_01,
+  large_iron_gate, plastic_monobloc_chair_01, old_tyre, hand_truck, wooden_stool_01, jacaranda_tree, grass_medium_01, weed_plant_02, kloofendal_48d_partly_cloudy_puresky
+Surfaces                  ambientCG     https://ambientcg.com    licence: https://docs.ambientcg.com/license
+  PavingStones037, PavingStones029, Asphalt026A, PaintedPlaster014, PaintedPlaster015, PaintedPlaster017, Facade001, Facade006,
+  Facade018A, Facade021A, Leaking001, Leaking003, Leaking005
+
+Neither asks to be named; they are, with thanks. Every file, where it came from and its fingerprint: tools/street/sources.tsv

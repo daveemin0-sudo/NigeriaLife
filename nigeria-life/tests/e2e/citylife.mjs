@@ -37,7 +37,7 @@ export async function run(browser, check) {
       const vehiclesDrawn = t.batches.reduce((n, b) => n + (b.body ? b.body.count : 0), 0);
       // People are drawn as character models: the nearest few in full, the rest in less detail (BakedPeople)
       const oldFigures = here.crowd.variants.reduce((n, v) => n + (v.body ? v.body.count : 0) + (v.farBody ? v.farBody.count : 0), 0);
-      const baked = [...(here.crowd.baked?.batches?.values() ?? [])].reduce((n, b) => n + b.count, 0);
+      const baked = (here.crowd.baked?.drawn ?? 0);
       const models = (here.crowd.models?.slots ?? []).filter((m) => m.id >= 0 && m.holder.visible).length;
       const peopleDrawn = oldFigures + baked + models;
       const kinds = new Set();

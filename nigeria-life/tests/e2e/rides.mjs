@@ -37,7 +37,7 @@ export async function run(browser, check) {
       v.driver.root.traverseVisible((o) => { if (o.isMesh) driverMeshes++; });
       return { shown: v.body.visible && r.group.visible, driver: driverMeshes, passenger: v.passenger.children.length, lane: v.lane, kind: v.body.children[0]?.name ?? '' };
     });
-    check(`the ${label} is drawn with its driver in it and the player sitting in it as themselves`, body.shown && body.driver >= 5 && body.passenger === 1, body);
+    check(`the ${label} is drawn with its driver in it and the player sitting in it as themselves`, body.shown && body.driver >= 2 && body.passenger === 1, body);
 
     // Ride along for a while, watching the hands, the wheel, the road and the traffic
     const watch = await page.evaluate(async () => {

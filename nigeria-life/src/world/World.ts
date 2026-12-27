@@ -22,7 +22,11 @@ import { Expressway } from './expressway/Expressway';
 import { EXPRESS, SIDE_ROADS } from './expressway/layout';
 import { MAIN_CORRIDOR_HALF, MAIN_ROAD } from './density/StreetLayout';
 import { WorldMap } from './map/WorldMap';
+import { castPeopleFrom } from '../graphics/PersonShadow';
 import { shareAbroad } from './StreetLife';
+import { leaveTheStreet } from './street/real/StreetSun';
+import { nextFrame } from './street/real/StreetSurfaces';
+import { RealStreet, STRETCH, covers } from './street/real/RealStreet';
 import { RouteLine } from './map/RouteLine';
 import type { WayPoint } from './plan/Wayfinder';
 import { WorldDataManager } from './data/WorldDataManager';
@@ -317,6 +321,11 @@ export class World {
       this.atmosphere
     );
 
+    // Broad Street as it really looks, fetched while the game opens and put in the drawn one's place
+    this.realStreet = new RealStreet(renderer);
+    this.scene.add(this.realStreet.group);
+    this.builtByPlayers.push(() => this.realStreet.obstructions());
+
     // 10. Multi-City Nigerian Architecture Manager (Lagos, Abuja FCT, etc.)
     this.cityManager = new CityManager(this.scene);
     this.cityManager.registerSunLight(this.sunLight);
@@ -333,6 +342,7 @@ export class World {
       this.landmarks.group,
       this.atmosphere.group,
       this.groundMesh,
+      this.realStreet.group,
       this.expressway.group,
     ]);
     // Rooms are behind doors in every city: they are not part of Lagos, and are not put away with it
@@ -421,6 +431,35 @@ export class World {
       const list = this.cityManager.thingsIn(city);
       const at = list.indexOf(card);
       if (at >= 0) list.splice(at, 1);
+    }
+  }
+
+  public realStreet: RealStreet;
+  /** Fetches the real Broad Street and puts it in. Whatever goes wrong, the drawn one is still there */
+  public openRealStreet(detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): void {
+    this.wantsStreet = () => void this.fetchRealStreet(detail, compile);
+  }
+  /** Set until it has been asked for: somebody who starts in Abuja does not pay for it */
+  private wantsStreet: (() => void) | null = null;
+
+  private async fetchRealStreet(detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): Promise<void> {
+    try {
+      this.realStreet.group.visible = false;
+      await this.realStreet.load(detail);
+      await compile(this.realStreet.group);
+      if (this.realStreet.sky) this.skyEnvironment.usePhotoSky(this.realStreet.sky);
+      await nextFrame();
+      this.realStreet.group.visible = this.roads.group.visible;
+      const glow = this.roads.streetGlowMaterial;
+      if (this.cityDensity.fabric.stallSet) this.cityDensity.fabric.stallSet.elsewhere = covers;
+      this.realStreet.replace(
+        [this.roads.group, this.buildings.group, this.cityDensity.group, this.atmosphere.group, this.districts.group],
+        // These stay: they smoke, are bought from or are started, and the new street has none of its own
+        (o) => (o as THREE.Mesh).material === glow || o.userData.streetLife === 'moving' || ['checkpoint', 'suya grill', 'generator'].includes(o.name)
+      );
+    } catch (e) {
+      this.realStreet.failed = true;
+      console.warn('Broad Street stays as drawn:', e);
     }
   }
 
@@ -639,6 +678,21 @@ export class World {
     this.skyEnvironment.update(delta, playerPos);
     // Continuous dusk→dawn street lamps + window glow (sells night immersion without PointLights)
     this.roads.setLampIntensityForHour(this.skyEnvironment.currentHour);
+    const hour = this.skyEnvironment.currentHour;
+    castPeopleFrom(this.sunLight, inside ? 0 : THREE.MathUtils.clamp(Math.min(hour - 6.3, 18.7 - hour) / 0.8, 0, 1), this.realStreet.renderer.shadowMap.enabled);
+    if (this.wantsStreet && this.roads.group.visible) {
+      const fetchIt = this.wantsStreet;
+      this.wantsStreet = null;
+      fetchIt();
+    }
+    if (!inside) this.realStreet.update(this.sunLight, hour);
+    else leaveTheStreet();
+    // On the real street the air is as hazy as it is there, and what lies past its ends is seen through it
+    const near = this.realStreet.ready && this.realStreet.group.visible && playerPos && !inside
+      ? 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(playerPos.x) - 14, STRETCH.from - playerPos.z, playerPos.z - STRETCH.to), 0, 45)
+      : 0;
+    this.skyEnvironment.streetHaze = near;
+    this.atmosphere.dustShare = 1 - 0.85 * near;
     MaterialLibrary.getInstance().setWindowGlowForHour(this.skyEnvironment.currentHour);
 
     // Keep live player coordinate synced in WorldDataManager

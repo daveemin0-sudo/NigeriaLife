@@ -1,3 +1,4 @@
+import { underStreetSun } from '../street/real/StreetSun';
 import * as THREE from 'three';
 import { AssetManager } from '../../assets/AssetManager';
 import { assetUrl } from '../../assets/assetUrl';
@@ -17,7 +18,7 @@ interface RealCar {
 }
 
 /** Those with a light model too, for traffic and car parks */
-const FAR = ['gwagon', 'luxury_sedan', 'range_rover', 'aventador', 'chiron', 'porsche_911', 'cullinan', 'sedan', 'hilux', 'danfo', 'van', 'bus', 'keke'];
+const FAR = ['gwagon', 'luxury_sedan', 'range_rover', 'aventador', 'chiron', 'porsche_911', 'cullinan', 'sedan', 'hilux', 'danfo', 'van', 'bus', 'keke', 'okada_ride', 'keke_man'];
 const far = new Map<string, { paint: THREE.BufferGeometry | null; rest: THREE.BufferGeometry; box: THREE.Box3 }>();
 
 /** The light models, fetched while the game starts (about 350 KB for them all) */
@@ -54,14 +55,29 @@ const headLamp = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xf
 const tailLamp = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0xb91c1c, emissiveIntensity: 1.1 });
 const lampShape = new THREE.BoxGeometry(0.24, 0.07, 0.08);
 
+/** Cars in traffic with no light model of their own go as the nearest real car, never as a plain box */
+const LIKE: Record<string, string> = { camry: 'luxury_sedan', accord: 'luxury_sedan', lexus_rx: 'range_rover', highlander: 'range_rover' };
+const lightModel = (specId: string) => far.get(REAL[specId]?.file ?? '') ?? far.get(LIKE[specId] ?? '');
+
 /** A car's light model in its paint, facing +z on the ground; null where it has none (yet) */
 export function farCar(specId: string, paint: number): THREE.Group | null {
-  const f = far.get(REAL[specId]?.file ?? '');
+  const f = lightModel(specId);
   if (!f) return null;
   const group = new THREE.Group();
-  group.name = `far ${REAL[specId].file}`;
+  group.name = `far ${specId}`;
   group.add(new THREE.Mesh(f.rest, farRest));
   if (f.paint) group.add(new THREE.Mesh(f.paint, new THREE.MeshStandardMaterial({ color: paint, roughness: 0.28, metalness: 0.4, side: THREE.DoubleSide })));
+  if (specId === 'keke_man') return group;
+  if (specId === 'okada_ride') {
+    const head = new THREE.Mesh(lampShape, headLamp);
+    head.position.set(0, 0.96, 0.66);
+    head.scale.set(0.55, 1.3, 0.5);
+    const tail = new THREE.Mesh(lampShape, tailLamp);
+    tail.position.set(0, 0.8, -0.88);
+    tail.scale.set(0.45, 0.8, 0.6);
+    group.add(head, tail);
+    return group;
+  }
   // Lamps for the night, set into the corners
   const y = f.box.max.y * 0.46;
   for (const side of [-1, 1]) {
@@ -134,7 +150,32 @@ function ambulanceSign(): { geometry: THREE.PlaneGeometry; material: THREE.MeshB
   return sign;
 }
 
-export const farHeight = (specId: string): number => far.get(REAL[specId]?.file ?? '')?.box.max.y ?? 1.5;
+/** The front of the panel van, a size up: the cab of a lorry. Its back is cut off behind the seats (z = 0 there) */
+export function farCab(paint: number): THREE.Group | null {
+  const f = far.get('van');
+  if (!f) return null;
+  const cut = f.box.max.z - 1.95;
+  const front = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
+    const p = g.getAttribute('position');
+    const kept: number[] = [];
+    const index = g.index!;
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      if (Math.min(p.getZ(a), p.getZ(b), p.getZ(c)) > cut - 0.35) kept.push(a, b, c);
+    }
+    const out = g.clone();
+    out.setIndex(kept);
+    out.translate(0, 0, -cut);
+    out.scale(1.2, 1.18, 1.12);
+    return out;
+  };
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(front(f.rest), farRest));
+  if (f.paint) group.add(new THREE.Mesh(front(f.paint), new THREE.MeshStandardMaterial({ color: paint, roughness: 0.42, metalness: 0.2, side: THREE.DoubleSide })));
+  return group;
+}
+
+export const farHeight = (specId: string): number => lightModel(specId)?.box.max.y ?? 1.5;
 
 const REAL: Record<string, RealCar> = {
   gwagon: { file: 'gwagon' },
@@ -156,7 +197,12 @@ const REAL: Record<string, RealCar> = {
   bus: { file: 'bus' },
   okada: { file: 'okada' },
   superbike: { file: 'superbike' },
+  /** The okada with a man riding it, for traffic (tools/vehicles/rider) */
+  okada_ride: { file: 'okada_ride' },
+  keke_man: { file: 'keke_man' },
 };
+
+underStreetSun(farRest);
 
 export const hasRealCar = (specId: string): boolean => specId in REAL;
 
@@ -302,6 +348,7 @@ export async function dressRealCar(group: THREE.Object3D, parts: THREE.Object3D[
     else if (real.key && m.map) mesh.material = keyedOf(m, `${real.file}|${m.name}|${paint}`, real.key, paint);
     else if (real.white && m.name === 'tex_2') mesh.material = whiteOf(m, `${real.file}|${m.name}|${paint}`, paint);
     if (m.name === 'glass') m.depthWrite = false;
+    underStreetSun(mesh.material as THREE.Material);
   });
   shadowOf(holder, mask);
   for (const part of parts) part.removeFromParent();
