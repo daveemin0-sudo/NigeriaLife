@@ -268,6 +268,14 @@ export class RideDriver {
     }
     ride.gripError = worst;
     if ((this.kind === 'taxi' || this.kind === 'car') && ride.cabin) this.poseLegs(ride);
+    if (ride.feet) {
+      ride.body.getWorldQuaternion(parent);
+      for (const leg of this.legs) {
+        ride.body.localToWorld(footTarget.set(leg.side * ride.feet.x, ride.feet.y + SOLE, ride.feet.z));
+        reachTwoBone(leg, footTarget, poleWorld.set(leg.side * 0.45, 1, 0.6).applyQuaternion(parent), 0);
+        flattenFoot(leg.end, ride.body);
+      }
+    }
     if (this.head && look) {
       ride.body.getWorldQuaternion(parent);
       to.copy(UP).applyQuaternion(parent);

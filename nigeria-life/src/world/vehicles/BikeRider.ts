@@ -17,7 +17,7 @@ export interface RiderPlace {
 export const RIDER_PLACES: Record<string, RiderPlace> = {
   okada: { hips: { y: 0.86, z: -0.4 }, lean: 0.3, grip: { x: 0.36, y: 1.1, z: 0.32 }, foot: { x: 0.24, y: 0.34, z: -0.06 } },
   superbike: { hips: { y: 0.94, z: -0.34 }, lean: 0.72, grip: { x: 0.3, y: 0.9, z: 0.38 }, foot: { x: 0.2, y: 0.37, z: -0.24 } },
-  keke: { hips: { y: 0.67, z: -0.02 }, lean: 0.06, grip: { x: 0.26, y: 0.93, z: 0.46 }, foot: { x: 0.15, y: 0.19, z: 0.36 } },
+  keke: { hips: { y: 0.74, z: 0.1 }, lean: 0.06, grip: { x: 0.26, y: 0.93, z: 0.46 }, foot: { x: 0.17, y: 0.345, z: 0.4 } },
 };
 
 const SCALE = 0.9;
