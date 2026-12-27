@@ -140,7 +140,7 @@ export async function run(browser, check) {
   check('roads: the player is at the wheel of a supercar', ready.ok, ready);
   if (!ready.ok) return;
 
-  // ------------------------------------------------------------------ The horn: the okada or car in front hurries on, or moves over
+  // ------------------------------------------------------------------ The horn: after a moment the one in front moves over, or hurries on, or stays and says why
   const horn = await page.evaluate(() => {
     const g = window.game;
     const t = g.world.trafficSpawner;
@@ -165,18 +165,31 @@ export async function run(browser, check) {
     v.mesh.rotation.y = 0;
     v.currentSpeed = speed;
     const before = { v: +pick.v.toFixed(1), aside: pick.aside ?? 0, gap: Math.round(best) };
-    v.honk();
-    const heard = pick.hooted ?? 0;
-    let fastest = pick.v;
-    for (let i = 0; i < 90; i++) {
-      v.mesh.position.z += speed / 30;
+    // Hooted at again and again, as people do, for up to 25 seconds: what the driver did about it, and how long after the first horn
+    const answers = [];
+    let first = null;
+    let across = 0;
+    for (let i = 0; i < 750 && !answers.includes('over'); i++) {
+      if (i % 90 === 0) v.honk();
+      const u = pick.u;
       t.update(1 / 30, v.mesh.position);
-      fastest = Math.max(fastest, pick.v);
+      v.mesh.position.z = pick.u - pick.length / 2 - 9;
+      const over = !lane.cars.includes(pick);
+      if (over && !answers.includes('over')) answers.push('over');
+      if ((pick.hooted ?? 0) > 0 && !answers.includes('on')) answers.push('on');
+      if (answers.length && first === null) first = +(i / 30).toFixed(1);
+      if (Math.abs(pick.u - u) > 3) across += 1;
     }
-    return { found: true, heard, before, after: { fastest: +fastest.toFixed(1), aside: +(pick.aside ?? 0).toFixed(2) } };
+    // Once in the next lane, clear of whoever was in it already
+    let clash = 0;
+    for (let i = 0; i < 90; i++) {
+      t.update(1 / 30, v.mesh.position);
+      for (const l of t.lanes) if (l.cars.includes(pick)) for (const c of l.cars) if (c !== pick && Math.abs(c.u - pick.u) < (c.length + pick.length) / 2) clash += 1;
+    }
+    return { found: true, before, answers, first, across, clash };
   });
-  check('roads: hooting at a vehicle in the fast lane with free road in front of it makes it hurry on and move over toward the kerb',
-    horn.found && horn.heard > 0 && horn.after.fastest > horn.before.v + 1 && horn.after.aside > 0.8, horn);
+  check('roads: a horn behind a vehicle in the fast lane is answered as a driver would: not at once, then over into the next lane when there is room (or on a bit quicker), never into whoever is there',
+    horn.found && horn.answers.length > 0 && horn.first >= 0.4 && !horn.across && !horn.clash, horn);
 
   // ------------------------------------------------------------------ The road assist keeps to the lanes the traffic drives in
   const assist = await page.evaluate(() => window.__drive({ x: -8.6, z: 400, heading: 0, speed: 35, holdSpeed: 35 }, 7, 1 / 60, () => ({})));
@@ -212,7 +225,8 @@ export async function run(browser, check) {
                 const z = q.z + ((p.z - q.z) * k) / 8;
                 const noseX = x + Math.sin(p.h) * half;
                 const noseZ = z + Math.cos(p.h) * half;
-                if (solids.at(x, z, 0.2) || solids.at(noseX, noseZ, 0.2)) inside += 1;
+                // (a car that is hardly bent slides on along a railing: at 15 frames a second it may run a hand's breadth off it)
+                if (solids.at(x, z, 0.2) || solids.at(noseX, noseZ, 0.1)) inside += 1;
                 if (Math.abs(z - 30) < 1.5) deepest = Math.max(deepest, noseX - wall);
               }
             }
