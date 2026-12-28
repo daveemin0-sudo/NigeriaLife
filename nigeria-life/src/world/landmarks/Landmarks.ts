@@ -13,6 +13,7 @@ export const LAGOS_AIRPORT = { x: -73, z: AIRPORT_ROAD_Z - 55 };
 /** Its kerb, outside the terminal's front door, where the drawing put it at (-80, -101.2) */
 export const LAGOS_AIRPORT_KERB = AIRPORT_KERB_AT;
 import { createClub } from './Club';
+import { JIBOWU_AT, STADIUM_AT } from '../mainland/MainlandLayout';
 import { createMotorPark, type MotorParkLandmark } from './MotorPark';
 import { createBuildingSite } from './BuildingSite';
 import { CLUB } from '../../interiors/club/ClubService';
@@ -42,8 +43,7 @@ export class Landmarks {
     this.stadium = createStadium({
       id: 'surulere-stadium',
       name: 'National Stadium, Surulere',
-      x: -74,
-      z: 15,
+      ...STADIUM_AT,
       teams: ['Eko United', 'Rivers Stars'],
       hour: () => this.hour(),
     });
@@ -61,8 +61,8 @@ export class Landmarks {
     });
     // Quilox, on Ozumba Mbadiwe Avenue, Victoria Island
     this.club = createClub({ id: 'quilox-club', name: CLUB.name, ...QUILOX_AT, faces: 'north', hours: CLUB.hours, gateFee: CLUB.gateFee });
-    // Jibowu Motor Park, on the north side of Martins Street: where the coaches to Abuja and Port Harcourt leave from
-    this.motorPark = createMotorPark({ id: 'jibowu-park', city: 'lagos', x: 92.5, z: -69.6, faces: 'south' });
+    // Jibowu Motor Park, on the east side of Ikorodu Road: where the coaches to Abuja and Port Harcourt leave from
+    this.motorPark = createMotorPark({ id: 'jibowu-park', city: 'lagos', ...JIBOWU_AT, faces: 'west', apron: 5 });
     // The yard of the Eko Mega Plaza site on Broad Street, where the block work is done
     // Kept east of Broad Street's walkway (was minX≈10.2 and pinched the pavement with the roadside stall)
     this.buildingSite = createBuildingSite({ id: 'eko-plaza-site', name: 'Eko Mega Plaza site', x: 22.5, z: 64.3, siteCardId: 'construction-site' });

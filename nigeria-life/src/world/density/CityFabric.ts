@@ -188,9 +188,9 @@ export class CityFabric {
       } else if (st.id === 'cross') {
         this.mark(st.from - 14, st.from, st.fixed - r - 2, st.fixed + r + 2, NO_BUILD);
         this.mark(st.to, st.to + 14, st.fixed - r - 2, st.fixed + r + 2, NO_BUILD);
-      } else if (st.id === 'stadium' || st.id === 'wharf') {
+      } else if (st.id === 'breadfruit' || st.id === 'wharf') {
         this.mark(st.from - 12, st.from, st.fixed - r - 2, st.fixed + r + 2, NO_BUILD);
-      } else if (st.id === 'airport') {
+      } else if (st.id === 'davies') {
         this.mark(st.fixed - r - 2, st.fixed + r + 2, st.from - 12, st.from, NO_BUILD);
       }
     }

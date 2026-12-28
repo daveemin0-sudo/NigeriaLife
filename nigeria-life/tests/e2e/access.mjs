@@ -215,7 +215,7 @@ export async function run(browser, check) {
   // 4. The ways to the great places and the T-junctions of the quiet streets, at 14 km/h: a junction is road, not a driveway
   const routes = {
     'Wharf Road, from Broad Street to its gate': [[-3.5, 40], [-3.5, 48], [-20, 48], [-43, 48]],
-    'Stadium Road, from Broad Street to its gate': [[-3.5, 0], [-3.5, 5], [-20, 5], [-41, 5]],
+    'Breadfruit Street, from Broad Street to its end': [[-3.5, 0], [-3.5, 5], [-20, 5], [-60, 5], [-99, 5]],
     'Airport Road, from Martins Street to its gate': [[-60, -61], [-80, -62], [-80, -88]],
     'Odunlami Street, into Nnamdi Azikiwe Street': [[-46, -100], [-46, -124], [-30, -124]],
     'Kakawa Street, into Nnamdi Azikiwe Street': [[44, -100], [44, -124], [60, -124]],

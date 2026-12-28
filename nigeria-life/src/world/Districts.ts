@@ -1,3 +1,4 @@
+import { CCHUB_AT, CCHUB_DOOR, UNILAG_AT, UNILAG_DOOR } from './mainland/MainlandLayout';
 import * as THREE from 'three';
 import { EKO_TOWER } from './south/SouthLayout';
 import { AJAH_SITE } from './lekki/LekkiLayout';
@@ -337,7 +338,7 @@ export class Districts {
   private buildYabaTechStrip(): void {
     const yabaGroup = new THREE.Group();
     // Its front wall on the building line, clear of the pavement and of the university gate beside it
-    yabaGroup.position.set(-21.5, 0, -23.8);
+    yabaGroup.position.set(CCHUB_AT.x, 0, CCHUB_AT.z);
 
     // Modern 3-story CcHub Glass Incubator
     const hubGroup = new THREE.Group();
@@ -407,7 +408,7 @@ export class Districts {
       name: 'Co-Creation Hub (CcHub) & Tech Incubator',
       category: 'Yaba Tech Corridor',
       description: 'The Silicon Valley of West Africa. Silicon Valley venture funds, hackathons, and high-paying remote tech engineering sprints.',
-      interactionPoint: new THREE.Vector3(-12.5, 0, -23.8),
+      interactionPoint: new THREE.Vector3(CCHUB_DOOR.x, 0, CCHUB_DOOR.z),
     });
 
     this.group.add(yabaGroup);
@@ -418,7 +419,9 @@ export class Districts {
   // =========================================================================
   private buildUnilagCampus(): void {
     const campusGroup = new THREE.Group();
-    campusGroup.position.set(-15, 0, -32);
+    campusGroup.position.set(UNILAG_AT.x, 0, UNILAG_AT.z);
+    // Its gate looks west, onto the road
+    campusGroup.rotation.y = -Math.PI / 2;
 
     // 1. Senate Monolith in Background
     const senateGeo = new THREE.BoxGeometry(16, 22, 10);
@@ -428,8 +431,8 @@ export class Districts {
       metalness: 0.25,
     });
     const senate = new THREE.Mesh(senateGeo, senateMat);
-    // Behind the gate, between the pavement buildings and Odunlami Street
-    senate.position.set(-17, 11, -8);
+    // Across the forecourt behind the gate
+    senate.position.set(0, 11, -30);
     senate.castShadow = true;
     campusGroup.add(senate);
 
@@ -438,9 +441,9 @@ export class Districts {
       new THREE.BoxGeometry(16.5, 1.2, 10.5),
       new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.8, roughness: 0.2 })
     );
-    cap.position.set(-17, 22.6, -8);
+    cap.position.set(0, 22.6, -30);
     campusGroup.add(cap);
-    dressBuilding(campusGroup, { style: 'office', facing: Math.PI / 2, floors: 7, accent: 0xf59e0b, trim: 0xd1d5db, frontBays: 4, flatRoof: false });
+    dressBuilding(campusGroup, { style: 'office', facing: 0, floors: 7, accent: 0xf59e0b, trim: 0xd1d5db, frontBays: 4, flatRoof: false });
 
     // 2. Iconic Arched Campus Entrance Gate
     const gateGroup = new THREE.Group();
@@ -516,7 +519,7 @@ export class Districts {
       name: 'University of Lagos (UNILAG)',
       category: 'University & Research Hub',
       description: 'Premier Nigerian federal research university. Enter for faculty lectures, library research, course registration, and campus life.',
-      interactionPoint: new THREE.Vector3(-15, 0, -30),
+      interactionPoint: new THREE.Vector3(UNILAG_DOOR.x, 0, UNILAG_DOOR.z),
     });
 
     // Also register alias
@@ -526,7 +529,7 @@ export class Districts {
       name: 'University of Lagos (UNILAG)',
       category: 'University & Research Hub',
       description: 'Premier Nigerian federal research university. Enter for faculty lectures, library research, course registration, and campus life.',
-      interactionPoint: new THREE.Vector3(-15, 0, -30),
+      interactionPoint: new THREE.Vector3(UNILAG_DOOR.x, 0, UNILAG_DOOR.z),
     });
   }
 

@@ -19,7 +19,7 @@ export const JIBOWU_AT = { x: 20, z: -3805 };
 
 /** The ground they take beside the road, for whatever else is built there to leave alone: the side of the road, the middle, how long along it, how deep */
 export const MAINLAND_GROUNDS: Array<{ id: string; side: -1 | 1; z: number; length: number; depth: number }> = [
-  { id: 'unilag', side: 1, z: UNILAG_AT.z, length: 26, depth: 48 },
+  { id: 'unilag', side: 1, z: UNILAG_AT.z, length: 40, depth: 48 },
   { id: 'cchub', side: -1, z: CCHUB_AT.z, length: 17, depth: 18 },
   { id: 'stadium', side: -1, z: STADIUM_AT.z, length: 46, depth: 82 },
   { id: 'jibowu-park', side: 1, z: JIBOWU_AT.z, length: 32, depth: 38 },

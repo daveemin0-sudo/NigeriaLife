@@ -12,10 +12,10 @@ const STOOD = [
   { area: 'the toll', x: 13, z: 700, yaw: 0, to: { x: 13, z: -700, yaw: Math.PI } },
   { area: '1004 Estate, now on Ozumba Mbadiwe', x: -13.5, z: 976, yaw: -Math.PI / 2, to: { x: 360, z: 327.5, yaw: 0 } },
   { area: 'Third Mainland Bridge', x: 13, z: 1900, yaw: Math.PI, to: { x: 13, z: -1900, yaw: 0 } },
-  { area: 'the airfield', x: 40, z: 2810, yaw: 0, to: { x: 40, z: -2850, yaw: 0 } },
+  { area: 'the airfield', x: 40, z: 2810, yaw: 0, to: { x: 40, z: -5235, yaw: 0 } },
   { area: 'Lekki Phase 1, now down the road to Epe', x: -13.5, z: 2950, yaw: 0, to: { x: 2710, z: 302.5, yaw: Math.PI / 2 } },
-  { area: 'Computer Village', x: 13.5, z: 4320, yaw: Math.PI / 2, to: { x: 13.5, z: -4320, yaw: Math.PI / 2 } },
-  { area: 'the airport', x: -14, z: 6320, yaw: 0, to: { x: -14, z: -6320, yaw: Math.PI } },
+  { area: 'Computer Village', x: 13.5, z: 4320, yaw: Math.PI / 2, to: { x: 13.5, z: -5905, yaw: Math.PI / 2 } },
+  { area: 'the airport', x: -14, z: 6320, yaw: 0, to: { x: -14, z: -5143, yaw: Math.PI } },
   { area: 'the Ikeja end', x: 13, z: 6790, yaw: 0, to: { x: 13, z: -6790, yaw: Math.PI } },
 ];
 const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -33,7 +33,7 @@ export async function run(browser, check) {
       const p = g.player.mesh;
       return { x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2), yaw: +p.rotation.y.toFixed(3), inside: g.solidsHere().at(p.position.x, p.position.z, 0.3), cash: g.hud.backend.getData().walletCash, version: g.hud.backend.getData().schemaVersion, old: localStorage.getItem(`${key}__backup_old_lagos`) };
     }, SAVE_KEY);
-    landed.push({ area: s.area, at, to: s.to, ok: Math.hypot(at.x - s.to.x, at.z - s.to.z) < 1 && turn(at.yaw, s.to.yaw) < 0.05 && !at.inside && at.cash === 4321 && at.version === 9 && at.old === text && !log.errors.length, errors: log.errors.slice(0, 2) });
+    landed.push({ area: s.area, at, to: s.to, ok: Math.hypot(at.x - s.to.x, at.z - s.to.z) < 1 && turn(at.yaw, s.to.yaw) < 0.05 && !at.inside && at.cash === 4321 && at.version === 10 && at.old === text && !log.errors.length, errors: log.errors.slice(0, 2) });
     // The last of them: closed and opened again, it is moved once only
     if (s === STOOD[STOOD.length - 1]) {
       await advance(page, 1);
@@ -81,7 +81,7 @@ export async function run(browser, check) {
     return { airport: at('murtala|mmia|airport'), north: lanes.filter((l) => l.dir === -1).every((l) => l.fixed > 0), south: lanes.filter((l) => l.dir === 1).every((l) => l.fixed < 0), lanes: lanes.length };
   });
   check('new Lagos: the road runs north (the airport up at the -z end), and traffic keeps right on it',
-    !!lie.airport && lie.airport.z < -6000 && lie.lanes > 0 && lie.north && lie.south, lie);
+    !!lie.airport && lie.airport.z < -4900 && lie.lanes > 0 && lie.north && lie.south, lie);
 
   // ------------------------------------------------------------------ Saved since the road was turned, before Victoria Island was built
   const since = await page.evaluate(async () => {
@@ -108,5 +108,15 @@ export async function run(browser, check) {
   check('new Lagos: a save made before Ikoyi was built opens at the gym and the passport office in Ikoyi, on Banana Island if it was there, and otherwise where it was; never in a wall, and moved once',
     Math.hypot(east.gym[0] - 449, east.gym[1] + 52.4) < 0.3 && Math.hypot(east.passport[0] - 215, east.passport[1] + 206.6) < 0.3 && east.plot.join() === '514,-832,1' && east.estate[0] === 522.2 && east.oldest.join() === east.gym.join()
       && east.quilox.join() === '648,331,0' && east.since.join() === '92,-36,1' && !east.free.length, east);
+  const north = await page.evaluate(() => {
+    const { parseSavedAccount } = window.game.modules.saves;
+    const saved = JSON.parse(localStorage.getItem('nigeria_life_account_data_v1'));
+    const from = (v, x, z, yaw = 0) => { const w = parseSavedAccount(JSON.stringify({ ...saved, schemaVersion: v, worldState: { cityId: 'lagos', x, z, rotationY: yaw } })).account.worldState; return [+w.x.toFixed(1), +w.z.toFixed(1), +w.rotationY.toFixed(2)]; };
+    const out = { ladipo: from(9, -13.5, -5350), mall: from(9, -13.5, -4440), allen: from(9, 60, -4613), stadium: from(9, -44, 5), park: from(9, 92.5, -67.5, 0), amala: from(9, -13.5, -425, -Math.PI / 2), hub: from(9, -13, -24), road: from(9, 5, -5000), since: from(10, 13.5, -4350) };
+    return { ...out, shut: Object.entries(out).filter(([, p]) => window.game.solidsHere().at(p[0], p[1], 0.3)).map(([k]) => k) };
+  });
+  check('new Lagos: a save made before the mainland was put in order opens at Ladipo, the mall, Allen Avenue, the stadium, the motor park and Amala Shitta where they are now, never in a wall',
+    north.ladipo.join() === '-13.5,-4350,0' && north.mall.join() === '-13.5,-6158,0' && north.allen.join() === '60,-6043,0' && north.stadium.join() === '-36,-3763,0' && north.park.slice(0, 2).join() === '17.9,-3805' && Math.hypot(north.amala[0] + 60, north.amala[1] + 3713.5) < 0.3
+      && north.road.join() === '5,-5000,0' && north.since.join() === '13.5,-4350,0' && !north.shut.length, north);
   await ctx.close();
 }
