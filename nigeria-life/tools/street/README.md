@@ -9,6 +9,7 @@
 ## The rest of Lagos
 
 - **Buildings:** `blocks.mjs` makes seventeen of them (houses, shops and offices, towers) at the plot sizes the game lays out, from the same parts and photographs. `RealBlocks.ts` stands them where `CityFabric` put its plain ones: the full shape within 42 m on a phone (85 m otherwise), a simple one beyond, two draws in all.
+- **Ikoyi, Banana Island, Victoria Island, Eko Atlantic:** `smart.mjs` names twelve offices and flats with every side finished (glass, balconies, rounded corners, roof gardens), built by `fine.mjs`; `villas.mjs` has the six big houses behind the walls. `World` says where they are wanted (`smart`), and an office with a name over its door (`Body.named`) gets one anywhere, with no shop boards on it.
 - **Ground:** `RealGround.ts` lays roads, kerbs and pavements over what `CityFabric` and `Roads` measured out, as one mesh.
 - **Everything built by hand** (banks, shops, landmarks, stalls) keeps its shape: `Wear.ts` puts the photographs on its materials, chosen by the way a surface faces, its colour and how shiny it is.
 - **Trees:** a coconut palm, and a shade tree from the scan, take the place of the drawn ones (`userData.trees` on the group says where).

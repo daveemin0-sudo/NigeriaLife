@@ -19,6 +19,8 @@ export interface QuarterLane {
   end: number;
   stops: Array<{ u: number; group: 'main' | 'cross' }>;
   heavy: boolean;
+  /** Kekes on it (where left out: as `heavy`) */
+  keke?: boolean;
   gap: number;
   /** The lane it turns into at its end */
   into: string;
@@ -66,6 +68,9 @@ const FALOMO = ['akin-adesola', 'rewane'];
 /** And one from the end of Martins Street to the end of Bourdillon Road */
 const IKOYI_LINE = ['bourdillon', 'awolowo-road'];
 
+/** Where Awolowo Road's lanes start, a few metres on from the end of Martins Street's */
+const FROM_MARTINS = 132;
+
 export const QUARTER_LANES: QuarterLane[] = [
   lane('oz-e1', 'ozumba', 2.7, -110, 1043, 'oz-w1', 46),
   lane('oz-w1', 'ozumba', 2.7, 1043, -110, 'oz-e1', 46),
@@ -87,8 +92,12 @@ export const QUARTER_LANES: QuarterLane[] = [
   lane('l4', 'ajose', 2.2, 630, 478, 'l1', 120),
   // Ikoyi: Awolowo and Bourdillon Roads' own, and two rounds by right turns: Gerrard Road, Alexander Avenue, Bourdillon and Rewane Roads;
   // and Osborne Road, Alexander Avenue, Gerrard and Rewane Roads
-  lane('bo-e', IKOYI_LINE, 5.3, 152, 836, 'bo-w', 74, true),
-  lane('bo-w', IKOYI_LINE, 5.3, 836, 152, 'bo-e', 74, true),
+  // (Awolowo Road carries on from Martins Street's outer lanes and back into them; no buses or lorries, which that street has no room for)
+  { ...lane('bo-e', IKOYI_LINE, 5.3, FROM_MARTINS, 836, 'bo-w', 74), keke: true },
+  { ...lane('bo-w', IKOYI_LINE, 5.3, 836, FROM_MARTINS, 'martins-w', 74), keke: true },
+  // Its inner lanes go as far as the lights at Rewane Road and back
+  { ...lane('aw-e', 'awolowo-road', 1.9, FROM_MARTINS, 236, 'aw-w', 40), keke: true },
+  { ...lane('aw-w', 'awolowo-road', 1.9, 236, FROM_MARTINS, 'martins-w', 40), keke: true },
   lane('i1', 'gerrard', 2.2, 271, 692, 'i2', 110),
   lane('i2', 'alexander', 2.2, -290, -73, 'i3', 110),
   lane('i3', 'bourdillon', 1.9, 690, 271, 'i4', 120),
