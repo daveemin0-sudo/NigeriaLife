@@ -100,6 +100,8 @@ export class AutoDrive {
   private waited = 0;
   private round = 0;
   private way = -1;
+  /** Seconds left of edging out into a road nobody is letting it onto */
+  private nosing = 0;
   private readonly aside = new THREE.Vector3();
   private side = 1;
   private at = 0;
@@ -108,7 +110,7 @@ export class AutoDrive {
   private readonly hooks: AutoHooks;
   /** Standing and letting the others go by: the traffic beside it need not wait for it too */
   public get yielding(): boolean {
-    return this.why !== '' && this.waited > 1.2;
+    return this.why !== '' && this.waited > 1.2 && this.nosing <= 0;
   }
 
   /** Why it is not moving, for the bar: empty while it drives */
@@ -312,10 +314,14 @@ export class AutoDrive {
         }
       } else this.held = 0;
     }
+    let crossing = false;
+    let tight = false;
     for (const b of this.near) {
       // Not the car itself, which is among them
       if (Math.hypot(b.x - pos.x, b.z - pos.z) < 1.2) continue;
       let gap = Infinity;
+      let passes = false;
+      let right = false;
       for (const s of trail) {
         const along = (b.x - s.x) * s.dx + (b.z - s.z) * s.dz;
         const across = Math.abs((b.x - s.x) * s.dz - (b.z - s.z) * s.dx);
@@ -327,15 +333,28 @@ export class AutoDrive {
         if (along + reach < (s.from === 0 ? 0.4 : 0) || along - reach > s.len || across > wide + (arc ? 0.55 : 1.0)) continue;
         // Cars coming the other way, in their own lane, are not in front of it
         gap = s.from + along - reach - halfLength;
+        passes = turned > 0.6 && !b.parked;
+        right = (b.x - s.x) * s.dz - (b.z - s.z) * s.dx < 0;
         break;
       }
       if (gap > 24) continue;
+      // Left at the kerb with its flank in the lane: past it on the open side, without stopping first
+      if (b.parked && !passes && gap < 13 && !arc) {
+        if (this.round <= 0) this.way = right ? 1 : -1;
+        this.round = Math.max(this.round, 1.6);
+      }
       // On its way round something: only what it would touch counts
       const round = this.round > 0 && gap > 0.4;
-      const room = round ? Math.max(1.8, Math.sqrt(2 * SLOWING * Math.max(0, gap - 2.2))) : Math.sqrt(2 * SLOWING * Math.max(0, gap - 2.2));
+      // Edging out: a hand's breadth at a time, until they stop for it
+      const nose = this.nosing > 0 && passes && gap > 0.5;
+      const room = nose ? Math.max(1.7, Math.sqrt(2 * SLOWING * Math.max(0, gap - 2.2))) : round ? Math.max(1.8, Math.sqrt(2 * SLOWING * Math.max(0, gap - 2.2))) : Math.sqrt(2 * SLOWING * Math.max(0, gap - 2.2));
       if (room < limit) {
         limit = room;
-        if (room < 1.5) this.why = 'Waiting for the road ahead';
+        if (room < 1.5) {
+          this.why = 'Waiting for the road ahead';
+          crossing = passes;
+          tight = gap <= 0.7;
+        }
       }
     }
     // Behind something that is not going to move (a stopped car, someone standing in the road): back a
@@ -345,7 +364,19 @@ export class AutoDrive {
     const light = this.hooks.lightAhead(pos.x, pos.z, yaw) - halfLength;
     const queue = light > -1 && light < 90;
     this.waited = queue ? 0 : this.why ? this.waited + delta : Math.abs(speed) > 3 ? 0 : this.waited;
-    if (this.waited > (arc ? 9 : 4.5) && this.backing <= 0 && this.why !== 'Waiting to turn back') {
+    this.nosing = Math.max(0, this.nosing - delta);
+    // (those going across in front never end on a busy street: after a while it noses out, and they give way)
+    if (crossing && !arc) {
+      if (this.waited > 3.5) {
+        this.waited = 0;
+        this.nosing = 6;
+        // (nose to its side already: back a little first)
+        if (tight) {
+          this.backing = 1;
+          this.side = 0;
+        }
+      }
+    } else if (this.waited > (arc ? 9 : 4.5) && this.backing <= 0 && this.why !== 'Waiting to turn back') {
       this.waited = 0;
       this.backing = 1.3;
       this.side = 0;
