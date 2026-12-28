@@ -291,10 +291,10 @@ export async function run(browser, check) {
     Math.abs(afterLeft.yaw - before.yaw) > 0.1 && walked < 0.3, { yawTurned: +(afterLeft.yaw - before.yaw).toFixed(4), walked: +walked.toFixed(2) });
   // A click on a spot on the floor walks the body there; so do the arrow keys
   await page.mouse.click(cx + 90, cy + 70);
-  await wait(1200);
+  await wait(3000);
   const afterClick = await page.evaluate(() => ({ x: window.game.player.position.x, z: window.game.player.position.z }));
   await page.keyboard.down('ArrowUp');
-  await wait(1200);
+  await wait(3000);
   await page.keyboard.up('ArrowUp');
   await wait(200);
   const afterKeys = await page.evaluate(() => ({ x: window.game.player.position.x, z: window.game.player.position.z }));

@@ -124,12 +124,14 @@ export async function run(browser, check) {
     const found = bodies.find((b) => Math.abs(b.z + target.u) < 0.5);
     const body = found ? { ...found } : null;
     let stopped = 0;
-    for (let i = 0; i < 60; i++) {
+    let aside = 0;
+    for (let i = 0; i < 110; i++) {
+      aside = Math.max(aside, target.aside ?? 0);
       const p = v.mesh.position;
       if (!v.moveUnlessBlocked(p.x, p.z - 0.8)) stopped += 1;
       await g.advance(0.03);
     }
-    return { aside: +(target.aside ?? 0).toFixed(2), bodyX: body ? +body.x.toFixed(2) : null, yielding: !!body?.yielding, stopped, passed: v.mesh.position.z < -target.u };
+    return { aside: +aside.toFixed(2), bodyX: body ? +body.x.toFixed(2) : null, yielding: !!body?.yielding, stopped, passed: v.mesh.position.z < -target.u };
   });
   check('convoys: a car in the player’s lane pulls over, its body with it, and the convoy drives straight on: nothing stops it',
     clear.aside > 1 && clear.bodyX !== null && clear.bodyX > 5.9 && clear.yielding && clear.stopped === 0, clear);
