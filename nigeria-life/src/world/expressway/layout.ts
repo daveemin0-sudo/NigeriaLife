@@ -62,7 +62,7 @@ export const ROADSIDE: PlaceSpot[] = [
   { id: 'central-mosque', side: 1, z: -820, length: 32, depth: 30 },
   { id: 'lagoon-beach', side: -1, z: -1235, length: 120, depth: 110, at: { x: midway(4640), z: 632, out: 's' } },
   { id: 'lagoon-marina', side: 1, z: -1240, length: 100, depth: 40 },
-  { id: 'private-airfield', side: 1, z: -2830, length: 240, depth: 140 },
+  { id: 'private-airfield', side: 1, z: -5215, length: 240, depth: 140 },
   { id: 'shopwell-mall', side: -1, z: -3150, length: 56, depth: 32, at: { x: 1560, z: 331, out: 's' } },
   { id: 'eko-grand-hotel', side: 1, z: -3330, length: 80, depth: 50, at: { x: 500, z: 650.6, out: 's' } },
   // Chevron's headquarters on the Lekki side: a guarded campus
@@ -76,10 +76,10 @@ export const ROADSIDE: PlaceSpot[] = [
   { id: 'lekki-phase-1', side: -1, z: -2950, length: 170, depth: 110, at: { x: 2710, z: 301, out: 'n' } },
   { id: 'greensprings-school', side: -1, z: -3240, length: 110, depth: 80, at: { x: 11330, z: 301, out: 'n' } },
   { id: 'chrisland-school', side: 1, z: -3892, length: 140, depth: 80, at: { x: 8480, z: 301, out: 'n' } },
-  { id: 'police-command', side: -1, z: -3520, length: 70, depth: 50 },
+  { id: 'police-command', side: -1, z: -5770, length: 70, depth: 50 },
   { id: 'efcc-office', side: 1, z: -3680, length: 30, depth: 22, at: { x: 190, z: -72.6, out: 'n' } },
-  { id: 'ikeja-golf', side: -1, z: -3860, length: 90, depth: 80 },
-  { id: 'government-house', side: 1, z: -3990, length: 40, depth: 32 },
+  { id: 'ikeja-golf', side: -1, z: -5600, length: 90, depth: 80 },
+  { id: 'government-house', side: 1, z: -6300, length: 40, depth: 32 },
   // The places the phone and the map name, each with somewhere to stand (see MorePlaces)
   { id: 'marina-towers', side: 1, z: -250, length: 40, depth: 30 },
   { id: 'freedom-park', side: 1, z: -340, length: 60, depth: 50 },
@@ -95,10 +95,10 @@ export const ROADSIDE: PlaceSpot[] = [
   // Passport then visa: a short Lagos-only document loop (Alagbon → consular desk)
   { id: 'nis-passport', side: 1, z: -880, length: 32, depth: 24, at: { x: 215, z: -207.6, out: 'n' } },
   { id: 'consular-visa', side: 1, z: -980, length: 28, depth: 22, at: { x: -58, z: 427.6, out: 's' } },
-  { id: 'afrika-shrine', side: -1, z: -2750, length: 50, depth: 36 },
+  { id: 'afrika-shrine', side: -1, z: -6400, length: 50, depth: 36 },
   { id: 'lekki-conservation', side: 1, z: -3050, length: 70, depth: 70, at: { x: 6960, z: 331, out: 's' } },
   { id: 'dangote-refinery', side: 1, z: -3500, length: 120, depth: 120, at: { x: 28330, z: 331, out: 's' } },
-  { id: 'radio-house', side: 1, z: -3800, length: 30, depth: 22 },
+  { id: 'radio-house', side: 1, z: -6450, length: 30, depth: 22 },
   // Filling stations: on the island before the toll, just off the bridge, and on the mainland
   { id: 'station-island', side: -1, z: -900, length: 44, depth: 30 },
   { id: 'station-bridge', side: 1, z: -2650, length: 44, depth: 30 },
@@ -111,31 +111,31 @@ export const ROADSIDE: PlaceSpot[] = [
   { id: 'station-eleko', side: -1, z: -7305, length: 44, depth: 30, at: { x: 20800, z: 301, out: 'n' } },
   { id: 'station-free-zone', side: -1, z: -7306, length: 44, depth: 30, at: { x: 26600, z: 301, out: 'n' } },
   // Ikeja, on Ikorodu Road past the old end of the expressway
-  { id: 'computer-village', side: 1, z: -4320, length: 100, depth: 72 },
-  { id: 'ikeja-city-mall', side: -1, z: -4440, length: 100, depth: 80 },
-  { id: 'allen-lounge', side: 1, z: -4560, length: 30, depth: 24 },
+  { id: 'computer-village', side: 1, z: -5905, length: 100, depth: 72 },
+  { id: 'ikeja-city-mall', side: -1, z: -6158, length: 100, depth: 80 },
+  { id: 'allen-lounge', side: 1, z: -6000, length: 30, depth: 24 },
   { id: 'oshodi-interchange', side: -1, z: -4900, length: 90, depth: 50 },
-  { id: 'lasuth', side: 1, z: -5000, length: 100, depth: 60 },
-  { id: 'ladipo-auto', side: -1, z: -5350, length: 100, depth: 72 },
+  { id: 'lasuth', side: 1, z: -5790, length: 100, depth: 60 },
+  { id: 'ladipo-auto', side: -1, z: -4350, length: 100, depth: 72 },
   { id: 'ikeja-gra', side: 1, z: -5480, length: 60, depth: 40 },
   { id: 'naija-fresh', side: -1, z: -5500, length: 40, depth: 28 },
   { id: 'chop-express', side: -1, z: -5700, length: 40, depth: 42 },
   { id: 'faith-arena', side: -1, z: -6060, length: 90, depth: 70 },
   // Port Health on Airport Road before MMIA — yellow fever card for travel
-  { id: 'port-health', side: -1, z: -6160, length: 28, depth: 22 },
+  { id: 'port-health', side: -1, z: -4975, length: 28, depth: 22 },
   // West of the road, with the airport itself behind it (its apron, aircraft and runway: see Landmarks)
-  { id: 'mmia-terminal', side: -1, z: -6262, length: 160, depth: 120 },
+  { id: 'mmia-terminal', side: -1, z: -5085, length: 160, depth: 120 },
   { id: 'station-ikeja', side: -1, z: -6620, length: 44, depth: 30 },
 ];
 
 /** Where Airport Road leaves Ikorodu Road for the terminal, and the kerb outside the terminal's front door up it */
-export const AIRPORT_ROAD_Z = -6224;
+export const AIRPORT_ROAD_Z = -5047;
 export const AIRPORT_KERB_AT = { x: -53, z: AIRPORT_ROAD_Z - 31.2 };
 
 /** Side streets off Ikorodu Road: which side, where they leave it, how far they run, how wide the carriageway is */
 export const SIDE_ROADS: Array<{ id: string; name: string; side: -1 | 1; z: number; length: number; half: number }> = [
-  { id: 'allen-avenue', name: 'Allen Avenue', side: 1, z: -4620, length: 230, half: 5 },
-  { id: 'awolowo-way', name: 'Obafemi Awolowo Way', side: -1, z: -5650, length: 230, half: 5 },
+  { id: 'allen-avenue', name: 'Allen Avenue', side: 1, z: -6050, length: 230, half: 5 },
+  { id: 'awolowo-way', name: 'Obafemi Awolowo Way', side: -1, z: -6245, length: 230, half: 5 },
 ];
 /** The pavement either side of a side street */
 export const SIDE_WALK = 3;
