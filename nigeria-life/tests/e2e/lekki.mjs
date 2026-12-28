@@ -58,6 +58,18 @@ export async function run(browser, check) {
     seen.every((s) => !s.shut.length && s.lengths >= 2 && s.lengths <= 7 && s.cars > 14 && s.cars < 120 && s.inWalls === 0) && seen.filter((s) => s.people > 6).length >= 8, seen);
   check('Lekki: the game says where you are, place by place', ['Lekki Toll Gate', 'Lekki Phase 1', 'Ikate Elegushi', 'Chevron', 'Ajah', 'Sangotedo', 'Awoyaya', 'Eleko', 'Lekki Free Zone'].every((n) => seen.some((s) => s.at === n)), seen.map((s) => s.at));
 
+  // ------------------------------------------------------------------ The homes and land let and sold along it
+  const homes = [];
+  for (const [id, want] of [['prop_lekki_duplex', 'Lekki Phase 1'], ['prop_lekki_boutique', 'Ikate Elegushi'], ['prop_ajah_duplex', 'Ajah'], ['prop_ajah_land', 'Sangotedo']]) {
+    const [x, z] = await page.evaluate((id) => { const p = window.game.hud.backend.getData().properties.find((p) => p.id === id).streetPosition; return [p.x, p.z]; }, id);
+    await go(x, z);
+    homes.push(await page.evaluate(({ id, want, x, z }) => {
+      const g = window.game;
+      return { id, want, x, z, at: g.world.getDistrictAtPosition(new g.modules.THREE.Vector3(x, 0, z)).name, inWall: !!g.solidsHere().at(x, z, 0.4), onLand: !!g.world.lekki.lengths.length };
+    }, { id, want, x, z }));
+  }
+  check('Lekki: a home, a shop or land there lets out onto open ground on its own street', homes.every((h) => h.at === h.want && !h.inWall && h.onLand), homes);
+
   // ------------------------------------------------------------------ And nothing left behind
   // (what the renderer counts in all goes up and down with the city's other parts: so each shape the road was made of is followed)
   await page.evaluate(() => {
