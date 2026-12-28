@@ -714,7 +714,7 @@ export class World {
         // On the mainland: by the area, and the street in it
         const street = SIDE_ROADS.find((r) => Math.sign(pos.x) === r.side && Math.abs(pos.x) > EXPRESS.half + EXPRESS.walk && Math.abs(pos.z - r.z) < r.half + 22);
         if (street) return { name: street.area, sub: street.name };
-        if (pos.x < -36 && Math.abs(pos.z - STADIUM_AT.z) < 30) return { name: 'Surulere', sub: 'National Stadium' };
+        if (pos.x < -EXPRESS.half - EXPRESS.walk && Math.abs(pos.z - STADIUM_AT.z) < 30) return { name: 'Surulere', sub: 'National Stadium' };
         const area = mainlandArea(metresUp(pos.z));
         return { name: area.name, sub: pos.z < EXPRESS.ring.z + 150 ? 'The roundabout' : 'Ikorodu Road' };
       }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Body } from '../density/CityFabric';
 import type { TreeAt } from '../kit/Trees';
 import { seededRandom } from '../../graphics/MeshBaker';
-import { ALONG_THE_ROAD, EXPRESS, SIDE_ROADS, metresUp } from './layout';
+import { ALONG_THE_ROAD, EXPRESS, SIDE_ROADS, SIDE_WALK, metresUp } from './layout';
 
 /**
  * The city behind the first row of the long road: more streets of houses back to back, blocks of flats and offices
@@ -77,6 +77,9 @@ export function backLand(): { bodies: Body[]; trees: Array<{ tree: TreeAt; at: T
     const start = EXPRESS.half + EXPRESS.walk;
     const add = (x0: number, x1: number, z0: number, z1: number, front: { dx: number; dz: number }, floors: number, kind: Body['kind'] = 'tenement') => {
       const [minX, maxX] = [Math.min(r.side * x0, r.side * x1), Math.max(r.side * x0, r.side * x1)];
+      // (what stands along it on its own ground; `z` grows north here, and south there)
+      const back = r.half + SIDE_WALK;
+      if (r.kept?.some((k) => x1 > start + k.from - 3 && x0 < start + k.to + 3 && (k.side < 0 ? z1 > r.z + back && z0 < r.z + back + k.depth + 3 : z0 < r.z - back && z1 > r.z - back - k.depth - 3))) return;
       if (PLACES.some((p) => p.side === r.side && z1 > p.z - p.length / 2 - 3 && z0 < p.z + p.length / 2 + 3 && x0 < start + p.depth + 5)) return;
       bodies.push({ kind, floors, minX, maxX, minZ: z0, maxZ: z1, height: floors * (kind === 'commercial' ? 3.4 : 3.2), front });
     };

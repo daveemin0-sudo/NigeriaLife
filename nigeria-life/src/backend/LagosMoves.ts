@@ -150,13 +150,13 @@ function toLayout5(spot: Spot): Spot {
 /** Layout 5's places up the mainland's road that changed their metre, each on its own side: side, metre, length, depth, the new metre */
 const UP_THE_ROAD: Array<[number, number, number, number, number]> = [
   [-1, 3520, 70, 50, 5770], // Police command
-  [-1, 3860, 90, 80, 5600], // Ikeja golf club
+  [-1, 3860, 90, 80, 5625], // Ikeja golf club
   [1, 3990, 40, 32, 6300], // Government house
-  [-1, 2750, 50, 36, 6400], // New Afrika Shrine
+  [-1, 2750, 50, 36, 6420], // New Afrika Shrine
   [1, 3800, 30, 22, 6450], // Radio house
   [1, 4320, 100, 72, 5905], // Computer Village
   [-1, 4440, 100, 80, 6158], // Ikeja City Mall
-  [1, 4560, 30, 24, 6000], // Allen lounge
+  [1, 4560, 30, 24, 5978], // Allen lounge
   [1, 5000, 100, 60, 5790], // LASUTH
   [-1, 5350, 100, 72, 4350], // Ladipo
   [-1, 6160, 28, 22, 4975], // Port Health
