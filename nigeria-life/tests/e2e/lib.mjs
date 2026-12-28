@@ -297,19 +297,19 @@ export async function trafficGoesRound(page, from, round) {
     const away = (p) => Math.hypot(p[0] - from.x, p[1] - from.z) > 430;
     const where = () => {
       const m = new Map();
-      for (const l of mine) for (const c of l.cars) m.set(c, l.axis === 'z' ? [l.fixed, c.u * l.dir] : [c.u * l.dir, l.fixed]);
+      for (const l of mine) for (const c of l.cars) m.set(c, l.axis === 'z' ? [l.fixed, c.u * l.dir, c.v, c.owed ?? 0] : [c.u * l.dir, l.fixed, c.v, c.owed ?? 0]);
       for (const t of s.turning) if (t.lane.bend) { const p = t.lane.bend.p, k = t.t, q = 1 - k; m.set(t.car, [0, 1].map((i) => q * q * q * p[i] + 3 * q * q * k * p[2 + i] + 3 * q * k * k * p[4 + i] + k * k * k * p[6 + i])); }
       return m;
     };
     let was = where();
-    // (a car far off is stepped one frame in four, so it goes four steps at once)
+    // (a car far off is stepped one frame in some, by all the time it is owed: that is no jump)
     let jump = 0, turned = 0, through = 0, moved = 0;
     const at = new T3(from.x, 0, from.z);
     function T3(x, y, z) { return new g.modules.THREE.Vector3(x, y, z); }
     for (let i = 0; i < 1500; i++) {
       s.update(0.1, at);
       const now = where();
-      for (const [c, p] of now) { const o = was.get(c); if (o) { const d = Math.hypot(p[0] - o[0], p[1] - o[1]); if (d > 60 && away(o) && away(p)) continue; jump = Math.max(jump, d); moved += d; } }
+      for (const [c, p] of now) { const o = was.get(c); if (o) { const d = Math.hypot(p[0] - o[0], p[1] - o[1]); if (d > 60 && away(o) && away(p)) continue; jump = Math.max(jump, d - Math.max(o[2] ?? 0, p[2] ?? 0) * (o[3] ?? 0)); moved += d; } }
       turned = Math.max(turned, s.turning.filter((t) => t.lane.bend).length);
       for (const l of mine) for (let k = 1; k < l.cars.length; k++) if (l.cars[k - 1].u - l.cars[k].u < (l.cars[k - 1].length + l.cars[k].length) / 2 - 0.4) through++;
       was = now;

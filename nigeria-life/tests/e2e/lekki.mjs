@@ -59,16 +59,26 @@ export async function run(browser, check) {
   check('Lekki: the game says where you are, place by place', ['Lekki Toll Gate', 'Lekki Phase 1', 'Ikate Elegushi', 'Chevron', 'Ajah', 'Sangotedo', 'Awoyaya', 'Eleko', 'Lekki Free Zone'].every((n) => seen.some((s) => s.at === n)), seen.map((s) => s.at));
 
   // ------------------------------------------------------------------ And nothing left behind
-  // (the known places on the way are drawn once and stay: so there and back once before counting)
-  await go(16_000, 328.6);
-  await go(9_000, 328.6);
+  // (what the renderer counts in all goes up and down with the city's other parts: so each shape the road was made of is followed)
+  await page.evaluate(() => {
+    window.__held = new Map();
+    window.__hold = () => window.game.world.lekki.group.traverse((o) => {
+      if (!o.geometry || window.__held.has(o.geometry)) return;
+      window.__held.set(o.geometry, false);
+      o.geometry.addEventListener('dispose', () => window.__held.set(o.geometry, true));
+    });
+  });
   await go(300, 330);
-  const away = await page.evaluate(() => ({ lengths: window.game.world.lekki.lengths.length, solids: window.game.solidsHere().count, geometries: window.game.renderer.info.memory.geometries }));
-  await go(16_000, 328.6);
-  await go(9_000, 328.6);
+  const before = await page.evaluate(() => window.game.solidsHere().count);
+  for (const x of [16_000, 9_000]) { await go(x, 328.6); await page.evaluate(() => window.__hold()); }
   await go(300, 330);
-  const again = await page.evaluate(() => ({ lengths: window.game.world.lekki.lengths.length, solids: window.game.solidsHere().count, geometries: window.game.renderer.info.memory.geometries }));
-  check('Lekki: gone back to Victoria Island, all of it is put away: its walls, and what it held of the graphics memory', away.lengths === 0 && again.lengths === 0 && again.solids === away.solids && Math.abs(again.geometries - away.geometries) < 12, { away, again });
+  const away = await page.evaluate(() => {
+    const used = new Set();
+    window.game.scene.traverse((o) => { if (o.geometry) used.add(o.geometry); });
+    const held = [...window.__held];
+    return { lengths: window.game.world.lekki.lengths.length, solids: window.game.solidsHere().count, shapes: held.length, left: held.filter(([g, gone]) => !gone && !used.has(g)).length };
+  });
+  check('Lekki: gone back to Victoria Island, all of it is put away: its walls, and what it held of the graphics memory', away.lengths === 0 && away.solids === before && away.shapes > 20 && away.left === 0, { before, away });
 
   // ------------------------------------------------------------------ Over the bridge from Ikoyi, and through the toll
   const bridge = await page.evaluate(() => {
@@ -91,7 +101,7 @@ export async function run(browser, check) {
     g.player.mesh.position.copy(veh.mesh.position);
     g.enterVehicle(veh);
     veh.fuel = 100;
-    veh.mesh.position.set(1250, 0, 325.6);
+    veh.mesh.position.set(1250, 0, 322.4);
     veh.mesh.rotation.y = Math.PI / 2;
     const cash = () => g.hud.backend.getData().walletCash + (g.hud.backend.getData().bankBalance ?? 0);
     const before = cash();
@@ -100,7 +110,8 @@ export async function run(browser, check) {
       for (let i = 0; i < frames && veh.mesh.position.x < 7_300; i++) {
         veh.currentSpeed = 55;
         veh.mesh.rotation.y = Math.PI / 2;
-        veh.mesh.position.z = 325.6;
+        // (the empty lane begins past the toll gate)
+        veh.mesh.position.z = veh.mesh.position.x < 1_420 ? 322.4 : 325.6;
         const from = veh.mesh.position.x;
         g.advance(1 / 30);
         if (veh.mesh.position.x - from < 0.4) it.stopped++;

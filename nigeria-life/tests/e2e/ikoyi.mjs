@@ -57,7 +57,7 @@ export async function run(browser, check) {
 
   const flow = await trafficGoesRound(page, { x: 480, z: -200 }, { x: 480, z: -300, r: 420 });
   check('Ikoyi: its traffic goes round for two and a half minutes: every car still there, none jumping or driving into another, and it is moving',
-    flow.lanes === 26 && flow.before > 80 && flow.after === flow.before && flow.jump < 8.5 && flow.turned > 0 && flow.through === 0 && flow.overlaps === 0 && flow.each > 250, flow);
+    flow.lanes === 26 && flow.before > 80 && flow.after === flow.before && flow.jump < 4 && flow.turned > 0 && flow.through === 0 && flow.overlaps === 0 && flow.each > 250, flow);
 
   // ------------------------------------------------------------------ Driving there
   const trip0 = await page.evaluate(() => {

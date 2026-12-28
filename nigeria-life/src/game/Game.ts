@@ -190,7 +190,7 @@ import { EXPRESS, ROADSIDE, SIDE_ROADS } from '../world/expressway/layout';
 import { carryLagosSpot } from '../backend/LagosMoves';
 import { parseSavedAccount } from '../backend/SaveSchema';
 import { placeMouth } from '../world/expressway/PlaceFrame';
-import { kerbsFrom, wayIn, type KerbSet } from '../world/plan/Kerbs';
+import { kerbsFrom, RectIndex, wayIn, type KerbSet } from '../world/plan/Kerbs';
 import { estateRoads } from '../world/ikoyi/IkoyiLayout';
 import { LEKKI, TOLL_X } from '../world/lekki/LekkiLayout';
 import { isRushHour } from '../world/StreetLife';
@@ -2806,6 +2806,7 @@ export class Game {
     DrivableVehicle.hootTraffic = (x, z, dirX, dirZ, range, halfWidth) =>
       (this.world.cityManager.currentCityId === 'lagos' ? this.world.trafficSpawner : this.world.cityManager.lifeHere()?.traffic)?.hoot(x, z, dirX, dirZ, range, halfWidth) ?? 0;
     const roadsByCity = new Map<string, ReturnType<typeof zonesFor>>();
+    const carriageways = new Map<string, RectIndex<ReturnType<typeof zonesFor>[number]>>();
     // The roads a car drives on: the city's streets, and in Lagos Banana Island's estate roads too
     DrivableVehicle.roads = () => {
       const city = this.world.cityManager.currentCityId;
@@ -2818,9 +2819,10 @@ export class Game {
     DrivableVehicle.onRoad = (x, z) => {
       const roads = DrivableVehicle.roads?.();
       if (!roads) return true;
-      for (const zone of roads) if (zone.kind === 'carriageway' && x >= zone.minX && x <= zone.maxX && z >= zone.minZ && z <= zone.maxZ) return true;
-      for (const mouth of this.kerbsHere()?.junctions ?? []) if (x >= mouth.minX && x <= mouth.maxX && z >= mouth.minZ && z <= mouth.maxZ) return true;
-      return false;
+      const city = this.world.cityManager.currentCityId;
+      let index = carriageways.get(city);
+      if (!index) carriageways.set(city, (index = new RectIndex(roads.filter((zone) => zone.kind === 'carriageway'))));
+      return index.has(x, z) || !!this.kerbsHere()?.inMouth(x, z);
     };
     // What players build on their plots is solid too: when that changes, the list is made again
     this.registry.subscribe((state) => {
@@ -4433,8 +4435,12 @@ export class Game {
     const city = this.world.cityManager.currentCityId;
     let kerbs = this.kerbsByCity.get(city);
     // The expressway's pavements are laid as each stretch is built: made again when more have been
-    // (and the forecourts along the road to Epe come and go with its lengths)
-    if (kerbs && city === 'lagos' && (this.world.expressway.pavements.length !== this.expresswayPavements || this.world.lekki.version !== this.lekkiKerbs)) kerbs = undefined;
+    if (kerbs && city === 'lagos' && this.world.expressway.pavements.length !== this.expresswayPavements) kerbs = undefined;
+    // The forecourts along the road to Epe come with its lengths: their ways in are opened as they do
+    if (kerbs && city === 'lagos' && this.world.lekki.version !== this.lekkiKerbs) {
+      this.lekkiKerbs = this.world.lekki.version;
+      kerbs.open(this.world.lekki.mouths());
+    }
     if (!kerbs) {
       if (city === 'lagos') this.lekkiKerbs = this.world.lekki.version;
       if (city === 'lagos') this.expresswayPavements = this.world.expressway.pavements.length;
