@@ -198,7 +198,13 @@ export class World {
     this.scene.add(this.cityDensity.group);
 
     // 6c. Instanced go-slow traffic on Broad Street & Martins Street, parked cars on back streets
-    this.trafficSpawner = new TrafficSpawner(this.vehicles, [...this.cityDensity.fabric.parkingSpots, ...sideParking()]);
+    // Nobody leaves a car in the mouth of a junction, where every turn has to go round it
+    const roads = lagosZones().filter((r) => r.kind === 'carriageway');
+    const inMouth = (p: { x: number; z: number; yaw: number }) => {
+      const across = Math.abs(Math.cos(p.yaw)) > 0.7 ? 'x' : 'z';
+      return roads.some((r) => r.axis === across && p.x > r.minX - (across === 'z' ? 7 : 0) && p.x < r.maxX + (across === 'z' ? 7 : 0) && p.z > r.minZ - (across === 'x' ? 7 : 0) && p.z < r.maxZ + (across === 'x' ? 7 : 0));
+    };
+    this.trafficSpawner = new TrafficSpawner(this.vehicles, [...this.cityDensity.fabric.parkingSpots, ...sideParking()].filter((p) => !inMouth(p)));
     this.scene.add(this.trafficSpawner.group);
 
     // 6d. Instanced street crowd (walkers, bus-stop queues, stall traders)
@@ -779,7 +785,7 @@ export class World {
       if (life) {
         const driven = player?.isDriving ? player.currentVehicle : null;
         const size = driven ? outlineOf(driven.mesh) : null;
-        life.update(delta, playerPos, this.frustumNow(), this.skyEnvironment.currentHour + 24 * this.skyEnvironment.day, { halfWidth: size ? size.w / 2 : 0.35, halfLength: size ? size.l / 2 : 1.4 }, this.cityPopulation.avoid);
+        life.update(delta, playerPos, this.frustumNow(), this.skyEnvironment.currentHour + 24 * this.skyEnvironment.day, { halfWidth: size ? size.w / 2 : 0.35, halfLength: size ? size.l / 2 : 1.4, yaw: driven?.mesh.rotation.y ?? 0 }, this.cityPopulation.avoid);
       }
       this.weather.update(delta, playerPos);
       CityPopulation.weather = this.weather.currentWeather;
@@ -805,6 +811,7 @@ export class World {
     const size = driven ? outlineOf(driven.mesh) : null;
     this.trafficSpawner.playerHalfWidth = size ? size.w / 2 : 0.35;
     this.trafficSpawner.playerHalfLength = size ? size.l / 2 : 1.4;
+    this.trafficSpawner.playerYaw = driven?.mesh.rotation.y ?? 0;
     this.december.update(delta);
     this.trafficSpawner.update(delta, playerPos, frustum);
     if (playerPos) {

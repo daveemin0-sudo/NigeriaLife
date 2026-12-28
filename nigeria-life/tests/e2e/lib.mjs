@@ -45,6 +45,7 @@ export const newPlayer = (browser) => browser.createBrowserContext();
 /** Opens the game and waits until it is running. `before` is script text run before the page loads; `url` overrides GAME_URL. */
 export async function open(ctx, opts = {}) {
   const page = await ctx.newPage();
+  page.setDefaultNavigationTimeout(120000); // (a test machine that draws without a graphics chip loads slowly)
   await page.setViewport({ width: opts.w || 1366, height: opts.h || 768 });
   const log = { errors: [] };
   page.on('pageerror', (e) => log.errors.push('PAGEERR ' + e.message.slice(0, 240)));
@@ -81,6 +82,8 @@ export async function open(ctx, opts = {}) {
   // splash, not on the button under it, so a suite waits for it to go (as a player must)
   await page.waitForFunction(() => { const s = document.getElementById('nl-splash'); return !s || s.classList.contains('is-gone'); }, { timeout: 180000, polling: 100 }).catch(() => {});
   await wait(opts.settle ?? 3000);
+  // NO_DRAW=1: nothing is drawn, for suites about what happens and not how it looks, on a machine without a graphics chip
+  if (process.env.NO_DRAW) await page.evaluate(() => { window.game.render = () => {}; });
   return { page, log };
 }
 

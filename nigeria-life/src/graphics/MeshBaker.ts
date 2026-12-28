@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export interface BakeOptions {
+  /** With the lamps that only show after dark (hidden, and marked `nightOnly`) */
+  night?: boolean;
   /** Subtrees to leave out of the bake */
   exclude?: THREE.Object3D[];
   /** Return false to skip a mesh, or a colour to override its material colour */
@@ -42,7 +44,7 @@ export function bakeToGeometry(root: THREE.Object3D, opts: BakeOptions = {}): TH
   const parts: THREE.BufferGeometry[] = [];
 
   const visit = (obj: THREE.Object3D): void => {
-    if (excluded.has(obj) || !obj.visible) return;
+    if (excluded.has(obj) || (!obj.visible && !(opts.night && obj.userData.nightOnly))) return;
     // A person made the old way: baked as the character model (not when parts of it are baked apart)
     if (personBaker && excluded.size === 0) {
       // On its own: the whole bake, or the one thing in a holder made just for it
