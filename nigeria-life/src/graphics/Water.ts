@@ -99,6 +99,8 @@ export function waterMaterial(colour = 0x1f6f8b, options: { opacity?: number } =
       )
       // The picture that things shine with was taken in a street: water mirrors the sky over it, not the house fronts
       .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );\n\t\t\treflectVec = normalize( vec3( reflectVec.x, abs( reflectVec.y ) + 0.9, reflectVec.z ) );'))
+      // After dark the picture is of lit lamps: on the water they lay as great white discs
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#ifdef USE_ENVMAP\n  radiance = min( radiance, vec3( 0.03 ) + uWaterSky * uWaterSky * 6.0 );\n#endif')
       .replace(
         '#include <opaque_fragment>',
         `// Looking along the water it mirrors the bright sky; straight down into it, it is deep and dark
@@ -112,7 +114,7 @@ export function waterMaterial(colour = 0x1f6f8b, options: { opacity?: number } =
       // Far water goes into a blue-grey mist, not the dust that hangs over the land
       .replace('#include <fog_fragment>', '#ifdef USE_FOG\n  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * vec3( 0.64, 0.75, 0.82 ), 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth ) );\n#endif');
   };
-  m.customProgramCacheKey = () => `water-cold-${options.opacity ?? 1}`;
+  m.customProgramCacheKey = () => `water-colder-${options.opacity ?? 1}`;
   materials.set(key, m);
   return m;
 }
