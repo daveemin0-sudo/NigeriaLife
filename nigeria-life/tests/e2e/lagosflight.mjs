@@ -21,7 +21,7 @@ async function untilOnStand(page) {
 }
 
 async function enterAirport(page) {
-  await page.evaluate(() => { const g = window.game; g.player.stopMoving(); g.player.mesh.position.set(-14, 0, -6204); });
+  await page.evaluate(() => { const g = window.game; g.player.stopMoving(); g.player.mesh.position.set(-14, 0, -5027); });
   await advance(page, 0.5);
   await page.click('#nav-btn-map');
   await wait(1500);

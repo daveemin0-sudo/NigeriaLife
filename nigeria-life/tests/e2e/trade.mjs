@@ -75,7 +75,7 @@ export async function run(browser, check) {
   // ------------------------------------------------------------------ Kept
   await page.evaluate(async () => {
     const d = window.game.modules.TradeDesk.get();
-    d.where = () => ({ city: 'lagos', x: 92.5, z: -69.6 });
+    d.where = () => ({ city: 'lagos', x: 20, z: -3805 });
     await d.buy('accessories', 2);
   });
   await reload(page);

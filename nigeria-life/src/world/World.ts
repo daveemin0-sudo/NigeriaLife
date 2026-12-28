@@ -29,6 +29,7 @@ import { South } from './south/South';
 import type { Quarter } from './quarters/Quarter';
 import { CREEK_BRIDGE, SOUTH_LAND, inTheSouth, southShops, southStreet, southWalks } from './south/SouthLayout';
 import { EXPRESS, SIDE_ROADS, metresUp } from './expressway/layout';
+import { STADIUM_AT, mainlandArea } from './mainland/MainlandLayout';
 import { sideParking } from './expressway/SideStreets';
 import { skyOnWater } from '../graphics/Water';
 import { MAIN_CORRIDOR_HALF, MAIN_ROAD } from './density/StreetLayout';
@@ -709,15 +710,15 @@ export class World {
 
     // North of the island's last buildings: the expressway, over the lagoon to the mainland
     if (pos.z < -165) {
-      const up = metresUp(pos.z);
-      if (pos.z < EXPRESS.ikeja) {
-        // Off it, down a side street
+      if (pos.z < EXPRESS.lagoonFrom) {
+        // On the mainland: by the area, and the street in it
         const street = SIDE_ROADS.find((r) => Math.sign(pos.x) === r.side && Math.abs(pos.x) > EXPRESS.half + EXPRESS.walk && Math.abs(pos.z - r.z) < r.half + 22);
-        if (street) return { name: street.name, sub: 'Ikeja' };
-        const part = pos.z < EXPRESS.ring.z + 150 ? 'Ikeja roundabout' : up > 6500 ? 'Agege' : up > 5680 ? 'Allen · Computer Village' : up > 5400 ? 'Ikeja GRA' : up > 4960 ? 'Airport Road' : up > 4650 ? 'Oshodi' : 'Mushin · Ladipo';
-        return { name: 'Ikorodu Road, Ikeja', sub: part };
+        if (street) return { name: street.area, sub: street.name };
+        if (pos.x < -36 && Math.abs(pos.z - STADIUM_AT.z) < 30) return { name: 'Surulere', sub: 'National Stadium' };
+        const area = mainlandArea(metresUp(pos.z));
+        return { name: area.name, sub: pos.z < EXPRESS.ring.z + 150 ? 'The roundabout' : 'Ikorodu Road' };
       }
-      const stretch = pos.z > EXPRESS.lagoonTo ? 'Island approach' : pos.z > EXPRESS.lagoonFrom ? 'Bridge over the lagoon' : 'Mainland · Oworonshoki';
+      const stretch = pos.z > EXPRESS.lagoonTo ? 'Island approach' : 'Bridge over the lagoon';
       return { name: 'Third Mainland Expressway', sub: stretch };
     }
 

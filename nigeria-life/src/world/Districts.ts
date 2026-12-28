@@ -436,6 +436,13 @@ export class Districts {
     senate.castShadow = true;
     campusGroup.add(senate);
 
+    // The drive from the gate, the space before the Senate building, and the lawns beside them
+    const grounds = new Builder();
+    grounds.ground(0x3f3f46, 7, 23, 0, 0.022, -7).ground(0xbdb5a8, 24, 7, 0, 0.021, -21.5);
+    for (const side of [-1, 1]) grounds.ground(0x6f8f45, 15, 17, side * 11.2, 0.018, -9.2).ground(0x6f8f45, 7, 24, side * 15.8, 0.018, -30);
+    [[-14, -8], [14, -8], [-15, -17], [15, -17]].forEach(([x, z], n) => plantPalm(grounds, x, z, n + 23));
+    campusGroup.add(grounds.build('campus grounds', { roughness: 0.95, scattered: true }));
+
     // Senate Roof Gold Cap & Finial
     const cap = new THREE.Mesh(
       new THREE.BoxGeometry(16.5, 1.2, 10.5),

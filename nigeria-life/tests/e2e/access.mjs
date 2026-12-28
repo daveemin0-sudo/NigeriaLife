@@ -216,13 +216,13 @@ export async function run(browser, check) {
   const routes = {
     'Wharf Road, from Broad Street to its gate': [[-3.5, 40], [-3.5, 48], [-20, 48], [-43, 48]],
     'Breadfruit Street, from Broad Street to its end': [[-3.5, 0], [-3.5, 5], [-20, 5], [-60, 5], [-99, 5]],
-    'Airport Road, from Martins Street to its gate': [[-60, -61], [-80, -62], [-80, -88]],
+    'Davies Street, from Martins Street to its end': [[-60, -61], [-80, -62], [-80, -88]],
     'Odunlami Street, into Nnamdi Azikiwe Street': [[-46, -100], [-46, -124], [-30, -124]],
     'Kakawa Street, into Nnamdi Azikiwe Street': [[44, -100], [44, -124], [60, -124]],
   };
   const ways = {};
   for (const [name, route] of Object.entries(routes)) ways[name] = await drive(page, route);
-  check('access: the roads to the wharf, the stadium and the airport are driven in from the street they leave, and Odunlami and Kakawa Streets turn into Nnamdi Azikiwe Street',
+  check('access: Wharf Road, Breadfruit Street and Davies Street are driven in from the street they leave, and Odunlami and Kakawa Streets turn into Nnamdi Azikiwe Street',
     Object.values(ways).every((r) => r.through), ways);
 
   // 5. Forecourts and the motor park: in and back out
