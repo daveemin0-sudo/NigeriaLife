@@ -291,8 +291,10 @@ export async function trafficGoesRound(page, from, round) {
     const g = window.game;
     const s = g.world.trafficSpawner;
     const mine = s.lanes.filter((l) => l.bend);
-    const count = () => mine.reduce((n, l) => n + l.cars.length, 0) + s.turning.filter((t) => t.lane.bend).length;
+    const count = () => mine.reduce((n, l) => n + l.cars.length, 0) + s.turning.filter((t) => t.lane.bend).length + (s.roving?.length ?? 0);
     const before = count();
+    // (the road to Epe's cars leave at one end of what is about the player and come in at the other, out of sight)
+    const away = (p) => Math.hypot(p[0] - from.x, p[1] - from.z) > 430;
     const where = () => {
       const m = new Map();
       for (const l of mine) for (const c of l.cars) m.set(c, l.axis === 'z' ? [l.fixed, c.u * l.dir] : [c.u * l.dir, l.fixed]);
@@ -307,7 +309,7 @@ export async function trafficGoesRound(page, from, round) {
     for (let i = 0; i < 1500; i++) {
       s.update(0.1, at);
       const now = where();
-      for (const [c, p] of now) { const o = was.get(c); if (o) { const d = Math.hypot(p[0] - o[0], p[1] - o[1]); jump = Math.max(jump, d); moved += d; } }
+      for (const [c, p] of now) { const o = was.get(c); if (o) { const d = Math.hypot(p[0] - o[0], p[1] - o[1]); if (d > 60 && away(o) && away(p)) continue; jump = Math.max(jump, d); moved += d; } }
       turned = Math.max(turned, s.turning.filter((t) => t.lane.bend).length);
       for (const l of mine) for (let k = 1; k < l.cars.length; k++) if (l.cars[k - 1].u - l.cars[k].u < (l.cars[k - 1].length + l.cars[k].length) / 2 - 0.4) through++;
       was = now;

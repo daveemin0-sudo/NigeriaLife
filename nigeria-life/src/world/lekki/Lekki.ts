@@ -15,7 +15,7 @@ import { Quarter, QUARTER_STYLE, SIGHT, type GroundLaid } from '../quarters/Quar
 import { growTown, overlaps, streetGround, type StreetLook, type Town } from '../quarters/Grow';
 import { plotRect, plotsAlong, type Plot } from '../quarters/Plots';
 import { SOUTH_WATER } from '../south/SouthLayout';
-import { GALLERY, LEKKI, LEKKI_AREAS, LEKKI_BEACH, LEKKI_NORTH, LEKKI_ROADS, LEKKI_SITES, LEKKI_TURN, LENGTH, LENGTHS, LINK_BRIDGE, NARROWS, TOLL_X, areaAt, isMain, lengthOf, northShore } from './LekkiLayout';
+import { GALLERY, LEKKI, LEKKI_AREAS, LEKKI_BEACH, LEKKI_LINK, LEKKI_NORTH, LEKKI_ROADS, LEKKI_SITES, LEKKI_TURN, LENGTH, LENGTHS, LINK_BRIDGE, NARROWS, TOLL_X, areaAt, isMain, lengthOf, northShore } from './LekkiLayout';
 
 /**
  * The road to Epe (see LekkiLayout), 27 km of it. Only the lengths near the player are there at all: each is
@@ -101,19 +101,37 @@ function gantry(q: LekkiLength, x: number, dir: 1 | -1, lines: string[], solid: 
 export class LekkiLength extends Quarter {
   private readonly x0: number;
   public readonly i: number;
+  /** What is still to be done of building it, a step at a time so that no frame of a drive waits for the whole */
+  private readonly steps: Array<() => void>;
 
-  constructor(plan: LengthPlan = planLength(12)) {
+  /** `plain`: its buildings drawn as plain blocks (until the photographs have come) */
+  constructor(plan: LengthPlan, plain: boolean) {
     const { i, town, plots } = plan;
     const x0 = LEKKI.from + i * LENGTH;
     const area = areaAt(x0 + LENGTH / 2);
     super(area.name, LEKKI_ROADS[i], town);
     this.i = i;
     this.x0 = x0;
-    this.layShores();
-    this.layStreets(i === LENGTHS - 1 ? [LEKKI_TURN] : []);
-    this.gardens(plots, () => `House in ${area.name}`, 4000 + i * 100);
-    this.stand();
-    // What the place ahead is called, for whoever comes from either side
+    this.steps = [
+      () => this.layShores(),
+      () => this.layStreets(i === LENGTHS - 1 ? [LEKKI_TURN] : []),
+      () => this.gardens(plots, () => `House in ${area.name}`, 4000 + i * 100),
+      () => this.stand(undefined, plain),
+      () => this.signs(),
+    ];
+  }
+
+  /** Does the next step of building it. True once it is whole */
+  public build(): boolean {
+    this.steps.shift()?.();
+    if (this.steps.length) return false;
+    markStillGroup(this.group);
+    return true;
+  }
+
+  /** What the place ahead is called, for whoever comes from either side */
+  private signs(): void {
+    const { i, x0 } = this;
     const pole = (r: Rect) => this.solid('Sign gantry', r.minX, r.maxX, r.minZ, r.maxZ, 7.6, false, true);
     LEKKI_AREAS.forEach((a, k) => {
       if (k === 0 || lengthOf(a.from) !== i) return;
@@ -124,7 +142,6 @@ export class LekkiLength extends Quarter {
       gantry(this, x + 6, -1, [back.name.toUpperCase(), k > 6 ? 'Ajah · Lekki · Victoria Island' : 'Victoria Island · Ikoyi · Ikeja'], pole);
     });
     if (i === LENGTHS - 1) this.endOfTheRoad();
-    markStillGroup(this.group);
   }
 
   /** The land, the sand and the surf on the ocean, the bank on the lagoon, and the water both sides */
@@ -185,7 +202,7 @@ export class LekkiGate extends Quarter {
   public readonly interactive: InteractiveObject[] = [];
 
   constructor() {
-    super('Lekki Toll Gate', [], { bodies: [], trees: [], yards: [], paved: [], mouths: [], lanes: [] });
+    super('Lekki Toll Gate', [LEKKI_LINK], { bodies: [], trees: [], yards: [], paved: [], mouths: [], lanes: [] });
     this.tollGate();
     this.linkBridge();
     this.shores();
@@ -255,6 +272,15 @@ export class LekkiGate extends Quarter {
     this.put(X, Z, b.build('toll plaza'));
   }
 
+  protected override alsoLaid(at: (r: Rect) => GroundLaid): void {
+    const L = LINK_BRIDGE;
+    for (const s of [-1, 1]) for (let x = L.from; x < L.to; x += 6) {
+      const [c, d] = [L.z + s * (L.half + 0.25), L.z + s * (L.half + L.walk)];
+      const r = { minX: x, maxX: Math.min(L.to, x + 6), minZ: Math.min(c, d), maxZ: Math.max(c, d) };
+      at(r).walk.push(r);
+    }
+  }
+
   /** A deck on piers, a tall tower with its legs either side of the road, and the cables fanned from it */
   private linkBridge(): void {
     const L = LINK_BRIDGE;
@@ -305,7 +331,9 @@ export class LekkiGate extends Quarter {
       b.shape(0xf1f5f9, cable, at.x, at.y, at.z, { solid: false });
     }
     const drawn = b.build(L.name);
-    this.group.add(road.build('bridge road'), drawn);
+    const tar = road.build('bridge road');
+    this.drawnGround.push(tar);
+    this.group.add(tar, drawn);
     this.interactive.push({
       mesh: drawn, id: 'lekki-bridge', name: 'Lekki-Ikoyi Cable-Stayed Link Bridge & Toll Plaza', category: 'Infrastructure Landmark',
       description: 'Iconic suspension bridge connecting Ikoyi to Admiralty Way, Lekki Phase 1. Scenic coastal expressway.',
@@ -361,7 +389,8 @@ export class LekkiRoad<T> {
   /** Changes whenever a length comes or goes */
   public version = 0;
   private readonly there = new Map<number, There<T>>();
-  private planned: LengthPlan | null = null;
+  /** The one being made: planned, then built a step a frame */
+  private making: { i: number; plan?: LengthPlan; quarter?: LekkiLength } | null = null;
   private held: { in: Solids; of: Map<LekkiLength, Solid[]> } | null = null;
 
   constructor() {
@@ -391,20 +420,20 @@ export class LekkiRoad<T> {
     // How far from the player a length begins; those that are in it are 0 m off
     const off = (i: number) => Math.max(LEKKI.from + i * LENGTH - pos.x, pos.x - LEKKI.from - (i + 1) * LENGTH, 0);
     for (const [i, l] of this.there) if (off(i) > SIGHT + 200) this.remove(i, l);
-    // One length a time, the nearest first: planned in one frame and built in another, unless the player stands at it
+    // One length a time, the nearest first, a step of it a frame, unless the player stands at it
     let next = -1;
     const mine = lengthOf(pos.x);
     for (let d = 0; d < 4 && next < 0; d++) for (const i of [mine + d, mine - d]) if (i >= 0 && i < LENGTHS && !this.there.has(i) && off(i) < SIGHT + 60) { next = i; break; }
     if (next >= 0) {
-      if (this.planned?.i !== next) this.planned = planLength(next);
-      else {
-        this.add(next, this.planned);
-        this.planned = null;
-      }
-      if (off(next) < 90) {
-        if (this.planned) this.add(next, this.planned);
-        this.planned = null;
-      }
+      const now = off(next) < 90;
+      do {
+        if (this.making?.i !== next) this.making = { i: next, plan: planLength(next) };
+        else if (!this.making.quarter) this.making.quarter = new LekkiLength(this.making.plan!, !this.dresser);
+        else if (this.making.quarter.build()) {
+          this.add(next, this.making.quarter);
+          this.making = null;
+        }
+      } while (now && this.making);
     }
     for (const [i, l] of this.there) {
       // (those that were there before the photographs had come wear them now)
@@ -413,8 +442,7 @@ export class LekkiRoad<T> {
     }
   }
 
-  private add(i: number, plan: LengthPlan): void {
-    const quarter = new LekkiLength(plan);
+  private add(i: number, quarter: LekkiLength): void {
     this.group.add(quarter.group);
     this.there.set(i, { quarter, worn: null });
     this.version++;

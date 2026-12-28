@@ -3,7 +3,6 @@ import { EKO_TOWER } from './south/SouthLayout';
 import { AJAH_SITE } from './lekki/LekkiLayout';
 import type { InteractiveObject } from './World';
 import { createColorCanvasTexture } from '../utils/TextureUtils';
-import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { markStillGroup } from '../graphics/StillMatrices';
 import { dressBuilding } from './FacadeKit';
 import { Builder, signBoard } from './kit/ArchKit';
@@ -72,7 +71,7 @@ export class Districts {
 
 
     // 11. District Connecting Roads & Billboards
-    this.buildDistrictRoadsAndBillboards();
+    this.buildDistrictBillboards();
 
     // Precompute bounding spheres for whole-group distance culling and mark static district groups still
     const box = new THREE.Box3();
@@ -810,15 +809,7 @@ export class Districts {
   // =========================================================================
   // 12. CONNECTING ROADS & NAIJA LED BILLBOARDS
   // =========================================================================
-  private buildDistrictRoadsAndBillboards(): void {
-    // East-West Arterial Road to Lekki (X: 10 to 80, Z: 0)
-    const lekkiRoadGeo = new THREE.PlaneGeometry(80, 12);
-    const asphaltMat = MaterialLibrary.getInstance().asphaltMaterial;
-    const lekkiRoad = new THREE.Mesh(lekkiRoadGeo, asphaltMat);
-    lekkiRoad.rotation.x = -Math.PI / 2;
-    lekkiRoad.position.set(48, 0.015, 0);
-    this.group.add(lekkiRoad);
-
+  private buildDistrictBillboards(): void {
     // Giant Lagos LED Digital Billboards
     this.createBillboard(new THREE.Vector3(12, 0, 50), 0, 'NIGERIALIFE AIR', 'Lagos · Abuja · Port Harcourt', 0x1e3a8a);
     this.createBillboard(new THREE.Vector3(-12, 0, -50), Math.PI, 'GIANT CEMENT', 'Building the Giant of Africa', 0xb91c1c);

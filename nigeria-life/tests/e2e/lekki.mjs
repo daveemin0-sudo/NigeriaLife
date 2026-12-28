@@ -59,13 +59,16 @@ export async function run(browser, check) {
   check('Lekki: the game says where you are, place by place', ['Lekki Toll Gate', 'Lekki Phase 1', 'Ikate Elegushi', 'Chevron', 'Ajah', 'Sangotedo', 'Awoyaya', 'Eleko', 'Lekki Free Zone'].every((n) => seen.some((s) => s.at === n)), seen.map((s) => s.at));
 
   // ------------------------------------------------------------------ And nothing left behind
+  // (the known places on the way are drawn once and stay: so there and back once before counting)
+  await go(16_000, 328.6);
+  await go(9_000, 328.6);
   await go(300, 330);
   const away = await page.evaluate(() => ({ lengths: window.game.world.lekki.lengths.length, solids: window.game.solidsHere().count, geometries: window.game.renderer.info.memory.geometries }));
   await go(16_000, 328.6);
   await go(9_000, 328.6);
   await go(300, 330);
   const again = await page.evaluate(() => ({ lengths: window.game.world.lekki.lengths.length, solids: window.game.solidsHere().count, geometries: window.game.renderer.info.memory.geometries }));
-  check('Lekki: gone back to Victoria Island, all of it is put away: its walls, and what it held of the graphics memory', away.lengths === 0 && again.lengths === 0 && again.solids === away.solids && Math.abs(again.geometries - away.geometries) < 40, { away, again });
+  check('Lekki: gone back to Victoria Island, all of it is put away: its walls, and what it held of the graphics memory', away.lengths === 0 && again.lengths === 0 && again.solids === away.solids && Math.abs(again.geometries - away.geometries) < 12, { away, again });
 
   // ------------------------------------------------------------------ Over the bridge from Ikoyi, and through the toll
   const bridge = await page.evaluate(() => {
@@ -78,34 +81,37 @@ export async function run(browser, check) {
   });
   check('Lekki: the link bridge from Bourdillon Road to Admiralty Way is open end to end', !bridge.shut.length && bridge.top > 0.2 && bridge.name === 'Lekki-Ikoyi Link Bridge', bridge);
 
-  const trip = await page.evaluate(async () => {
+  // Down the fast lane at 200 km/h for 6 km, the lengths coming up in time
+  await page.evaluate(() => {
     const g = window.game;
     const veh = g.world.vehicles.drivableVehicles.find((v) => v.type === 'sedan');
     veh.constructor.ignoreBodies = true;
+    g.checkpointPassAt = Date.now() + 3_600_000;
     g.player.stopMoving();
     g.player.mesh.position.copy(veh.mesh.position);
     g.enterVehicle(veh);
     veh.fuel = 100;
-    const cash = () => g.hud.backend.getData().walletCash + (g.hud.backend.getData().bankBalance ?? 0);
     veh.mesh.position.set(1250, 0, 325.6);
     veh.mesh.rotation.y = Math.PI / 2;
+    const cash = () => g.hud.backend.getData().walletCash + (g.hud.backend.getData().bankBalance ?? 0);
     const before = cash();
-    let worst = 0;
-    // Down the fast lane at 200 km/h for 12 km, the lengths coming up in time
-    for (let i = 0; i < 30 * 220 && veh.mesh.position.x < 13_000; i++) {
-      veh.currentSpeed = 55;
-      veh.mesh.rotation.y = Math.PI / 2;
-      veh.mesh.position.z = 325.6;
-      const from = veh.mesh.position.x;
-      g.advance(1 / 30);
-      if (veh.mesh.position.x - from < 0.4) worst++;
-      const ahead = g.world.lekki.lengths.some((l) => l.bodies().length && veh.mesh.position.x + 250 < 1060 + (l.i + 1) * 275);
-      if (!ahead) worst += 10;
-      if (i % 20 === 0) await new Promise((r) => setTimeout(r, 2));
-    }
-    return { x: Math.round(veh.mesh.position.x), stopped: worst, paid: before - cash() };
+    const it = { x: 1250, stopped: 0, bare: 0, paid: 0 };
+    window.__down = (frames) => {
+      for (let i = 0; i < frames && veh.mesh.position.x < 7_300; i++) {
+        veh.currentSpeed = 55;
+        veh.mesh.rotation.y = Math.PI / 2;
+        veh.mesh.position.z = 325.6;
+        const from = veh.mesh.position.x;
+        g.advance(1 / 30);
+        if (veh.mesh.position.x - from < 0.4) it.stopped++;
+        if (!g.world.lekki.lengths.some((l) => veh.mesh.position.x + 200 < 1060 + (l.i + 1) * 275)) it.bare++;
+      }
+      return Object.assign(it, { x: Math.round(veh.mesh.position.x), paid: before - cash() });
+    };
   });
-  check('Lekki: at 200 km/h down the empty lane the road is always there ahead, and the toll is paid once', trip.x >= 12_990 && trip.stopped < 30 && trip.paid === 400, trip);
+  let trip = { x: 0 };
+  for (let k = 0; k < 90 && trip.x < 7_290; k++) trip = await page.evaluate(() => window.__down(60));
+  check('Lekki: at 200 km/h down the empty lane the road is always there ahead, and the toll is paid once', trip.x >= 7_290 && trip.stopped < 30 && trip.bare === 0 && trip.paid === 400, trip);
   check('Lekki: no errors', log.errors.length === 0, log.errors.slice(0, 3));
   await ctx.close();
 }

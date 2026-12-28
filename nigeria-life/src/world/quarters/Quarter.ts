@@ -229,7 +229,7 @@ export abstract class Quarter {
   }
 
   /** The buildings (as plain blocks, until the real ones stand there), their yards and the cars in them */
-  protected stand(ownerOf: (h: Body) => string = () => `Building in ${this.name}`): void {
+  protected stand(ownerOf: (h: Body) => string = () => `Building in ${this.name}`, plain = true): void {
     const walls: Record<Body['kind'], number[]> = { tenement: [0xe7d3b3, 0xf1e4c8, 0xd9cba9], commercial: [0xe2e8f0, 0xf1f5f9, 0xd6d3d1], tower: [0x9fb6c9, 0x7f97ab, 0xb8c4cf] };
     const byTile = new Map<string, Body[]>();
     for (const h of this.bodies()) {
@@ -237,7 +237,7 @@ export abstract class Quarter {
       const key = `${Math.floor((h.minX + h.maxX) / 2 / TILE)},${Math.floor((h.minZ + h.maxZ) / 2 / TILE)}`;
       byTile.set(key, [...(byTile.get(key) ?? []), h]);
     }
-    for (const list of byTile.values()) {
+    if (plain) for (const list of byTile.values()) {
       const b = new Builder();
       list.forEach((h, i) => b.body([h], () => b.box(walls[h.kind][i % 3], h.maxX - h.minX, h.height, h.maxZ - h.minZ, (h.minX + h.maxX) / 2, 0, (h.minZ + h.maxZ) / 2, { solid: false })));
       this.put((list[0].minX + list[0].maxX) / 2, (list[0].minZ + list[0].maxZ) / 2, b.build('plain blocks'));

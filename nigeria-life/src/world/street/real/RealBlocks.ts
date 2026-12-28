@@ -270,7 +270,8 @@ export class RealBlocks {
 
   /** The buildings and trees of a stretch of road the player is coming to: they stand until `clear` */
   public raise(bodies: readonly Body[], trees: readonly Grown[], seed: number): Passing | null {
-    if (!this.walls) return null;
+    // (never more than there is room for: a stretch without its buildings is better than a road that stops being built)
+    if (!this.walls || this.walls.instanceCount + bodies.length + trees.length > this.walls.maxInstanceCount || this.sheets!.instanceCount + bodies.length > this.sheets!.maxInstanceCount) return null;
     const it: Passing = { stood: [], grown: [] };
     this.put(bodies, it.stood, [], seed);
     this.plant(trees, it.grown);

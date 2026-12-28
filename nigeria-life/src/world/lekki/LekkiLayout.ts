@@ -59,7 +59,7 @@ export const areaAt = (x: number): (typeof LEKKI_AREAS)[number] => LEKKI_AREAS.r
 const SIDE: Array<[string, string, number, number, number]> = [
   ['admiralty', 'Admiralty Road', 1890, -62, 0], ['wole-olateju', 'Wole Olateju Crescent', 2160, -62, 0], ['freedom', 'Freedom Way', 2440, -240, 0],
   ['durosinmi-etti', 'Bisola Durosinmi Etti Drive', 2990, -62, 620], ['theophilus-orji', 'Theophilus Orji Street', 3260, -62, 0],
-  ['nike-art', 'Nike Art Gallery Road', 3940, 0, 560], ['ikate', 'Ikate Road', 4220, 20, 0], ['elegushi', 'Elegushi Beach Road', 4640, 0, 604],
+  ['nike-art', 'Nike Art Gallery Road', 3940, 0, 560], ['ikate', 'Ikate Road', 4220, 20, 0], ['elegushi', 'Elegushi Beach Road', 4640, 0, 626],
   ['jakande', 'Jakande Estate Road', 5190, 0, 620], ['osapa', 'Osapa London Road', 5600, 20, 620], ['agungi', 'Agungi Road', 6010, 20, 0], ['igbo-efon', 'Igbo Efon Road', 6420, 20, 600],
   ['chevron-drive', 'Chevron Drive', 6700, -200, 0], ['orchid', 'Orchid Road', 7520, -200, 0], ['vgc', 'Victoria Garden City Road', 8200, -200, 0], ['ikota', 'Ikota Road', 8900, 0, 600],
   ['badore', 'Badore Road', 10270, -240, 0], ['ajah-market', 'Ajah Market Road', 10550, 60, 600], ['adesanya', 'Abraham Adesanya Road', 11640, 40, 620], ['ogombo', 'Ogombo Road', 12180, 0, 640],
