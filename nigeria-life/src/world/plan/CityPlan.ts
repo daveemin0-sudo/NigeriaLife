@@ -487,8 +487,10 @@ export function validatePlan(input: PlanInput): Violation[] {
   const unreached = rectArea(bound) < WHOLE_AT_ONCE
     ? cutOff(bound, obstructions, input.doors, [input.start])
     : byNeighbourhood(input.doors).flatMap(({ around, doors }) => {
-      // A city kilometres long, neighbourhood by neighbourhood: from its streets, which rule 2 has found open end to end
-      const starts = zones.map((zone) => intersection(zone, around)).filter((r): r is Rect => !!r).map(centre);
+      // A city kilometres long, neighbourhood by neighbourhood: from its streets, which rule 2 holds open end to end
+      const starts = zones.map((zone) => intersection(zone, around)).filter((r): r is Rect => !!r)
+        // (not from the middle, where a barrier may run)
+        .flatMap((r) => [0.25, 0.75].flatMap((u) => [0.25, 0.75].map((v) => ({ x: r.minX + (r.maxX - r.minX) * u, z: r.minZ + (r.maxZ - r.minZ) * v }))));
       return cutOff(around, obstructions.filter((thing) => intersection(thing, around)), doors, starts.length ? starts : [input.start]);
     });
   for (const door of unreached) {
