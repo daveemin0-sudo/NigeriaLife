@@ -962,7 +962,7 @@ export class Roadside {
         flagpole(faceX - s * 1.1, place.z + place.length / 2 - 2.5);
         footprint(9);
         label('BUREAU DE CHANGE', 'USD · GBP · Victoria Island rates', '#0f766e', 4.7, 18);
-        card = { name: 'Victoria Island Bureau de Change', category: 'Finance', description: 'Change naira for US dollars or British pounds — and back.' };
+        card = { name: 'Adeola Odeku Bureau de Change', category: 'Finance', description: 'Change naira for US dollars or British pounds — and back.' };
         break;
       }
       case 'efcc-office': {

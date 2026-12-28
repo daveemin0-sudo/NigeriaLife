@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { MAIN_ROAD, SIDE_STREETS, MAIN_JUNCTION_GAPS, splitAroundJunctions, quietLane, type SideStreet } from '../density/StreetLayout.ts';
 import { ABUJA_ROADS, PH_ROADS, gridZones } from './GridRoads.ts';
 import { SOUTH_ROADS } from '../south/SouthLayout.ts';
+import { IKOYI_ROADS } from '../ikoyi/IkoyiLayout.ts';
 
 /**
  * The city plan: what each piece of ground in Lagos is for.
@@ -157,6 +158,8 @@ export function lagosZones(): Zone[] {
   for (const st of SIDE_STREETS) zones.push(...zonesForSideStreet(st));
   // Over the creek: the bridge, Victoria Island and Eko Atlantic
   zones.push(...gridZones(SOUTH_ROADS, true));
+  // East of the island: Ikoyi, and the road to Banana Island
+  zones.push(...gridZones(IKOYI_ROADS, true));
   return zones;
 }
 

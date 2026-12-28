@@ -8,7 +8,7 @@ import { isAbroad } from '../StreetLife';
 import { DriversTalk } from './DriversTalk';
 import { EXPRESS } from '../expressway/layout';
 import { SOUTH_TURN } from '../south/SouthLayout';
-import { SOUTH_LANES, SOUTH_SIGNALS, stopsOn } from '../south/SouthTraffic';
+import { QUARTER_LANES, QUARTER_SIGNALS, stopsOn } from '../quarters/Lanes';
 import type { CarBody, Shove } from '../Bodies';
 import { buildKitCar } from '../vehicles/KitCar';
 import { farCab, farCar, lampsOf } from '../vehicles/RealCars';
@@ -811,12 +811,12 @@ export class TrafficSpawner {
       n.loopTo = s;
     }
 
-    // Victoria Island's own streets, each lane turning into the next
-    const south = new Map(SOUTH_LANES.map((l): [string, Lane] => {
+    // Victoria Island's and Ikoyi's own streets, each lane turning into the next
+    const south = new Map(QUARTER_LANES.map((l): [string, Lane] => {
       const dir: 1 | -1 = l.end > l.start ? 1 : -1;
       return [l.id, { axis: l.axis, fixed: l.fixed, dir, uMin: l.start * dir, uMax: l.end * dir, stops: l.stops, busStops: [], heavy: l.heavy, keke: l.heavy, gap: l.gap, cars: [] }];
     }));
-    for (const l of SOUTH_LANES) {
+    for (const l of QUARTER_LANES) {
       const it = south.get(l.id)!;
       it.bend = bendInto(it, south.get(l.into)!);
       this.lanes.push(it);
@@ -1235,7 +1235,7 @@ export class TrafficSpawner {
       { x: 7.7, z: CROSS_STREET_Z + cross.halfRoad + 4.4, yaw: 0, group: 'main' },
       { x: -(MAIN_CORRIDOR_HALF + 0.6), z: CROSS_STREET_Z + cross.halfRoad + 0.6, yaw: -Math.PI / 2, group: 'cross' },
       { x: MAIN_CORRIDOR_HALF + 0.6, z: CROSS_STREET_Z - cross.halfRoad - 0.6, yaw: Math.PI / 2, group: 'cross' },
-      ...SOUTH_SIGNALS,
+      ...QUARTER_SIGNALS,
     ];
 
     this.signalPosts = posts;

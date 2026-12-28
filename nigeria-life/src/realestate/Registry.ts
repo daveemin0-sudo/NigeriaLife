@@ -1,8 +1,8 @@
-import { LAGOS_LAYOUT, carryLagosSpot } from '../backend/LagosMoves';
+import { LAGOS_LAYOUT, carryBananaPlot, carryLagosSpot } from '../backend/LagosMoves';
 import { BackendService } from '../backend/BackendService';
 import { PROFILE_ID } from '../backend/Profile';
 import { ServerLink, NETWORK_PLAYER_ID, RefusedByServer } from './ServerLink';
-import { emptyRegistry, type RegistryState, type VehicleRecord } from './types';
+import { emptyRegistry, type PlotBuilding, type RegistryState, type VehicleRecord } from './types';
 
 /**
  * The record of who owns what.
@@ -120,8 +120,15 @@ function carryVehicles(vehicles: Record<string, VehicleRecord>): Record<string, 
   return vehicles;
 }
 
-/** Any car still in an earlier layout of Lagos? (Then the text is kept as it was, once, before it is written over) */
-const fromOldLagos = (text: string): boolean => text.split('"parkedAt":{').length > text.split(`"map":${LAGOS_LAYOUT}`).length;
+/** Houses built on Banana Island's plots before the island went where it is: they went with their land */
+function carryBuildings(buildings: Record<string, PlotBuilding>): Record<string, PlotBuilding> {
+  for (const [id, b] of Object.entries(buildings)) if (id.startsWith('lag-banana-') && b && Number.isFinite(b.x) && Number.isFinite(b.z)) buildings[id] = carryBananaPlot(b);
+  return buildings;
+}
+
+/** Any car, or house on Banana Island, still in an earlier layout of Lagos? (Then the text is kept as it was, once, before it is written over) */
+const fromOldLagos = (text: string): boolean =>
+  text.split('"parkedAt":{').length > text.split(`"map":${LAGOS_LAYOUT}`).length || /"plotId":"lag-banana-\w+","typeId":"[^"]+","x":1?\d\d[.,]/.test(text);
 
 function sanitise(raw: unknown): RegistryState {
   const base = emptyRegistry();
@@ -138,7 +145,7 @@ function sanitise(raw: unknown): RegistryState {
     negotiations: record(from.negotiations),
     sales: Array.isArray(from.sales) ? from.sales : [],
     payouts: record(from.payouts),
-    buildings: record(from.buildings),
+    buildings: carryBuildings(record(from.buildings)),
     tenancies: record(from.tenancies),
     vehicles: carryVehicles(record(from.vehicles)),
     fittings: record(from.fittings),
