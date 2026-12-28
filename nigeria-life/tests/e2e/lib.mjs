@@ -82,6 +82,8 @@ export async function open(ctx, opts = {}) {
   // splash, not on the button under it, so a suite waits for it to go (as a player must)
   await page.waitForFunction(() => { const s = document.getElementById('nl-splash'); return !s || s.classList.contains('is-gone'); }, { timeout: 180000, polling: 100 }).catch(() => {});
   await wait(opts.settle ?? 3000);
+  // NO_DRAW=1: nothing is drawn, for suites about what happens and not how it looks, on a machine without a graphics chip
+  if (process.env.NO_DRAW) await page.evaluate(() => { window.game.render = () => {}; });
   return { page, log };
 }
 
