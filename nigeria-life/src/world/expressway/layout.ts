@@ -1,4 +1,5 @@
 import { midway } from '../lekki/LekkiLayout.ts';
+import { MAINLAND_GROUNDS } from '../mainland/MainlandLayout.ts';
 
 /**
  * Where the expressway runs and how wide it is. Kept apart from the builder so the city plan
@@ -89,7 +90,7 @@ export const ROADSIDE: PlaceSpot[] = [
   { id: 'the-library', side: 1, z: -640, length: 26, depth: 20, at: { x: 120, z: 629.4, out: 'n' } },
   { id: 'i-fitness', side: 1, z: -720, length: 34, depth: 26, at: { x: 449, z: -51.4, out: 's' } },
   { id: 'balogun-market', side: -1, z: -300, length: 70, depth: 40 },
-  { id: 'amala-shitta', side: -1, z: -425, length: 32, depth: 26 },
+  { id: 'amala-shitta', side: -1, z: -425, length: 32, depth: 26, at: { x: -60, z: -3712, out: 's' } },
   { id: 'viewing-centre', side: -1, z: -485, length: 20, depth: 16 },
   { id: 'polling-unit', side: -1, z: -760, length: 26, depth: 20 },
   // Passport then visa: a short Lagos-only document loop (Alagbon → consular desk)
@@ -133,15 +134,18 @@ export const AIRPORT_ROAD_Z = -5047;
 export const AIRPORT_KERB_AT = { x: -53, z: AIRPORT_ROAD_Z - 31.2 };
 
 /** Side streets off Ikorodu Road: which side, where they leave it, how far they run, how wide the carriageway is */
-export const SIDE_ROADS: Array<{ id: string; name: string; side: -1 | 1; z: number; length: number; half: number }> = [
-  { id: 'allen-avenue', name: 'Allen Avenue', side: 1, z: -6050, length: 230, half: 5 },
-  { id: 'awolowo-way', name: 'Obafemi Awolowo Way', side: -1, z: -6245, length: 230, half: 5 },
+export const SIDE_ROADS: Array<{ id: string; name: string; area: string; side: -1 | 1; z: number; length: number; half: number; kept?: Array<{ side: -1 | 1; from: number; to: number }> }> = [
+  // Surulere's, past the stadium at its corner (`kept`: what stands along it that is not built with the street, by how far along)
+  { id: 'western-avenue', name: 'Funsho Williams Avenue', area: 'Surulere', side: -1, z: -3720, length: 230, half: 5, kept: [{ side: -1, from: 0, to: 84 }, { side: 1, from: 28, to: 62 }] },
+  { id: 'allen-avenue', name: 'Allen Avenue', area: 'Ikeja', side: 1, z: -6050, length: 230, half: 5 },
+  { id: 'awolowo-way', name: 'Obafemi Awolowo Way', area: 'Ikeja', side: -1, z: -6245, length: 230, half: 5 },
 ];
 /** The pavement either side of a side street */
 export const SIDE_WALK = 3;
 
 /** The places along the side streets: which street, which side of it (-1 its north side, 1 toward the island), how far along it, how long and deep */
 export const SIDE_PLACES: Array<{ id: string; road: string; side: -1 | 1; at: number; length: number; depth: number }> = [
+  { id: 'bisi-salon', road: 'western-avenue', side: 1, at: 76, length: 16, depth: 14 },
   { id: 'allen-salon', road: 'allen-avenue', side: -1, at: 40, length: 16, depth: 14 },
   { id: 'allen-suya', road: 'allen-avenue', side: 1, at: 70, length: 14, depth: 12 },
   { id: 'allen-bank', road: 'allen-avenue', side: -1, at: 120, length: 22, depth: 16 },
@@ -164,9 +168,12 @@ export function sideFront(id: string): { x: number; faceZ: number; standZ: numbe
   };
 }
 
+/** What stands on the road's own sides, and the ground it takes: the places above, and the mainland's */
+export const ALONG_THE_ROAD: Array<{ id: string; side: -1 | 1; z: number; length: number; depth: number }> = [...ROADSIDE.filter((p) => !p.at), ...MAINLAND_GROUNDS];
+
 /** Is this stretch of frontage taken by one of the places, or by the mouth of a side street? */
-export function roadsideAt(side: number, z0: number, z1: number): (typeof ROADSIDE)[number] | null {
-  const place = ROADSIDE.find((p) => !p.at && p.side === side && z1 > p.z - p.length / 2 - 2 && z0 < p.z + p.length / 2 + 2);
+export function roadsideAt(side: number, z0: number, z1: number): (typeof ALONG_THE_ROAD)[number] | null {
+  const place = ALONG_THE_ROAD.find((p) => p.side === side && z1 > p.z - p.length / 2 - 2 && z0 < p.z + p.length / 2 + 2);
   if (place) return place;
   // The mouth of a side street, and the buildings down both sides of it (up to 28 m from its middle)
   const reach = (r: (typeof SIDE_ROADS)[number]) => r.half + SIDE_WALK + 20;

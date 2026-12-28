@@ -7,7 +7,7 @@ import { seededRandom } from '../../graphics/MeshBaker';
 import { markStillGroup } from '../../graphics/StillMatrices';
 import type { Obstruction, Rect } from '../plan/CityPlan';
 import { EXPRESS_BRIDGE, EXPRESS_BRIDGES } from '../density/StreetLayout';
-import { EXPRESS, ROADSIDE, SIDE_ROADS, SIDE_WALK, metresUp, roadsideAt } from './layout';
+import { ALONG_THE_ROAD, EXPRESS, SIDE_ROADS, SIDE_WALK, metresUp, roadsideAt } from './layout';
 import { lampHalos, lampPools, lightAtNight, poolMaterial, type GroundPatch, type LampSpot } from '../street/NightGlow';
 import { fences, powerLines } from './RoadsideThings';
 import { SideStreets } from './SideStreets';
@@ -232,7 +232,7 @@ export class Expressway {
     const front = EXPRESS.half + EXPRESS.walk;
     const ax = Math.abs(x);
     if (z > -168) return null;
-    if (ROADSIDE.some((p) => !p.at && p.side === Math.sign(x) && Math.abs(z - p.z) < p.length / 2 && ax < front + p.depth)) return null;
+    if (ALONG_THE_ROAD.some((p) => p.side === Math.sign(x) && Math.abs(z - p.z) < p.length / 2 && ax < front + p.depth)) return null;
     if (ax < front + 14 || SIDE_ROADS.some((r) => r.side === Math.sign(x) && ax < front + r.length && Math.abs(z - r.z) < r.half + SIDE_WALK + 12)) return 'shops';
     return 'quiet';
   }

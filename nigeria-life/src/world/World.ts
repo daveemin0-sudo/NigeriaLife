@@ -714,7 +714,7 @@ export class World {
         // Off it, down a side street
         const street = SIDE_ROADS.find((r) => Math.sign(pos.x) === r.side && Math.abs(pos.x) > EXPRESS.half + EXPRESS.walk && Math.abs(pos.z - r.z) < r.half + 22);
         if (street) return { name: street.name, sub: 'Ikeja' };
-        const part = pos.z < EXPRESS.ring.z + 150 ? 'Ikeja roundabout' : up > 6150 ? 'Airport Road' : up > 5250 ? 'Ladipo · GRA' : up > 4750 ? 'Oshodi' : 'Allen · Computer Village';
+        const part = pos.z < EXPRESS.ring.z + 150 ? 'Ikeja roundabout' : up > 6500 ? 'Agege' : up > 5680 ? 'Allen · Computer Village' : up > 5400 ? 'Ikeja GRA' : up > 4960 ? 'Airport Road' : up > 4650 ? 'Oshodi' : 'Mushin · Ladipo';
         return { name: 'Ikorodu Road, Ikeja', sub: part };
       }
       const stretch = pos.z > EXPRESS.lagoonTo ? 'Island approach' : pos.z > EXPRESS.lagoonFrom ? 'Bridge over the lagoon' : 'Mainland · Oworonshoki';

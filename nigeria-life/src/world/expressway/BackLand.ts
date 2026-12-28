@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Body } from '../density/CityFabric';
 import type { TreeAt } from '../kit/Trees';
 import { seededRandom } from '../../graphics/MeshBaker';
-import { EXPRESS, ROADSIDE, SIDE_ROADS, metresUp } from './layout';
+import { ALONG_THE_ROAD, EXPRESS, SIDE_ROADS, metresUp } from './layout';
 
 /**
  * The city behind the first row of the long road: more streets of houses back to back, blocks of flats and offices
@@ -22,7 +22,7 @@ const ROWS = [
 const BESIDE = 74;
 
 /** Everything here is worked out in metres up the road (as `z`), and set down in the world at the end */
-const PLACES = ROADSIDE.filter((p) => !p.at).map((p) => ({ ...p, z: metresUp(p.z) }));
+const PLACES = ALONG_THE_ROAD.map((p) => ({ ...p, z: metresUp(p.z) }));
 const STREETS = SIDE_ROADS.map((r) => ({ ...r, z: metresUp(r.z) }));
 const END = metresUp(EXPRESS.from);
 const SHORE = metresUp(EXPRESS.lagoonFrom);
@@ -32,7 +32,7 @@ function clear(side: number, near: number, far: number, z0: number, z1: number):
   if (z0 < 170 || z1 > END - 30) return false;
   if (z1 > 1165 && z0 < SHORE + 60) return false;
   // The airport's terminal, car parks and apron, west of the road
-  if (side < 0 && z1 > 6060 && z0 < 6530) return false;
+  if (side < 0 && z1 > 4883 && z0 < 5353) return false;
   const front = EXPRESS.half + EXPRESS.walk;
   for (const p of PLACES) if (p.side === side && z1 > p.z - p.length / 2 - 3 && z0 < p.z + p.length / 2 + 3 && near < front + 2 + p.depth + 3) return false;
   for (const r of STREETS) if (r.side === side && near < front + r.length + 40 && z1 > r.z - BESIDE && z0 < r.z + BESIDE) return false;
