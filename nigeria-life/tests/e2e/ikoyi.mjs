@@ -59,6 +59,16 @@ export async function run(browser, check) {
   check('Ikoyi: its traffic goes round for two and a half minutes: every car still there, none jumping or driving into another, and it is moving',
     flow.lanes === 26 && flow.before > 80 && flow.after === flow.before && flow.jump < 4 && flow.turned > 0 && flow.through === 0 && flow.overlaps === 0 && flow.each > 250, flow);
 
+  // ------------------------------------------------------------------ The homes let and sold here
+  const homes = await page.evaluate(() => {
+    const g = window.game;
+    const solids = g.solidsHere();
+    const want = { prop_vi_luxury_apt: 'Victoria Island', prop_vi_office_suite: 'Victoria Island', prop_eko_penthouse: 'Eko Atlantic', prop_eko_corp_hq: 'Eko Atlantic', prop_ikoyi_mansion: 'Ikoyi', prop_banana_island_villa: 'Banana Island', prop_villa_estate: 'Lagos Island', prop_palm_view: 'Lagos Island' };
+    return g.hud.backend.getData().properties.filter((p) => want[p.id]).map((p) => ({ id: p.id, want: want[p.id], at: g.world.getDistrictAtPosition(new g.modules.THREE.Vector3(p.streetPosition.x, 0, p.streetPosition.z)).name, inWall: !!solids.at(p.streetPosition.x, p.streetPosition.z, 0.4) }));
+  });
+  check('Ikoyi: a home in Victoria Island, Eko Atlantic, Ikoyi, Banana Island or on Lagos Island lets out onto open ground in its own part of Lagos (they all let out by Broad Street)',
+    homes.length === 8 && homes.every((h) => h.at === h.want && !h.inWall), homes);
+
   // ------------------------------------------------------------------ Driving there
   const trip0 = await page.evaluate(() => {
     const g = window.game;
