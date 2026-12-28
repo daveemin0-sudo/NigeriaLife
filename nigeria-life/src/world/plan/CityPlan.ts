@@ -4,6 +4,7 @@ import { MAIN_ROAD, SIDE_STREETS, MAIN_JUNCTION_GAPS, splitAroundJunctions, quie
 import { ABUJA_ROADS, PH_ROADS, gridZones } from './GridRoads.ts';
 import { SOUTH_ROADS } from '../south/SouthLayout.ts';
 import { IKOYI_ROADS } from '../ikoyi/IkoyiLayout.ts';
+import { LEKKI_LINK, LEKKI_ROADS } from '../lekki/LekkiLayout.ts';
 
 /**
  * The city plan: what each piece of ground in Lagos is for.
@@ -160,6 +161,8 @@ export function lagosZones(): Zone[] {
   zones.push(...gridZones(SOUTH_ROADS, true));
   // East of the island: Ikoyi, and the road to Banana Island
   zones.push(...gridZones(IKOYI_ROADS, true));
+  // The link bridge, and the road to Epe
+  zones.push(...gridZones([LEKKI_LINK], true), ...LEKKI_ROADS.flatMap((roads) => gridZones(roads, true)));
   return zones;
 }
 

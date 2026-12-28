@@ -1,10 +1,11 @@
 import { SOUTH_ROADS } from '../south/SouthLayout';
 import { IKOYI_ROADS } from '../ikoyi/IkoyiLayout';
+import { LEKKI, midway } from '../lekki/LekkiLayout';
 import { gridTraffic, junctionsOf, type GridRoad } from '../plan/GridRoads';
 
 /**
  * Which way the traffic of Victoria Island and Ikoyi goes. Every lane leads into another, so no car comes out
- * of nowhere or drives into a wall: Ozumba Mbadiwe's go its whole length and turn back at each end;
+ * of nowhere or drives into a wall: Ozumba Mbadiwe's go on down the road to Epe and turn back by the refinery;
  * so do the outer lanes of Adetokunbo Ademola Street, and those of Akin Adesola Street, which
  * run on over Falomo Bridge and up Alfred Rewane Road; the inner lanes go round the
  * block between those two, Adeola Odeku Street and Ajose Adeogun Street, one ring each way.
@@ -20,6 +21,8 @@ export interface QuarterLane {
   stops: Array<{ u: number; group: 'main' | 'cross' }>;
   heavy: boolean;
   gap: number;
+  /** It is kilometres long: its cars are always the ones about the player (see TrafficSpawner) */
+  roves?: boolean;
   /** The lane it turns into at its end */
   into: string;
 }
@@ -52,25 +55,29 @@ export function stopsOn(id: string, dir: 1 | -1, from = -Infinity, to = Infinity
 }
 
 /** `on`: the street, or the streets it runs along one after another in a line */
-function lane(id: string, on: string | string[], off: number, start: number, end: number, into: string, gap: number, heavy = false): QuarterLane {
+function lane(id: string, on: string | string[], off: number, start: number, end: number, into: string, gap: number, heavy = false, roves = false): QuarterLane {
   const streets = Array.isArray(on) ? on : [on];
   const r = road(streets[0]);
   const dir = end > start ? 1 : -1;
   // To the right of the middle: going +z that is -x, going +x it is +z
   const side = r.axis === 'z' ? -dir : dir;
-  return { id, axis: r.axis, fixed: r.fixed + side * off, start, end, stops: streets.flatMap((s) => stopsOn(s, dir as 1 | -1, start, end)).sort((a, b) => a.u - b.u), heavy, gap, into };
+  return { id, axis: r.axis, fixed: r.fixed + side * off, start, end, stops: streets.flatMap((s) => stopsOn(s, dir as 1 | -1, start, end)).sort((a, b) => a.u - b.u), heavy, gap, into, roves };
 }
 
 /** One line from Victoria Island to the north of Ikoyi */
 const FALOMO = ['akin-adesola', 'rewane'];
 /** And one from the end of Martins Street to the end of Bourdillon Road */
 const IKOYI_LINE = ['bourdillon', 'awolowo-road'];
+/** Where the road to Epe's traffic turns back, by the refinery; and Admiralty Way's, at its junction with Freedom Way */
+const EPE = LEKKI.to - 14;
+const FREEDOM = midway(2440) - 4;
 
 export const QUARTER_LANES: QuarterLane[] = [
-  lane('oz-e1', 'ozumba', 2.7, -110, 1043, 'oz-w1', 46),
-  lane('oz-w1', 'ozumba', 2.7, 1043, -110, 'oz-e1', 46),
-  lane('oz-e2', 'ozumba', 6.4, -110, 1043, 'oz-w2', 40, true),
-  lane('oz-w2', 'ozumba', 6.4, 1043, -110, 'oz-e2', 40, true),
+  // (and on past the toll gate, the whole road to Epe)
+  lane('oz-e1', 'ozumba', 2.7, -110, EPE, 'oz-w1', 46, false, true),
+  lane('oz-w1', 'ozumba', 2.7, EPE, -110, 'oz-e1', 46, false, true),
+  lane('oz-e2', 'ozumba', 6.4, -110, EPE, 'oz-w2', 40, true, true),
+  lane('oz-w2', 'ozumba', 6.4, EPE, -110, 'oz-e2', 40, true, true),
   lane('ak-n', FALOMO, 5.9, 624, -588, 'ak-s', 58, true),
   lane('ak-s', FALOMO, 5.9, -588, 624, 'ak-n', 58, true),
   lane('ad-e', 'adetokunbo', 5.3, 20, 752, 'ad-w', 64, true),
@@ -87,8 +94,9 @@ export const QUARTER_LANES: QuarterLane[] = [
   lane('l4', 'ajose', 2.2, 630, 478, 'l1', 120),
   // Ikoyi: Awolowo and Bourdillon Roads' own, and two rounds by right turns: Gerrard Road, Alexander Avenue, Bourdillon and Rewane Roads;
   // and Osborne Road, Alexander Avenue, Gerrard and Rewane Roads
-  lane('bo-e', IKOYI_LINE, 5.3, 152, 836, 'bo-w', 74, true),
-  lane('bo-w', IKOYI_LINE, 5.3, 836, 152, 'bo-e', 74, true),
+  // (over the link bridge and down Admiralty Way as far as Freedom Way)
+  lane('bo-e', IKOYI_LINE, 5.3, 152, FREEDOM, 'bo-w', 74, true),
+  lane('bo-w', IKOYI_LINE, 5.3, FREEDOM, 152, 'bo-e', 74, true),
   lane('i1', 'gerrard', 2.2, 271, 692, 'i2', 110),
   lane('i2', 'alexander', 2.2, -290, -73, 'i3', 110),
   lane('i3', 'bourdillon', 1.9, 690, 271, 'i4', 120),

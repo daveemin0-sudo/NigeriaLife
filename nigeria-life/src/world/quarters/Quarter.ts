@@ -173,18 +173,22 @@ export abstract class Quarter {
     return this.roads.filter((r) => !r.drawn);
   }
 
+  /** How high its pavements are, for whoever walks on them */
+  protected pave(): void {
+    const junctions = junctionsOf(this.roads);
+    for (const road of this.drawnRoads()) for (const side of [-1, 1]) for (const [a, c] of between(road, junctions, 0, side)) {
+      const r = strip(road, a, c, side * road.halfRoad, side * (road.halfRoad + road.walk));
+      addPavement(r.minX, r.maxX, r.minZ, r.maxZ, QUARTER_STYLE.top);
+    }
+  }
+
   /** The streets with their lamps, and the paved ground before the fronts. `more`: other tar laid with them */
   protected layStreets(more: Rect[] = []): void {
-    const roads = this.drawnRoads();
     const grid = buildGrid(`${this.name} streets`, this.roads, QUARTER_STYLE);
     this.group.add(grid.group);
     this.drawnGround.push(grid.group.children[0]);
     this.obstructions.push(...grid.obstructions.map((o) => ({ ...o, pole: o.height > 5 && o.maxX - o.minX < 0.6 })));
-    const junctions = junctionsOf(this.roads);
-    for (const road of roads) for (const side of [-1, 1]) for (const [a, c] of between(road, junctions, 0, side)) {
-      const r = strip(road, a, c, side * road.halfRoad, side * (road.halfRoad + road.walk));
-      addPavement(r.minX, r.maxX, r.minZ, r.maxZ, QUARTER_STYLE.top);
-    }
+    this.pave();
     const b = new Builder();
     const flat = (hex: number, r: Rect, y: number) => b.ground(hex, r.maxX - r.minX, r.maxZ - r.minZ, (r.minX + r.maxX) / 2, y, (r.minZ + r.maxZ) / 2);
     for (const r of more) flat(QUARTER_STYLE.asphalt, r, 0.011);

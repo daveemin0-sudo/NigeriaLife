@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Builder, signBoard } from '../kit/ArchKit';
+import { Builder } from '../kit/ArchKit';
 import { waterSheet } from '../../graphics/Water';
 import { openGround } from '../../materials/OpenGround';
 import { markStillGroup } from '../../graphics/StillMatrices';
@@ -20,8 +20,8 @@ import { CREEK_BRIDGE, SOUTH_BEACH, SOUTH_LAND, SOUTH_ROADS, SOUTH_WATER } from 
  * own models (see SouthTown). Drawn a square at a time, and not at all from the island's north.
  */
 
-/** Where Ozumba Mbadiwe's traffic turns back: by the harbour, and at its east end until the road to Lekki is open */
-const TURNS: Rect[] = [{ minX: -120, maxX: -108, minZ: 303, maxZ: 329 }, { minX: 1040, maxX: 1058, minZ: 303, maxZ: 329 }];
+/** Where Ozumba Mbadiwe's traffic turns back by the harbour (its other end goes on to Lekki) */
+const TURNS: Rect[] = [{ minX: -120, maxX: -108, minZ: 303, maxZ: 329 }];
 
 export class South extends Quarter {
   constructor() {
@@ -80,7 +80,6 @@ export class South extends Quarter {
       for (let x = a + 1; x < c; x += 4) b.box(0xe5e7eb, 0.09, 1, 0.09, x, 0, s + 0.9, { solid: false });
     }
     wall(vi.minX - 0.5, vi.minX + 0.5, s, vi.maxZ, 'Sea wall');
-    wall(vi.maxX - 0.5, vi.maxX + 0.5, s, SOUTH_BEACH.maxZ + 1, 'Sea wall');
     wall(vi.minX, eko.minX, vi.maxZ - 0.5, vi.maxZ + 0.5, 'Sea wall');
     // The walk along the creek: grass and a path of slabs behind the rail
     const [w0, w1] = [BRIDGE_OUTER + 1, vi.maxX - 20];
@@ -120,7 +119,6 @@ export class South extends Quarter {
     this.group.add(waterSheet(W.maxX - W.minX + 60, W.maxZ - W.minZ, (W.minX - 60 + W.maxX) / 2, y, (W.minZ + W.maxZ) / 2, 0x1d5f73));
     addWater(W.minX, W.maxX, n + 0.7, s - 0.5);
     addWater(W.minX, vi.minX, s - 0.5, W.maxZ);
-    addWater(vi.maxX, W.maxX, s - 0.5, W.maxZ);
     addWater(vi.minX, eko.minX, vi.maxZ + 0.5, W.maxZ);
     addWater(eko.maxX, vi.maxX, surf + 1, W.maxZ);
     addWater(eko.minX, eko.maxX, eko.maxZ + 1, W.maxZ);
@@ -164,23 +162,13 @@ export class South extends Quarter {
     this.group.add(lampHalos(lamps, 3, 0xffd9a0));
   }
 
-  /** The streets that end: at the sea walls, by the harbour, and Ozumba Mbadiwe until the road to Lekki is open */
+  /** The streets that end: at the sea walls and by the harbour */
   private endStreets(): void {
     const road = (id: string) => SOUTH_ROADS.find((r) => r.id === id)!;
     this.closeOff(road('eko-boulevard'), 421);
     this.closeOff(road('eko-boulevard'), -77);
     this.closeOff(road('adetokunbo'), 762);
     this.closeOff(road('carrington'), -113);
-    // From the rail by the creek to the first building's side
-    const e = new Builder();
-    for (let z = 288, k = 0; z < 353; z += 2, k++) e.box(k % 2 ? 0xf8fafc : 0xdc2626, 0.4, 0.95, 1.96, 1060, 0, z, { solid: false });
-    this.solid('End of the road', 1059.6, 1060.4, 286.5, 353, 1);
-    for (const z of [312, 320]) e.box(0x57534e, 0.2, 4.2, 0.2, 1061.4, 0, z, { solid: true });
-    this.put(1060, 316, e.build('road end'));
-    const board = signBoard(['LEKKI · AJAH · EPE', 'Expressway opening soon: turn back here'], 9, 2.2, '#166534');
-    board.position.set(1061.25, 3.4, 316);
-    board.rotation.y = -Math.PI / 2;
-    this.put(1060, 316, board);
   }
 
   protected override alsoLaid(at: (r: Rect) => GroundLaid): void {

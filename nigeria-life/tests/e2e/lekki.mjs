@@ -1,0 +1,111 @@
+// The road to Epe: the toll gate at Victoria Island's end, the bridge from Ikoyi, and 27 km of road to the
+// refinery, of which only what is near the player is there at all. The places along it stand in their real
+// order, their doors on the pavement; its traffic and its people are always about the player and never too
+// many; nothing is left behind of what has been put away; the toll is paid; and a car drives itself.
+import { open, newPlayer, closeDialogs, advance } from './lib.mjs';
+
+/** West to east, as on the map of Lagos */
+const ORDER = ['shopwell-mall', 'lekki-phase-1', 'station-lekki', 'lagoon-beach', 'chevron-hq', 'lekki-conservation', 'station-chevron', 'chrisland-school', 'station-ajah', 'greensprings-school', 'station-awoyaya', 'station-eleko', 'station-free-zone', 'dangote-refinery'];
+
+export async function run(browser, check) {
+  const ctx = await newPlayer(browser);
+  const { page, log } = await open(ctx);
+  await closeDialogs(page);
+  await page.waitForFunction('!!window.game.world.expressway.real', { timeout: 120_000 }).catch(() => {});
+
+  const go = (x, z, seconds = 1.5) => page.evaluate(async ([x, z, seconds]) => {
+    const g = window.game;
+    g.player.stopMoving?.();
+    g.player.mesh.position.set(x, 0.3, z);
+    for (let i = 0; i < seconds * 30; i++) { g.advance(1 / 30); if (i % 6 === 0) await new Promise((r) => setTimeout(r, 4)); }
+  }, [x, z, seconds]);
+
+  const places = await page.evaluate((order) => {
+    const g = window.game;
+    const walks = g.modules.zonesFor('lagos').filter((z) => z.kind === 'walkway');
+    const at = order.map((id) => {
+      const p = g.world.expressway.roadside.interactive.find((o) => o.id === `roadside-${id}`)?.interactionPoint;
+      const walk = p && walks.find((w) => p.x > w.minX - 0.3 && p.x < w.maxX + 0.3 && p.z > w.minZ - 0.3 && p.z < w.maxZ + 0.3);
+      return { id, x: p && Math.round(p.x), z: p && Math.round(p.z), on: walk?.street ?? null };
+    });
+    const ride = (name) => { const p = g.rides.destinations().find((d) => name.test(d.name))?.streetPosition; return p && [Math.round(p.x), Math.round(p.z)]; };
+    return { at, rides: { beach: ride(/Elegushi/), refinery: ride(/Dangote/), gallery: ride(/Nike Art/) } };
+  }, ORDER);
+  check('Lekki: from the toll gate to the refinery the places stand in their real order, their doors on the pavement (the beach at the end of its road), and rides go to them',
+    places.at.every((p, i) => p.x && (i === 0 || p.x > places.at[i - 1].x - 20) && (p.on === 'Lekki-Epe Expressway' || p.id === 'lagoon-beach')) && places.rides.beach?.[1] > 600 && places.rides.refinery?.[0] > 28_000 && places.rides.gallery?.[1] === 420, places);
+
+  // ------------------------------------------------------------------ Every length of it
+  const spots = [1200, 1352, 1620, 2700, 3950, 4772, 6950, 8480, 10_560, 13_160, 16_000, 18_300, 20_500, 25_700, 28_400];
+  const seen = [];
+  for (const x of spots) {
+    await go(x, 316 + 12.6);
+    seen.push(await page.evaluate((x) => {
+      const g = window.game;
+      const w = g.world;
+      const solids = g.solidsHere();
+      const p = g.player.mesh.position;
+      const s = w.trafficSpawner;
+      const shut = [];
+      // The lanes and the pavements either side of here, 200 m each way
+      const half = x < 1352 ? 9 : 11;
+      for (let u = Math.max(1062, x - 200); u < Math.min(28_550, x + 200); u += 0.5) for (const off of [2.7, 6.4, half + 1.9]) for (const d of [-1, 1]) if (Math.abs(u - 1352) > 8 && solids.at(u, 316 + d * off, 0.3)) shut.push([u, 316 + d * off]);
+      const cars = s.lanes.filter((l) => l.roves).reduce((n, l) => n + l.cars.length, 0);
+      const people = w.cityPopulation.roamers.filter((a) => !a.roam.none && Math.hypot(a.x - p.x, a.z - p.z) < 130);
+      return { x, at: w.getDistrictAtPosition(p).name, lengths: w.lekki.lengths.length, solids: solids.count, shut: shut.slice(0, 4), cars, people: people.length, inWalls: people.filter((a) => solids.at(a.x, a.z, 0.1)).length, y: +p.y.toFixed(2) };
+    }, x));
+  }
+  check('Lekki: wherever the player is on it the road and its pavements are open, the traffic and the people are about them, and no more of it is there than is near',
+    seen.every((s) => !s.shut.length && s.lengths >= 2 && s.lengths <= 7 && s.cars > 14 && s.cars < 120 && s.inWalls === 0) && seen.filter((s) => s.people > 6).length >= 8, seen);
+  check('Lekki: the game says where you are, place by place', ['Lekki Toll Gate', 'Lekki Phase 1', 'Ikate Elegushi', 'Chevron', 'Ajah', 'Sangotedo', 'Awoyaya', 'Eleko', 'Lekki Free Zone'].every((n) => seen.some((s) => s.at === n)), seen.map((s) => s.at));
+
+  // ------------------------------------------------------------------ And nothing left behind
+  await go(300, 330);
+  const away = await page.evaluate(() => ({ lengths: window.game.world.lekki.lengths.length, solids: window.game.solidsHere().count, geometries: window.game.renderer.info.memory.geometries }));
+  await go(16_000, 328.6);
+  await go(9_000, 328.6);
+  await go(300, 330);
+  const again = await page.evaluate(() => ({ lengths: window.game.world.lekki.lengths.length, solids: window.game.solidsHere().count, geometries: window.game.renderer.info.memory.geometries }));
+  check('Lekki: gone back to Victoria Island, all of it is put away: its walls, and what it held of the graphics memory', away.lengths === 0 && again.lengths === 0 && again.solids === away.solids && Math.abs(again.geometries - away.geometries) < 40, { away, again });
+
+  // ------------------------------------------------------------------ Over the bridge from Ikoyi, and through the toll
+  const bridge = await page.evaluate(() => {
+    const g = window.game;
+    const solids = g.solidsHere();
+    const T = g.modules.THREE;
+    const shut = [];
+    for (let x = 800; x < 1700; x += 0.5) for (const z of [-71.3, -67.4, -64.4, -59.6, -56.6, -52.7]) if (solids.at(x, z, 0.35)) shut.push([x, z]);
+    return { shut: shut.slice(0, 5), top: g.modules.groundAt(1200, -52.7), name: g.world.getDistrictAtPosition(new T.Vector3(1200, 0, -62)).name };
+  });
+  check('Lekki: the link bridge from Bourdillon Road to Admiralty Way is open end to end', !bridge.shut.length && bridge.top > 0.2 && bridge.name === 'Lekki-Ikoyi Link Bridge', bridge);
+
+  const trip = await page.evaluate(async () => {
+    const g = window.game;
+    const veh = g.world.vehicles.drivableVehicles.find((v) => v.type === 'sedan');
+    veh.constructor.ignoreBodies = true;
+    g.player.stopMoving();
+    g.player.mesh.position.copy(veh.mesh.position);
+    g.enterVehicle(veh);
+    veh.fuel = 100;
+    const cash = () => g.hud.backend.getData().walletCash + (g.hud.backend.getData().bankBalance ?? 0);
+    veh.mesh.position.set(1250, 0, 325.6);
+    veh.mesh.rotation.y = Math.PI / 2;
+    const before = cash();
+    let worst = 0;
+    // Down the fast lane at 200 km/h for 12 km, the lengths coming up in time
+    for (let i = 0; i < 30 * 220 && veh.mesh.position.x < 13_000; i++) {
+      veh.currentSpeed = 55;
+      veh.mesh.rotation.y = Math.PI / 2;
+      veh.mesh.position.z = 325.6;
+      const from = veh.mesh.position.x;
+      g.advance(1 / 30);
+      if (veh.mesh.position.x - from < 0.4) worst++;
+      const ahead = g.world.lekki.lengths.some((l) => l.bodies().length && veh.mesh.position.x + 250 < 1060 + (l.i + 1) * 275);
+      if (!ahead) worst += 10;
+      if (i % 20 === 0) await new Promise((r) => setTimeout(r, 2));
+    }
+    return { x: Math.round(veh.mesh.position.x), stopped: worst, paid: before - cash() };
+  });
+  check('Lekki: at 200 km/h down the empty lane the road is always there ahead, and the toll is paid once', trip.x >= 12_990 && trip.stopped < 30 && trip.paid === 400, trip);
+  check('Lekki: no errors', log.errors.length === 0, log.errors.slice(0, 3));
+  await ctx.close();
+}

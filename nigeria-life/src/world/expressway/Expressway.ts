@@ -27,7 +27,7 @@ import type { InteractiveObject } from '../World';
 /**
  * The expressway out of Lagos Island. Broad Street carries straight on north and becomes it:
  * three lanes each way with a concrete barrier down the middle and lamps along it, shops and
- * offices on both sides, footbridges every few hundred metres, the toll plaza, then the long
+ * offices on both sides, footbridges every few hundred metres, then the long
  * bridge across the lagoon with the cable tower half-way, the mainland on the far side, and a
  * roundabout at the end to come back.
  *
@@ -175,7 +175,6 @@ export class Expressway {
     this.pendingExtras.push(
       { z: EXPRESS.ring.z, build: () => this.buildRoundabout() },
       { z: (EXPRESS.lagoonFrom + EXPRESS.lagoonTo) / 2, build: () => this.buildLagoon() },
-      { z: EXPRESS.toll, build: () => this.buildToll() },
     );
   }
 
@@ -796,30 +795,6 @@ export class Expressway {
     const shores = b.build('lagoon shores');
     this.add(Math.floor((EXPRESS.lagoonTo - 100) / CHUNK) * CHUNK, shores);
     this.add(Math.floor((EXPRESS.lagoonFrom + 100) / CHUNK) * CHUNK, shores.clone());
-  }
-
-  private buildToll(): void {
-    const z = EXPRESS.toll;
-    const H = EXPRESS.half;
-    const b = new Builder();
-    b.box(0xe5e7eb, H * 2 + 4, 0.7, 10, 0, 6.4, z);
-    b.box(0x16a34a, H * 2 + 4, 0.25, 10.2, 0, 7.1, z);
-    for (const x of [-(H + 1.2), 0, H + 1.2]) for (const dz of [-3.5, 3.5]) b.cylinder(0x9ca3af, 0.3, 6.4, x, 0, z + dz);
-    // Booths on the shoulders, with a barrier arm each
-    for (const side of [-1, 1]) {
-      b.box(0xf8fafc, 1.6, 2.6, 4, side * (H + 1.3), 0, z).box(0x1e293b, 0.05, 0.9, 2.6, side * (H + 0.48), 1.2, z);
-      b.box(0xdc2626, 0.1, 0.1, 3, side * (H - 1), 1.1, z + 2.4);
-      this.solid('Toll booth', side * (H + 0.5) - 0.8, side * (H + 0.5) + 0.8, z - 2, z + 2, 2.6);
-    }
-    this.solid('Toll plaza column', -0.3, 0.3, z - 3.8, z + 3.8, 6.4);
-    this.add(Math.floor(z / CHUNK) * CHUNK, b.build('toll plaza'));
-    for (const dz of [-5.15, 5.15]) {
-      const board = sign('LEKKI TOLL PLAZA', 'eTag lanes · cars ₦400 · pay as you pass', 18, 2.2, '#166534');
-      board.position.set(0, 6.75, z + dz);
-      // Each face to the traffic coming at it
-      board.rotation.y = dz < 0 ? Math.PI : 0;
-      this.add(Math.floor(z / CHUNK) * CHUNK, board);
-    }
   }
 
   /** The tower of the cable-stayed bridge, an A over the road, with its cables fanned to the deck */

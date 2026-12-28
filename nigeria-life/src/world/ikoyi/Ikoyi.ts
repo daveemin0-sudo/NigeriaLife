@@ -13,6 +13,7 @@ import { between, junctionsOf, strip, type GridRoad } from '../plan/GridRoads';
 import { Quarter, SIGHT, TILE, type GroundLaid } from '../quarters/Quarter';
 import { growTown, overlaps, streetGround, type StreetLook, type Town } from '../quarters/Grow';
 import { plotRect, plotsAlong, type Plot } from '../quarters/Plots';
+import { LINK_BRIDGE } from '../lekki/LekkiLayout';
 import { CAUSEWAY, GOLF, IKOYI_LAND, IKOYI_ROADS } from './IkoyiLayout';
 
 /**
@@ -32,8 +33,6 @@ const L = IKOYI_LAND;
 const PARKVIEW: Rect[] = [276, 686].map((x) => ({ minX: x - 1.5, maxX: x + 1.5, minZ: -503, maxZ: -487 }));
 /** The gate of Osborne Foreshore Estate, at the end of Alfred Rewane Road */
 const FORESHORE: Rect = { minX: 243, maxX: 278, minZ: -616, maxZ: -590 };
-/** Where the link bridge to Lekki will start */
-const LINK = { x: 848, z: -62 };
 /** The end of Martins Street, and the tar that carries it over into Awolowo Road */
 const JOIN: Rect = { minX: 111.8, maxX: 119.1, minZ: -69.2, maxZ: -54.8 };
 
@@ -146,7 +145,10 @@ export class Ikoyi extends Quarter {
     };
     wall(L.minX + 96, CAUSEWAY.minX, L.minZ - 0.5, L.minZ + 0.5);
     wall(CAUSEWAY.maxX, L.maxX, L.minZ - 0.5, L.minZ + 0.5);
-    wall(L.maxX - 0.5, L.maxX + 0.5, L.minZ, L.maxZ);
+    // (Bourdillon Road goes on over the water there, to Lekki)
+    const link = LINK_BRIDGE.half + LINK_BRIDGE.walk + 0.3;
+    wall(L.maxX - 0.5, L.maxX + 0.5, L.minZ, LINK_BRIDGE.z - link);
+    wall(L.maxX - 0.5, L.maxX + 0.5, LINK_BRIDGE.z + link, L.maxZ);
     // The shore of the mainland road's own ground, from Ikoyi up to the lagoon
     const shoreX = 260;
     wall(shoreX - 0.5, shoreX + 0.5, EXPRESS.lagoonTo, L.minZ, 'Lagoon shore');
@@ -219,7 +221,7 @@ export class Ikoyi extends Quarter {
     at(JOIN).road.push(JOIN);
   }
 
-  /** Where streets stop: Rewane by the lagoon, the drive, the closes, and Bourdillon until the link bridge to Lekki is open */
+  /** Where streets stop: Rewane by the lagoon, the drive, the closes */
   private ends(): void {
     const road = (id: string) => IKOYI_ROADS.find((r) => r.id === id)!;
     this.arch(road('rewane'), -597, 'Osborne Foreshore Estate', 'ALFRED REWANE ROAD');
@@ -231,13 +233,5 @@ export class Ikoyi extends Quarter {
     this.closeOff(road('ilabere'), 769);
     this.closeOff(road('norman-williams'), 121);
     this.closeOff(road('alagbon'), 179);
-    this.closeOff(road('bourdillon'), LINK.x + 1, 14);
-    const e = new Builder();
-    for (const z of [LINK.z - 4, LINK.z + 4]) e.box(0x57534e, 0.2, 4.2, 0.2, LINK.x + 2.4, 0, z, { solid: true });
-    this.put(LINK.x, LINK.z, e.build('road end'));
-    const board = signBoard(['LEKKI-IKOYI LINK BRIDGE', 'Opening soon: turn back here'], 9.4, 2.1, '#166534');
-    board.position.set(LINK.x + 2.25, 3.4, LINK.z);
-    board.rotation.y = -Math.PI / 2;
-    this.put(LINK.x, LINK.z, board);
   }
 }

@@ -25,9 +25,9 @@ export const QUILOX_YARD: Rect = { minX: QUILOX_AT.x - 12, maxX: QUILOX_AT.x + 2
 function keepOut(): Rect[] {
   const out: Rect[] = ROADSIDE.filter((p) => p.at).map((p) => placeGround(p, 4));
   out.push({ ...QUILOX_YARD, minZ: 326 });
-  // The corporate tower of Eko Atlantic, and the ends of Ozumba Mbadiwe where cars turn back
+  // The corporate tower of Eko Atlantic, and the end of Ozumba Mbadiwe where cars turn back
   out.push({ minX: EKO_TOWER.x - 15, maxX: EKO_TOWER.x + 15, minZ: EKO_TOWER.z - 14, maxZ: EKO_TOWER.z + 14 });
-  out.push({ minX: -130, maxX: -108, minZ: 298, maxZ: 334 }, { minX: 1038, maxX: 1066, minZ: 298, maxZ: 334 });
+  out.push({ minX: -130, maxX: -108, minZ: 298, maxZ: 334 });
   out.push(...streetGround(SOUTH_ROADS));
   return out;
 }

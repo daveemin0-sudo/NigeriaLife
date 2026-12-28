@@ -1,4 +1,7 @@
 import { outlineOf } from './Bodies';
+import { LekkiGate, LekkiRoad } from './lekki/Lekki';
+import { LEKKI, LEKKI_LINK, LEKKI_ROADS, areaAt, inLekki, lekkiShops, lengthOf } from './lekki/LekkiLayout';
+import type { Passing } from './street/real/RealBlocks';
 import { BananaIsland } from './ikoyi/Banana';
 import { Ikoyi } from './ikoyi/Ikoyi';
 import { FALOMO_BRIDGE, IKOYI_ROADS, estateRoads, ikoyiShops, ikoyiWalks, inIkoyi, streetNear } from './ikoyi/IkoyiLayout';
@@ -108,6 +111,9 @@ export class World {
   public december!: DecemberLights;
   public estate!: BananaIsland;
   public ikoyi!: Ikoyi;
+  /** The road to Epe: the lengths of it near the player */
+  public lekki!: LekkiRoad<Passing>;
+  public lekkiGate!: LekkiGate;
   public expressway!: Expressway;
   /** Over the bridge at the other end of Broad Street: Victoria Island and Eko Atlantic */
   public south!: South;
@@ -231,6 +237,10 @@ export class World {
     this.ikoyi = new Ikoyi();
     this.estate = new BananaIsland();
     this.expressway.group.add(this.ikoyi.group, this.estate.group);
+    // East of Victoria Island the toll gate, the bridge from Ikoyi, and the road on to Epe
+    this.lekkiGate = new LekkiGate();
+    this.lekki = new LekkiRoad();
+    this.expressway.group.add(this.lekkiGate.group, this.lekki.group);
     // The lagoon under the bridge: boats about, Makoko on its stilts, a canoe from the jetty
     this.lagoon = new Lagoon();
     this.expressway.group.add(this.lagoon.group);
@@ -267,6 +277,7 @@ export class World {
       // The places along the expressway
       ...this.expressway.roadside.interactive,
       ...this.estate.interactive,
+      ...this.lekkiGate.interactive,
       ...this.agamas.interactive,
       ...this.lagoon.interactive,
       // The Red Line's gates at the foot of each station's stairs
@@ -482,7 +493,7 @@ export class World {
       const { fabric } = this.cityDensity;
       const trees: THREE.Object3D[] = [];
       for (const root of [this.buildings.group, this.districts.group, this.landmarks.group]) root.traverse((o) => void (o.userData.trees && trees.push(o)));
-      await this.realStreet.openCity(fabric, { bodies: [...this.expressway.bodies(), ...this.quarters().flatMap((q) => q.bodies())], trees: [...this.expressway.trees(), ...this.quarters().flatMap((q) => q.trees().map(({ tree, at }) => ({ ...tree, at })))], shops: (x, z) => (inTheSouth(z) && x < 1100 ? southShops(x, z) : ikoyiShops(x, z) ?? Expressway.shopsAt(x, z)) }, trees, detail, compile);
+      await this.realStreet.openCity(fabric, { bodies: [...this.expressway.bodies(), ...this.quarters().flatMap((q) => q.bodies())], trees: [...this.expressway.trees(), ...this.quarters().flatMap((q) => q.trees().map(({ tree, at }) => ({ ...tree, at })))], shops: (x, z) => lekkiShops(x, z) ?? (inTheSouth(z) && x < 1100 ? southShops(x, z) : ikoyiShops(x, z) ?? Expressway.shopsAt(x, z)) }, trees, detail, compile);
       for (const old of [...trees, ...fabric.houses, ...fabric.paved, ...this.roads.paved]) {
         old.visible = false;
         old.userData.redrawn = true;
@@ -500,6 +511,7 @@ export class World {
       await this.realStreet.wear([...rest, this.expressway.group, this.groundMesh, plots], detail, plaster, compile);
       this.realStreet.openRoad(this.expressway);
       for (const quarter of this.quarters()) await this.realStreet.openQuarter(quarter);
+      this.lekki.dresser = { open: (q, seed) => this.realStreet.openStretch(q, seed), close: (it) => this.realStreet.closeStretch(it) };
       await this.realStreet.shadeCity(rest, detail);
     } catch (e) {
       console.warn('The rest of Lagos stays as drawn:', e);
@@ -508,7 +520,7 @@ export class World {
 
   /** The quarters off the long road, each drawn round the player only */
   private quarters(): Quarter[] {
-    return [this.south, this.ikoyi, this.estate];
+    return [this.south, this.ikoyi, this.estate, this.lekkiGate];
   }
 
   /** Other things that stand in the city and answer to the plan: what players have built on their land. */
@@ -685,6 +697,8 @@ export class World {
       return { name: city.charAt(0).toUpperCase() + city.slice(1), sub: 'City centre' };
     }
 
+    if (inLekki(pos.x, pos.z)) return { name: areaAt(pos.x).name, sub: streetNear(LEKKI_ROADS[lengthOf(pos.x)], pos.x, pos.z, 30)?.name ?? LEKKI.name };
+    if (streetNear([LEKKI_LINK], pos.x, pos.z)) return { name: LEKKI_LINK.name, sub: 'Lagos Lagoon' };
     // East of the island: Ikoyi by the street they are on, and Banana Island by its close
     const east = inIkoyi(pos.x, pos.z);
     if (east === 'banana') {
@@ -782,7 +796,7 @@ export class World {
       // Seen on the map too: the match goes on and the aircraft comes and goes
       if (this.worldMap.showingRealWorld) this.landmarks.update(delta, this.skyEnvironment.currentHour);
       // And the expressway under the map, wherever it has been moved to
-      if (this.worldMap.showingRealWorld) { this.expressway.update(this.worldMap.focus); for (const q of this.quarters()) q.update(this.worldMap.focus); }
+      if (this.worldMap.showingRealWorld) { this.expressway.update(this.worldMap.focus); for (const q of this.quarters()) q.update(this.worldMap.focus); this.lekki.update(this.worldMap.focus); }
       return;
     }
 
@@ -827,6 +841,7 @@ export class World {
     if (playerPos) {
       this.expressway.update(playerPos);
       for (const quarter of this.quarters()) quarter.update(playerPos);
+      this.lekki.update(playerPos);
     }
     // The haze on the horizon and the sky on the water are the colour of the hour
     if (playerPos && this.scene.fog) {

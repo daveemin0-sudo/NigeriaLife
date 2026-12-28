@@ -192,6 +192,7 @@ import { parseSavedAccount } from '../backend/SaveSchema';
 import { placeMouth } from '../world/expressway/PlaceFrame';
 import { kerbsFrom, wayIn, type KerbSet } from '../world/plan/Kerbs';
 import { estateRoads } from '../world/ikoyi/IkoyiLayout';
+import { LEKKI, TOLL_X } from '../world/lekki/LekkiLayout';
 import { isRushHour } from '../world/StreetLife';
 import { ResidentialInterior } from '../interiors/templates/ResidentialInterior';
 import { standardOf } from '../housing/HomeStandard';
@@ -650,13 +651,13 @@ export class Game {
     // 9. Travel Modal Inter-District Arrival Warp
     this.hud.travelModal.onTravelArrived = (destId: string) => {
       if (destId === 'dest_lekki') {
-        this.player.mesh.position.set(55, 0, 0);
+        this.player.mesh.position.set(2680, 0, 302.6);
       } else if (destId === 'dest_oshodi') {
-        this.player.mesh.position.set(12, 0, -85);
+        this.player.mesh.position.set(-13, 0, -4868);
       } else if (destId === 'dest_vi') {
-        this.player.mesh.position.set(0, 0, 85);
+        this.player.mesh.position.set(9, 0, 400);
       } else if (destId === 'dest_ikeja') {
-        this.player.mesh.position.set(0, 0, -25);
+        this.player.mesh.position.set(13, 0, -5440);
       }
     };
 
@@ -4232,11 +4233,12 @@ export class Game {
     };
   }
   private lastDrivenZ: number | null = null;
+  private lastDrivenX = 0;
   private rushToldAt = -1;
 
   /**
-   * Driving on the expressway: the toll is paid passing the plaza (either way), and at rush hour
-   * the driver is told what they are in for.
+   * Driving: the toll is paid passing the gate to Lekki (either way), and at rush hour whoever goes
+   * up the expressway is told what they are in for.
    */
   private onTheExpressway(): void {
     const car = this.player.isDriving ? this.player.currentVehicle : null;
@@ -4245,10 +4247,13 @@ export class Game {
       return;
     }
     const z = car.mesh.position.z;
+    const x = car.mesh.position.x;
     const before = this.lastDrivenZ;
+    const beforeX = this.lastDrivenX;
     this.lastDrivenZ = z;
-    if (before === null || Math.abs(car.mesh.position.x) > EXPRESS.half + 2) return;
-    if ((before - EXPRESS.toll) * (z - EXPRESS.toll) < 0) {
+    this.lastDrivenX = x;
+    if (before === null) return;
+    if ((beforeX - TOLL_X) * (x - TOLL_X) < 0 && Math.abs(z - LEKKI.z) < LEKKI.half + 4) {
       const toll = Math.round(400 * Policies.toll());
       if (toll === 0) showGameToast('🛣️ No toll this week: the Senator made the roads toll-free.', 'info', 3200);
       else {
@@ -4256,6 +4261,7 @@ export class Game {
         showGameToast(paid.success ? `🛣️ Toll ₦${toll} paid by eTag. Safe journey!` : '🛣️ eTag empty: the toll could not be paid. Top up soon o.', paid.success ? 'info' : 'warning', 3200);
       }
     }
+    if (Math.abs(x) > EXPRESS.half + 2) return;
     // Entering the expressway at rush hour
     if (before > MAIN_ROAD.zMin && z <= MAIN_ROAD.zMin && isRushHour(this.world.skyEnvironment.currentHour) && this.world.skyEnvironment.day !== this.rushToldAt) {
       this.rushToldAt = this.world.skyEnvironment.day;
@@ -4408,6 +4414,8 @@ export class Game {
       solids.add(expressway.slice(this.expresswaySolids));
       this.expresswaySolids = expressway.length;
     }
+    // The road to Epe comes and goes with the player
+    if (city === 'lagos') this.world.lekki.keep(solids);
     return solids;
   }
 
@@ -4417,6 +4425,7 @@ export class Game {
   private expresswayPavements = 0;
 
   private kerbsByCity = new Map<string, KerbSet>();
+  private lekkiKerbs = 0;
 
   /** The pavements a driven car may not go onto, where the player is (none indoors) */
   public kerbsHere(): KerbSet | null {
@@ -4424,8 +4433,10 @@ export class Game {
     const city = this.world.cityManager.currentCityId;
     let kerbs = this.kerbsByCity.get(city);
     // The expressway's pavements are laid as each stretch is built: made again when more have been
-    if (kerbs && city === 'lagos' && this.world.expressway.pavements.length !== this.expresswayPavements) kerbs = undefined;
+    // (and the forecourts along the road to Epe come and go with its lengths)
+    if (kerbs && city === 'lagos' && (this.world.expressway.pavements.length !== this.expresswayPavements || this.world.lekki.version !== this.lekkiKerbs)) kerbs = undefined;
     if (!kerbs) {
+      if (city === 'lagos') this.lekkiKerbs = this.world.lekki.version;
       if (city === 'lagos') this.expresswayPavements = this.world.expressway.pavements.length;
       this.kerbsByCity.set(city, (kerbs = this.kerbsIn(city)));
     }
@@ -4452,7 +4463,7 @@ export class Game {
       for (const place of ROADSIDE) if (takesCars.test(place.id)) ways.push(place.at ? placeMouth(place) : across(place.side, place.z - place.length / 2, place.z + place.length / 2));
       for (const road of SIDE_ROADS) ways.push(across(road.side, road.z - road.half - 2, road.z + road.half + 2));
       // The forecourts of the offices in Victoria Island and Ikoyi, and Quilox's car park
-      ways.push(...this.world.south.mouths(), ...this.world.ikoyi.mouths());
+      ways.push(...this.world.south.mouths(), ...this.world.ikoyi.mouths(), ...this.world.lekki.mouths());
       // Broad Street: the NaijaPetro forecourt (its pad 18 m along the road) and God's Grace Auto Works
       ways.push(wayIn(-13.5, 78.2, 1, 0, 17), wayIn(-13.5, 109, 1, 0, 10));
     }
@@ -5566,7 +5577,7 @@ export class Game {
       this.hud.worldMapUI.updatePins(this.world.worldMap.mapCamera);
       const map = this.world.worldMap;
       const lagosMap = map.showingRealWorld && map.renderer.currentCityId === 'lagos';
-      this.hud.worldMapUI.updateRail(lagosMap, map.view.z, lagosMap && this.world.cityManager.currentCityId === 'lagos' ? this.player.position.z : null, map.reach);
+      this.hud.worldMapUI.updateRail(lagosMap, map.focus, lagosMap && this.world.cityManager.currentCityId === 'lagos' ? this.player.position : null, map.reach);
     }
 
     // Ripples move on every water surface
