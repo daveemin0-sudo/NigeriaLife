@@ -304,7 +304,9 @@ export class BananaIsland extends Quarter {
     }
     // Where the road from the gate comes into the avenue, a little askew: one sheet of tar over the corner
     const j = bananaAt(from);
-    disc(b, TAR, 4.9, j.x + 0.3, 0.0205, j.z + 1.2);
+    const corner = new Builder();
+    disc(corner, TAR, 5.2, j.x + 0.3, 0.0205, j.z + 1);
+    this.put(j.x, j.z, corner.build('avenue corner'));
     const g = bananaAt(GREEN.deg, GREEN.out);
     b.ground(PALE, GREEN.w, 2.4, g.x, 0.012, g.z + GREEN.d / 2 - 4).ground(PALE, 2.2, GREEN.d, g.x, 0.013, g.z);
     for (let k = -3; k <= 3; k++) {
