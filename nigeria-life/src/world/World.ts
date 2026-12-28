@@ -652,6 +652,9 @@ export class World {
    * Shows the street of the city the player is in, or puts every street away (indoors, on a
    * journey, behind the map). It used to show Lagos whatever city the player was in.
    */
+  /** How big what carries the player is (a paid ride along the streets), for the traffic to keep clear of */
+  public carried: { w: number; l: number } | null = null;
+
   public setStreetModeVisibility(visible: boolean): void {
     this.cityManager.show(visible ? this.cityManager.currentCityId : null, true);
   }
@@ -803,7 +806,7 @@ export class World {
 
     // Update instanced go-slow traffic: drivers keep clear of the player, as big as they are on the road
     const driven = player?.isDriving ? player.currentVehicle : null;
-    const size = driven ? outlineOf(driven.mesh) : null;
+    const size = driven ? outlineOf(driven.mesh) : this.carried;
     this.trafficSpawner.playerHalfWidth = size ? size.w / 2 : 0.35;
     this.trafficSpawner.playerHalfLength = size ? size.l / 2 : 1.4;
     this.december.update(delta);

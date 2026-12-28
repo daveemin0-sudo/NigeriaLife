@@ -114,6 +114,11 @@ export class AutoDrive {
   /** Why it is not moving, for the bar: empty while it drives */
   public why = '';
 
+  /** Where the line it drives begins, in its lane */
+  public get start(): THREE.Vector3 | undefined {
+    return this.line[0];
+  }
+
   constructor(hooks: AutoHooks) {
     this.hooks = hooks;
   }

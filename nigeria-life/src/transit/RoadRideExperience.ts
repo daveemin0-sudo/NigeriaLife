@@ -4,6 +4,7 @@ import { WorldMapPrefabs } from '../world/map/WorldMapPrefabs';
 import type { HumanRig } from '../graphics/HumanMeshBuilder';
 import { RideStreet, LANES } from './RideStreet';
 import { buildRideCar, buildRideKeke, buildRideOkada, holdOn, seatPassenger, type RideVehicle } from './RideModels';
+import type { CityRide } from './CityRide';
 import { RideDriver } from './RideDriver';
 import { RidePassenger } from './RidePassenger';
 import type { CharacterConfig } from '../player/CharacterCustomization';
@@ -38,6 +39,10 @@ export class RoadRideExperience {
   public passengerLook: (() => HumanRig | null) | null = null;
   /** The player's real clothes for the live car passenger; given by the game */
   public passengerConfig: (() => CharacterConfig | null) | null = null;
+  /** The ride along the city's own streets, where it has them; otherwise it goes down a road of its own */
+  private real: CityRide | null = null;
+  private readonly fill = new THREE.AmbientLight(0xffffff, 0.8);
+  private dark: HTMLDivElement | null = null;
   private speed = 0;
   private targetSpeed = 0;
   private nextChange = 0;
@@ -79,8 +84,7 @@ export class RoadRideExperience {
 
     // Use the scene's existing directional sunLight so toggling RoadRideExperience does not alter NUM_DIR_LIGHTS.
     // AmbientLight only adds to the scene ambient uniform without triggering shader recompilation.
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
-    this.group.add(ambientLight);
+    this.group.add(this.fill);
 
     this.buildHighwayAndRestStop();
     this.buildCoachCabin();
@@ -578,8 +582,12 @@ export class RoadRideExperience {
   // =========================================================================
   // RIDE LIFECYCLE & CAMERAS
   // =========================================================================
-  public startRide(ride: RideDetails): void {
+  public startRide(ride: RideDetails, along: CityRide | null = null): void {
     this.currentRide = ride;
+    this.real = along;
+    this.fill.visible = !along;
+    this.vehicleGroup.position.set(0, 0, 0);
+    this.vehicleGroup.rotation.set(0, 0, 0);
     this.endedBy = 'arrived';
     this.isActive = true;
     this.group.visible = true;
@@ -615,9 +623,8 @@ export class RoadRideExperience {
     return vehicle;
   }
 
-  /** The vehicle for this ride, its driver at the wheel and the player sat in it, on the road */
-  private boardVehicle(ride: RideDetails): void {
-    // The road of the city the ride is in, built the first time a ride is taken there
+  /** The road of the city the ride is in, built the first time a ride is taken there */
+  private layRoad(ride: RideDetails): void {
     const city = String(ride.destinationCityId ?? 'lagos');
     if (this.street && this.street.city !== city) {
       this.vehicleGroup.remove(this.street.group);
@@ -628,6 +635,15 @@ export class RoadRideExperience {
       this.streets.set(city, this.street);
       this.vehicleGroup.add(this.street.group);
     }
+    this.street!.group.visible = true;
+    this.street!.setLane(LANES.inner);
+  }
+
+  /** The vehicle for this ride, its driver at the wheel and the player sat in it, on the road */
+  private boardVehicle(ride: RideDetails): void {
+    if (this.real) {
+      if (this.street) this.street.group.visible = false;
+    } else this.layRoad(ride);
     const kind = this.rideKind(String(ride.vehicleType));
     const vehicle = this.vehicleFor(String(ride.vehicleType), ride.car);
     if (vehicle.body.parent !== this.vehicleGroup) {
@@ -643,14 +659,14 @@ export class RoadRideExperience {
     seatPassenger(vehicle, this.passengerLook?.() ?? null, kind === 'okada' ? 'bike' : kind === 'keke' ? 'bench' : 'car');
     if (kind === 'taxi' || kind === 'car') this.passengerModel.seat(vehicle, this.passengerConfig?.() ?? null);
     else this.passengerModel.clear();
-    this.street.setLane(vehicle.lane === 'kerb' ? LANES.kerb : LANES.inner);
+    if (!this.real) this.street!.setLane(vehicle.lane === 'kerb' ? LANES.kerb : LANES.inner);
     // Go-slow or not, it pulls away from a stop
     this.speed = 0;
     this.targetSpeed = ride.trafficCondition === 'Clear' ? 13 : 6;
     this.nextChange = 2;
     this.steerAngle = 0;
     this.distance = 0;
-    this.street.advance(0, 0, 0);
+    if (!this.real) this.street!.advance(0, 0, 0);
     this.poseVehicle(0);
   }
 
@@ -661,13 +677,13 @@ export class RoadRideExperience {
     const t = this.animTime;
     // Small corrections all the time, and now and then a bigger turn round something
     const want = Math.sin(t * 0.9) * 0.12 + Math.sin(t * 0.37 + 1.3) * 0.22 * Math.min(1, this.speed / 6);
-    this.steerAngle += (want - this.steerAngle) * Math.min(1, delta * 3);
+    this.steerAngle += ((this.real ? this.real.wheel * (ride.lane === 'kerb' ? 1 : -1) : want) - this.steerAngle) * Math.min(1, delta * (this.real ? 8 : 3));
     ride.steer.rotation.z = this.steerAngle * (ride.lane === 'kerb' ? 0.5 : 1.6);
     if (ride.lane === 'kerb') {
       // Handlebars turn about their column
       ride.steer.rotation.set(ride.steer.rotation.x, this.steerAngle * 0.45, 0);
     }
-    ride.body.rotation.set(Math.sin(t * 7) * 0.004 * Math.min(1, this.speed / 3), -this.steerAngle * 0.05, -this.steerAngle * 0.04 * (ride.lane === 'kerb' ? 3 : 1));
+    ride.body.rotation.set(Math.sin(t * 7) * 0.004 * Math.min(1, this.speed / 3), this.real ? 0 : -this.steerAngle * 0.05, -this.steerAngle * 0.04 * (ride.lane === 'kerb' ? 3 : 1));
     ride.body.position.y = Math.abs(Math.sin(t * 9)) * 0.008 * Math.min(1, this.speed / 4);
     for (const wheel of ride.wheels) wheel.rotation.x += (this.speed * delta) / ride.wheelRadius;
     // The driver looks about now and then
@@ -694,8 +710,11 @@ export class RoadRideExperience {
     const ride = this.ride;
     if (!ride) return;
     const view = ride.views[this.currentCameraView] ?? ride.views.inside;
-    ride.body.updateMatrixWorld(true);
-    const at = ride.body.localToWorld(view.at.clone());
+    this.vehicleGroup.updateMatrixWorld(true);
+    // (on the real streets the side view is from the kerb's side: the other may have a barrier down it)
+    const from = view.at.clone();
+    if (this.real && this.currentCameraView === 'side') from.x = -Math.abs(from.x) * 0.85;
+    const at = ride.body.localToWorld(from);
     const look = ride.body.localToWorld(view.look.clone());
     this.rideCamera.position.copy(at);
     this.rideCamera.lookAt(look);
@@ -731,8 +750,21 @@ export class RoadRideExperience {
     this.completeRide();
   }
 
+  /** The dark between the two ends of a long ride */
+  private shade(dark: number): void {
+    if (!this.dark) {
+      if (dark <= 0) return;
+      this.dark = document.createElement('div');
+      this.dark.style.cssText = 'position:fixed;inset:0;background:#000;pointer-events:none;z-index:5';
+      document.body.appendChild(this.dark);
+    }
+    this.dark.style.opacity = String(dark);
+  }
+
   private completeRide(): void {
     this.isActive = false;
+    this.real = null;
+    this.shade(0);
     if (this.startedMusic && SoundEngine.getInstance().isRadioActive()) SoundEngine.getInstance().toggleRadio();
     this.startedMusic = false;
     this.group.visible = false;
@@ -769,6 +801,18 @@ export class RoadRideExperience {
     this.animTime += delta;
     this.elapsedTime += delta;
 
+    if (this.real) {
+      this.real.step(delta);
+      this.speed = this.real.speed;
+      this.distance += this.speed * delta;
+      this.vehicleGroup.position.copy(this.real.at);
+      this.vehicleGroup.rotation.y = this.real.yaw;
+      this.poseVehicle(delta);
+      this.placeRideCamera();
+      this.shade(this.real.dark);
+      if (this.real.done) this.completeRide();
+      return;
+    }
     if (!this.byCoach) {
       // Lagos traffic: crawl, stop, go, stop; a clear road now and then
       this.nextChange -= delta;

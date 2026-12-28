@@ -167,10 +167,10 @@ function make(far) {
   }));
   put('body', 'plain', sheet([...roofRows, ...back], { flip: false, crease: 0.9 }), CANVAS);
   if (!far) put('body', 'plain', sheet([...roofRows, ...back].map((r) => r.map((p) => V(p.x * 0.975, p.y - 0.022, p.z + (p.z < -1 ? 0.025 : 0)))), { flip: true }), 0x2b2928);
-  // The quarters: canvas from the roof's edge down to the tub, behind the passengers' shoulders
+  // The quarters: canvas from the roof's edge down to the tub, behind the passengers' heads, who are seen from the side
   for (const s of [-1, 1]) {
     const rows = steps(0, 1, q(8, 1)).map((t) => steps(0, 1, q(12, 2)).map((k) => {
-      const z0 = -0.56 - 0.2 * Math.pow(t, 0.7) * (1 - t * 0.35), z = z0 + (-1.02 - z0) * k;
+      const z0 = -0.8 - 0.05 * Math.sin(Math.PI * t), z = z0 + (-1.02 - z0) * k;
       const y = 1.555 + (0.875 - 1.555) * t;
       const b = tubAt(0.88, s > 0 ? 0 : 1);
       return V(s * (0.606 + (Math.abs(b.x) - 0.606) * t + (far ? 0 : Math.sin(k * 9 + t * 4) * 0.004)), y, z - (k === 1 ? 0.0 : 0));
@@ -178,10 +178,10 @@ function make(far) {
     put('body', 'plain', sheet(rows, { flip: s > 0, crease: 0.9 }), CANVAS);
     if (!far) put('body', 'plain', sheet(rows.map((r) => r.map((p) => V(p.x - s * 0.012, p.y, p.z))), { flip: s < 0 }), 0x2b2928);
     // The hem along the roof, and its trim over the windscreen
-    put('body', 'plain', tube(steps(0.72, -0.56, 6).map((z) => [s * (roofAt(z, 1).x + 0.002), 1.55, z]), 0.014, 5), 0x0f0f10);
+    put('body', 'plain', tube(steps(0.72, -0.8, 7).map((z) => [s * (roofAt(z, 1).x + 0.002), 1.55, z]), 0.014, 5), 0x0f0f10);
     // Posts: at the driver's back and where the hood comes down
     put('body', 'plain', rod([s * 0.575, 0.36, -0.12], [s * 0.575, 1.56, -0.12], 0.016, 8), BLACK);
-    put('body', 'plain', tube([[s * 0.61, 0.86, SIDE - 0.02], [s * 0.6, 1.1, -0.52], [s * 0.595, 1.55, -0.56]], 0.014, 6), BLACK);
+    put('body', 'plain', tube([[s * 0.608, 0.86, -0.79], [s * 0.605, 1.2, -0.84], [s * 0.6, 1.55, -0.79]], 0.014, 6), BLACK);
     // The bar across the way in, on the side the traffic passes
     if (s > 0) for (const y of [0.6, 0.86]) put('body', 'plain', tube([[0.59, y, DOOR - 0.06], [0.6, y - 0.015, 0.2], [0.59, y, -0.12]], 0.012, 6), BLACK);
   }
