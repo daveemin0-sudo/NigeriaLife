@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /**
  * What a driver who is hooted at says back, out of the window: a few words over their car for a moment. Every line
- * is drawn once and kept; at most a handful show at a time.
+ * is drawn once and kept; at most two show at a time.
  */
 
 const LINES = {
@@ -12,8 +12,10 @@ const LINES = {
 } as const;
 export type Answer = keyof typeof LINES;
 
-const SHOWN = 4;
+const SHOWN = 2;
 const SECONDS = 2.6;
+/** How wide a line's picture is on the screen, px: read as easily far off as near, on any phone */
+const WIDE = 190;
 /** How high over the road the words hang, over each kind of vehicle */
 const HEIGHT: Record<string, number> = { danfo: 2.9, brt: 3.8, truck: 3.6, tanker: 3.8, delivery_van: 3, okada: 2.3, keke: 2.4 };
 
@@ -24,8 +26,18 @@ export class DriversTalk {
 
   constructor() {
     this.group.name = 'drivers talk';
+    // (a picture from the start, so the first words build no new shader)
+    const blank = new THREE.CanvasTexture(document.createElement('canvas'));
+    blank.colorSpace = THREE.SRGBColorSpace;
     for (let i = 0; i < SHOWN; i++) {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: blank, transparent: true, depthWrite: false, depthTest: false, sizeAttenuation: false, toneMapped: false, fog: false }));
+      // It stands on its point, over the roof
+      sprite.center.set(0.5, 0.09);
+      sprite.frustumCulled = false;
+      sprite.onBeforeRender = (_r, _s, camera) => {
+        const wide = (WIDE * 2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2))) / window.innerHeight;
+        sprite.matrixWorld.makeScale(wide, (wide * 112) / 512, 1).setPosition(sprite.position);
+      };
       sprite.visible = false;
       sprite.renderOrder = 5;
       this.group.add(sprite);
@@ -83,21 +95,13 @@ export class DriversTalk {
     }
   }
 
-  public update(delta: number, from?: THREE.Vector3): void {
+  public update(delta: number): void {
     for (const b of this.bubbles) {
       if (!b.of) continue;
       b.left -= delta;
-      if (b.left <= 0) {
-        b.of = null;
-        b.sprite.visible = false;
-        continue;
-      }
-      b.sprite.visible = b.seen;
+      if (b.left <= 0) b.of = null;
+      b.sprite.visible = !!b.of && b.seen;
       b.seen = false;
-      // Read as easily far off as near
-      const away = from ? b.sprite.position.distanceTo(from) : 10;
-      const wide = THREE.MathUtils.clamp(away * 0.24, 3, 7);
-      b.sprite.scale.set(wide, (wide * 112) / 512, 1);
     }
   }
 }

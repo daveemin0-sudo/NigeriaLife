@@ -146,6 +146,7 @@ export class NPCs {
 
     // 9. Traffic Warden / Police Officer directing traffic at zebra crossing (Sgt. Bello)
     this.createTrafficWarden();
+    this.createCheckpointOfficer();
 
     // 10. Respected Community Elder outside Palm View Apartments (Chief Alabi)
     this.createCommunityElder();
@@ -425,6 +426,17 @@ export class NPCs {
       description: '"Hold on pedestrians! Let the Danfo clear the intersection first! Cross safely at the zebra markings and obey the traffic lights!"',
       interactionPoint: new THREE.Vector3(0, 0, 1.5),
     });
+  }
+
+  // The officer at the checkpoint, up on the pavement by the drums (Buildings.buildPoliceCheckpoint), watching the cars come
+  private createCheckpointOfficer(): void {
+    const rig = this.human({ gender: 'male', username: 'Police officer', skinTone: '#3b2114', outfit: 'security_uniform', hairstyle: 'police_cap', lod: 'street' });
+    const officer = new THREE.Group();
+    officer.position.set(7.75, 0.28, -31.2);
+    officer.rotation.y = -0.6;
+    officer.add(rig.group);
+    this.group.add(officer);
+    this.storyRigs.push({ rig, animState: 'idle' });
   }
 
   // J. Community Elder (Chief Alabi) — west pavement by Palm View, same side a new player starts on
