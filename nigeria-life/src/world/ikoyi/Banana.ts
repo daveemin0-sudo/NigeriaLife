@@ -26,7 +26,7 @@ import { AVENUE, BANANA, BANANA_GATE, CAUSEWAY, CLOSES, CLOSE_END, IKOYI_LAND, I
 const OWNERS = ['Chief Adebayo Ogunleye', 'Dr. Ngozi Eze', 'Alhaji Musa Danjuma', 'Mrs. Funmilayo Adeyemi', 'Engr. Chukwuemeka Obi', 'Barrister Aisha Bello', 'Mr. Tunde Bakare', 'Hon. Ifeoma Nwosu', 'Otunba Segun Ajayi', 'Mrs. Halima Yusuf', 'Dr. Emeka Okafor', 'Chief Mrs. Bisi Alakija', 'Mr. Kelechi Umeh', 'Alhaja Risikat Balogun', 'Prince Dapo Adeniji'];
 const RAD = Math.PI / 180;
 const PALE = 0xb3a998;
-const TAR = 0x24272c;
+const TAR = 0x4b4946;
 
 /** The green by the bay: nothing is built there */
 const GREEN = { deg: 4, out: -58, w: 74, d: 40 };

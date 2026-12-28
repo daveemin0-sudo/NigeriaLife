@@ -265,7 +265,7 @@ export class Roadside {
     };
 
     /** An ordinary building of the city, where the place needs no other: a real model of it stands there */
-    const plain = (kind: Body['kind'], floors: number, wall: number) => (standOff = 1.45, block(b, { minX: Math.min(faceX, faceX + s * place.depth), maxX: Math.max(faceX, faceX + s * place.depth), minZ: z0, maxZ: z0 + place.length }, { dx: -s, dz: 0 }, kind, floors, wall));
+    const plain = (kind: Body['kind'], floors: number, wall: number) => (standOff = 1.45, block(b, { minX: Math.min(faceX, faceX + s * place.depth), maxX: Math.max(faceX, faceX + s * place.depth), minZ: z0, maxZ: z0 + place.length }, { dx: -s, dz: 0 }, kind, floors, wall, undefined, true));
     /** The green, white and green on its pole, outside a government office */
     const flagpole = (x: number, z: number, high = 9) => {
       b.cylinder(0xe5e7eb, 0.06, high, x, 0, z, { sides: 8, solid: false });

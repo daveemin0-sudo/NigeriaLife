@@ -10,9 +10,9 @@ import { EXPRESS, ROADSIDE } from '../expressway/layout';
 import { placeGround } from '../expressway/PlaceFrame';
 import { SOUTH_WATER } from '../south/SouthLayout';
 import { between, junctionsOf, strip, type GridRoad } from '../plan/GridRoads';
-import { Quarter, SIGHT, TILE, type GroundLaid } from '../quarters/Quarter';
+import { QUARTER_STYLE, Quarter, SIGHT, TILE, type GroundLaid } from '../quarters/Quarter';
 import { growTown, overlaps, streetGround, type StreetLook, type Town } from '../quarters/Grow';
-import { plotRect, plotsAlong, type Plot } from '../quarters/Plots';
+import { gateOf, plotRect, plotsAlong, type Plot } from '../quarters/Plots';
 import { CAUSEWAY, GOLF, IKOYI_LAND, IKOYI_ROADS } from './IkoyiLayout';
 
 /**
@@ -99,11 +99,37 @@ function plan(): { town: Town; plots: Plot[] } {
   return { town, plots };
 }
 
+let planned: ReturnType<typeof plan> | null = null;
+const thePlan = () => (planned ??= plan());
+
+/** Cars left half up on the kerbs of the quiet streets, for the traffic to draw with its own: visitors, drivers waiting. Never before a gate, by a lamp or at a corner */
+export function ikoyiParking(): Array<{ x: number; z: number; yaw: number; lift: number; roll: number }> {
+  const out: Array<{ x: number; z: number; yaw: number; lift: number; roll: number }> = [];
+  const rand = seededRandom(1960);
+  const gates = thePlan().plots.map(gateOf);
+  const junctions = junctionsOf(IKOYI_ROADS);
+  const top = QUARTER_STYLE.top;
+  for (const road of IKOYI_ROADS) {
+    if (!GARDENS.includes(road.id) || road.traffic !== false || road.halfRoad < 4) continue;
+    for (const side of [-1, 1] as const) for (const [a, b] of between(road, junctions, 0, side)) for (let u = a + 13; u < b - 13; u += 6.4 + rand() * 9) {
+      const lamp = (((u - a - (road.lampEvery ?? 34) / 2) % (road.lampEvery ?? 34)) + (road.lampEvery ?? 34)) % (road.lampEvery ?? 34);
+      const across = road.fixed + side * (road.halfRoad - 0.15);
+      const [x, z] = road.axis === 'z' ? [across, u] : [u, across];
+      if (rand() < 0.5 || Math.min(lamp, (road.lampEvery ?? 34) - lamp) < 3.2 || gates.some(([gx, gz]) => Math.hypot(gx - x, gz - z) < 6.4)) continue;
+      // Facing the way the traffic on that side goes, its kerb wheels up
+      const yaw = road.axis === 'z' ? (side > 0 ? Math.PI : 0) : side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      const kerb = road.axis === 'x' ? side * -Math.sin(yaw) : side * Math.cos(yaw);
+      out.push({ x, z, yaw, lift: top / 2, roll: Math.sign(kerb) * Math.atan2(top, 1.72) });
+    }
+  }
+  return out;
+}
+
 export class Ikoyi extends Quarter {
   public readonly plots: Plot[];
 
   constructor() {
-    const { town, plots } = plan();
+    const { town, plots } = thePlan();
     super('Ikoyi', IKOYI_ROADS, town);
     this.plots = plots;
     this.layLand();

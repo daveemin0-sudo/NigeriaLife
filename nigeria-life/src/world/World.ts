@@ -1,6 +1,6 @@
 import { outlineOf } from './Bodies';
 import { BananaIsland } from './ikoyi/Banana';
-import { Ikoyi } from './ikoyi/Ikoyi';
+import { Ikoyi, ikoyiParking } from './ikoyi/Ikoyi';
 import { FALOMO_BRIDGE, IKOYI_ROADS, estateRoads, ikoyiShops, ikoyiWalks, inIkoyi, streetNear } from './ikoyi/IkoyiLayout';
 import * as THREE from 'three';
 import { Agamas } from '../life/Agamas';
@@ -208,7 +208,7 @@ export class World {
       const across = Math.abs(Math.cos(p.yaw)) > 0.7 ? 'x' : 'z';
       return roads.some((r) => r.axis === across && p.x > r.minX - (across === 'z' ? 7 : 0) && p.x < r.maxX + (across === 'z' ? 7 : 0) && p.z > r.minZ - (across === 'x' ? 7 : 0) && p.z < r.maxZ + (across === 'x' ? 7 : 0));
     };
-    this.trafficSpawner = new TrafficSpawner(this.vehicles, [...this.cityDensity.fabric.parkingSpots, ...sideParking()].filter((p) => !inMouth(p)));
+    this.trafficSpawner = new TrafficSpawner(this.vehicles, [...this.cityDensity.fabric.parkingSpots, ...sideParking(), ...ikoyiParking()].filter((p) => !inMouth(p)));
     this.scene.add(this.trafficSpawner.group);
 
     // 6d. Instanced street crowd (walkers, bus-stop queues, stall traders)
@@ -488,7 +488,7 @@ export class World {
       const { fabric } = this.cityDensity;
       const trees: THREE.Object3D[] = [];
       for (const root of [this.buildings.group, this.districts.group, this.landmarks.group]) root.traverse((o) => void (o.userData.trees && trees.push(o)));
-      await this.realStreet.openCity(fabric, { bodies: [...this.expressway.bodies(), ...this.quarters().flatMap((q) => q.bodies())], trees: [...this.expressway.trees(), ...this.quarters().flatMap((q) => q.trees().map(({ tree, at }) => ({ ...tree, at })))], shops: (x, z) => (inTheSouth(z) && x < 1100 ? southShops(x, z) : ikoyiShops(x, z) ?? Expressway.shopsAt(x, z)) }, trees, detail, compile);
+      await this.realStreet.openCity(fabric, { bodies: [...this.expressway.bodies(), ...this.quarters().flatMap((q) => q.bodies())], trees: [...this.expressway.trees(), ...this.quarters().flatMap((q) => q.trees().map(({ tree, at }) => ({ ...tree, at })))], houses: this.quarters().flatMap((q) => q.villas()), smart: (x, z) => (inIkoyi(x, z) ? 0.86 : inTheSouth(z) && x < 1100 ? 0.8 : 0), shops: (x, z) => (inTheSouth(z) && x < 1100 ? southShops(x, z) : ikoyiShops(x, z) ?? Expressway.shopsAt(x, z)) }, trees, detail, compile);
       for (const old of [...trees, ...fabric.houses, ...fabric.paved, ...this.roads.paved]) {
         old.visible = false;
         old.userData.redrawn = true;
