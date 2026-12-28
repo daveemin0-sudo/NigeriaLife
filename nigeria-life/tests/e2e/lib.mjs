@@ -92,7 +92,8 @@ export const advance = (page, seconds) => page.evaluate((s) => window.game.advan
  * and returns that value. Returns null if it has not happened after `seconds` of game time.
  */
 export async function playUntil(page, test, seconds = 30, arg) {
-  const deadline = Date.now() + 120000;
+  // (a busy machine plays slower than the clock: a long stretch of play is given longer)
+  const deadline = Date.now() + Math.max(120000, seconds * 1500);
   for (let played = 0; played <= seconds && Date.now() < deadline; played += 0.25) {
     const value = await page.evaluate(test, arg);
     if (value) return value;
