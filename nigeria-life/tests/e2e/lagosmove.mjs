@@ -112,11 +112,11 @@ export async function run(browser, check) {
     const { parseSavedAccount } = window.game.modules.saves;
     const saved = JSON.parse(localStorage.getItem('nigeria_life_account_data_v1'));
     const from = (v, x, z, yaw = 0) => { const w = parseSavedAccount(JSON.stringify({ ...saved, schemaVersion: v, worldState: { cityId: 'lagos', x, z, rotationY: yaw } })).account.worldState; return [+w.x.toFixed(1), +w.z.toFixed(1), +w.rotationY.toFixed(2)]; };
-    const out = { ladipo: from(9, -13.5, -5350), mall: from(9, -13.5, -4440), allen: from(9, 60, -4613), stadium: from(9, -44, 5), park: from(9, 92.5, -67.5, 0), amala: from(9, -13.5, -425, -Math.PI / 2), hub: from(9, -13, -24), road: from(9, 5, -5000), since: from(10, 13.5, -4350) };
+    const out = { ladipo: from(9, -13.5, -5350), mall: from(9, -13.5, -4440), allen: from(9, 60, -4613), stadium: from(9, -44, 5), park: from(9, 92.5, -72, 0), amala: from(9, -13.5, -425, -Math.PI / 2), hub: from(9, -13, -24), road: from(9, 5, -5000), since: from(10, 13.5, -4350) };
     return { ...out, shut: Object.entries(out).filter(([, p]) => window.game.solidsHere().at(p[0], p[1], 0.3)).map(([k]) => k) };
   });
   check('new Lagos: a save made before the mainland was put in order opens at Ladipo, the mall, Allen Avenue, the stadium, the motor park and Amala Shitta where they are now, never in a wall',
-    north.ladipo.join() === '-13.5,-4350,0' && north.mall.join() === '-13.5,-6158,0' && north.allen.join() === '60,-6043,0' && north.stadium.join() === '-36,-3763,0' && north.park.slice(0, 2).join() === '17.9,-3805' && Math.hypot(north.amala[0] + 60, north.amala[1] + 3713.5) < 0.3
+    north.ladipo.join() === '-13.5,-4350,0' && north.mall.join() === '-13.5,-6158,0' && north.allen.join() === '60,-6043,0' && north.stadium.join() === '-36,-3763,0' && north.park.slice(0, 2).join() === '22.4,-3805' && Math.hypot(north.amala[0] + 60, north.amala[1] + 3713.5) < 0.3
       && north.road.join() === '5,-5000,0' && north.since.join() === '13.5,-4350,0' && !north.shut.length, north);
   await ctx.close();
 }
