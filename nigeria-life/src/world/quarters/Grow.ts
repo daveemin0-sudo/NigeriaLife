@@ -149,3 +149,34 @@ export function growTown(g: Growth): Town {
   }
   return town;
 }
+
+/** Lanes between the rows of houses only where there are houses on them, as far as the first and the last, or to the street they come from */
+export function trimLanes(town: Town, roads: readonly GridRoad[], x0: number, x1: number): void {
+  const rows = new Map<number, Rect[]>();
+  for (const r of town.lanes) rows.set(r.minZ, [...(rows.get(r.minZ) ?? []), r]);
+  const streets = roads.filter((r) => r.axis === 'z');
+  town.lanes = [];
+  for (const row of rows.values()) {
+    row.sort((a, b) => a.minX - b.minX);
+    const runs: Rect[] = [];
+    for (const r of row) {
+      const last = runs[runs.length - 1];
+      if (last && r.minX - last.maxX < 0.5) last.maxX = r.maxX;
+      else runs.push({ ...r });
+    }
+    for (const run of runs) {
+      const homes = town.bodies.filter((h) => h.maxX > run.minX && h.minX < run.maxX && h.maxZ > run.minZ - 9 && h.minZ < run.maxZ + 9);
+      if (homes.length < 3 || homes.length < (run.maxX - run.minX) / 34) continue;
+      let [a, b] = [Math.min(...homes.map((h) => h.minX)) - 1, Math.max(...homes.map((h) => h.maxX)) + 1];
+      // On to the street at either end of it, or into the next length
+      for (const st of streets) if (run.minZ > st.from - 4 && run.maxZ < st.to + 4) {
+        const edge = st.halfRoad + st.walk;
+        if (Math.abs(run.minX - st.fixed - edge) < 14) a = st.fixed + edge;
+        if (Math.abs(st.fixed - edge - run.maxX) < 14) b = st.fixed - edge;
+      }
+      if (run.minX - x0 < 13) a = x0;
+      if (x1 - run.maxX < 13) b = x1;
+      for (let x = a; x < b - 0.5; x += 8) town.lanes.push({ minX: x, maxX: Math.min(b, x + 8), minZ: run.minZ, maxZ: run.maxZ });
+    }
+  }
+}

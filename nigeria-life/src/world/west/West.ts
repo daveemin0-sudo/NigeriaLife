@@ -11,7 +11,7 @@ import type { InteractiveObject } from '../World';
 import type { Paint } from '../street/real/RealBlocks';
 import { Quarter, QUARTER_STYLE, SIGHT, type GroundLaid } from '../quarters/Quarter';
 import { InLengths } from '../quarters/InLengths';
-import { growTown, streetGround, type StreetLook, type Town } from '../quarters/Grow';
+import { growTown, streetGround, trimLanes, type StreetLook, type Town } from '../quarters/Grow';
 import { SOUTH_WATER } from '../south/SouthLayout';
 import {
   EKO_BRIDGE, EKO_ROAD, FUEL_DEPOT, THEATRE, WEST, WEST_AREAS, WEST_ASHORE, WEST_LAND, WEST_LENGTH, WEST_LENGTHS, WEST_ROADS, WEST_SITES,
@@ -53,6 +53,7 @@ export function planWest(i: number): WestPlan {
     seed: 7100 + i, roads, looks: Object.fromEntries(roads.map((r) => [r.id, isWestMain(r) ? main : side])), keepOut, noTrees: WEST_SITES, onLand, within: [z0, z1], cut: 'z',
     rows: { x0: WEST_LAND.minX + 6, x1: eastOf(z0), z0: z0 + 5, z1: z1 - 14, built: area.built * 0.85, trees: 0.3, palms: 0.35, kinds: [[0.4, 'tenement', 2], [0.8, 'tenement', 3], [0.92, 'tenement', 4], [1, 'commercial', 3]] },
   });
+  trimLanes(town, roads, WEST_LAND.minX, eastOf(z0));
   return { i, town };
 }
 
