@@ -96,7 +96,7 @@ export async function run(browser, check) {
     const fenced = ways.route(from.x, from.z, p.zone.minX + 3, p.zone.minZ + 3);
     const registry = g.modules.zonesFor ? true : false;
     const rows = Object.fromEntries(['lagos', 'abuja', 'port_harcourt'].map((city) => [city, g.coaches.routesFrom(city).map((r) => `${r.coach} ${r.to} ${r.fare}`)]));
-    return { meshes, triangles: Math.round(triangles), reach, throughTheGate: !!fenced && fenced.points.some((pt) => Math.abs(pt.x - p.doors[0].x) < 4.5 && Math.abs(pt.z - p.doors[0].z) < 3), plan: g.validateCity('lagos').map((v) => `${v.rule}: ${v.what}`), generatedInIt: g.world.standingOnTheGround().filter((o) => /^Generated building/.test(o.owner) && o.maxX > p.zone.minX && o.minX < p.zone.maxX && o.maxZ > p.zone.minZ && o.minZ < p.zone.maxZ).length, registry, rows };
+    return { meshes, triangles: Math.round(triangles), reach, throughTheGate: !!fenced && fenced.points.some((pt) => Math.hypot(pt.x - p.gate.x, pt.z - p.gate.z) < p.gate.half + 1.5), plan: g.validateCity('lagos').map((v) => `${v.rule}: ${v.what}`), generatedInIt: g.world.standingOnTheGround().filter((o) => /^Generated building/.test(o.owner) && o.maxX > p.zone.minX && o.minX < p.zone.maxX && o.maxZ > p.zone.minZ && o.minZ < p.zone.maxZ).length, registry, rows };
   });
   // (Twelve meshes: the yard's few, and a click box each for the ticket window, the coach, the goods shed and the loading bay)
   check('Jibowu Motor Park stands on Ikorodu Road, north of Yaba: a yard of over a thousand triangles in a handful of meshes, with a ticket window, a goods shed, a coach to board and a loading bay, all reached on foot through its gate, and Lagos still passes its plan with nothing generated on its ground',
