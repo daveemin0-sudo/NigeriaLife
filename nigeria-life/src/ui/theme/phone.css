@@ -1721,3 +1721,13 @@ body:has(.interaction-card:not([style*="display: none"])) .hud-enter-here { disp
   }
   html body .cc-tabs > button { padding: 9px 8px !important; min-height: 40px !important; }
 }
+
+/* --- At the wheel with the phone on its side: words go low, between the wheel and the pedals, never over the road ahead --- */
+@media (max-height: 500px) and (orientation: landscape) {
+  html body[data-ui-mode="driving"]:not(#nl-none):not(.nl-none) #game-toast-container {
+    top: auto !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 10px) !important;
+    left: 236px !important;
+    right: 188px !important;
+  }
+}

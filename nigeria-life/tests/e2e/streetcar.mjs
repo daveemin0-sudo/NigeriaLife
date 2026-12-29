@@ -21,6 +21,15 @@ export async function run(browser, check) {
     const r = el.getBoundingClientRect();
     return { text: el.innerText.trim(), x: r.left + r.width / 2, y: r.top + r.height / 2 };
   });
+  // (on a slow phone the button may take a few seconds to come up)
+  const offered = async () => {
+    for (let i = 0; i < 24; i++) {
+      const seen = await prompt();
+      if (/Board/.test(seen?.text ?? '')) return seen;
+      await wait(250);
+    }
+    return prompt();
+  };
   const setup = await page.evaluate(() => {
     const g = window.game;
     g.checkpointPassAt = Date.now() + 3_600_000;
@@ -30,7 +39,7 @@ export async function run(browser, check) {
   });
   const tapAndWait = async (button) => {
     if (button && /Board/.test(button.text)) await page.touchscreen.tap(button.x, button.y);
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 60; i++) {
       await wait(150);
       if (await page.evaluate((id) => window.game.player.isDriving && window.game.player.currentVehicle?.id === id, setup.id)) return true;
     }
@@ -43,7 +52,7 @@ export async function run(browser, check) {
   const rounds = [];
   for (const at of places) {
     await wait(900);
-    const before = await prompt();
+    const before = await offered();
     const gotIn = await tapAndWait(before);
     // Driven there (put there, as if driven), then out
     await page.evaluate((at) => {
@@ -56,14 +65,14 @@ export async function run(browser, check) {
       g.exitVehicle();
     }, at);
     await wait(900);
-    const after = await prompt();
+    const after = await offered();
     rounds.push({ at, button: before?.text ?? null, gotIn, buttonAfterGettingOut: after?.text ?? null });
   }
   check('streetcar: a street car can be got into from the button, driven elsewhere, left, and the button to get back in is there beside it, three times in different streets',
     rounds.every((r) => r.gotIn && /Board/.test(r.button ?? '') && r.buttonAfterGettingOut?.includes(setup.name)), rounds);
 
   // 2. Back in, once more, from where it was last left
-  const again = await tapAndWait(await prompt());
+  const again = await tapAndWait(await offered());
   check('streetcar: and got back into from where it was last left', again, { again });
 
   // 3. Where it was first parked, with the car gone, there is no button for it any more

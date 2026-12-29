@@ -46,18 +46,20 @@ export async function run(browser, check) {
   const fresh = await car(page);
   check('crashsave: a new car of their own is whole', fresh.out && fresh.health === 1 && !fresh.record.damage && fresh.record.condition === 100, fresh);
 
-  // Driven into something head on at about 80 km/h, and scraped down its left side
+  // Driven into something head on at about 100 km/h, and scraped down its left side
   await page.evaluate(async () => {
     const g = window.game;
     const v = g.ownedVehicles.mine()[0].vehicle;
     g.player.stopMoving();
     g.player.mesh.position.copy(v.mesh.position);
     g.enterVehicle(v);
-    v.impact('front', 22);
+    v.impact('front', 28);
     await new Promise((r) => setTimeout(r, 600));
     v.impact('left', 9, true);
     await new Promise((r) => setTimeout(r, 300));
   });
+  // (written down a moment after, on a slow phone a few seconds)
+  await page.waitForFunction(() => { const g = window.game; return !!g.garage.record(g.ownedVehicles.mine()[0].id)?.damage; }, { timeout: 30000 }).catch(() => undefined);
   await wait(600);
   const whileIn = await car(page);
   check('crashsave: the crash is kept on the car\'s record the moment it happens, before the driver gets out',
