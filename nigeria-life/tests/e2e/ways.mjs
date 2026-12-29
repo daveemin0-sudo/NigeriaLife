@@ -34,7 +34,7 @@ export async function run(browser, check) {
   // ------------------------------------------------------------------ The way itself
   const found = await page.evaluate(() => {
     const g = window.game;
-    const ways = g.waysHere();
+    const ways = { route: (...a) => g.wayOn(...a) };
     const solids = g.solidsHere();
     /** Walks a way in half-metre steps and counts the steps that brush something solid */
     const brushes = (fromX, fromZ, way) => {
