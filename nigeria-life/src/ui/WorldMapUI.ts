@@ -867,7 +867,8 @@ export class WorldMapUI {
         const own = this.ownOption?.(canonicalDest) ?? null;
         const drive = this.driveOption?.(canonicalDest) ?? null;
         const listed = canonicalDest.transportAvailability.filter((t) => t.mode !== 'car');
-        const options = [...listed.filter((t) => t.mode === 'walk'), ...(drive ? [drive] : []), ...(own ? [own] : []), ...listed.filter((t) => t.mode !== 'walk')];
+        // (on foot only where there is a way on foot: nobody sets out across the lagoon)
+        const options = [...(way ? listed.filter((t) => t.mode === 'walk') : []), ...(drive ? [drive] : []), ...(own ? [own] : []), ...listed.filter((t) => t.mode !== 'walk')];
         actions.innerHTML = `
           <div class="sheet-label">What you can do here</div>
           <div class="sheet-chips">
