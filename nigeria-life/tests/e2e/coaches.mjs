@@ -89,7 +89,7 @@ export async function run(browser, check) {
     let meshes = 0;
     let triangles = 0;
     p.group.traverse((o) => { if (o.isMesh) { meshes += 1; triangles += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } });
-    const ways = g.waysHere();
+    const ways = { route: (...a) => g.wayOn(...a) };
     // (from the pavement of Ikorodu Road, a little down it)
     const from = { x: p.gate.x + p.leaves.x * 7, z: p.gate.z + 14 };
     const reach = p.interactive.map((o) => ways.route(from.x, from.z, o.interactionPoint.x, o.interactionPoint.z)?.reaches ?? false);
