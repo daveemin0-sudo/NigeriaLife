@@ -940,6 +940,8 @@ export class CityPopulation {
     if (a.gone !== undefined) return false;
     if (a.down || a.watch) return true;
     if (a.roam?.none) return false;
+    // (a stall is kept from morning until the market thins out at night)
+    if (a.roam?.stall !== undefined) return this.abroad >= 0.4;
     const l = a.life;
     if (l) return l.state === 'going' || l.state === 'pitch' || l.state === 'stroll' || l.state === 'buy' || l.state === 'hang' || l.state === 'eat';
     if (a.stallOf !== undefined) return this.stallUp[a.stallOf] ?? true;
