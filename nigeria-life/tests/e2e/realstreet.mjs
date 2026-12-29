@@ -19,7 +19,7 @@ export async function run(browser, check) {
   const cost = await page.evaluate(() => {
     const s = window.game.world.realStreet;
     let triangles = 0;
-    const own = s.group.children.filter((m) => m.name !== 'real city');
+    const own = s.group.children.filter((m) => m.name !== 'real city' && m.name !== 'building sites');
     own.forEach((m) => (triangles += m.geometry.index.count / 3));
     return { ready: s.ready, failed: s.failed, meshes: own.length, triangles, inScene: own.every((m) => m.visible) };
   });

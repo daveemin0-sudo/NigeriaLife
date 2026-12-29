@@ -936,7 +936,7 @@ export class Districts {
     // Hoardings by the road: one leg, the head out over the lanes
     this.createHoarding(12, 50, { x: -1, z: 0 }, [8, 0]);
     this.createHoarding(-12, -50, { x: 1, z: 0 }, [4, 2]);
-    this.createHoarding(38, 12, { x: 0, z: -1 }, [6, 7]);
+    this.createHoarding(36.2, 12, { x: 0, z: -1 }, [6, 7]);
   }
 
   private createHoarding(x: number, z: number, out: { x: number; z: number }, ads: [number, number]): void {

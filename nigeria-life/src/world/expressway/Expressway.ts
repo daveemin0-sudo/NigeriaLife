@@ -153,6 +153,9 @@ export class Expressway {
       shell.visible = false;
       this.chunks.push({ group: shell, z });
       this.group.add(shell);
+      // Its hoarding can be rented before that stretch is built
+      const board = Expressway.boardOn(z, z1);
+      if (board) for (const face of ['a', 'b'] as const) Billboards.register({ id: `board-${Math.round(metresUp(board.z))}-${face}`, x: board.x, z: board.z, face, mesh: null, base: null, house: Expressway.houseAd(board.n, face) });
       if (z1 > EXPRESS.to - 400) this.buildChunk(z, z1);
       else this.pendingChunks.push({ z0: z, z1 });
     }
@@ -424,10 +427,9 @@ export class Expressway {
     if (this.real) this.relay(piece);
     markStillGroup(piece.group);
     // Billboards every 200 m, a side each time, big, lit and turned to the traffic coming
-    if (!water && Math.floor(metres / 100) % 2 === 1) {
-      const n = Math.floor(metres / 200);
-      const side = n % 2 ? 1 : -1;
-      this.billboard(z0, side, mid, n);
+    const board = Expressway.boardOn(z0, z1);
+    if (board) {
+      this.billboard(z0, board.side, board.z, board.n);
     }
     // Direction signs
     if ((metres < 400 && metres >= 300) || (metres < 2900 && metres >= 2800)) {
@@ -442,6 +444,21 @@ export class Expressway {
     }
   }
 
+  /** The hoarding on a stretch of road, if it has one: every 200 m on land, a side each time */
+  private static boardOn(z0: number, z1: number): { x: number; z: number; side: number; n: number } | null {
+    const metres = metresUp(z1);
+    const z = (z0 + z1) / 2;
+    if (Expressway.overWater(z) || Math.floor(metres / 100) % 2 !== 1) return null;
+    const n = Math.floor(metres / 200);
+    const side = n % 2 ? 1 : -1;
+    return { x: side * (EXPRESS.half + EXPRESS.walk - 0.8), z, side, n };
+  }
+
+  /** What it carries when nobody has rented it */
+  private static houseAd(n: number, face: 'a' | 'b'): string {
+    return ADVERTS[(face === 'a' ? n * 5 : n * 5 + 3) % ADVERTS.length];
+  }
+
   /** A hoarding on the outer edge of the pavement, clear of the shopfronts, its head out over the near lanes and square to those who drive up to it */
   private billboard(chunkZ: number, side: number, z: number, n: number): void {
     const x = side * (EXPRESS.half + EXPRESS.walk - 0.8);
@@ -452,7 +469,7 @@ export class Expressway {
     this.solid('Billboard pole', x - 0.6, x + 0.6, z - 0.6, z + 0.6, made.height, false, true);
     for (const face of made.faces) {
       const letter = Math.sign(face.at.z - z) === side ? 'a' : 'b';
-      const name = ADVERTS[(letter === 'a' ? n * 5 : n * 5 + 3) % ADVERTS.length];
+      const name = Expressway.houseAd(n, letter);
       face.mesh.name = `billboard: ${name}`;
       this.add(chunkZ, face.mesh);
       Billboards.register({ id: `board-${Math.round(metresUp(z))}-${letter}`, x: face.at.x, z, face: letter, mesh: face.mesh, base: face.base, house: name });
