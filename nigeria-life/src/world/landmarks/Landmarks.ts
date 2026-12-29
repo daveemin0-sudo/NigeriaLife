@@ -21,6 +21,9 @@ import type { StreetDoor } from '../Buildings';
 import { QUILOX_AT } from '../south/SouthLayout';
 import { INFILL } from '../south/SouthTown';
 
+/** Beside where the CcHub stood on Broad Street: its neighbour still stands there */
+const OLD_HUB_YARD: Rect = { minX: -32, maxX: -13, minZ: -46, maxZ: -30 };
+
 /**
  * The great places of Lagos: the stadium, the port, the airport, the nightclub and the motor park. Each is
  * built from the building kit by its own maker, which can be called again for another city.
@@ -76,7 +79,7 @@ export class Landmarks {
 
   /** The ground they stand on, which the generated city leaves alone. */
   public zones(): Rect[] {
-    return [...this.list.map((landmark) => landmark.zone), ...INFILL.map(({ minX, maxX, minZ, maxZ }) => ({ minX: minX - 3, maxX: maxX + 3, minZ: minZ - 1, maxZ: maxZ + 1 }))];
+    return [...this.list.map((landmark) => landmark.zone), ...INFILL.map(({ minX, maxX, minZ, maxZ }) => ({ minX: minX - 3, maxX: maxX + 3, minZ: minZ - 1, maxZ: maxZ + 1 })), OLD_HUB_YARD];
   }
 
   public obstructions(): Obstruction[] {
