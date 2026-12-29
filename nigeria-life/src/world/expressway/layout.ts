@@ -108,7 +108,7 @@ export const ROADSIDE: PlaceSpot[] = [
   { id: 'station-lekki', side: -1, z: -7301, length: 44, depth: 30, at: { x: 3560, z: 301, out: 'n' } },
   { id: 'station-chevron', side: 1, z: -7302, length: 44, depth: 30, at: { x: 7300, z: 331, out: 's' } },
   { id: 'station-ajah', side: -1, z: -7303, length: 44, depth: 30, at: { x: 10900, z: 301, out: 'n' } },
-  { id: 'station-awoyaya', side: 1, z: -7304, length: 44, depth: 30, at: { x: 15800, z: 331, out: 's' } },
+  { id: 'station-awoyaya', side: 1, z: -7304, length: 44, depth: 30, at: { x: 14900, z: 331, out: 's' } },
   { id: 'station-eleko', side: -1, z: -7305, length: 44, depth: 30, at: { x: 20800, z: 301, out: 'n' } },
   { id: 'station-free-zone', side: -1, z: -7306, length: 44, depth: 30, at: { x: 26600, z: 301, out: 'n' } },
   // Ikeja, on Ikorodu Road past the old end of the expressway

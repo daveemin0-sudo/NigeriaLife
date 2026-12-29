@@ -11,13 +11,13 @@ import { LEKKI, LEKKI_BEACH, LEKKI_LINK, LEKKI_NORTH } from '../world/lekki/Lekk
 const W = 400;
 const H = 560;
 /** Across: the islands take the left of the sheet, the 27 km to the refinery the right. Down: the mainland the upper part */
-const X = (x: number): number => (x < 1080 ? 62 + x * 0.128 : 200 + (x - 1080) * 0.0068);
+const X = (x: number): number => (x < 1080 ? 88 + x * 0.103 : 199 + (x - 1080) * 0.0068);
 const Z = (z: number): number => (z < -1300 ? 300 + (z + 1300) * 0.0445 : 300 + (z + 1300) * 0.106);
 
-const PLACES: Array<[name: string, x: number, z: number, side: 'l' | 'r' | 'u' | 'd', big?: boolean]> = [
+const PLACES: Array<[name: string, x: number, z: number, side: 'l' | 'r' | 'u' | 'd' | 'U' | 'D', big?: boolean]> = [
   ['Agege', 0, -6900, 'r'], ['Airport', 0, -6262, 'r', true], ['Oshodi', 0, -4950, 'r'], ['Ikeja', 0, -4400, 'r', true], ['Yaba', 0, -3400, 'r'], ['Third Mainland Bridge', 0, -1950, 'r'],
   ['Broad Street', 0, 0, 'l', true], ['Ikoyi', 480, -180, 'u', true], ['Banana Island', BANANA.x, BANANA.z, 'u'], ['Victoria Island', 560, 316, 'd', true], ['Eko Atlantic', 120, 818, 'd'],
-  ['Lekki Phase 1', 2620, 316, 'u'], ['Chevron', 6950, 316, 'd'], ['Ajah', 10560, 316, 'u', true], ['Sangotedo', 13160, 316, 'd'], ['Awoyaya', 16000, 316, 'u'], ['Eleko', 20500, 316, 'd'], ['Free Zone', 25730, 316, 'u'], ['Refinery', 28330, 316, 'd', true],
+  ['Lekki Phase 1', 2620, 316, 'U'], ['Chevron', 6950, 316, 'd'], ['Ajah', 10560, 316, 'u', true], ['Sangotedo', 13160, 316, 'D'], ['Awoyaya', 14660, 316, 'U'], ['Eleko', 20500, 316, 'd'], ['Free Zone', 25730, 316, 'u'], ['Refinery', 28330, 316, 'D', true],
 ];
 
 function drawing(at: { x: number; z: number }, me: { x: number; z: number } | null): string {
@@ -29,8 +29,10 @@ function drawing(at: { x: number; z: number }, me: { x: number; z: number } | nu
   const south = SOUTH_LAND.map((l) => land(l.minX, l.maxX, l.minZ, l.maxZ)).join('');
   const names = PLACES.map(([name, x, z, side, big], i) => {
     const [px, py] = [X(x), Z(z)];
-    const [tx, ty, anchor] = side === 'r' ? [px + 11, py + 4, 'start'] : side === 'l' ? [px - 11, py + 4, 'end'] : side === 'u' ? [px, py - 11, 'middle'] : [px, py + 20, 'middle'];
-    return `<g class="whole-place" data-i="${i}" tabindex="0" role="button" aria-label="${name}"><circle cx="${px}" cy="${py}" r="17" fill="transparent"/><circle cx="${px}" cy="${py}" r="${big ? 5 : 4}" fill="#fff" stroke="#0e7a4e" stroke-width="2.4"/><text x="${tx}" y="${ty}" text-anchor="${anchor}" font-size="${big ? 13 : 11}" font-weight="${big ? 800 : 700}">${name}</text></g>`;
+    const [tx, ty, anchor] = side === 'r' ? [px + 11, py + 4, 'start'] : side === 'l' ? [px - 11, py + 4, 'end'] : side === 'u' ? [px, py - 11, 'middle'] : side === 'd' ? [px, py + 20, 'middle'] : side === 'U' ? [px, py - 30, 'middle'] : [Math.min(px, 366), py + 38, 'middle'];
+    // (named further off where they stand close together, with a line to each)
+    const lead = side === 'U' ? `<path d="M${px} ${py - 6}V${py - 27}" stroke="#0e7a4e"/>` : side === 'D' ? `<path d="M${px} ${py + 6}V${py + 26}" stroke="#0e7a4e"/>` : '';
+    return `<g class="whole-place" data-i="${i}" tabindex="0" role="button" aria-label="${name}">${lead}<circle cx="${px}" cy="${py}" r="17" fill="transparent"/><circle cx="${px}" cy="${py}" r="${big ? 5 : 4}" fill="#fff" stroke="#0e7a4e" stroke-width="2.4"/><text x="${tx}" y="${ty}" text-anchor="${anchor}" font-size="${big ? 13 : 11}" font-weight="${big ? 800 : 700}">${name}</text></g>`;
   }).join('');
   const spot = (p: { x: number; z: number }, inner: string) => `<g transform="translate(${X(p.x)} ${Z(p.z)})">${inner}</g>`;
   return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">

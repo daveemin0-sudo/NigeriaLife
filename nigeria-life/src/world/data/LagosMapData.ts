@@ -283,7 +283,7 @@ export const LAGOS_DISTRICTS: DistrictData[] = [
   {
     id: 'lekki',
     name: 'Lekki',
-    subtitle: 'From the Toll Gate to Ikota',
+    subtitle: 'From the Toll Gate to VGC',
     tagline: 'Gated Mansions, Admiralty Way & Seaside Living',
     zone: 'Peninsula',
     center: new THREE.Vector3(2620, 0, 200),

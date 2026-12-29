@@ -52,6 +52,8 @@ export interface Obstruction extends Rect {
   /** A building body, as opposed to a stall, a pole, a bin or a bus shelter */
   structure: boolean;
   height: number;
+  /** Made for the traffic to pass on either side of it, lane by lane (the islands of a toll gate) */
+  between?: true;
 }
 
 export const rectArea = (r: Rect) => Math.max(0, r.maxX - r.minX) * Math.max(0, r.maxZ - r.minZ);
@@ -411,7 +413,7 @@ export function validatePlan(input: PlanInput): Violation[] {
     const to = alongZ ? walk.maxZ : walk.maxX;
     const lo = alongZ ? walk.minX : walk.minZ;
     const hi = alongZ ? walk.maxX : walk.maxZ;
-    const near = obstructions.filter((thing) => intersection(walk, thing));
+    const near = obstructions.filter((thing) => intersection(walk, thing) && !(thing.between && walk.kind !== 'walkway'));
     let previous: Array<[number, number]> | null = null;
     let badFrom: number | null = null;
     let culprit = '';

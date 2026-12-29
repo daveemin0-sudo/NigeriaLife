@@ -17,7 +17,7 @@ export interface MarketSpot {
 }
 
 /** Where each is (by the street that comes in there), and how far along the road it goes either way */
-const MARKETS: Array<[number, number]> = [[8900, 42], [10550, 118], [13020, 100], [16000, 92], [18300, 46], [20500, 46]];
+const MARKETS: Array<[number, number]> = [[8200, 42], [10550, 118], [13020, 100], [14660, 92], [18300, 46], [20500, 46]];
 
 const taken: Rect[] = [...ROADSIDE.filter((p) => p.at).map((p) => placeGround(p, 3)), ...LEKKI_SITES.map((r) => ({ minX: r.minX - 2, maxX: r.maxX + 2, minZ: r.minZ - 2, maxZ: r.maxZ + 2 }))];
 
