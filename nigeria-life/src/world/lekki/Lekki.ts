@@ -397,7 +397,7 @@ export class LekkiGate extends Quarter {
           b.box(0xf1f5f9, 2.7, 1.15, 1.36, X, 0.24, z, { solid: false }).box(0x16324a, 2.6, 1.15, 1.26, X, 1.39, z, { pane: true, solid: false }).box(0x15803d, 3, 0.18, 1.62, X, 2.54, z, { solid: false });
           for (const e of [-1, 1]) b.box(0xf1f5f9, 0.12, 1.15, 1.34, X + e * 1.32, 1.39, z, { solid: false });
         }
-        this.solid(thin ? 'Toll island' : 'Toll booth', X - 7.6, X + 7.6, z - wide / 2, z + wide / 2, thin ? 1.6 : 2.7);
+        this.obstructions.push({ owner: thin ? 'Toll island' : 'Toll booth', minX: X - 7.6, maxX: X + 7.6, minZ: z - wide / 2, maxZ: z + wide / 2, height: thin ? 1.6 : 2.7, structure: false, between: true });
       });
       // Over each lane its light and its number, beside it its bar, standing up
       TOLL_LANES.forEach((off, k) => {
