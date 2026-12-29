@@ -11,6 +11,8 @@ const crawl = (page, start, yaw, seconds = 4, speed = 2.5) => page.evaluate((sta
   v.mesh.position.set(start.x, 0, start.z);
   v.mesh.rotation.y = yaw;
   v.currentSpeed = 0;
+  // (it sets off the way it faces, whatever way it was going before)
+  v.velocityDirection.set(Math.sin(yaw), Math.cos(yaw));
   const kerbs = g.kerbsHere();
   let worst = 0;
   let frames = 0;

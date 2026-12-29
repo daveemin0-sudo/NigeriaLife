@@ -72,7 +72,7 @@ export async function run(browser, check) {
     // The airport's trees are photographed ones now, drawn on their own: one more than the rest
     great.every((p) => !!p && p.triangles > 1000 && p.meshes <= (p === built.landmarks['apapa-port'] ? 48 : p === built.landmarks.dest_lagos_airport ? 25 : 24) && p.bodies >= 1), built.landmarks);
   check('nothing of the generated city stands on the ground of any of them', places.every((p) => p.inZone === 0), built.landmarks);
-  check('the streets on the island's west side, Breadfruit Street, Davies Street and Wharf Road to the port's gate, are laid their whole length',
+  check('the streets on the west side of the island, Breadfruit Street, Davies Street and Wharf Road to the gate of the port, are laid their whole length',
     ['Breadfruit Street', 'Wharf Road', 'Davies Street'].every((road) => built.roads.includes(road)) && built.gaps.length === 0, { roads: built.roads, gaps: built.gaps });
   check('with them in it, Lagos still passes its city plan: roads clear, pavements walkable, nothing overlapping, every gate reachable on foot', built.plan.length === 0, built.plan.slice(0, 6));
   check('the old white box of a stadium is gone', built.old === 0, built.old);
