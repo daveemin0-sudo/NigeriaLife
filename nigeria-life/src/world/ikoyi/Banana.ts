@@ -99,7 +99,7 @@ function plan(): { town: Town; homes: Home[]; roads: Rect[] } {
   // And here and there on the lawns, more of them where nothing is built: round the towers and at the near end
   for (let k = 0; k < 420; k++) {
     const p = bananaAt(BANANA.from - 18 + rand() * (BANANA.to - BANANA.from + 36), (rand() - 0.5) * (BANANA.half * 2 - 14));
-    if (rand() < 0.3 || Math.abs((BANANA.from + BANANA.to) / 2 - Math.atan2(p.x - BANANA.x, BANANA.z - p.z) / RAD) > 58) tree(p.x, p.z, rand() < 0.55, 0.8 + rand() * 0.45, 1.6);
+    if (rand() < 0.6 || Math.abs((BANANA.from + BANANA.to) / 2 - Math.atan2(p.x - BANANA.x, BANANA.z - p.z) / RAD) > 58) tree(p.x, p.z, rand() < 0.55, 0.8 + rand() * 0.45, 1.6);
   }
   return { town, homes, roads };
 }

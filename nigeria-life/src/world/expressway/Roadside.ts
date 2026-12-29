@@ -664,6 +664,8 @@ export class Roadside {
           b.box(0xe8e2c8, 22, 7, 12, at(d0 + 11), 0, z + side * 0);
           b.box(0x4d5b2a, 22.4, 0.5, 12.4, at(d0 + 11), 7, z, { solid: false });
           for (let w = 0; w < 7; w++) for (const fl of [0, 1]) framedWindow(b, at(d0 + 2 + w * 3), 1 + fl * 3.4, z - side * 6, side > 0 ? Math.PI : 0, 1.3, 1.2);
+          // And on the backs, which the streets behind the camp look at
+          for (let w = 0; w < 4; w++) for (const fl of [0, 1]) framedWindow(b, at(d0 + 3 + w * 5.3), 1 + fl * 3.4, z + side * 6, side > 0 ? 0 : Math.PI, 1.3, 1.2);
           obstruct(d0, d0 + 22, z - 6, z + 6, 7.5);
         }
         b.box(0xf3f3ef, 16, 6.5, 22, at(76), 0, place.z).box(0x4d5b2a, 16.4, 0.6, 22.4, at(76), 6.5, place.z, { solid: false });

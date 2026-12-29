@@ -218,8 +218,9 @@ vec3 skin = texture(uSurface, vec3(vPhoto, vLayer)).rgb;`)
       // Panes of glass: mostly what they reflect
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor = 0.0;
 if (abs(vLayer - ${GLASS}.0) < 0.5) { metalnessFactor = 0.55; roughnessFactor = 0.12; diffuseColor.rgb = diffuseColor.rgb * 1.1 + 0.12; }
-if (abs(vLayer - ${GLASS_WALL}.0) < 0.5) { metalnessFactor = 0.8; roughnessFactor = 0.1; diffuseColor.rgb = diffuseColor.rgb * 2.2 + 0.1; }`)
-      .replace('#include <aomap_fragment>', SHADE);
+if (abs(vLayer - ${GLASS_WALL}.0) < 0.5) { metalnessFactor = 0.8; roughnessFactor = 0.1; diffuseColor.rgb = diffuseColor.rgb * vec3(2.4, 2.7, 2.9) + vec3(0.1, 0.135, 0.155); }`)
+      // (glass under a canopy still has the street and the sky in it)
+      .replace('#include <aomap_fragment>', SHADE.replace('dotNV, ambientOcclusion,', `dotNV, abs(vLayer - ${GLASS}.0) < 0.5 ? max(ambientOcclusion, 0.8) : ambientOcclusion,`));
     if (bumps) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
 {
@@ -229,7 +230,8 @@ if (abs(vLayer - ${GLASS_WALL}.0) < 0.5) { metalnessFactor = 0.8; roughnessFacto
   vec3 T = q1p * s0.x + q0p * s1.x, B = q1p * s0.y + q0p * s1.y;
   float d = max(dot(T, T), dot(B, B));
   float k = d == 0.0 ? 0.0 : inversesqrt(d);
-  vec2 b = skin.rg * 2.0 - 1.0;
+  // (panes of a glass wall are flat: with the photo's bumps the sky in them looked like dirt running down)
+  vec2 b = (skin.rg * 2.0 - 1.0) * (abs(vLayer - ${GLASS_WALL}.0) < 0.5 ? 0.0 : 1.0);
   normal = normalize((T * b.x + B * b.y) * k + normal * sqrt(max(0.04, 1.0 - dot(b, b))));
 }`);
     }

@@ -139,7 +139,7 @@ export class Districts {
     const helipad = new THREE.Mesh(helipadGeo, helipadMat);
     helipad.position.y = 38.2;
     towerGroup.add(helipad);
-    dressBuilding(towerGroup, { style: 'office', facing: Math.PI / 2, floors: 11, accent: 0x38bdf8, trim: 0x64748b, curtainWall: 6, flatRoof: false, clear: [{ from: 0, to: 3.4, side: 'front', at: 0, half: 2 }] });
+    dressBuilding(towerGroup, { style: 'office', facing: Math.PI / 2, floors: 11, accent: 0x3f4b55, trim: 0xc3cbd0, curtainWall: 6, glass: 0xb08a80, flatRoof: false, clear: [{ from: 0, to: 3.4, side: 'front', at: 0, half: 2 }] });
 
     // Helipad "H" letter mark
     const hGeo = new THREE.PlaneGeometry(3.5, 3.5);

@@ -80,7 +80,16 @@ export function fine(w, d, floors, fh, s) {
   for (let i = 0; i < (s.tanks ?? 2); i++) tank(V(cx + hx * 0.55, top + 0.4, cz + (i ? 1 : -1) * hz * 0.55), 0.75, 1.6);
   if (!making.far) for (let i = 0; i < 3; i++) box(frame(V(cx - hx * 0.4, top, cz - hz * 0.5 + i * 1.4), V(0, 0, 1), V(-1, 0, 0)), 0, 1, 0, 0.95, -0.8, 0, { layer: 'metal', tint: '#b8bbb8', step: 9 }, 'flrbt');
   if (s.pergola) pergola(outlineOver(last, -0.8), top, s.trim);
-  if (s.crown) { const c = outlineOver(last, 0.12); for (const e of edges(c)) { const h = e.to === 'front' ? s.crown : e.to === 'back' ? s.crown * 0.55 : 0; if (h) { face(e, 0, top, e.w, h, 0, GL(fh, 2)); face({ ...e, o: at(e, e.w, 0, -0.15), u: e.u.clone().negate(), n: e.n.clone().negate() }, 0, top, e.w, h, 0, { layer: 'metal', tint: '#80888c', step: 5 }); box(e, 0, e.w, top + h, top + h + 0.25, -0.3, 0.1, trim, 'fbtd'); } else { const n = making.far ? 6 : 12; for (let i = 0; i < n; i++) { const a = e.w / n, t = (i + 0.5) / n, hh = s.crown * (e.n.z > 0 ? 1 - 0.45 * t : 0.55 + 0.45 * t); face(e, i * a, top, a, hh, 0, GL(fh, 2)); } } } }
+  // The glass carried up past the roof in one clean line, high at the front and falling to the back
+  if (s.crown) {
+    const c = outlineOver(last, 0.12); const cs = c.map((p) => p[0]); const x0 = Math.min(...cs), x1 = Math.max(...cs); const h = (x) => s.crown * (1 - (0.45 * (x - x0)) / (x1 - x0));
+    const m = pieceOf('main', V(0, 0, 0)); const sheared = (draw, size) => { const from = m.count; draw(); for (let i = from; i < m.count; i++) { const y = m.p[i * 3 + 1]; if (y <= top + 0.01) continue; const down = (y - top >= s.crown ? 1 : (y - top) / s.crown) * (s.crown - h(m.p[i * 3])); m.p[i * 3 + 1] -= down; if (size) m.uv[i * 2 + 1] -= down / size; } };
+    for (const e of edges(c)) {
+      sheared(() => face(e, 0, top, e.w, s.crown, 0, GL(fh, 2)), 5 * fh);
+      sheared(() => face({ ...e, o: at(e, e.w, 0, -0.15), u: e.u.clone().negate(), n: e.n.clone().negate() }, 0, top, e.w, s.crown, 0, { layer: 'metal', tint: '#80888c', step: 5 }));
+      sheared(() => box(e, 0, e.w, top + s.crown, top + s.crown + 0.25, -0.3, 0.1, trim, making.far ? 'f' : 'fbtd'));
+    }
+  }
   if (s.mast) { const p = V(cx, top, cz); tube([p, p.clone().add(V(0, s.mast, 0))], (t) => 0.13 * (1 - t) + 0.02, { layer: 'metal', tint: '#c9ced0' }, 6); }
 }
 /** The outline moved out by so much on every side (its corners go along) */

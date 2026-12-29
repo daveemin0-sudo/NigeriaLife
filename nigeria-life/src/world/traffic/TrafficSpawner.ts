@@ -1440,7 +1440,11 @@ export class TrafficSpawner {
       this.playerWas = { x: playerPos.x, z: playerPos.z };
     }
     this.keepFlow(delta, playerPos);
-    for (let i = this.leaving.length - 1; i >= 0; i--) if (Math.abs(this.leaving[i].car.off ?? 0) < 1.1) this.leaving.splice(i, 1);
+    // (gone from the old lane once a wide one could come up beside it there: a van behind clipped the tail of a car still on its way over)
+    for (let i = this.leaving.length - 1; i >= 0; i--) {
+      const { car } = this.leaving[i];
+      if (Math.abs(car.off ?? 0) < Math.max(0.35, 1.75 - this.batches[car.kind].width / 2)) this.leaving.splice(i, 1);
+    }
     // Those pulled over for a siren are half in the lane outside theirs
     this.wide.length = 0;
     if (this.sirens.length) for (const lane of this.lanes) {
