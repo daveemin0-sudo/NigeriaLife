@@ -126,7 +126,7 @@ export async function run(browser, check) {
   }, 30);
   const afterSeat = await money(page);
   check('with the ticket the card offers the seat, and the player walks in through Gate A and sits at the pitch side, charged nothing more',
-    /take your seat/.test(card.label || '') && !!seated && seated.x < -46.5 && seated.x > -55 && afterSeat.cash === after.cash, { card, seated, paid: after.cash - afterSeat.cash });
+    /take your seat/.test(card.label || '') && !!seated && seated.x < -38.5 && seated.x > -47 && afterSeat.cash === after.cash, { card, seated, paid: after.cash - afterSeat.cash });
   await page.evaluate(() => window.game.player.actor.hold?.release());
   const up = await page.evaluate(() => { const a = window.game.player.actor; return !a.hold && a.pose.legs !== 'sit'; });
   check('the player gets up from the seat and is free to walk again', up, up);
