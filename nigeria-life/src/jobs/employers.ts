@@ -918,7 +918,7 @@ export const EMPLOYERS: Employer[] = [
  * thing from where it is stacked to where it goes); `jobs` suite and `online` suite check both.
  */
 export const WORKSITES: Record<string, { city: string; x: number; z: number; radius: number; minSeconds: number; place?: string }> = {
-  'apapa-port': { city: 'lagos', x: -73, z: 55.5, radius: 25, minSeconds: 12 },
+  'apapa-port': { city: 'lagos', x: -461, z: 123, radius: 25, minSeconds: 12 },
   'eko-plaza-site': { city: 'lagos', x: 16.2, z: 64.5, radius: 25, minSeconds: 12 },
   // Minigames that used to report their own pay. Same rule as the port: be there, take the time, the server names the wage.
   'cchub-yaba': { city: 'lagos', x: -13.6, z: -3580, radius: 30, minSeconds: 6 },

@@ -1,6 +1,7 @@
 import { SOUTH_ROADS } from '../south/SouthLayout';
 import { IKOYI_ROADS } from '../ikoyi/IkoyiLayout';
 import { LEKKI, midway } from '../lekki/LekkiLayout';
+import { EKO_ROAD, WEST, WEST_ROADS, isWestMain } from '../west/WestLayout';
 import { gridTraffic, junctionsOf, type GridRoad } from '../plan/GridRoads';
 
 /**
@@ -34,9 +35,10 @@ const LIGHTS: Array<[string, string]> = [
   ['ajose', 'adeola-odeku'], ['ajose', 'adetokunbo'],
   ['rewane', 'bourdillon'], ['rewane', 'gerrard'], ['rewane', 'oyinkan'],
   ['alexander', 'bourdillon'], ['alexander', 'gerrard'],
+  ['west-main-13', 'ijora-causeway'],
 ];
 
-const ROADS: readonly GridRoad[] = [...SOUTH_ROADS, ...IKOYI_ROADS];
+const ROADS: readonly GridRoad[] = [...SOUTH_ROADS, ...IKOYI_ROADS, EKO_ROAD, ...WEST_ROADS.flat()];
 const road = (id: string): GridRoad => ROADS.find((r) => r.id === id)!;
 const LIT = junctionsOf(ROADS).filter((j) => LIGHTS.some(([a, b]) => j.ns.id === a && j.ew.id === b));
 
@@ -72,6 +74,11 @@ const IKOYI_LINE = ['bourdillon', 'awolowo-road'];
 const EPE = LEKKI.to - 14;
 const FREEDOM = midway(2440) - 4;
 
+/** Funsho Williams Avenue and Wharf Road, one length of it after another; and Eko Bridge with the way up to it */
+const AVENUE = WEST_ROADS.flat().filter(isWestMain).map((r) => r.id);
+const EKO_LINE = ['eko-bridge', 'ijora-causeway'];
+const JOIN = EKO_ROAD.fixed;
+
 export const QUARTER_LANES: QuarterLane[] = [
   // (and on past the toll gate, the whole road to Epe)
   lane('oz-e1', 'ozumba', 2.7, -110, EPE, 'oz-w1', 46, false, true),
@@ -105,6 +112,13 @@ export const QUARTER_LANES: QuarterLane[] = [
   lane('j2', 'alexander', 2.2, -550, -310, 'j3', 130),
   lane('j3', 'gerrard', 2.2, 690, 271, 'j4', 130),
   lane('j4', 'rewane', 2.6, -312, -550, 'j1', 130),
+  // Over Eko Bridge and up the avenue to Surulere, and back; and down the avenue's inner lanes to Apapa, tankers and all
+  lane('ek-w', EKO_LINE, 5.6, -150, WEST.x + 15, 'av-n2', 62, true),
+  lane('av-n2', AVENUE, 6.4, JOIN - 15, WEST.north + 152, 'av-s2', 44, true, true),
+  lane('av-s2', AVENUE, 6.4, WEST.north + 152, JOIN - 7, 'ek-e', 44, true, true),
+  lane('ek-e', EKO_LINE, 5.6, WEST.x + 9, -150, 'ek-w', 62, true),
+  lane('av-n1', AVENUE, 2.7, WEST.south - 26, WEST.north + 152, 'av-s1', 52, true, true),
+  lane('av-s1', AVENUE, 2.7, WEST.north + 152, WEST.south - 26, 'av-n1', 52, true, true),
 ];
 
 /** The posts of the lights */

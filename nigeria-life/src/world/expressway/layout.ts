@@ -134,9 +134,9 @@ export const AIRPORT_ROAD_Z = -5047;
 export const AIRPORT_KERB_AT = { x: -53, z: AIRPORT_ROAD_Z - 31.2 };
 
 /** Side streets off Ikorodu Road: which side, where they leave it, how far they run, how wide the carriageway is */
-export const SIDE_ROADS: Array<{ id: string; name: string; area: string; side: -1 | 1; z: number; length: number; half: number; kept?: Array<{ side: -1 | 1; from: number; to: number; depth: number }> }> = [
+export const SIDE_ROADS: Array<{ id: string; name: string; area: string; side: -1 | 1; z: number; length: number; half: number; /** It goes on at its far end, as a street of the west's */ goesOn?: boolean; kept?: Array<{ side: -1 | 1; from: number; to: number; depth: number }> }> = [
   // Surulere's, past the stadium at its corner (`kept`: what stands along it that is not built with the street, by how far along)
-  { id: 'western-avenue', name: 'Funsho Williams Avenue', area: 'Surulere', side: -1, z: -3720, length: 230, half: 5, kept: [{ side: -1, from: 0, to: 84, depth: 50 }, { side: 1, from: 28, to: 62, depth: 30 }] },
+  { id: 'western-avenue', name: 'Funsho Williams Avenue', area: 'Surulere', side: -1, z: -3720, length: 230, half: 5, goesOn: true, kept: [{ side: -1, from: 0, to: 84, depth: 50 }, { side: 1, from: 28, to: 62, depth: 30 }] },
   { id: 'allen-avenue', name: 'Allen Avenue', area: 'Ikeja', side: 1, z: -6050, length: 230, half: 5 },
   { id: 'awolowo-way', name: 'Obafemi Awolowo Way', area: 'Ikeja', side: -1, z: -6245, length: 230, half: 5 },
 ];

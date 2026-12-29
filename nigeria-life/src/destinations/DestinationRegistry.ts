@@ -1,6 +1,7 @@
 import { CCHUB_DOOR, JIBOWU_AT, STADIUM_AT, STADIUM_GATE, UNILAG_AT, UNILAG_DOOR } from '../world/mainland/MainlandLayout';
 import * as THREE from 'three';
 import { QUILOX_AT } from '../world/south/SouthLayout';
+import { APAPA_GATE, APAPA_PORT } from '../world/west/WestLayout';
 import type { 
   DestinationDefinition, 
   TransportOption 
@@ -453,13 +454,13 @@ export class DestinationRegistry {
       city: 'lagos',
       district: 'port_apapa',
       districtName: 'Wharf Road, Apapa',
-      mapPosition: new THREE.Vector3(-87.5, 0, 76),
+      mapPosition: new THREE.Vector3(APAPA_PORT.x, 0, APAPA_PORT.z),
       mapVisualType: 'port',
       mapIcon: '⚓',
       exteriorType: 'container_port',
-      streetPosition: new THREE.Vector3(-43.4, 0, 48),
+      streetPosition: new THREE.Vector3(APAPA_GATE.x - 1.6, 0, APAPA_GATE.z),
       entrance: {
-        position: new THREE.Vector3(-43.4, 0, 48),
+        position: new THREE.Vector3(APAPA_GATE.x - 1.6, 0, APAPA_GATE.z),
         promptLabel: 'Gate 1 of Apapa Port',
         triggerRadius: 6.5,
       },

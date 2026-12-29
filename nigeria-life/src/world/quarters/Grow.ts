@@ -45,8 +45,9 @@ export interface Growth {
   /** And no tree either (the pavements' own trees come close to the streets, so those are not in it) */
   noTrees: Rect[];
   onLand(r: Rect): boolean;
-  /** Where its streets are cut and go on in the next piece, along x: the paved ground before the fronts runs right up to there */
+  /** Where its streets are cut and go on in the next piece, along x (or along z, `cut`): the paved ground before the fronts runs right up to there */
   within?: [number, number];
+  cut?: 'x' | 'z';
   /** Is this side of a street only a strip before the water? Then low blocks here and there, and palms */
   shoreside?(road: GridRoad, side: 1 | -1): boolean;
   /** Set down before all else, with the same luck */
@@ -109,12 +110,13 @@ export function growTown(g: Growth): Town {
       // The ground before the fronts is paved from one end of the block to the other
       if (back > 3) for (let u = a - 6; u < b + 6; u += 12) {
         const r = strip(road, Math.max(u, a - 6), Math.min(u + 12, b + 6), side * edge, side * (edge + back));
-        if (g.within && road.axis === 'x') {
+        const [lo, hi] = g.cut === 'z' ? ['minZ', 'maxZ'] as const : ['minX', 'maxX'] as const;
+        if (g.within && road.axis === (g.cut ?? 'x')) {
           // (measured a little in from the cut, where nothing is built)
-          [r.minX, r.maxX] = [Math.max(r.minX, g.within[0]), Math.min(r.maxX, g.within[1])];
-          if (r.maxX - r.minX < 0.3) continue;
+          [r[lo], r[hi]] = [Math.max(r[lo], g.within[0]), Math.min(r[hi], g.within[1])];
+          if (r[hi] - r[lo] < 0.3) continue;
         }
-        const inner = g.within ? { ...r, minX: Math.max(r.minX, g.within[0] + 2.1), maxX: Math.min(r.maxX, g.within[1] - 2.1) } : r;
+        const inner = g.within ? { ...r, [lo]: Math.max(r[lo], g.within[0] + 2.1), [hi]: Math.min(r[hi], g.within[1] - 2.1) } : r;
         if (g.onLand(inner) && !g.noTrees.some((t) => overlaps(t, r, 0))) town.paved.push(r);
       }
       // Trees behind the pavement, clear of those walking on it, thick by the water

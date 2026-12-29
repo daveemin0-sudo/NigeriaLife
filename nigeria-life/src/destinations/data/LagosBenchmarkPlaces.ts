@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { DestinationDefinition, TransportOption } from '../DestinationTypes';
 import { PLACE_HOURS } from '../Hours';
+import { FUEL_DEPOT } from '../../world/west/WestLayout';
 
 export type DestinationRegistration = Omit<DestinationDefinition, 'openingHours'>;
 
@@ -43,14 +44,14 @@ export function getLagosBenchmarkDestinations(defaultTransports: TransportOption
       category: 'Refinery',
       city: 'lagos',
       district: 'port_apapa',
-      districtName: 'Wharf Road, Apapa Marine Corridor',
-      mapPosition: new THREE.Vector3(-10.5, 0, 58),
+      districtName: 'Burma Road, Apapa',
+      mapPosition: new THREE.Vector3(FUEL_DEPOT.gate.x, 0, FUEL_DEPOT.gate.z),
       mapVisualType: 'industrial',
       mapIcon: '⛽',
       exteriorType: 'refinery_depot',
-      streetPosition: new THREE.Vector3(-10.5, 0, 58),
+      streetPosition: new THREE.Vector3(FUEL_DEPOT.gate.x, 0, FUEL_DEPOT.gate.z),
       entrance: {
-        position: new THREE.Vector3(-10.5, 0, 58),
+        position: new THREE.Vector3(FUEL_DEPOT.gate.x, 0, FUEL_DEPOT.gate.z),
         promptLabel: 'Enter Apapa Marine Fuel Depot Gate',
         triggerRadius: 6.5,
       },

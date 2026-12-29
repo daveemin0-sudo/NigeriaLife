@@ -169,7 +169,7 @@ export const SIDE_STREETS: SideStreet[] = [
   { id: 'onikan', name: 'Onikan Road', axis: 'z', fixed: 112, from: -55, to: 14, halfRoad: 4.8, walk: 2.2, traffic: false },
   // Quiet streets on the west side, and the way in to the port
   { id: 'breadfruit', name: 'Breadfruit Street', axis: 'x', fixed: 5, from: -100, to: -14, halfRoad: 3.4, walk: 1.8, traffic: false },
-  { id: 'wharf', name: 'Wharf Road', axis: 'x', fixed: 48, from: -44.5, to: -13.5, halfRoad: 3.4, walk: 1.8, traffic: false },
+  { id: 'wharf', name: 'Apongbon Street', axis: 'x', fixed: 48, from: -44.5, to: -13.5, halfRoad: 3.4, walk: 1.8, traffic: false },
   { id: 'davies', name: 'Davies Street', axis: 'z', fixed: -80, from: -90, to: -62, halfRoad: 3.4, walk: 1.8, traffic: false },
 ];
 

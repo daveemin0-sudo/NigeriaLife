@@ -193,6 +193,7 @@ import { placeMouth } from '../world/expressway/PlaceFrame';
 import { kerbsFrom, RectIndex, wayIn, type KerbSet } from '../world/plan/Kerbs';
 import { estateRoads } from '../world/ikoyi/IkoyiLayout';
 import { LEKKI, TOLL_X } from '../world/lekki/LekkiLayout';
+import { APAPA_GATE } from '../world/west/WestLayout';
 import { isRushHour } from '../world/StreetLife';
 import { ResidentialInterior } from '../interiors/templates/ResidentialInterior';
 import { standardOf } from '../housing/HomeStandard';
@@ -3303,7 +3304,22 @@ export class Game {
       where: (id) => centre(id),
       walkTo: (id) => {
         const o = lagos() ? this.placeById(id) : null;
-        if (o) this.input.approachAndInteract(o);
+        if (!o) return;
+        const at = o.interactionPoint;
+        const far = Math.hypot(at.x - this.player.position.x, at.z - this.player.position.z);
+        if (far < 220 || this.whereabouts() !== 'street') return this.input.approachAndInteract(o);
+        // Across the harbour: the foreman's keke fetches hands from Broad Street, and takes nothing for it
+        const gate = new THREE.Vector3(APAPA_GATE.x - 3, 0, APAPA_GATE.z);
+        const destination = { name: 'Apapa Port', streetPosition: gate, city: 'lagos' } as unknown as DestinationDefinition;
+        const keke = { mode: 'keke', label: 'Port keke', icon: '🛺', fare: 0, travelTimeSec: 60, description: '' } as TransportOption;
+        this.rides.journey(destination, keke, () => {
+          this.player.stopMoving();
+          this.player.mesh.position.set(gate.x, 0, gate.z);
+          this.player.position.copy(this.player.mesh.position);
+          this.player.mesh.rotation.y = Math.PI / 2;
+          this.cameraManager.snapToPlayer(this.player, 'street');
+          showGameToast('🛺 At the port gate. Foreman Sunday is inside, by the loading bay.', 'success', 3600);
+        });
       },
       mark: (id) => {
         if (!this.guideMarker) this.guideMarker = new GuideMarker(this.world.scene);
@@ -4446,7 +4462,10 @@ export class Game {
       this.expresswaySolids = expressway.length;
     }
     // The road to Epe comes and goes with the player
-    if (city === 'lagos') this.world.lekki.keep(solids);
+    if (city === 'lagos') {
+      this.world.lekki.keep(solids);
+      this.world.west.keep(solids);
+    }
     return solids;
   }
 
@@ -4466,12 +4485,12 @@ export class Game {
     // The expressway's pavements are laid as each stretch is built: made again when more have been
     if (kerbs && city === 'lagos' && this.world.expressway.pavements.length !== this.expresswayPavements) kerbs = undefined;
     // The forecourts along the road to Epe come with its lengths: their ways in are opened as they do
-    if (kerbs && city === 'lagos' && this.world.lekki.version !== this.lekkiKerbs) {
-      this.lekkiKerbs = this.world.lekki.version;
-      kerbs.open(this.world.lekki.mouths());
+    if (kerbs && city === 'lagos' && this.world.lekki.version + this.world.west.version !== this.lekkiKerbs) {
+      this.lekkiKerbs = this.world.lekki.version + this.world.west.version;
+      kerbs.open([...this.world.lekki.mouths(), ...this.world.west.mouths()]);
     }
     if (!kerbs) {
-      if (city === 'lagos') this.lekkiKerbs = this.world.lekki.version;
+      if (city === 'lagos') this.lekkiKerbs = this.world.lekki.version + this.world.west.version;
       if (city === 'lagos') this.expresswayPavements = this.world.expressway.pavements.length;
       this.kerbsByCity.set(city, (kerbs = this.kerbsIn(city)));
     }
@@ -4498,7 +4517,7 @@ export class Game {
       for (const place of ROADSIDE) if (takesCars.test(place.id)) ways.push(place.at ? placeMouth(place) : across(place.side, place.z - place.length / 2, place.z + place.length / 2));
       for (const road of SIDE_ROADS) ways.push(across(road.side, road.z - road.half - 2, road.z + road.half + 2));
       // The forecourts of the offices in Victoria Island and Ikoyi, and Quilox's car park
-      ways.push(...this.world.south.mouths(), ...this.world.ikoyi.mouths(), ...this.world.lekki.mouths());
+      ways.push(...this.world.south.mouths(), ...this.world.ikoyi.mouths(), ...this.world.lekki.mouths(), ...this.world.west.mouths());
       // Broad Street: the NaijaPetro forecourt (its pad 18 m along the road) and God's Grace Auto Works
       ways.push(wayIn(-13.5, 78.2, 1, 0, 17), wayIn(-13.5, 109, 1, 0, 10));
     }

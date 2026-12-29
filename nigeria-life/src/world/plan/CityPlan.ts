@@ -5,6 +5,7 @@ import { ABUJA_ROADS, PH_ROADS, gridZones } from './GridRoads.ts';
 import { SOUTH_ROADS } from '../south/SouthLayout.ts';
 import { IKOYI_ROADS } from '../ikoyi/IkoyiLayout.ts';
 import { LEKKI_LINK, LEKKI_ROADS } from '../lekki/LekkiLayout.ts';
+import { EKO_ROAD, WEST_ROADS } from '../west/WestLayout.ts';
 
 /**
  * The city plan: what each piece of ground in Lagos is for.
@@ -165,6 +166,8 @@ export function lagosZones(): Zone[] {
   zones.push(...gridZones(IKOYI_ROADS, true));
   // The link bridge, and the road to Epe
   zones.push(...gridZones([LEKKI_LINK], true), ...LEKKI_ROADS.flatMap((roads) => gridZones(roads, true)));
+  // Eko Bridge, and the avenue from Apapa up to Surulere
+  zones.push(...gridZones([EKO_ROAD], true), ...WEST_ROADS.flatMap((roads) => gridZones(roads, true)));
   return zones;
 }
 

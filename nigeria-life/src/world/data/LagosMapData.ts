@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { APAPA_PORT } from '../west/WestLayout';
 import type { CityMapData, DistrictData, MapLandmark, MapProperty, MapBusiness } from './WorldDataTypes';
 
 export const LAGOS_DISTRICTS: DistrictData[] = [
@@ -194,8 +195,8 @@ export const LAGOS_DISTRICTS: DistrictData[] = [
     subtitle: 'Maritime & Heavy Shipping Hub',
     tagline: 'Tin Can Island Container Terminal & Marine Freight',
     zone: 'Industrial',
-    center: new THREE.Vector3(-80, 0, 76),
-    bounds: { minX: -131, maxX: -25, minZ: 40, maxZ: 112 },
+    center: new THREE.Vector3(-640, 0, 60),
+    bounds: { minX: -980, maxX: -430, minZ: -150, maxZ: 262 },
     color: 0x64748b,
     populationEstimate: '800K port workers & logistics',
     propertyCount: 420,
@@ -209,7 +210,7 @@ export const LAGOS_DISTRICTS: DistrictData[] = [
       commercialRatio: 0.25,
       industrialRatio: 0.6,
     },
-    streetSpawnPoint: new THREE.Vector3(-65, 0, 75),
+    streetSpawnPoint: new THREE.Vector3(-494, 0, 130.5),
   },
   {
     id: 'lagos_island',
@@ -362,7 +363,7 @@ export const LAGOS_LANDMARKS: MapLandmark[] = [
     name: 'Apapa Port & Marine Container Terminal',
     districtId: 'port_apapa',
     type: 'port',
-    position: new THREE.Vector3(-87.5, 0, 76),
+    position: new THREE.Vector3(APAPA_PORT.x, 0, APAPA_PORT.z),
     icon: '⚓',
     title: 'Apapa Marine Port',
     subtitle: 'Wharf Road Shipping & Heavy Logistics',
