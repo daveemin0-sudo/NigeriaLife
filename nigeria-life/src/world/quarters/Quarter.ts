@@ -11,7 +11,7 @@ import type { Obstruction, Rect } from '../plan/CityPlan';
 import type { Body } from '../density/CityFabric';
 import { addPavement } from '../density/StreetLayout';
 import { parkedCars } from '../expressway/Facades';
-import { between, junctionsOf, reaches, strip, type GridRoad } from '../plan/GridRoads';
+import { between, junctionsOf, reaches, stopShort, strip, type GridRoad } from '../plan/GridRoads';
 import type { Town } from './Grow';
 
 /**
@@ -376,7 +376,7 @@ export abstract class Quarter {
         }
       }
       for (const side of [-1, 1]) for (const [a, b] of between(road, junctions, 6, side)) {
-        cut(a + 1, b - 1, 12, (p, q) => paint(p, q, side * (road.halfRoad - 0.38) - 0.07, side * (road.halfRoad - 0.38) + 0.07));
+        cut(...stopShort(road, [a, b], 1), 12, (p, q) => paint(p, q, side * (road.halfRoad - 0.38) - 0.07, side * (road.halfRoad - 0.38) + 0.07));
       }
       if (!road.drawn) for (const side of [-1, 1]) for (const [a, b] of between(road, junctions, 0, side)) {
         cut(a, b, 6, (p, q) => at(strip(road, p, q, -1, 1)).walk.push(strip(road, p, q, side * (road.halfRoad + 0.25), side * (road.halfRoad + road.walk))));

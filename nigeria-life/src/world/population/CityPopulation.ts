@@ -9,6 +9,7 @@ import type { StreetSpot, WalkRun } from '../density/CityFabric';
 import { CROSS_STREET_Z, EXPRESS_BRIDGES, MAIN_JUNCTION_GAPS, MAIN_ROAD, frontAt, groundAt, isInJunctionGap } from '../density/StreetLayout';
 import { EXPRESS, ROADSIDE, SIDE_ROADS, SIDE_WALK } from '../expressway/layout';
 import { LEKKI_WALKS } from '../lekki/LekkiLayout';
+import { MARKET_KEEPERS } from '../lekki/Markets';
 import { STATIONS } from '../expressway/RedLine';
 import { isAbroad } from '../StreetLife';
 import { Bodies, depthIntoCar, type CarBody, type PersonBody } from '../Bodies';
@@ -110,6 +111,8 @@ interface Agent {
 interface Roaming {
   /** Nobody stands here (over the water, or a quiet stretch) */
   none: boolean;
+  /** The market stall they keep (one of `Roadwalk.further.stalls`) */
+  stall?: number;
   /** How high the ground under them is, and the seconds until it is looked at again */
   top: number;
   look: number;
@@ -363,7 +366,7 @@ const LAGOS_CROWD: CrowdPlan = {
       const [a, b] = [p.side * (front + 0.8), p.side * (front + p.depth * 0.55)];
       return { minX: Math.min(a, b), maxX: Math.max(a, b), z: p.z, long: p.length * 0.9, people: CROWDS[p.id] };
     }),
-    further: { from: 1150, runs: LEKKI_WALKS },
+    further: { from: 1150, runs: LEKKI_WALKS, stalls: MARKET_KEEPERS },
   },
 };
 
@@ -382,7 +385,7 @@ export interface Roadwalk {
   /** Streets that leave the road: which side, where, how far they run, and their pavement either side of the middle */
   streets: ReadonlyArray<{ side: number; z: number; from: number; to: number; near: number; far: number }>;
   /** Another long road's pavements (the one to Epe): past `from` along x the same people are met on those */
-  further?: { from: number; runs: ReadonlyArray<WalkRun & { every: number }> };
+  further?: { from: number; runs: ReadonlyArray<WalkRun & { every: number }>; /** Where whoever keeps a market stall there stands, and which way they look */ stalls: ReadonlyArray<{ x: number; z: number; yaw: number }> };
 }
 
 /** The shapes of the crowd's looks, baked once (by Lagos's crowd, the first) and shared by every city's */
@@ -1015,7 +1018,10 @@ export class CityPopulation {
   private keepRoadwalk(focus: THREE.Vector3): void {
     const road = this.plan.roadwalk;
     if (!road) return;
-    if (road.further && focus.x > road.further.from) return this.keepFurther(focus, road.further.runs);
+    // (carried off in one go, by a cab ride or a game opened there, and not on foot or by car)
+    const carried = Math.hypot(focus.x - this.focusWas.x, focus.z - this.focusWas.z) > 90;
+    this.focusWas.copy(focus);
+    if (road.further && focus.x > road.further.from) return this.keepFurther(focus, road.further, carried);
     const reach = this.drawDistance + 24;
     const going = Math.sign(focus.z - this.roamFrom) || 1;
     if (Math.abs(focus.z - this.roamFrom) > 1) this.roamFrom = focus.z;
@@ -1056,8 +1062,11 @@ export class CityPopulation {
   /** The pavements about the player on that other road, each with the stretch of it in reach, and how many people belong on them */
   private furtherNear: Array<{ run: WalkRun & { every: number }; from: number; to: number; upTo: number }> = [];
   private readonly furtherAt = new THREE.Vector3(Infinity, 0, 0);
+  /** The market stalls kept by somebody just now */
+  private readonly keptStalls = new Set<number>();
+  private readonly focusWas = new THREE.Vector3(Infinity, 0, 0);
 
-  private keepFurther(focus: THREE.Vector3, runs: ReadonlyArray<WalkRun & { every: number }>): void {
+  private keepFurther(focus: THREE.Vector3, { runs, stalls }: NonNullable<Roadwalk['further']>, carried: boolean): void {
     const reach = this.drawDistance + 24;
     const jumped = Math.max(Math.abs(focus.x - this.furtherAt.x), Math.abs(focus.z - this.furtherAt.z));
     if (jumped > 12) {
@@ -1071,6 +1080,17 @@ export class CityPopulation {
       }
     }
     const near = this.furtherNear;
+    // A stall in reach that nobody keeps yet, far enough off for its trader to be there when the player comes
+    const unkept = (): number => {
+      let best = -1;
+      let near = reach;
+      for (let k = 0; k < stalls.length; k++) {
+        const away = Math.hypot(stalls[k].x - focus.x, stalls[k].z - focus.z);
+        if (away < near && (carried || away > this.drawDistance * 0.9) && !this.keptStalls.has(k)) [best, near] = [k, away];
+      }
+      return best;
+    };
+    let market = !!stalls.length;
     const all = near.length ? near[near.length - 1].upTo : 0;
     const want = Math.min(this.roamers.length, Math.round(all));
     for (let i = 0; i < this.roamers.length; i++) {
@@ -1079,6 +1099,8 @@ export class CityPopulation {
       if (a.down || a.watch || a.gone !== undefined) continue;
       if (Math.max(Math.abs(a.x - focus.x), Math.abs(a.z - focus.z)) <= reach + 8) continue;
       r.street = -1;
+      if (r.stall !== undefined) this.keptStalls.delete(r.stall);
+      r.stall = undefined;
       if (i >= want) {
         r.none = true;
         continue;
@@ -1089,8 +1111,27 @@ export class CityPopulation {
         r.at = true;
         continue;
       }
-      // Out of the player's sight, or anywhere about when they have only now come here
-      for (let k = 0; k < 6; k++) {
+      // Some of them keep the stalls of a market
+      if (market && !r.stands && i % 4) {
+        const at = unkept();
+        if (at < 0) market = false;
+        else {
+          this.keptStalls.add(at);
+          r.stall = at;
+          const s = stalls[at];
+          a.fx = a.fz = a.ft = a.ox = a.oz = 0;
+          a.solidBlock = false;
+          a.solidStuck = 0;
+          [a.x, a.z, a.yaw, a.mode] = [s.x, s.z, s.yaw, i % 3 ? 'idle' : 'talk'];
+          r.look = 0;
+          r.at = true;
+          r.none = false;
+          continue;
+        }
+      }
+      // Far enough off not to be seen coming from nowhere, or anywhere about when the player has only now been set down here
+      let found = false;
+      for (let k = 0; k < 14 && !found; k++) {
         const pick = this.rand() * all;
         const on = near.find((n) => pick <= n.upTo)!;
         const along = on.from + this.rand() * (on.to - on.from);
@@ -1099,7 +1140,12 @@ export class CityPopulation {
         [a.x, a.z] = a.axis === 'x' ? [along, across] : [across, along];
         a.min = on.run.from + 1;
         a.max = on.run.to - 1;
-        if (jumped > 90 || Math.hypot(a.x - focus.x, a.z - focus.z) > reach * 0.6) break;
+        found = carried || Math.hypot(a.x - focus.x, a.z - focus.z) > this.drawDistance * 0.9;
+      }
+      if (!found) {
+        r.none = true;
+        a.z = -1e6;
+        continue;
       }
       a.fx = a.fz = a.ft = a.ox = a.oz = 0;
       a.solidBlock = false;

@@ -157,18 +157,21 @@ export class DrivableVehicle {
     const now = performance.now();
     if (now - this.hurtAt[face] < (scrape ? 900 : 500)) return;
     const done = this.damage.hit(face, speed, scrape);
-    if (done <= 0) return;
+    // A knock is felt by how hard it was, bent metal or not: a bump at walking pace rocks the car and leaves no mark
+    const felt = scrape ? done : Math.min(1, Math.max(done, (Math.abs(speed) - 0.8) / 24));
+    if (felt <= 0) return;
     this.hurtAt[face] = now;
-    DrivableVehicle.onKnock?.(scrape ? done * 0.4 : done);
+    DrivableVehicle.onKnock?.(scrape ? done * 0.4 : felt);
     // The body is thrown by the knock: back (or forward) on its springs, or over to the side
     if (this.sprung) {
-      const kick = Math.min(0.09, done * 0.12) * (scrape ? 0.3 : 1);
+      const kick = Math.min(0.09, felt * 0.12) * (scrape ? 0.3 : 1);
       if (face === 'front') this.pitchVel += kick * 9;
       else if (face === 'rear') this.pitchVel -= kick * 9;
       else this.rollVel += (face === 'left' ? -1 : 1) * kick * 9;
     }
     // Heard as hard as it was: a crunch with the body's thump, a scrape along the side, glass at a hard knock
-    SoundEngine.getInstance().crash(done * 2, scrape, !scrape && (done > 0.22 || (face !== 'left' && face !== 'right' && done > 0.12)));
+    SoundEngine.getInstance().crash(scrape ? done * 2 : Math.max(done * 2, felt * 0.7), scrape, !scrape && (done > 0.22 || (face !== 'left' && face !== 'right' && done > 0.12)));
+    if (done <= 0) return;
     // A hard blow hurts the one at the wheel too: thrown against the belt and the wheel, worse head on
     if (!scrape && done > 0.18) DrivableVehicle.onDriverHurt?.(Math.round(done * (face === 'front' || face === 'rear' ? 40 : 28)), done);
     if (this.damage.health < 0.3) this.hazards = true;
@@ -1943,13 +1946,11 @@ export class DrivableVehicle {
     const moved = DrivableVehicle.makeWay?.(this.mesh.position.x, this.mesh.position.z, Math.sin(yaw), Math.cos(yaw), 18, me.halfWidth) ?? 0;
     // The car or okada in front hears it too, further off the faster the player is going
     const reach = 24 + Math.max(0, this.currentSpeed) * 1.2;
-    const heard = this.driver ? (DrivableVehicle.hootTraffic?.(me.x, me.z, Math.sin(yaw), Math.cos(yaw), reach, me.halfWidth) ?? 0) : 0;
+    // (what its driver says to that, and when, is over their own car: see DriversTalk)
+    if (this.driver) DrivableVehicle.hootTraffic?.(me.x, me.z, Math.sin(yaw), Math.cos(yaw), reach, me.halfWidth);
     if (moved > 0 && this.driver) {
       const lines = ['"Ehen, I don comot! Drive jeje o."', '"Oga driver, no jam me o!"', '"I dey pass, abeg no vex!"', '"Na wa for this horn sef!"', '"Easy, easy, road dey!"'];
       showGameToast(`🚶 ${lines[Math.floor(Math.random() * lines.length)]}`, 'info', 2600);
-    } else if (heard > 0) {
-      const lines = ['"Oya pass, oga!"', '"I don hear, I don hear!"', '"Na so you dey rush?"', '"Make I shift for you."'];
-      showGameToast(`🚗 ${lines[Math.floor(Math.random() * lines.length)]} The one in front moves over.`, 'info', 2200);
     }
     return this.config.hornText;
   }
@@ -2136,7 +2137,9 @@ export class DrivableVehicle {
     this.knockedRound = THREE.MathUtils.clamp((((atZ - me.z) * -dirX - (atX - me.x) * -dirZ) * lost * 0.5) / (me.halfLength * me.halfLength + 1), -1.5, 1.5);
     const hitAhead = (atX - me.x) * fx + (atZ - me.z) * fz;
     const hitAcross = Math.abs((atX - me.x) * fz - (atZ - me.z) * fx);
-    this.impact(Math.abs(hitAhead) > hitAcross ? (hitAhead > 0 ? 'front' : 'rear') : this.sideTowards(atX, atZ), closing);
+    this.impact(Math.abs(hitAhead) > hitAcross ? (hitAhead > 0 ? 'front' : 'rear') : this.sideTowards(atX, atZ), 
+      // (what bends a car is how much of its speed the blow takes, not how fast the two came together)
+      Math.min(closing, lost * 1.15 + closing * 0.15));
     this.currentSpeed = way * (Math.abs(was) - lost);
     this.slidFor = -Infinity;
     if (closing > 4 && performance.now() - this.bumpToastAt > 3500) {
@@ -2805,7 +2808,8 @@ export class DrivableVehicle {
         const length = Math.hypot(stepX, stepZ);
         const along = length > 0 ? Math.abs(slideX ? stepX : stepZ) / length : 0;
         if ((!slideX && !alongZ) || along < 0.2) {
-          this.currentSpeed = 0;
+          this.impact(this.currentSpeed >= 0 ? 'front' : 'rear', this.currentSpeed * 0.5);
+          this.currentSpeed = this.bounceOff(this.currentSpeed);
           if (performance.now() - this.kerbToastAt > 6000) {
             this.kerbToastAt = performance.now();
             showGameToast('🚧 The pavement is for people. A car crosses it only at a gate, a forecourt, a lay-by or a junction.', 'info', 3600);

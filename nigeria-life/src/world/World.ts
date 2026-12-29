@@ -209,7 +209,13 @@ export class World {
     this.scene.add(this.cityDensity.group);
 
     // 6c. Instanced go-slow traffic on Broad Street & Martins Street, parked cars on back streets
-    this.trafficSpawner = new TrafficSpawner(this.vehicles, [...this.cityDensity.fabric.parkingSpots, ...sideParking()]);
+    // Nobody leaves a car in the mouth of a junction, where every turn has to go round it
+    const roads = lagosZones().filter((r) => r.kind === 'carriageway');
+    const inMouth = (p: { x: number; z: number; yaw: number }) => {
+      const across = Math.abs(Math.cos(p.yaw)) > 0.7 ? 'x' : 'z';
+      return roads.some((r) => r.axis === across && p.x > r.minX - (across === 'z' ? 7 : 0) && p.x < r.maxX + (across === 'z' ? 7 : 0) && p.z > r.minZ - (across === 'x' ? 7 : 0) && p.z < r.maxZ + (across === 'x' ? 7 : 0));
+    };
+    this.trafficSpawner = new TrafficSpawner(this.vehicles, [...this.cityDensity.fabric.parkingSpots, ...sideParking()].filter((p) => !inMouth(p)));
     this.scene.add(this.trafficSpawner.group);
 
     // 6d. Instanced street crowd (walkers, bus-stop queues, stall traders)
@@ -512,7 +518,7 @@ export class World {
       await this.realStreet.wear([...rest, this.expressway.group, this.groundMesh, plots], detail, plaster, compile);
       this.realStreet.openRoad(this.expressway);
       for (const quarter of this.quarters()) await this.realStreet.openQuarter(quarter);
-      this.lekki.dresser = { open: (q, seed) => this.realStreet.openStretch(q, seed), close: (it) => this.realStreet.closeStretch(it) };
+      this.lekki.dresser = { open: (q, seed, paint) => this.realStreet.openStretch(q, seed, paint), close: (it) => this.realStreet.closeStretch(it) };
       await this.realStreet.shadeCity(rest, detail);
     } catch (e) {
       console.warn('The rest of Lagos stays as drawn:', e);
@@ -686,12 +692,15 @@ export class World {
         sub: `${cur.openAir ? 'Outdoors' : 'Interior'} • ${cur.districtName}`,
       };
     }
+    return this.placeNameAt(pos);
+  }
 
+  /** What a spot out of doors in the city is called, wherever the player is */
+  public placeNameAt(pos: THREE.Vector3, city = this.cityManager.currentCityId): { name: string; sub: string } {
     // Abuja: the avenue or street the player is on, and the district round it
-    if (this.cityManager.currentCityId === 'abuja') return abujaWhere(pos.x, pos.z);
+    if (city === 'abuja') return abujaWhere(pos.x, pos.z);
 
     // Port Harcourt: its own districts, never Lagos's (the loaded map data may be another city's)
-    const city = this.cityManager.currentCityId;
     if (city === 'port_harcourt') return phWhere(pos.x, pos.z);
     if (city !== 'lagos') {
       this.expressway.skyline.group.visible = false;
@@ -811,7 +820,7 @@ export class World {
       if (life) {
         const driven = player?.isDriving ? player.currentVehicle : null;
         const size = driven ? outlineOf(driven.mesh) : null;
-        life.update(delta, playerPos, this.frustumNow(), this.skyEnvironment.currentHour + 24 * this.skyEnvironment.day, { halfWidth: size ? size.w / 2 : 0.35, halfLength: size ? size.l / 2 : 1.4 }, this.cityPopulation.avoid);
+        life.update(delta, playerPos, this.frustumNow(), this.skyEnvironment.currentHour + 24 * this.skyEnvironment.day, { halfWidth: size ? size.w / 2 : 0.35, halfLength: size ? size.l / 2 : 1.4, yaw: driven?.mesh.rotation.y ?? 0 }, this.cityPopulation.avoid);
       }
       this.weather.update(delta, playerPos);
       CityPopulation.weather = this.weather.currentWeather;
@@ -837,6 +846,7 @@ export class World {
     const size = driven ? outlineOf(driven.mesh) : null;
     this.trafficSpawner.playerHalfWidth = size ? size.w / 2 : 0.35;
     this.trafficSpawner.playerHalfLength = size ? size.l / 2 : 1.4;
+    this.trafficSpawner.playerYaw = driven?.mesh.rotation.y ?? 0;
     this.december.update(delta);
     this.trafficSpawner.update(delta, playerPos, frustum);
     if (playerPos) {

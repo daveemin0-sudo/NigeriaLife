@@ -5067,13 +5067,16 @@ export class Game {
         for (const p of Bodies.peopleNear(x, z, range)) if (DrivableVehicle.onRoad?.(p.x, p.z) ?? true) out.push({ x: p.x, z: p.z, yaw: 0, halfWidth: p.r, halfLength: p.r });
       },
       onRoad: (x, z) => DrivableVehicle.onRoad?.(x, z) ?? true,
+      divided: () => (this.world.cityManager.currentCityId === 'lagos' ? { from: EXPRESS.from, to: EXPRESS.junction, half: EXPRESS.half, gaps: EXPRESS.uTurns, ring: { z: EXPRESS.ring.z, r: (EXPRESS.ring.island + EXPRESS.ring.road) / 2 } } : null),
       limitAt: (x, z) => {
         const point = this.world.cityManager.currentCityId === 'lagos' ? this.world.interactiveObjects.find((o) => o.id === 'street-checkpoint')?.interactionPoint : null;
         return point && Math.hypot(x - point.x, z - point.z) < 45 ? 8.5 : Infinity;
       },
+      // The road to Epe past the toll gate is as fast as its traffic
+      cruiseAt: (x, z) => (this.world.cityManager.currentCityId === 'lagos' && x > TOLL_X + 60 && Math.abs(z - LEKKI.z) < LEKKI.half ? 22 : 13.5),
       lightAhead: (x, z, yaw) => (this.world.cityManager.currentCityId === 'lagos' ? this.world.trafficSpawner : this.world.cityManager.lifeHere()?.traffic)?.lightAhead(x, z, yaw) ?? Infinity,
     });
-    auto.take(this.routeGuide.way);
+    auto.take(this.routeGuide.way, this.player.currentVehicle?.mesh.position);
     DrivableVehicle.auto = auto;
     showGameToast(`🚗 Auto drive to ${this.routeGuide.destination}. Touch the wheel or a pedal to take over.`, 'success', 4200);
   }
@@ -5427,7 +5430,7 @@ export class Game {
     MoneyRun.get().update(delta);
     // The arrows on the road for the stretch ahead (hidden indoors and on a ride)
     if (this.routeGuide.active) {
-      if (DrivableVehicle.auto && this.routeGuide.way.length > 1) DrivableVehicle.auto.take(this.routeGuide.way);
+      if (DrivableVehicle.auto && this.routeGuide.way.length > 1) DrivableVehicle.auto.take(this.routeGuide.way, this.player.currentVehicle?.mesh.position);
       this.routeGuide.showAuto(this.player.isDriving, !!DrivableVehicle.auto, DrivableVehicle.auto?.why ?? '');
       const outside = !this.world.interiorManager.isPlayerInside() && this.whereabouts() !== 'transit';
       this.routeGuide.group.visible = outside;

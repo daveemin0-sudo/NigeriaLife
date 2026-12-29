@@ -40,7 +40,7 @@ export class OwnedVehicles {
   private readonly world: World;
   private readonly hooks: DriverHooks;
   /** `health`: how sound it was when its damage was last kept (a crash on the road is kept at once) */
-  private readonly spawned = new Map<string, { vehicle: DrivableVehicle; card: InteractiveObject; last: THREE.Vector3; metres: number; ownerId: string; at: string; tune: string; health: number }>();
+  private readonly spawned = new Map<string, { vehicle: DrivableVehicle; card: InteractiveObject; last: THREE.Vector3; metres: number; ownerId: string; at: string; tune: string; health: number; saving?: number }>();
   private readonly market = AssetMarket.get();
 
   constructor(world: World, hooks: DriverHooks) {
@@ -133,7 +133,7 @@ export class OwnedVehicles {
         continue;
       }
       // Put right at the mechanic while it stood here: it is whole again
-      if (!driving && !veh.damage && entry.vehicle.damage?.damaged) {
+      if (!driving && !entry.saving && !veh.damage && entry.vehicle.damage?.damaged) {
         entry.vehicle.damage.repair();
         entry.vehicle.hazards = false;
       }
@@ -219,7 +219,7 @@ export class OwnedVehicles {
         const health = entry.vehicle.damage?.health ?? 1;
         if (Math.abs(health - entry.health) > 0.01) {
           entry.health = health;
-          void this.garage.setDamage(id, entry.vehicle.damage?.state() ?? null);
+          this.keepDamage(id, entry);
         }
       }
       entry.last.copy(at);
@@ -239,7 +239,13 @@ export class OwnedVehicles {
     void this.garage.addMileage(id, kilometres, at);
     void this.garage.setFuel(id, vehicle.fuel);
     // Dents and all, as it was left: still on it next time
-    void this.garage.setDamage(id, vehicle.damage?.state() ?? null);
+    this.keepDamage(id, entry);
+  }
+
+  /** Until it is written down the record still says whole, and a whole record would have the car put right */
+  private keepDamage(id: string, entry: { vehicle: DrivableVehicle; saving?: number }): void {
+    entry.saving = (entry.saving ?? 0) + 1;
+    void this.garage.setDamage(id, entry.vehicle.damage?.state() ?? null).finally(() => (entry.saving = (entry.saving ?? 1) - 1));
   }
 
   /** The mechanic has put one of the player's vehicles right where it stands: kept as whole */

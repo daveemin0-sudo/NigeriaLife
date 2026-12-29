@@ -75,7 +75,8 @@ export async function run(browser, check) {
   await page.evaluate(() => {
     window.__held = new Map();
     window.__hold = () => window.game.world.lekki.group.traverse((o) => {
-      if (!o.geometry || window.__held.has(o.geometry)) return;
+      // (what is drawn many times over, a palm or a house's window, is one shape kept for the whole city)
+      if (!o.geometry || o.isInstancedMesh || window.__held.has(o.geometry)) return;
       window.__held.set(o.geometry, false);
       o.geometry.addEventListener('dispose', () => window.__held.set(o.geometry, true));
     });

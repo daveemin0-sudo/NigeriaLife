@@ -712,7 +712,7 @@ export class WorldMapRenderer {
     }
     for (const a of LEKKI_AREAS.slice(1)) {
       const next = LEKKI_AREAS[LEKKI_AREAS.indexOf(a) + 1]?.from ?? LEKKI.to;
-      this.addWaterLabel(a.name.toUpperCase(), (a.from + next) / 2, 16, 180, Math.max(150, a.name.length * 15), 36, '#fefce8');
+      for (let x = a.from + Math.min(320, (next - a.from) / 2); x < next - 60; x += 640) this.addWaterLabel(a.name.toUpperCase(), x, 16, 236, Math.max(120, a.name.length * 12), 29, '#fefce8');
       // The expressway's own name, again and again: it is 27 km long
       this.addWaterLabel('LEKKI-EPE EXPRESSWAY', a.from + 200, 12, LEKKI.z, 100, 13, '#fef9c3');
     }
@@ -1155,6 +1155,11 @@ export class WorldMapRenderer {
     ctx.shadowOffsetX = 2;
     ctx.shadowOffsetY = 2;
 
+    // (edged in dark, so that it reads on pale ground too)
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = 'rgba(15, 25, 20, 0.85)';
+    ctx.strokeText(text, 256, 64, 500);
     ctx.fillText(text, 256, 64, 500);
 
     const texture = new THREE.CanvasTexture(canvas);

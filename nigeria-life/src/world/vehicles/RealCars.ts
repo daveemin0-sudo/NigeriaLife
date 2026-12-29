@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { AssetManager } from '../../assets/AssetManager';
 import { assetUrl } from '../../assets/assetUrl';
 import { forgetOutline } from '../Bodies';
+import { LAMPS } from './CarLamps';
 
 /**
  * Real car models (public/models/vehicles, made by tools/vehicles/build_cars.mjs; whose they are is in
@@ -38,6 +39,8 @@ export async function prepareFarCars(): Promise<void> {
         const a = mesh.geometry.getAttribute(name);
         const plain = new Float32Array(a.count * 3);
         for (let i = 0; i < a.count; i++) plain.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3);
+        // (one of the bus's hubs came to us bright blue: the grey of the others)
+        if (file === 'bus' && name === 'color') for (let i = 0; i < plain.length; i += 3) if (plain[i + 2] > 0.3 && plain[i] < 0.1) plain.fill(plain[i + 2] * 0.35, i, i + 3);
         g.setAttribute(name, new THREE.BufferAttribute(plain, 3));
       }
       g.setIndex(mesh.geometry.index!.clone());
@@ -53,11 +56,43 @@ export async function prepareFarCars(): Promise<void> {
 const farRest = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.2, side: THREE.DoubleSide });
 const headLamp = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xffedd5, emissiveIntensity: 1.2 });
 const tailLamp = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0xb91c1c, emissiveIntensity: 1.1 });
-const lampShape = new THREE.BoxGeometry(0.24, 0.07, 0.08);
+// (the model has lamps of its own: these are drawn over them after dark, and are not there by day)
+const nightLamp = (look: THREE.Material): THREE.Mesh => {
+  const m = new THREE.Mesh(lampShape, look);
+  m.visible = false;
+  m.userData.nightOnly = true;
+  return m;
+};
+const lampShape = new THREE.CircleGeometry(0.5, 12);
+/** Where the lamps of a car in traffic are, from its own model or the one it goes as */
+export function lampsOf(specId: string): { head: { x: number; y: number; w: number; h: number }; tail: { x: number; y: number; w: number; h: number } } | null {
+  return LAMPS[REAL[specId]?.file ?? ''] ?? LAMPS[LIKE[specId] ?? ''] ?? null;
+}
 
 /** Cars in traffic with no light model of their own go as the nearest real car, never as a plain box */
 const LIKE: Record<string, string> = { camry: 'luxury_sedan', accord: 'luxury_sedan', lexus_rx: 'range_rover', highlander: 'range_rover' };
 const lightModel = (specId: string) => far.get(REAL[specId]?.file ?? '') ?? far.get(LIKE[specId] ?? '');
+
+/** How far out the body of a light model comes at a spot on its front (end 1) or its back (-1) */
+function skinAt(f: { paint: THREE.BufferGeometry | null; rest: THREE.BufferGeometry; box: THREE.Box3 }, x: number, y: number, end: 1 | -1): number {
+  let best = -Infinity;
+  for (const g of [f.paint, f.rest]) {
+    if (!g) continue;
+    const at = g.getAttribute('position');
+    const list = g.index!;
+    for (let i = 0; i < list.count; i += 3) {
+      const [a, b, c] = [list.getX(i), list.getX(i + 1), list.getX(i + 2)];
+      const [ax, ay, bx, by, cx, cy] = [at.getX(a), at.getY(a), at.getX(b), at.getY(b), at.getX(c), at.getY(c)];
+      const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+      if (Math.abs(d) < 1e-9) continue;
+      const u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d;
+      const v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      best = Math.max(best, (u * at.getZ(a) + v * at.getZ(b) + (1 - u - v) * at.getZ(c)) * end);
+    }
+  }
+  return best > 0.5 ? best * end : end > 0 ? f.box.max.z - 0.15 : f.box.min.z + 0.1;
+}
 
 /** A car's light model in its paint, facing +z on the ground; null where it has none (yet) */
 export function farCar(specId: string, paint: number): THREE.Group | null {
@@ -69,24 +104,24 @@ export function farCar(specId: string, paint: number): THREE.Group | null {
   if (f.paint) group.add(new THREE.Mesh(f.paint, new THREE.MeshStandardMaterial({ color: paint, roughness: 0.28, metalness: 0.4, side: THREE.DoubleSide })));
   if (specId === 'keke_man') return group;
   if (specId === 'okada_ride') {
-    const head = new THREE.Mesh(lampShape, headLamp);
-    head.position.set(0, 0.96, 0.66);
-    head.scale.set(0.55, 1.3, 0.5);
-    const tail = new THREE.Mesh(lampShape, tailLamp);
-    tail.position.set(0, 0.8, -0.88);
-    tail.scale.set(0.45, 0.8, 0.6);
+    const head = nightLamp(headLamp);
+    head.position.set(0, 0.96, 0.7);
+    head.scale.set(0.13, 0.13, 1);
+    const tail = nightLamp(tailLamp);
+    tail.position.set(0, 0.8, -0.91);
+    tail.rotation.y = Math.PI;
+    tail.scale.set(0.12, 0.07, 1);
     group.add(head, tail);
     return group;
   }
   // Lamps for the night, set into the corners
-  const y = f.box.max.y * 0.46;
-  for (const side of [-1, 1]) {
-    const x = side * (f.box.max.x - f.box.min.x) * 0.29;
-    const head = new THREE.Mesh(lampShape, headLamp);
-    head.position.set(x, y, f.box.max.z - 0.2);
-    const tail = new THREE.Mesh(lampShape, tailLamp);
-    tail.position.set(x, y + 0.08, f.box.min.z + 0.13);
-    group.add(head, tail);
+  const own = lampsOf(specId) ?? { head: { x: (f.box.max.x - f.box.min.x) * 0.36, y: f.box.max.y * 0.44, w: 0.22, h: 0.14 }, tail: { x: (f.box.max.x - f.box.min.x) * 0.36, y: f.box.max.y * 0.48, w: 0.2, h: 0.14 } };
+  for (const side of [-1, 1]) for (const [p, lamp, end] of [[own.head, headLamp, 1], [own.tail, tailLamp, -1]] as const) {
+    const m = nightLamp(lamp);
+    m.position.set(side * p.x, p.y, skinAt(f, side * p.x, p.y, end) + end * 0.02);
+    if (end < 0) m.rotation.y = Math.PI;
+    m.scale.set(p.w * 0.85, p.h * 0.85, 1);
+    group.add(m);
   }
   return group;
 }

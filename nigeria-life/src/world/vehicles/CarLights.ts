@@ -1,30 +1,25 @@
 import * as THREE from 'three';
+import { LAMPS, innerPart, lampOn, lensPicture, outerPart, type LampPlace } from './CarLamps';
 
 /**
  * A car's working lights, fitted to its own shape (it faces +z): brake lights that flare when the brake is
  * on, white reversing lights, amber indicators that blink on the side it is turning to, hazards, and
  * headlights that come on at night with a pool of light thrown on the road ahead.
  *
- * Every state is a material of its own, shared by all cars and swapped in, so a car braking costs nothing
- * but the swap, and no real light is added to the scene (one would make every shader in the city build again).
+ * What shines is the car's own lamps (CarLamps): unlit, there is nothing of ours to see. Every state is a
+ * material of its own, shared by all cars, so a car braking costs nothing but the swap, and no real light is added to the scene (one would make every shader in the city build again).
  */
 
-const lit = (color: number, intensity: number) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: intensity, roughness: 0.3 });
-const unlit = (color: number) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.18, roughness: 0.25, metalness: 0.1 });
-
-const MAT = {
-  brakeOff: unlit(0x7f1d1d),
-  brakeTail: lit(0xdc2626, 1.1),
-  brakeOn: lit(0xff2020, 4.5),
-  reverseOff: unlit(0x9ca3af),
-  reverseOn: lit(0xffffff, 3.5),
-  amberOff: unlit(0x92400e),
-  amberOn: lit(0xffa516, 4.5),
-  headOff: unlit(0xe5e7eb),
-  headOn: lit(0xfffbeb, 4),
+/** A lamp lit: its colour lying on the car's own lens */
+const lit = (color: number, strength: number) => {
+  const m = new THREE.MeshBasicMaterial({ color, map: lensPicture(), transparent: true, opacity: strength, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  return m;
 };
+interface Lit { tail: THREE.Material; brake: THREE.Material; reverse: THREE.Material; amber: THREE.Material; head: THREE.Material }
+let made: Lit | null = null;
+const MAT = (): Lit => (made ??= { tail: lit(0xd01818, 0.55), brake: lit(0xff2a1c, 1), reverse: lit(0xf4f6ff, 0.9), amber: lit(0xff9a12, 1), head: lit(0xfff3d6, 1) });
 
-/** The pool of light a car's headlights throw on the road at night: a soft oval, brightest near the car */
+/** The light a car's headlights throw on the road at night: two beams that spread and run together, gone before the edges */
 let poolTexture: THREE.CanvasTexture | null = null;
 function pool(): THREE.CanvasTexture {
   if (poolTexture) return poolTexture;
@@ -32,17 +27,33 @@ function pool(): THREE.CanvasTexture {
   c.width = 64;
   c.height = 128;
   const g = c.getContext('2d')!;
-  const grad = g.createRadialGradient(32, 112, 4, 32, 70, 70);
-  grad.addColorStop(0, 'rgba(255,244,214,0.95)');
-  grad.addColorStop(0.45, 'rgba(255,236,190,0.45)');
-  grad.addColorStop(1, 'rgba(255,230,180,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 128);
+  const image = g.createImageData(64, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) {
+    // How far out from the bumper, and how far to the side (-1 to 1)
+    const out = 1 - (y + 0.5) / 128;
+    const side = (x - 31.5) / 32;
+    const wide = 0.16 + out * 0.3;
+    const beams = Math.exp(-(((side - 0.2) / wide) ** 2)) + Math.exp(-(((side + 0.2) / wide) ** 2));
+    const along = Math.min(1, out / 0.1) * (1 - out) ** 1.3;
+    const edge = Math.min(1, (1 - Math.abs(side)) / 0.25);
+    image.data.set([255, 240, 208, Math.round(Math.min(1, beams * along * edge) * 255)], (y * 64 + x) * 4);
+  }
+  g.putImageData(image, 0, 0);
   poolTexture = new THREE.CanvasTexture(c);
   poolTexture.colorSpace = THREE.SRGBColorSpace;
   return poolTexture;
 }
 let poolMaterial: THREE.MeshBasicMaterial | null = null;
+/** One look for every car's, the player's and the traffic's: laid on the road just over its paint */
+export const headlightPool = (): THREE.MeshBasicMaterial =>
+  (poolMaterial ??= new THREE.MeshBasicMaterial({ map: pool(), transparent: true, opacity: 0.48, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+/** Flat on the ground, 1 m square, the bumper's edge at z = 0 and the far end at z = 1 */
+export function headlightPoolShape(): THREE.BufferGeometry {
+  const shape = new THREE.PlaneGeometry(1, 1);
+  shape.rotateX(-Math.PI / 2);
+  shape.rotateY(Math.PI);
+  return shape.translate(0, 0, 0.5);
+}
 
 /** The glow round a lit brake light, so it reads from behind at any distance */
 let glowMaterial: { on: THREE.SpriteMaterial; dim: THREE.SpriteMaterial } | null = null;
@@ -64,7 +75,7 @@ function glow(): { on: THREE.SpriteMaterial; dim: THREE.SpriteMaterial } {
   return glowMaterial;
 }
 
-const lampShape = new THREE.BoxGeometry(1, 1, 1);
+const lampShape = new THREE.PlaneGeometry(1, 1);
 
 export interface LightState {
   braking: boolean;
@@ -85,6 +96,8 @@ export class CarLights {
   private amberRight: THREE.Mesh[] = [];
   private head: THREE.Mesh[] = [];
   private beam: THREE.Mesh | null = null;
+  /** What lies on the road stays on it while the body dips and leans on its springs */
+  private readonly ground = new THREE.Group();
   private glows: THREE.Sprite[] = [];
   private blink = 0;
   /** Broken by a knock: a broken lamp shows nothing however it is switched */
@@ -114,50 +127,55 @@ export class CarLights {
     const box = this.measure();
     if (box.isEmpty()) return;
     const size = box.getSize(new THREE.Vector3());
-    const halfW = size.x / 2;
     const cx = (box.min.x + box.max.x) / 2;
-    const h = size.y;
-    const lampW = THREE.MathUtils.clamp(size.x * 0.15, 0.2, 0.38);
-    const lampH = THREE.MathUtils.clamp(h * 0.09, 0.1, 0.18);
-    const add = (list: THREE.Mesh[], mat: THREE.Material, x: number, y: number, z: number, w: number, hh: number) => {
-      const m = new THREE.Mesh(lampShape, mat);
-      m.scale.set(w, hh, 0.035);
-      m.position.set(x, y, z);
-      m.castShadow = false;
-      m.receiveShadow = false;
+    const real = this.car.children.find((c) => c.name.startsWith('real '));
+    const model = real?.name.slice(5) ?? '';
+    // A car with no real model has its lamps about where cars have them
+    const w = THREE.MathUtils.clamp(size.x * 0.15, 0.2, 0.38);
+    const h = THREE.MathUtils.clamp(size.y * 0.09, 0.1, 0.18);
+    const own = LAMPS[model] ?? {
+      head: { x: size.x / 2 - w * 1.2, y: box.min.y + size.y * 0.42, w: w * 1.2, h: h * 1.1 },
+      tail: { x: size.x / 2 - w * 0.75, y: box.min.y + size.y * 0.52, w, h },
+    };
+    const add = (list: THREE.Mesh[], look: THREE.Material, name: string, p: LampPlace, side: number, end: 1 | -1): number => {
+      const on = real && LAMPS[model] ? lampOn(real, model, name, p, side, end) : null;
+      const m = new THREE.Mesh(on?.shape ?? lampShape, look);
+      if (!on) {
+        m.scale.set(p.w, p.h, 1);
+        m.position.set(cx + side * p.x, p.y, end > 0 ? box.max.z + 0.02 : box.min.z - 0.02);
+      }
+      m.name = name;
+      m.castShadow = m.receiveShadow = false;
+      m.visible = false;
+      m.renderOrder = 1;
       this.group.add(m);
       list.push(m);
-      return m;
+      return on?.z ?? m.position.z;
     };
-    const rearZ = box.min.z - 0.018;
-    const frontZ = box.max.z + 0.018;
-    const tailY = box.min.y + h * 0.52;
-    const headY = box.min.y + h * 0.42;
+    const all = MAT();
     for (const side of [-1, 1]) {
-      const outer = cx + side * (halfW - lampW * 0.75);
-      add(this.brake, MAT.brakeOff, outer, tailY, rearZ, lampW, lampH);
+      const back = add(this.brake, all.tail, 'tail light', own.tail, side, -1);
       const halo = new THREE.Sprite(glow().dim);
-      halo.position.set(outer, tailY, rearZ - 0.06);
-      halo.scale.setScalar(lampW * 3.2);
+      halo.position.set(cx + side * own.tail.x, own.tail.y, back - 0.1);
+      halo.scale.setScalar(Math.max(own.tail.w, own.tail.h) * 1.9);
       halo.visible = false;
       this.group.add(halo);
       this.glows.push(halo);
-      add(this.reverse, MAT.reverseOff, cx + side * (halfW - lampW * 1.9), tailY - lampH * 0.1, rearZ, lampW * 0.5, lampH * 0.8);
+      add(this.reverse, all.reverse, 'reversing light', innerPart(own.tail), side, -1);
       const ambers = side < 0 ? this.amberLeft : this.amberRight;
-      // Indicators: rear, under the brake light, and front, outboard of the headlight
-      add(ambers, MAT.amberOff, outer, tailY - lampH * 1.25, rearZ, lampW, lampH * 0.6);
-      add(ambers, MAT.amberOff, cx + side * (halfW - lampW * 0.35), headY, frontZ, lampW * 0.4, lampH);
-      add(this.head, MAT.headOff, cx + side * (halfW - lampW * 1.2), headY, frontZ, lampW * 1.2, lampH * 1.1);
+      add(ambers, all.amber, 'rear indicator', outerPart(own.tail), side, -1);
+      add(ambers, all.amber, 'front indicator', own.amber ?? outerPart(own.head), side, 1);
+      add(this.head, all.head, 'headlight', own.head, side, 1);
     }
     // The pool on the road ahead, hidden by day
-    poolMaterial ??= new THREE.MeshBasicMaterial({ map: pool(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
-    const beam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), poolMaterial);
-    beam.rotation.x = -Math.PI / 2;
-    beam.scale.set(size.x * 2.6, 13, 1);
-    beam.position.set(cx, box.min.y + 0.04, box.max.z + 6.2);
+    const beam = new THREE.Mesh(headlightPoolShape(), headlightPool());
+    beam.scale.set(size.x * 2.8, 1, 15);
+    beam.position.set(cx, 0.05, box.max.z + 0.1);
     beam.visible = false;
     beam.renderOrder = 2;
-    this.group.add(beam);
+    this.ground.clear();
+    this.ground.add(beam);
+    this.group.add(this.ground);
     this.beam = beam;
   }
 
@@ -190,9 +208,7 @@ export class CarLights {
     for (const lamp of list) {
       if (!lamp) continue;
       this.broken.add(lamp);
-      lamp.material = MAT.brakeOff;
-      lamp.scale.multiplyScalar(0.8);
-      lamp.rotation.z = (Math.random() - 0.5) * 0.6;
+      lamp.visible = false;
     }
   }
 
@@ -216,12 +232,17 @@ export class CarLights {
     const signalling = s.hazard || (s.driven && s.indicate !== 0);
     this.ticked = signalling && blinkOn !== this.wasBlinkOn ? (blinkOn ? 1 : -1) : 0;
     this.wasBlinkOn = signalling && blinkOn;
-    const set = (list: THREE.Mesh[], mat: THREE.Material) => {
-      for (const lamp of list) if (lamp && !this.broken.has(lamp) && lamp.material !== mat) lamp.material = mat;
+    const all = MAT();
+    /** Lit with this, or dark: the car's own lamp as it is */
+    const set = (list: THREE.Mesh[], look: THREE.Material | null) => {
+      for (const lamp of list) {
+        if (!lamp) continue;
+        lamp.visible = !!look && !this.broken.has(lamp);
+        if (look && lamp.material !== look) lamp.material = look;
+      }
     };
-    const tail = s.driven && s.night ? MAT.brakeTail : MAT.brakeOff;
     const braking = s.driven && s.braking;
-    set(this.brake, braking ? MAT.brakeOn : tail);
+    set(this.brake, braking ? all.brake : s.driven && s.night ? all.tail : null);
     for (let i = 0; i < this.glows.length; i++) {
       const halo = this.glows[i];
       const whole = !this.broken.has(this.brake[i]);
@@ -229,13 +250,15 @@ export class CarLights {
       const mat = braking ? glow().on : glow().dim;
       if (halo.material !== mat) halo.material = mat;
     }
-    set(this.reverse, s.driven && s.reversing ? MAT.reverseOn : MAT.reverseOff);
-    const left = (s.hazard || (s.driven && s.indicate === -1)) && blinkOn;
-    const right = (s.hazard || (s.driven && s.indicate === 1)) && blinkOn;
-    set(this.amberLeft, left ? MAT.amberOn : MAT.amberOff);
-    set(this.amberRight, right ? MAT.amberOn : MAT.amberOff);
+    set(this.reverse, s.driven && s.reversing ? all.reverse : null);
+    set(this.amberLeft, (s.hazard || (s.driven && s.indicate === -1)) && blinkOn ? all.amber : null);
+    set(this.amberRight, (s.hazard || (s.driven && s.indicate === 1)) && blinkOn ? all.amber : null);
     const headsOn = s.driven && s.night;
-    set(this.head, headsOn ? MAT.headOn : MAT.headOff);
+    set(this.head, headsOn ? all.head : null);
     if (this.beam) this.beam.visible = headsOn && !this.headlightsBroken;
+    if (headsOn) {
+      const { x, z } = this.car.rotation;
+      this.ground.rotation.set(-x, 0, -z, 'ZXY');
+    }
   }
 }

@@ -55,6 +55,7 @@ export async function run(browser, check) {
     v.mesh.rotation.y = heading;
     v.currentSpeed = speed;
     v.steerInput = 0;
+      v.damage?.repair?.();
     v.fuel = 100;
     if (v.velocityDirection) v.velocityDirection.set(Math.sin(heading), Math.cos(heading));
     window.__drive.rows = [];

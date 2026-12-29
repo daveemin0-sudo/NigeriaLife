@@ -329,7 +329,7 @@ export class CityLife {
   }
 
   /** Runs the street for a frame: the share of people and vehicles out is the hour's */
-  public update(delta: number, playerPos: THREE.Vector3 | undefined, frustum: THREE.Frustum | undefined, hour: number, player: { halfWidth: number; halfLength: number }, avoid: Array<{ x: number; z: number; r: number }>): void {
+  public update(delta: number, playerPos: THREE.Vector3 | undefined, frustum: THREE.Frustum | undefined, hour: number, player: { halfWidth: number; halfLength: number; yaw?: number }, avoid: Array<{ x: number; z: number; r: number }>): void {
     // (The hour may come with the days before it: hours since the clock began)
     const day = Math.floor(hour / 24);
     const clock = hour - day * 24;
@@ -340,6 +340,7 @@ export class CityLife {
     this.crowd.setClock(clock, day, delta);
     this.traffic.playerHalfWidth = player.halfWidth;
     this.traffic.playerHalfLength = player.halfLength;
+    this.traffic.playerYaw = player.yaw ?? 0;
     this.crowd.avoid = avoid;
     this.traffic.update(delta, playerPos, frustum);
     this.crowd.update(delta, playerPos, frustum);

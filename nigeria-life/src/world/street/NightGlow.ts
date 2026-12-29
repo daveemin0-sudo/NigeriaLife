@@ -74,7 +74,7 @@ export function lampPools(lamps: readonly LampSpot[], radius: number, ground: re
 }
 
 let last = -1;
-const shown: Array<{ object: THREE.Object3D; material: THREE.Material & { opacity: number }; full: number }> = [];
+let shown: Array<{ object: THREE.Object3D; material: THREE.Material & { opacity: number }; full: number }> = [];
 
 /** Joins something that glows after dark to the street lamps' clock: `full` is its opacity in the depth of night */
 export function lightAtNight(object: THREE.Object3D, material: THREE.Material & { opacity: number }, full: number): void {
@@ -82,6 +82,13 @@ export function lightAtNight(object: THREE.Object3D, material: THREE.Material & 
   object.visible = last > 0.01;
   material.opacity = Math.max(0, last) * full;
   shown.push({ object, material, full });
+}
+
+/** What glows in `root` is put away for good: it leaves the lamps' clock, which would else hold on to it */
+export function forgetAtNight(root: THREE.Object3D): void {
+  const gone = new Set<THREE.Object3D>();
+  root.traverse((o) => void gone.add(o));
+  shown = shown.filter((s) => !gone.has(s.object));
 }
 
 /** 0 by day, 1 through the night, between the two at dusk and dawn; 0 in a power cut */

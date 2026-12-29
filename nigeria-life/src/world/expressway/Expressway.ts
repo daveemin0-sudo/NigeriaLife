@@ -162,7 +162,9 @@ export class Expressway {
     this.roadside.interactive.push(...this.sideStreets.interactive);
     this.lightRoad();
     // Build only the chunks near the start at boot; create lightweight group shells and median barrier for the rest
-    this.solid('Expressway median', -0.35, 0.35, EXPRESS.from, EXPRESS.junction, 0.9);
+    // The barrier is there for its whole length whatever is drawn of it, but open where cars turn back
+    const opens = [...EXPRESS.uTurns].sort((a, b) => a - b);
+    [EXPRESS.from, ...opens.map((u) => u + 12)].forEach((from, i) => this.solid('Expressway median', -0.35, 0.35, from, i < opens.length ? opens[i] - 12 : EXPRESS.junction, 0.9));
     // From the island out: each piece from z (its far end) to z1 (its end nearer the island)
     for (const [z, z1] of Expressway.stretches()) {
       const shell = new THREE.Group();
