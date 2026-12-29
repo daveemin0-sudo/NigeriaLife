@@ -1,5 +1,7 @@
 import { outlineOf } from './Bodies';
-import { BananaEstate } from './BananaEstate';
+import { BananaIsland } from './ikoyi/Banana';
+import { Ikoyi, ikoyiParking } from './ikoyi/Ikoyi';
+import { FALOMO_BRIDGE, IKOYI_ROADS, estateRoads, ikoyiShops, ikoyiWalks, inIkoyi, streetNear } from './ikoyi/IkoyiLayout';
 import * as THREE from 'three';
 import { Agamas } from '../life/Agamas';
 import { Lagoon } from './expressway/Lagoon';
@@ -21,6 +23,7 @@ import { TrafficSpawner } from './traffic/TrafficSpawner';
 import { CityPopulation } from './population/CityPopulation';
 import { Expressway } from './expressway/Expressway';
 import { South } from './south/South';
+import type { Quarter } from './quarters/Quarter';
 import { CREEK_BRIDGE, SOUTH_LAND, inTheSouth, southShops, southStreet, southWalks } from './south/SouthLayout';
 import { EXPRESS, SIDE_ROADS, metresUp } from './expressway/layout';
 import { sideParking } from './expressway/SideStreets';
@@ -103,7 +106,8 @@ export class World {
   public trafficSpawner: TrafficSpawner;
   /** The festive lights over Broad Street, in their season */
   public december!: DecemberLights;
-  public estate!: BananaEstate;
+  public estate!: BananaIsland;
+  public ikoyi!: Ikoyi;
   public expressway!: Expressway;
   /** Over the bridge at the other end of Broad Street: Victoria Island and Eko Atlantic */
   public south!: South;
@@ -204,11 +208,11 @@ export class World {
       const across = Math.abs(Math.cos(p.yaw)) > 0.7 ? 'x' : 'z';
       return roads.some((r) => r.axis === across && p.x > r.minX - (across === 'z' ? 7 : 0) && p.x < r.maxX + (across === 'z' ? 7 : 0) && p.z > r.minZ - (across === 'x' ? 7 : 0) && p.z < r.maxZ + (across === 'x' ? 7 : 0));
     };
-    this.trafficSpawner = new TrafficSpawner(this.vehicles, [...this.cityDensity.fabric.parkingSpots, ...sideParking()].filter((p) => !inMouth(p)));
+    this.trafficSpawner = new TrafficSpawner(this.vehicles, [...this.cityDensity.fabric.parkingSpots, ...sideParking(), ...ikoyiParking()].filter((p) => !inMouth(p)));
     this.scene.add(this.trafficSpawner.group);
 
     // 6d. Instanced street crowd (walkers, bus-stop queues, stall traders)
-    this.cityPopulation = new CityPopulation([...this.cityDensity.fabric.walkRuns, ...southWalks()], this.cityDensity.fabric.stallSpots);
+    this.cityPopulation = new CityPopulation([...this.cityDensity.fabric.walkRuns, ...southWalks(), ...ikoyiWalks()], this.cityDensity.fabric.stallSpots);
     this.scene.add(this.cityPopulation.group);
     // Shoppers on Broad Street: the doors they can actually walk into
     const shopDoors = ['mama-put', 'barber-shop', 'supermarket', 'victory-phones']
@@ -229,9 +233,10 @@ export class World {
     // Agamas doing push-ups on the walls along it, to be caught for the album
     this.agamas = new Agamas();
     this.expressway.group.add(this.agamas.group);
-    // Banana Island's estate: closes of villas, each with its owner at home or away
-    this.estate = new BananaEstate();
-    this.expressway.group.add(this.estate.group);
+    // East of the island Ikoyi, and over its causeway Banana Island: its avenue and closes, each house with its owner at home or away
+    this.ikoyi = new Ikoyi();
+    this.estate = new BananaIsland();
+    this.expressway.group.add(this.ikoyi.group, this.estate.group);
     // The lagoon under the bridge: boats about, Makoko on its stilts, a canoe from the jetty
     this.lagoon = new Lagoon();
     this.expressway.group.add(this.lagoon.group);
@@ -483,7 +488,7 @@ export class World {
       const { fabric } = this.cityDensity;
       const trees: THREE.Object3D[] = [];
       for (const root of [this.buildings.group, this.districts.group, this.landmarks.group]) root.traverse((o) => void (o.userData.trees && trees.push(o)));
-      await this.realStreet.openCity(fabric, { bodies: [...this.expressway.bodies(), ...this.south.bodies()], trees: [...this.expressway.trees(), ...this.south.trees().map(({ tree, at }) => ({ ...tree, at }))], shops: (x, z) => (inTheSouth(z) ? southShops(x, z) : Expressway.shopsAt(x, z)) }, trees, detail, compile);
+      await this.realStreet.openCity(fabric, { bodies: [...this.expressway.bodies(), ...this.quarters().flatMap((q) => q.bodies())], trees: [...this.expressway.trees(), ...this.quarters().flatMap((q) => q.trees().map(({ tree, at }) => ({ ...tree, at })))], houses: this.quarters().flatMap((q) => q.villas()), smart: (x, z) => (inIkoyi(x, z) ? 0.86 : inTheSouth(z) && x < 1100 ? 0.8 : 0), shops: (x, z) => (inTheSouth(z) && x < 1100 ? southShops(x, z) : ikoyiShops(x, z) ?? Expressway.shopsAt(x, z)) }, trees, detail, compile);
       for (const old of [...trees, ...fabric.houses, ...fabric.paved, ...this.roads.paved]) {
         old.visible = false;
         old.userData.redrawn = true;
@@ -500,11 +505,16 @@ export class World {
       plots.receiveShadow = true;
       await this.realStreet.wear([...rest, this.expressway.group, this.groundMesh, plots], detail, plaster, compile);
       this.realStreet.openRoad(this.expressway);
-      await this.realStreet.openQuarter(this.south);
+      for (const quarter of this.quarters()) await this.realStreet.openQuarter(quarter);
       await this.realStreet.shadeCity(rest, detail);
     } catch (e) {
       console.warn('The rest of Lagos stays as drawn:', e);
     }
+  }
+
+  /** The quarters off the long road, each drawn round the player only */
+  private quarters(): Quarter[] {
+    return [this.south, this.ikoyi, this.estate];
   }
 
   /** Other things that stand in the city and answer to the plan: what players have built on their land. */
@@ -549,8 +559,7 @@ export class World {
     // The stadium, the port and the airport say for themselves what they put on the ground
     out.push(...this.landmarks.obstructions());
     out.push(...this.expressway.obstructions);
-    out.push(...this.south.obstructions);
-    out.push(...this.estate.obstructions);
+    for (const quarter of this.quarters()) out.push(...quarter.obstructions);
     for (const source of this.builtByPlayers) out.push(...source());
     return out;
   }
@@ -682,6 +691,14 @@ export class World {
       return { name: city.charAt(0).toUpperCase() + city.slice(1), sub: 'City centre' };
     }
 
+    // East of the island: Ikoyi by the street they are on, and Banana Island by its close
+    const east = inIkoyi(pos.x, pos.z);
+    if (east === 'banana') {
+      const road = estateRoads().find((r) => pos.x > r.minX - 16 && pos.x < r.maxX + 16 && pos.z > r.minZ - 16 && pos.z < r.maxZ + 16 && !r.id.startsWith('estate:avenue'));
+      return { name: 'Banana Island', sub: streetNear(IKOYI_ROADS, pos.x, pos.z, 30)?.name ?? road?.street ?? 'Banana Island Avenue' };
+    }
+    if (east === 'ikoyi') return { name: 'Ikoyi', sub: streetNear(IKOYI_ROADS, pos.x, pos.z, 45)?.name ?? 'Off Bourdillon Road' };
+
     // North of the island's last buildings: the expressway, over the lagoon to the mainland
     if (pos.z < -165) {
       const up = metresUp(pos.z);
@@ -698,7 +715,7 @@ export class World {
 
     // Over the creek: the bridge, then Victoria Island and Eko Atlantic, by the street they are on
     if (inTheSouth(pos.z) && (Math.abs(pos.x) < 14 || pos.z > CREEK_BRIDGE.shoreNorth)) {
-      if (pos.z < CREEK_BRIDGE.shoreSouth) return { name: CREEK_BRIDGE.name, sub: 'Five Cowries Creek' };
+      if (pos.z < CREEK_BRIDGE.shoreSouth) return { name: Math.abs(pos.x - FALOMO_BRIDGE.x) < 20 ? FALOMO_BRIDGE.name : CREEK_BRIDGE.name, sub: 'Five Cowries Creek' };
       const street = southStreet(pos.x, pos.z, 30);
       const eko = pos.z > SOUTH_LAND[1].minZ;
       return { name: eko ? 'Eko Atlantic' : 'Victoria Island', sub: street?.name ?? (eko ? 'By the ocean' : pos.z > 690 ? 'Ocean beach' : 'Off Adeola Odeku Street') };
@@ -771,7 +788,7 @@ export class World {
       // Seen on the map too: the match goes on and the aircraft comes and goes
       if (this.worldMap.showingRealWorld) this.landmarks.update(delta, this.skyEnvironment.currentHour);
       // And the expressway under the map, wherever it has been moved to
-      if (this.worldMap.showingRealWorld) { this.expressway.update(this.worldMap.focus); this.south.update(this.worldMap.focus); }
+      if (this.worldMap.showingRealWorld) { this.expressway.update(this.worldMap.focus); for (const q of this.quarters()) q.update(this.worldMap.focus); }
       return;
     }
 
@@ -816,7 +833,7 @@ export class World {
     this.trafficSpawner.update(delta, playerPos, frustum);
     if (playerPos) {
       this.expressway.update(playerPos);
-      this.south.update(playerPos);
+      for (const quarter of this.quarters()) quarter.update(playerPos);
     }
     // The haze on the horizon and the sky on the water are the colour of the hour
     if (playerPos && this.scene.fog) {

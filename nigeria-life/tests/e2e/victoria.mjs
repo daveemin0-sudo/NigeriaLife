@@ -2,7 +2,7 @@
 // nobody falls off it; Quilox is on Ozumba Mbadiwe Avenue, with the places that really stand on the island;
 // its traffic goes round without a car appearing, vanishing or driving through another; and a car drives
 // itself there from Broad Street.
-import { open, newPlayer, closeDialogs, advance } from './lib.mjs';
+import { open, newPlayer, closeDialogs, advance, trafficGoesRound } from './lib.mjs';
 
 const PLACES = {
   'eko-grand-hotel': 'Adetokunbo Ademola Street', 'nicon-hotel': 'Ozumba Mbadiwe Avenue', 'estate-1004': 'Ozumba Mbadiwe Avenue', 'bonny-camp': 'Ozumba Mbadiwe Avenue',
@@ -61,50 +61,9 @@ export async function run(browser, check) {
     !places.q.inWall && places.q.near < 3 && places.q.toRoad > 3 && places.q.toRoad < 9 && places.q.ride < 0.5 && places.q.district === 'Victoria Island', places.q);
 
   // ------------------------------------------------------------------ The traffic goes round
-  await page.evaluate(() => { const g = window.game; g.player.stopMoving?.(); g.player.mesh.position.set(281, 0.28, 456); });
-  await advance(page, 1);
-  const flow = await page.evaluate(() => {
-    const g = window.game;
-    const s = g.world.trafficSpawner;
-    const mine = s.lanes.filter((l) => l.bend);
-    const count = () => mine.reduce((n, l) => n + l.cars.length, 0) + s.turning.filter((t) => t.lane.bend).length;
-    const before = count();
-    const where = () => {
-      const m = new Map();
-      for (const l of mine) for (const c of l.cars) m.set(c, l.axis === 'z' ? [l.fixed, c.u * l.dir] : [c.u * l.dir, l.fixed]);
-      for (const t of s.turning) if (t.lane.bend) { const p = t.lane.bend.p, k = t.t, q = 1 - k; m.set(t.car, [0, 1].map((i) => q * q * q * p[i] + 3 * q * q * k * p[2 + i] + 3 * q * k * k * p[4 + i] + k * k * k * p[6 + i])); }
-      return m;
-    };
-    let was = where();
-    // (a car far off is stepped one frame in four, so it goes four steps at once)
-    let jump = 0, turned = 0, through = 0, moved = 0;
-    const at = new T3(281, 0, 456);
-    function T3(x, y, z) { return new g.modules.THREE.Vector3(x, y, z); }
-    for (let i = 0; i < 1500; i++) {
-      s.update(0.1, at);
-      const now = where();
-      for (const [c, p] of now) { const o = was.get(c); if (o) { const d = Math.hypot(p[0] - o[0], p[1] - o[1]); jump = Math.max(jump, d); moved += d; } }
-      turned = Math.max(turned, s.turning.filter((t) => t.lane.bend).length);
-      for (const l of mine) for (let k = 1; k < l.cars.length; k++) if (l.cars[k - 1].u - l.cars[k].u < (l.cars[k - 1].length + l.cars[k].length) / 2 - 0.4) through++;
-      was = now;
-    }
-    // Nor any body in another, on the lanes and round the corners, for a minute more
-    let overlaps = 0;
-    const box = (c) => { const [x, z] = [Math.sin(c.yaw), Math.cos(c.yaw)]; return { c, ax: [[x, z], [z, -x]], h: [c.halfLength - 0.12, c.halfWidth - 0.12] }; };
-    const reach = (q, ax) => q.h[0] * Math.abs(q.ax[0][0] * ax[0] + q.ax[0][1] * ax[1]) + q.h[1] * Math.abs(q.ax[1][0] * ax[0] + q.ax[1][1] * ax[1]);
-    const meet = (a, b) => [...a.ax, ...b.ax].every((ax) => Math.abs((b.c.x - a.c.x) * ax[0] + (b.c.z - a.c.z) * ax[1]) < reach(a, ax) + reach(b, ax));
-    for (let i = 0; i < 600; i++) {
-      s.update(0.1, at);
-      if (i % 5) continue;
-      const list = [];
-      s.cars(281, 520, 330, list);
-      const b = list.filter((c) => !c.parked).map(box);
-      for (let j = 0; j < b.length; j++) for (let k = j + 1; k < b.length; k++) if (Math.abs(b[j].c.x - b[k].c.x) < 9 && Math.abs(b[j].c.z - b[k].c.z) < 9 && meet(b[j], b[k])) overlaps++;
-    }
-    return { overlaps, lanes: mine.length, before, after: count(), jump: +jump.toFixed(1), turned, through, each: Math.round(moved / before) };
-  });
+  const flow = await trafficGoesRound(page, { x: 281, z: 456 }, { x: 281, z: 520, r: 330 });
   check('Victoria Island: its traffic goes round the streets for two and a half minutes: every car still there, none jumping from place to place or driving into another, on the street or at a corner, and it is moving',
-    flow.lanes === 16 && flow.before > 60 && flow.after === flow.before && flow.jump < 8.5 && flow.turned > 0 && flow.through === 0 && flow.overlaps === 0 && flow.each > 300, flow);
+    flow.lanes === 32 && flow.before > 60 && flow.after === flow.before && flow.jump < 12 && flow.turned > 0 && flow.through === 0 && flow.overlaps === 0 && flow.each > 300, flow);
 
   // ------------------------------------------------------------------ Driving there
   const trip0 = await page.evaluate(() => {

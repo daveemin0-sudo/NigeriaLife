@@ -64,11 +64,11 @@ export const LAGOS_PLOTS: PlotDef[] = [
   // Nnamdi Azikiwe Street, along the north of the island
   plot('lag-azikiwe-s1', '20 Nnamdi Azikiwe Street', 'Nnamdi Azikiwe Street', 'north', 52, 68, -117, -103, TRADE, 30),
   plot('lag-azikiwe-s2', '34 Nnamdi Azikiwe Street', 'Nnamdi Azikiwe Street', 'north', 72, 86, -117, -105, HOMES, 3),
-  // Banana Island: large plots for low houses behind the estate gate
-  plot('lag-banana-e1', '2 Banana Island Road', 'Banana Island Road', 'west', 119.5, 154.5, -44, -20, HOMES, 3),
-  plot('lag-banana-e2', '6 Banana Island Road', 'Banana Island Road', 'west', 119.5, 154.5, -18, 6, HOMES, 3),
-  plot('lag-banana-w1', '1 Banana Island Road', 'Banana Island Road', 'east', 84.5, 104.5, -47, -25, HOMES, 3),
-  plot('lag-banana-w2', '9 Banana Island Road', 'Banana Island Road', 'east', 84.5, 104.5, -10, 12, MIXED, 3),
+  // Banana Island: large plots for low houses, off the road in from the gate
+  plot('lag-banana-e1', '2 Banana Island Road', 'Banana Island Road', 'west', 523.5, 558.5, -840, -816, HOMES, 3),
+  plot('lag-banana-e2', '6 Banana Island Road', 'Banana Island Road', 'west', 523.5, 558.5, -814, -790, HOMES, 3),
+  plot('lag-banana-w1', '1 Banana Island Road', 'Banana Island Road', 'east', 488.5, 508.5, -843, -821, HOMES, 3),
+  plot('lag-banana-w2', '9 Banana Island Road', 'Banana Island Road', 'east', 488.5, 508.5, -806, -784, MIXED, 3),
 ];
 
 /** Abuja: plots along the capital boulevard, between the landmarks. */

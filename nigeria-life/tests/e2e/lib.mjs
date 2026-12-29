@@ -95,7 +95,8 @@ export const advance = (page, seconds) => page.evaluate((s) => window.game.advan
  * and returns that value. Returns null if it has not happened after `seconds` of game time.
  */
 export async function playUntil(page, test, seconds = 30, arg) {
-  const deadline = Date.now() + 120000;
+  // (a busy machine plays slower than the clock: a long stretch of play is given longer)
+  const deadline = Date.now() + Math.max(120000, seconds * 1500);
   for (let played = 0; played <= seconds && Date.now() < deadline; played += 0.25) {
     const value = await page.evaluate(test, arg);
     if (value) return value;
@@ -284,4 +285,51 @@ export function reporter() {
     return failed.length;
   };
   return { check, summary };
+}
+
+/** The traffic of the streets with corners (Victoria Island, Ikoyi) for two and a half minutes, as from a spot: cars lost, jumping, or inside another, on the lanes and (round a place) at the corners */
+export async function trafficGoesRound(page, from, round) {
+  await page.evaluate(([x, z]) => { const g = window.game; g.player.stopMoving?.(); g.player.mesh.position.set(x, 0.28, z); }, [from.x, from.z]);
+  await advance(page, 1);
+  return page.evaluate(({ from, round }) => {
+    const g = window.game;
+    const s = g.world.trafficSpawner;
+    const mine = s.lanes.filter((l) => l.bend);
+    const count = () => mine.reduce((n, l) => n + l.cars.length, 0) + s.turning.filter((t) => t.lane.bend).length;
+    const before = count();
+    const where = () => {
+      const m = new Map();
+      for (const l of mine) for (const c of l.cars) m.set(c, l.axis === 'z' ? [l.fixed, c.u * l.dir] : [c.u * l.dir, l.fixed]);
+      for (const t of s.turning) if (t.lane.bend) { const p = t.lane.bend.p, k = t.t, q = 1 - k; m.set(t.car, [0, 1].map((i) => q * q * q * p[i] + 3 * q * q * k * p[2 + i] + 3 * q * k * k * p[4 + i] + k * k * k * p[6 + i])); }
+      return m;
+    };
+    let was = where();
+    // (a car far off is stepped one frame in four, so it goes four steps at once)
+    let jump = 0, turned = 0, through = 0, moved = 0;
+    const at = new T3(from.x, 0, from.z);
+    function T3(x, y, z) { return new g.modules.THREE.Vector3(x, y, z); }
+    for (let i = 0; i < 1500; i++) {
+      s.update(0.1, at);
+      const now = where();
+      for (const [c, p] of now) { const o = was.get(c); if (o) { const d = Math.hypot(p[0] - o[0], p[1] - o[1]); jump = Math.max(jump, d); moved += d; } }
+      turned = Math.max(turned, s.turning.filter((t) => t.lane.bend).length);
+      for (const l of mine) for (let k = 1; k < l.cars.length; k++) if (l.cars[k - 1].u - l.cars[k].u < (l.cars[k - 1].length + l.cars[k].length) / 2 - 0.4) through++;
+      was = now;
+    }
+    // Nor any body in another, on the lanes and round the corners, for a minute more
+    let overlaps = 0;
+    const hits = [];
+    const box = (c) => { const [x, z] = [Math.sin(c.yaw), Math.cos(c.yaw)]; return { c, ax: [[x, z], [z, -x]], h: [c.halfLength - 0.12, c.halfWidth - 0.12] }; };
+    const reach = (q, ax) => q.h[0] * Math.abs(q.ax[0][0] * ax[0] + q.ax[0][1] * ax[1]) + q.h[1] * Math.abs(q.ax[1][0] * ax[0] + q.ax[1][1] * ax[1]);
+    const meet = (a, b) => [...a.ax, ...b.ax].every((ax) => Math.abs((b.c.x - a.c.x) * ax[0] + (b.c.z - a.c.z) * ax[1]) < reach(a, ax) + reach(b, ax));
+    for (let i = 0; i < 600; i++) {
+      s.update(0.1, at);
+      if (i % 5) continue;
+      const list = [];
+      s.cars(round.x, round.z, round.r, list);
+      const b = list.filter((c) => !c.parked).map(box);
+      for (let j = 0; j < b.length; j++) for (let k = j + 1; k < b.length; k++) if (Math.abs(b[j].c.x - b[k].c.x) < 9 && Math.abs(b[j].c.z - b[k].c.z) < 9 && meet(b[j], b[k])) { overlaps++; if (hits.length < 6) hits.push([b[j].c, b[k].c].map((c) => [+c.x.toFixed(1), +c.z.toFixed(1), +c.yaw.toFixed(2), +c.halfLength.toFixed(1)])); }
+    }
+    return { overlaps, hits, lanes: mine.length, before, after: count(), jump: +jump.toFixed(1), turned, through, each: Math.round(moved / before) };
+  }, { from, round });
 }

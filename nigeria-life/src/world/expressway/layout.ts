@@ -76,7 +76,7 @@ export const ROADSIDE: PlaceSpot[] = [
   { id: 'greensprings-school', side: -1, z: -3240, length: 110, depth: 80 },
   { id: 'chrisland-school', side: 1, z: -3892, length: 140, depth: 80 },
   { id: 'police-command', side: -1, z: -3520, length: 70, depth: 50 },
-  { id: 'efcc-office', side: 1, z: -3680, length: 30, depth: 22 },
+  { id: 'efcc-office', side: 1, z: -3680, length: 30, depth: 22, at: { x: 190, z: -72.6, out: 'n' } },
   { id: 'ikeja-golf', side: -1, z: -3860, length: 90, depth: 80 },
   { id: 'government-house', side: 1, z: -3990, length: 40, depth: 32 },
   // The places the phone and the map name, each with somewhere to stand (see MorePlaces)
@@ -86,13 +86,13 @@ export const ROADSIDE: PlaceSpot[] = [
   // VI bureau: dollars and pounds for high-roller spraying (Lagos only)
   { id: 'bureau-fx', side: 1, z: -590, length: 26, depth: 20, at: { x: 150, z: 477.6, out: 's' } },
   { id: 'the-library', side: 1, z: -640, length: 26, depth: 20, at: { x: 120, z: 629.4, out: 'n' } },
-  { id: 'i-fitness', side: 1, z: -720, length: 34, depth: 26 },
+  { id: 'i-fitness', side: 1, z: -720, length: 34, depth: 26, at: { x: 449, z: -51.4, out: 's' } },
   { id: 'balogun-market', side: -1, z: -300, length: 70, depth: 40 },
   { id: 'amala-shitta', side: -1, z: -425, length: 32, depth: 26 },
   { id: 'viewing-centre', side: -1, z: -485, length: 20, depth: 16 },
   { id: 'polling-unit', side: -1, z: -760, length: 26, depth: 20 },
   // Passport then visa: a short Lagos-only document loop (Alagbon → consular desk)
-  { id: 'nis-passport', side: 1, z: -880, length: 32, depth: 24 },
+  { id: 'nis-passport', side: 1, z: -880, length: 32, depth: 24, at: { x: 215, z: -207.6, out: 'n' } },
   { id: 'consular-visa', side: 1, z: -980, length: 28, depth: 22, at: { x: -58, z: 427.6, out: 's' } },
   { id: 'afrika-shrine', side: -1, z: -2750, length: 50, depth: 36 },
   { id: 'lekki-conservation', side: 1, z: -3050, length: 70, depth: 70 },

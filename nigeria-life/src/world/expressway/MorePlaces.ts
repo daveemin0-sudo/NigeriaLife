@@ -154,7 +154,9 @@ export function buildMorePlace(k: PlaceShape): Card | null {
       b.box(0xe4e0d6, place.depth - 0.6, 8.4, along - 0.4, depthMid + s * 0.4, 0, place.z, { solid: false });
       b.box(0x5b8fc4, 0.1, 7.6, along - 1, faceX - s * 0.02, 0.3, place.z, { solid: false, pane: true });
       b.box(0x2a2e35, 0.3, 0.5, along, faceX - s * 0.08, 3.9, place.z, { solid: false }).box(0x2a2e35, place.depth + 0.3, 0.8, along + 0.2, depthMid, 8.1, place.z, { solid: false });
-      for (let i = 0; i <= 8; i++) b.box(i % 4 === 0 ? 0xd4611f : 0x2a2e35, i % 4 === 0 ? 1.1 : 0.24, 8.9, i % 4 === 0 ? 0.4 : 0.1, faceX - s * (i % 4 === 0 ? 0.4 : 0.1), 0, z0 + 0.2 + (i * (along - 0.4)) / 8, { solid: false });
+      // (none of the big ones in the middle, where the name hangs)
+      const big = (i: number) => i % 2 === 0 && i !== 4;
+      for (let i = 0; i <= 8; i++) b.box(big(i) ? 0xd4611f : 0x2a2e35, big(i) ? 1.1 : 0.24, 8.9, big(i) ? 0.4 : 0.1, faceX - s * (big(i) ? 0.4 : 0.1), 0, z0 + 0.2 + (i * (along - 0.4)) / 8, { solid: false });
       for (const e of [-1, 1]) windowRow(b, depthMid, place.z + e * (along / 2 - 0.2), e > 0 ? 0 : Math.PI, place.depth - 3, 6, 2, 4, 1.8, 1.6);
       for (let i = 0; i < 5; i++) b.box(0xa3a8ab, 1.6, 1.2, 1.6, at(14), 8.9, z0 + 6 + i * 5.4, { solid: false });
       k.footprint(8.5);

@@ -138,8 +138,12 @@ export class AutoDrive {
     }
     const divided = this.hooks.divided?.();
     if (divided && pos) pts = roundBarrier(pts, pos, divided, way[way.length - 1]);
+    // A road that bends is a run of short pieces: the kinks where another road's mouth pulls at it are ironed out
+    const near = (i: number) => i > 0 && i < pts.length - 1 && pts[i].distanceTo(pts[i - 1]) < 6 && pts[i].distanceTo(pts[i + 1]) < 6;
+    for (let pass = 0; pass < 3; pass++) pts = pts.map((p, i) => (near(i) ? p.clone().multiplyScalar(2).add(pts[i - 1]).add(pts[i + 1]).multiplyScalar(0.25) : p));
     const dir = pts.slice(1).map((p, i) => new THREE.Vector3().subVectors(p, pts[i]).setY(0).normalize());
-    const lane = dir.map((d, i) => this.laneAt((pts[i].x + pts[i + 1].x) / 2, (pts[i].z + pts[i + 1].z) / 2, d));
+    let lane = dir.map((d, i) => this.laneAt((pts[i].x + pts[i + 1].x) / 2, (pts[i].z + pts[i + 1].z) / 2, d));
+    for (let pass = 0; pass < 3; pass++) lane = lane.map((w, i) => (near(i) && near(i + 1) ? (lane[i - 1] + w * 2 + lane[i + 1]) / 4 : w));
     const over = (p: THREE.Vector3, d: THREE.Vector3, by: number) => new THREE.Vector3(p.x - d.z * by, 0, p.z + d.x * by);
     this.line.push(over(pts[0], dir[0], lane[0]));
     for (let i = 1; i < pts.length - 1; i++) {

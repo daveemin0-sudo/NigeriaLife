@@ -265,7 +265,7 @@ export class Roadside {
     };
 
     /** An ordinary building of the city, where the place needs no other: a real model of it stands there */
-    const plain = (kind: Body['kind'], floors: number, wall: number) => (standOff = 1.45, block(b, { minX: Math.min(faceX, faceX + s * place.depth), maxX: Math.max(faceX, faceX + s * place.depth), minZ: z0, maxZ: z0 + place.length }, { dx: -s, dz: 0 }, kind, floors, wall));
+    const plain = (kind: Body['kind'], floors: number, wall: number) => (standOff = 1.45, block(b, { minX: Math.min(faceX, faceX + s * place.depth), maxX: Math.max(faceX, faceX + s * place.depth), minZ: z0, maxZ: z0 + place.length }, { dx: -s, dz: 0 }, kind, floors, wall, undefined, true));
     /** The green, white and green on its pole, outside a government office */
     const flagpole = (x: number, z: number, high = 9) => {
       b.cylinder(0xe5e7eb, 0.06, high, x, 0, z, { sides: 8, solid: false });
@@ -664,6 +664,8 @@ export class Roadside {
           b.box(0xe8e2c8, 22, 7, 12, at(d0 + 11), 0, z + side * 0);
           b.box(0x4d5b2a, 22.4, 0.5, 12.4, at(d0 + 11), 7, z, { solid: false });
           for (let w = 0; w < 7; w++) for (const fl of [0, 1]) framedWindow(b, at(d0 + 2 + w * 3), 1 + fl * 3.4, z - side * 6, side > 0 ? Math.PI : 0, 1.3, 1.2);
+          // And on the backs, which the streets behind the camp look at
+          for (let w = 0; w < 4; w++) for (const fl of [0, 1]) framedWindow(b, at(d0 + 3 + w * 5.3), 1 + fl * 3.4, z + side * 6, side > 0 ? 0 : Math.PI, 1.3, 1.2);
           obstruct(d0, d0 + 22, z - 6, z + 6, 7.5);
         }
         b.box(0xf3f3ef, 16, 6.5, 22, at(76), 0, place.z).box(0x4d5b2a, 16.4, 0.6, 22.4, at(76), 6.5, place.z, { solid: false });
@@ -962,7 +964,7 @@ export class Roadside {
         flagpole(faceX - s * 1.1, place.z + place.length / 2 - 2.5);
         footprint(9);
         label('BUREAU DE CHANGE', 'USD · GBP · Victoria Island rates', '#0f766e', 4.7, 18);
-        card = { name: 'Victoria Island Bureau de Change', category: 'Finance', description: 'Change naira for US dollars or British pounds — and back.' };
+        card = { name: 'Adeola Odeku Bureau de Change', category: 'Finance', description: 'Change naira for US dollars or British pounds — and back.' };
         break;
       }
       case 'efcc-office': {
