@@ -35,7 +35,7 @@ export async function run(browser, check) {
     places.at.every((p, i) => p.x && (i === 0 || p.x > places.at[i - 1].x - 20) && (p.on === 'Lekki-Epe Expressway' || p.id === 'lagoon-beach')) && places.rides.beach?.[1] > 600 && places.rides.refinery?.[0] > 28_000 && places.rides.gallery?.[1] === 420, places);
 
   // ------------------------------------------------------------------ Every length of it
-  const spots = [1200, 1352, 1620, 2700, 3950, 4772, 6950, 8480, 10_560, 13_160, 16_000, 18_300, 20_500, 25_700, 28_400];
+  const spots = [1200, 1352, 1620, 2700, 3950, 4772, 6950, 8480, 10_560, 13_160, 14_660, 17_000, 18_300, 20_500, 25_700, 28_400];
   const seen = [];
   for (const x of spots) {
     await go(x, 316 + 12.6);
@@ -56,7 +56,7 @@ export async function run(browser, check) {
   }
   check('Lekki: wherever the player is on it the road and its pavements are open, the traffic and the people are about them, and no more of it is there than is near',
     seen.every((s) => !s.shut.length && s.lengths >= 2 && s.lengths <= 7 && s.cars > 14 && s.cars < 120 && s.inWalls === 0) && seen.filter((s) => s.people > 6).length >= 8, seen);
-  check('Lekki: the game says where you are, place by place', ['Lekki Toll Gate', 'Lekki Phase 1', 'Ikate Elegushi', 'Chevron', 'Ajah', 'Sangotedo', 'Awoyaya', 'Eleko', 'Lekki Free Zone'].every((n) => seen.some((s) => s.at === n)), seen.map((s) => s.at));
+  check('Lekki: the game says where you are, place by place', ['Lekki Toll Gate', 'Lekki Phase 1', 'Ikate Elegushi', 'Chevron', 'Ajah', 'Sangotedo', 'Awoyaya', 'Lakowe', 'Eleko', 'Lekki Free Zone', 'Dangote Refinery'].every((n) => seen.some((s) => s.at === n)), seen.map((s) => s.at));
 
   // ------------------------------------------------------------------ The homes and land let and sold along it
   const homes = [];

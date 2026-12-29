@@ -17,7 +17,7 @@ const Z = (z: number): number => (z < -1300 ? 300 + (z + 1300) * 0.0445 : 300 + 
 const PLACES: Array<[name: string, x: number, z: number, side: 'l' | 'r' | 'u' | 'd' | 'U' | 'D', big?: boolean]> = [
   ['Agege', 0, -6900, 'r'], ['Airport', 0, -6262, 'r', true], ['Oshodi', 0, -4950, 'r'], ['Ikeja', 0, -4400, 'r', true], ['Yaba', 0, -3400, 'r'], ['Third Mainland Bridge', 0, -1950, 'r'],
   ['Broad Street', 0, 0, 'l', true], ['Ikoyi', 480, -180, 'u', true], ['Banana Island', BANANA.x, BANANA.z, 'u'], ['Victoria Island', 560, 316, 'd', true], ['Eko Atlantic', 120, 818, 'd'],
-  ['Lekki Phase 1', 2620, 316, 'U'], ['Chevron', 6950, 316, 'd'], ['Ajah', 10560, 316, 'u', true], ['Sangotedo', 13160, 316, 'D'], ['Awoyaya', 16000, 316, 'U'], ['Eleko', 20500, 316, 'd'], ['Free Zone', 25730, 316, 'u'], ['Refinery', 28330, 316, 'D', true],
+  ['Lekki Phase 1', 2620, 316, 'U'], ['Chevron', 6950, 316, 'd'], ['Ajah', 10560, 316, 'u', true], ['Sangotedo', 13160, 316, 'D'], ['Awoyaya', 14660, 316, 'U'], ['Eleko', 20500, 316, 'd'], ['Free Zone', 25730, 316, 'u'], ['Refinery', 28330, 316, 'D', true],
 ];
 
 function drawing(at: { x: number; z: number }, me: { x: number; z: number } | null): string {

@@ -39,14 +39,14 @@ export const LEKKI_AREAS: Array<{ id: string; name: string; from: number; built:
   { id: 'jakande', name: 'Jakande', from: 5050, built: 0.75 },
   { id: 'agungi', name: 'Agungi', from: 5900, built: 0.75 },
   { id: 'chevron', name: 'Chevron', from: 6600, built: 0.65, estate: true },
-  { id: 'vgc', name: 'Victoria Garden City', from: 8050, built: 0.6, estate: true },
-  { id: 'ikota', name: 'Ikota', from: 8900, built: 0.6 },
+  { id: 'ikota', name: 'Ikota', from: 8050, built: 0.6 },
+  { id: 'vgc', name: 'Victoria Garden City', from: 8760, built: 0.6, estate: true },
   { id: 'ajah', name: 'Ajah', from: 9900, built: 0.85 },
   { id: 'ogombo', name: 'Abraham Adesanya', from: 11300, built: 0.55, estate: true },
   { id: 'sangotedo', name: 'Sangotedo', from: 12600, built: 0.7 },
-  { id: 'lakowe', name: 'Lakowe', from: 14000, built: 0.22, estate: true },
-  { id: 'awoyaya', name: 'Awoyaya', from: 15500, built: 0.65 },
-  { id: 'eputu', name: 'Eputu', from: 16700, built: 0.16 },
+  { id: 'awoyaya', name: 'Awoyaya', from: 14000, built: 0.65 },
+  { id: 'eputu', name: 'Eputu', from: 15500, built: 0.16 },
+  { id: 'lakowe', name: 'Lakowe', from: 16400, built: 0.22, estate: true },
   { id: 'bogije', name: 'Bogije', from: 18000, built: 0.5 },
   { id: 'dangote-road', name: 'Ibeju-Lekki', from: 18900, built: 0.07 },
   { id: 'eleko', name: 'Eleko', from: 20000, built: 0.45 },
@@ -62,15 +62,15 @@ const SIDE: Array<[string, string, number, number, number]> = [
   ['durosinmi-etti', 'Bisola Durosinmi Etti Drive', 2990, -62, 620], ['theophilus-orji', 'Theophilus Orji Street', 3260, -62, 0],
   ['nike-art', 'Nike Art Gallery Road', 3940, 0, 560], ['ikate', 'Ikate Road', 4220, 20, 0], ['elegushi', 'Elegushi Beach Road', 4640, 0, 626],
   ['jakande', 'Jakande Estate Road', 5190, 0, 620], ['osapa', 'Osapa London Road', 5600, 20, 620], ['agungi', 'Agungi Road', 6010, 20, 0], ['igbo-efon', 'Igbo Efon Road', 6420, 20, 600],
-  ['chevron-drive', 'Chevron Drive', 6700, -200, 0], ['orchid', 'Orchid Road', 7520, -200, 0], ['vgc', 'Victoria Garden City Road', 8200, -200, 0], ['ikota', 'Ikota Road', 8900, 0, 600],
+  ['chevron-drive', 'Chevron Drive', 6700, -200, 0], ['orchid', 'Orchid Road', 7520, -200, 0], ['ikota', 'Ikota Road', 8200, 0, 600], ['vgc', 'Victoria Garden City Road', 8900, -200, 0], ['vgc-5', 'Road 5, VGC', 9450, -200, 0],
   ['badore', 'Badore Road', 10270, -240, 0], ['ajah-market', 'Ajah Market Road', 10550, 60, 600], ['adesanya', 'Abraham Adesanya Road', 11640, 40, 620], ['ogombo', 'Ogombo Road', 12180, 0, 640],
-  ['monastery', 'Monastery Road', 13020, 40, 620], ['lakowe', 'Lakowe Lakes Road', 14660, 0, 600], ['awoyaya', 'Awoyaya Market Road', 16000, 40, 600], ['bogije', 'Bogije Road', 18300, 60, 600],
+  ['monastery', 'Monastery Road', 13020, 40, 620], ['awoyaya', 'Awoyaya Market Road', 14660, 40, 600], ['lakowe', 'Lakowe Lakes Road', 17000, 0, 600], ['bogije', 'Bogije Road', 18300, 60, 600],
   ['eleko', 'Eleko Beach Road', 20500, 0, 698], ['free-zone', 'Free Zone Road', 25730, 20, 620],
 ];
 /** Streets that run beside it: where from and to, by what they come to */
 const BESIDE: Array<[string, string, number, number, number]> = [
   ['admiralty-way', 'Admiralty Way', -62, 1610, 3260], ['fola-osibo', 'Fola Osibo Road', 130, 1890, 3260], ['ikate-crescent', 'Ikate Crescent', 130, 4220, 4640],
-  ['alpha-beach', 'Alpha Beach Road', 520, 5190, 5600], ['osapa-close', 'Osapa Close', 130, 5600, 6420], ['orchid-hotel', 'Orchid Hotel Road', -60, 6700, 7520], ['vgc-avenue', 'VGC Avenue', -60, 7520, 8200],
+  ['alpha-beach', 'Alpha Beach Road', 520, 5190, 5600], ['osapa-close', 'Osapa Close', 130, 5600, 6420], ['orchid-hotel', 'Orchid Hotel Road', -60, 6700, 7520], ['vgc-avenue', 'VGC Avenue', -60, 8900, 9450],
   ['ajah-old', 'Old Ajah Road', 140, 10270, 10550], ['adesanya-close', 'Lekki Gardens Road', 520, 11640, 12180], ['monastery-close', 'Sangotedo Market Road', 520, 13020, 13300],
 ];
 
