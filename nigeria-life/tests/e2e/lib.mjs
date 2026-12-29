@@ -295,7 +295,7 @@ export async function trafficGoesRound(page, from, round) {
     const g = window.game;
     const s = g.world.trafficSpawner;
     const mine = s.lanes.filter((l) => l.bend);
-    const count = () => mine.reduce((n, l) => n + l.cars.length, 0) + s.turning.filter((t) => t.lane.bend).length + (s.roving?.length ?? 0);
+    const count = () => mine.reduce((n, l) => n + l.cars.length, 0) + s.turning.filter((t) => t.lane.bend).length + (s.roving?.length ?? 0) + (s.rovingWest?.length ?? 0);
     const before = count();
     // (the road to Epe's cars leave at one end of what is about the player and come in at the other, out of sight)
     const away = (p) => Math.hypot(p[0] - from.x, p[1] - from.z) > 430;

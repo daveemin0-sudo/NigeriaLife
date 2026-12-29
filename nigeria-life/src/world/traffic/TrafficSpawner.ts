@@ -1404,6 +1404,7 @@ export class TrafficSpawner {
   /** (and those of Funsho Williams Avenue, which runs north and south) */
   private readonly rovingWest: Car[] = [];
   private rovers: Record<'x' | 'z', Lane[]> | null = null;
+  private readonly roved = { x: Infinity, z: Infinity };
   /** Where along x the middle of what is about the player is */
   private about = 0;
 
@@ -1417,12 +1418,15 @@ export class TrafficSpawner {
     const lanes = this.rovers[axis];
     const roving = axis === 'x' ? this.roving : this.rovingWest;
     if (!lanes.length) return;
+    // (carried off by a ride: the whole road about them is filled afresh)
+    const carried = Math.abs(x - this.roved[axis]) > 150;
+    this.roved[axis] = x;
     if (axis === 'x') this.about = x;
     for (const lane of lanes) {
       const c = x * lane.dir;
-      const kept = lane.cars.filter((car) => Math.abs(car.u - c) <= ROVE + 25);
+      const kept = carried ? [] : lane.cars.filter((car) => Math.abs(car.u - c) <= ROVE + 25);
       if (kept.length === lane.cars.length) continue;
-      for (const car of lane.cars) if (Math.abs(car.u - c) > ROVE + 25) roving.push(car);
+      for (const car of lane.cars) if (carried || Math.abs(car.u - c) > ROVE + 25) roving.push(car);
       lane.cars.splice(0, lane.cars.length, ...kept);
     }
     if (!roving.length) return;
