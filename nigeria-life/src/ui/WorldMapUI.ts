@@ -1,3 +1,4 @@
+import { showWholeLagos } from './WholeLagos';
 import * as THREE from 'three';
 import type { DistrictData, MapLandmark, MapProperty } from '../world/data/WorldDataTypes';
 import { WorldDataManager } from '../world/data/WorldDataManager';
@@ -62,6 +63,9 @@ export class WorldMapUI {
   public onFocusPoint?: (x: number, z: number) => void;
   /** Glides the map along the road to a point (set by the HUD) */
   public onRailTo?: (z: number, x: number) => void;
+  /** What the place at a point of Lagos is called (set by the HUD) */
+  public nameAt?: (x: number, z: number) => string;
+  private railAt: { at: { x: number; z: number }; player: { x: number; z: number } | null } = { at: { x: 0, z: 0 }, player: null };
   private railEl: HTMLDivElement | null = null;
   private railReach = { minZ: -7235, maxZ: 900 };
   /** The rail is the road north, or once the map looks at Lekki the road east to the refinery */
@@ -81,6 +85,7 @@ export class WorldMapUI {
       this.railEl = null;
     }
     this.railEast = east;
+    this.railAt = { at: { x: at.x, z: at.z }, player: player && { x: player.x, z: player.z } };
     // (along the road: z up the one, x down the other)
     const z = east ? at.x : at.z;
     const me = !player ? null : east ? (player.x > 300 ? player.x : null) : player.x < 1100 ? player.z : null;
@@ -89,9 +94,13 @@ export class WorldMapUI {
       rail.id = 'map-rail';
       rail.className = 'map-rail';
       const stops: Array<[string, number, string]> = east ? WorldMapUI.EAST.map(([name, x]) => [name, x, `${x},316`]) : WorldMapUI.NORTH.map(([name, down, x]) => [name, down, x === 2620 ? '2620,316' : `${x},${down}`]);
-      rail.innerHTML = `<div class="map-rail-track"><div class="map-rail-view" id="map-rail-view"></div><div class="map-rail-me" id="map-rail-me" title="You"></div></div>${stops.map(([name, along, to]) => `<button type="button" class="map-rail-stop" data-z="${along}" data-to="${to}"><span class="map-rail-dot"></span><span class="map-rail-name">${name}</span></button>`).join('')}`;
+      rail.innerHTML = `<button type="button" class="map-rail-head" id="map-rail-head"><b></b><span>All of Lagos ›</span></button><div class="map-rail-track"><div class="map-rail-view" id="map-rail-view"></div><div class="map-rail-me" id="map-rail-me" title="You"></div></div>${stops.map(([name, along, to]) => `<button type="button" class="map-rail-stop" data-z="${along}" data-to="${to}"><span class="map-rail-dot"></span><span class="map-rail-name">${name}</span></button>`).join('')}`;
       this.container.appendChild(rail);
       this.railEl = rail;
+      rail.querySelector('#map-rail-head')!.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showWholeLagos(this.container, this.railAt.at, this.railAt.player, (x, down) => this.onRailTo?.(down, x));
+      });
       const track = rail.querySelector('.map-rail-track') as HTMLElement;
       const zAt = (clientY: number) => {
         const box = track.getBoundingClientRect();
@@ -107,7 +116,7 @@ export class WorldMapUI {
       let scrubbing = false;
       const slide = (y: number) => (east ? this.onRailTo?.(316, Math.max(1120, zAt(y))) : this.onRailTo?.(zAt(y), zAt(y) > 250 ? 260 : 0));
       rail.addEventListener('pointerdown', (e) => {
-        if ((e.target as HTMLElement).closest('.map-rail-stop')) return;
+        if ((e.target as HTMLElement).closest('.map-rail-stop, .map-rail-head')) return;
         scrubbing = true;
         rail.setPointerCapture(e.pointerId);
         slide(e.clientY);
@@ -120,6 +129,10 @@ export class WorldMapUI {
     }
     this.railEl.style.display = show ? '' : 'none';
     if (!show) return;
+    // What it is that the map is looking at: a stretch of it seldom has a name in view
+    const here = this.nameAt?.(at.x, at.z) ?? 'Lagos';
+    const head = this.railEl.querySelector('#map-rail-head b')!;
+    if (head.textContent !== here) head.textContent = here;
     if (east) reach = { minZ: 300, maxZ: 28560 };
     this.railReach = reach;
     const span = reach.maxZ - reach.minZ;
@@ -607,6 +620,8 @@ export class WorldMapUI {
     const data = WorldDataManager.getInstance();
 
     for (const d of data.getDistricts()) {
+      // (along the road to Epe each town has its own name on the ground)
+      if (d.id === 'lekki' || d.id === 'ajah') continue;
       const label = document.createElement('div');
       label.className = 'map-area-name';
       label.textContent = d.name;

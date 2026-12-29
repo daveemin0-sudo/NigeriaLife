@@ -5072,6 +5072,8 @@ export class Game {
         const point = this.world.cityManager.currentCityId === 'lagos' ? this.world.interactiveObjects.find((o) => o.id === 'street-checkpoint')?.interactionPoint : null;
         return point && Math.hypot(x - point.x, z - point.z) < 45 ? 8.5 : Infinity;
       },
+      // The road to Epe past the toll gate is as fast as its traffic
+      cruiseAt: (x, z) => (this.world.cityManager.currentCityId === 'lagos' && x > TOLL_X + 60 && Math.abs(z - LEKKI.z) < LEKKI.half ? 22 : 13.5),
       lightAhead: (x, z, yaw) => (this.world.cityManager.currentCityId === 'lagos' ? this.world.trafficSpawner : this.world.cityManager.lifeHere()?.traffic)?.lightAhead(x, z, yaw) ?? Infinity,
     });
     auto.take(this.routeGuide.way, this.player.currentVehicle?.mesh.position);

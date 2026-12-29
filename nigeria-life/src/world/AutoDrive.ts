@@ -21,6 +21,8 @@ export interface AutoHooks {
   divided?(): Divided | null;
   /** The fastest it may go here (a police checkpoint near), or Infinity */
   limitAt(x: number, z: number): number;
+  /** How fast it goes with nothing in the way, where that is more than in town (a wide open road) */
+  cruiseAt?(x: number, z: number): number;
 }
 
 export interface Divided {
@@ -208,7 +210,9 @@ export class AutoDrive {
     let left = look;
     let aim = this.line[this.line.length - 1];
     let walked = 0;
-    let limit = Math.min(CRUISE, maxSpeed * 0.6, this.hooks.limitAt(pos.x, pos.z));
+    // (the faster it goes, the further ahead it has to see to pull up)
+    const sight = Math.max(34, (speed * speed) / (2 * SLOWING) + 20);
+    let limit = Math.min(this.hooks.cruiseAt?.(pos.x, pos.z) ?? CRUISE, maxSpeed * 0.6, this.hooks.limitAt(pos.x, pos.z));
     let from = here;
     for (let i = best + 1; i < this.line.length; i++) {
       const to = this.line[i];
@@ -275,7 +279,7 @@ export class AutoDrive {
       let past = false;
       let go = look;
       let at = here;
-      for (let i = best + 1; i < this.line.length && far < 34; i++) {
+      for (let i = best + 1; i < this.line.length && far < sight; i++) {
         const to = this.line[i];
         go -= at.distanceTo(to);
         at = to;
@@ -284,7 +288,7 @@ export class AutoDrive {
       }
     }
     this.near.length = 0;
-    this.hooks.bodies(pos.x, pos.z, 34, this.near);
+    this.hooks.bodies(pos.x, pos.z, sight, this.near);
     // At a gap in the barrier: it lets those coming the other way go by, then goes, and once it is across it keeps on
     const arc = this.arcs.find(([a, b]) => this.at >= a && this.at < b);
     if (arc) {
@@ -337,7 +341,7 @@ export class AutoDrive {
         right = (b.x - s.x) * s.dz - (b.z - s.z) * s.dx < 0;
         break;
       }
-      if (gap > 24) continue;
+      if (gap > sight - 10) continue;
       // Left at the kerb with its flank in the lane: past it on the open side, without stopping first
       if (b.parked && !passes && gap < 13 && !arc) {
         if (this.round <= 0) this.way = right ? 1 : -1;

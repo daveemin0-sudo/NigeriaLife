@@ -52,6 +52,7 @@ export const LEKKI_AREAS: Array<{ id: string; name: string; from: number; built:
   { id: 'eleko', name: 'Eleko', from: 20000, built: 0.45 },
   { id: 'akodo', name: 'Akodo', from: 21100, built: 0.06 },
   { id: 'free-zone', name: 'Lekki Free Zone', from: 25000, built: 0.22 },
+  { id: 'refinery', name: 'Dangote Refinery', from: 27900, built: 0 },
 ];
 export const areaAt = (x: number): (typeof LEKKI_AREAS)[number] => LEKKI_AREAS.reduce((best, a) => (x >= a.from ? a : best));
 
@@ -64,7 +65,7 @@ const SIDE: Array<[string, string, number, number, number]> = [
   ['chevron-drive', 'Chevron Drive', 6700, -200, 0], ['orchid', 'Orchid Road', 7520, -200, 0], ['vgc', 'Victoria Garden City Road', 8200, -200, 0], ['ikota', 'Ikota Road', 8900, 0, 600],
   ['badore', 'Badore Road', 10270, -240, 0], ['ajah-market', 'Ajah Market Road', 10550, 60, 600], ['adesanya', 'Abraham Adesanya Road', 11640, 40, 620], ['ogombo', 'Ogombo Road', 12180, 0, 640],
   ['monastery', 'Monastery Road', 13020, 40, 620], ['lakowe', 'Lakowe Lakes Road', 14660, 0, 600], ['awoyaya', 'Awoyaya Market Road', 16000, 40, 600], ['bogije', 'Bogije Road', 18300, 60, 600],
-  ['eleko', 'Eleko Beach Road', 20500, 0, 680], ['free-zone', 'Free Zone Road', 25730, 20, 620],
+  ['eleko', 'Eleko Beach Road', 20500, 0, 698], ['free-zone', 'Free Zone Road', 25730, 20, 620],
 ];
 /** Streets that run beside it: where from and to, by what they come to */
 const BESIDE: Array<[string, string, number, number, number]> = [
@@ -75,7 +76,7 @@ const BESIDE: Array<[string, string, number, number, number]> = [
 
 /** The expressway itself: as wide as Ozumba Mbadiwe up to the toll gate */
 const main = (id: string, from: number, to: number): GridRoad => ({
-  id: `lekki-epe-${id}`, name: LEKKI.name, axis: 'x', fixed: LEKKI.z, from, to, median: 0.9, lampEvery: 40, traffic: false,
+  id: `lekki-epe-${id}`, name: LEKKI.name, axis: 'x', fixed: LEKKI.z, from, to, median: 0.9, lampEvery: 40, traffic: false, goesOn: [true, to < LEKKI.to - 20],
   // (the traffic keeps to the two lanes that come from Victoria Island: the third is for whoever is in a hurry)
   ...(to <= TOLL_X ? { halfRoad: 9, walk: 4, lanes: [2.7, 6.4] } : { halfRoad: LEKKI.half, walk: LEKKI.walk, lanes: [2.7, 6.4, 9.6] }),
 });
@@ -95,17 +96,22 @@ export const LEKKI_ROADS: GridRoad[][] = Array.from({ length: LENGTHS }, (_, i) 
   for (const [id, name, z, from, to] of BESIDE) {
     const [lo, hi] = [Math.max(from === NARROWS.to ? from : midway(from), a), Math.min(midway(to), b)];
     // (Admiralty Way is as wide as the bridge that comes into it)
-    if (hi - lo > 20) out.push({ id: `${id}-${i}`, name, axis: 'x', fixed: z, from: lo, to: hi, ...STREET, ...(id === 'admiralty-way' ? { halfRoad: 7.2, walk: 3.4, lanes: [1.9, 5.3] } : {}) });
+    if (hi - lo > 20) out.push({ id: `${id}-${i}`, name, axis: 'x', fixed: z, from: lo, to: hi, ...STREET, goesOn: [lo === a && midway(from) < a, hi === b && midway(to) > b], ...(id === 'admiralty-way' ? { halfRoad: 7.2, walk: 3.4, lanes: [1.9, 5.3] } : {}) });
   }
   return out;
 });
 export const LEKKI_LINK: GridRoad = { id: 'link-bridge', name: LINK_BRIDGE.name, axis: 'x', fixed: LINK_BRIDGE.z, from: LINK_BRIDGE.from, to: LINK_BRIDGE.to, halfRoad: LINK_BRIDGE.half, walk: LINK_BRIDGE.walk, lanes: [2.6, 5.6], median: 0, traffic: false, drawn: true, lampEvery: 0 };
 
+/** The streets that come in at a market (see Markets) */
+const MARKET_ROADS = ['ikota', 'ajah-market', 'monastery', 'awoyaya', 'bogije', 'eleko'];
+
 /** Where people walk, and how close together: the towns full, the open road nearly empty. Only those near the player are out (see CityPopulation) */
 export const LEKKI_WALKS: Array<WalkRun & { every: number }> = LEKKI_ROADS.flatMap((roads) => {
   const built = areaAt((roads[0].from + roads[0].to) / 2).built;
   const main = gridWalkRuns(roads, built > 0.5 ? 17 : built > 0.2 ? 40 : 120, (r) => !isMain(r), true);
-  return [...main, ...gridWalkRuns(roads, built > 0.5 ? 34 : 60, isMain, true)].map((r) => ({ ...r, every: r.every ?? 40 }));
+  // (thickest of all where there is a market)
+  const market = MARKET_ROADS.some((id) => roads.some((r) => r.id === id));
+  return [...main, ...gridWalkRuns(roads, market ? 6 : built > 0.5 ? 34 : built > 0.2 ? 60 : 110, isMain, true)].map((r) => ({ ...r, every: r.every ?? 40 }));
 });
 
 /** The land's northern shore here */

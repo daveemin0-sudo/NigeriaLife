@@ -8,7 +8,9 @@ import { markStillGroup } from '../../graphics/StillMatrices';
 import { addPavement, addWater, addWayOverWater } from '../density/StreetLayout';
 import type { Rect } from '../plan/CityPlan';
 import type { Solid, Solids, Standing } from '../plan/Solids';
-import { between, junctionsOf, strip } from '../plan/GridRoads';
+import { between, junctionsOf, strip, type GridRoad } from '../plan/GridRoads';
+import { areaThings, type AreaThings } from './AreaLooks';
+import type { Paint } from '../street/real/RealBlocks';
 import type { InteractiveObject } from '../World';
 import { ROADSIDE } from '../expressway/layout';
 import { placeGround } from '../expressway/PlaceFrame';
@@ -30,7 +32,84 @@ const PLACES = ROADSIDE.filter((p) => p.at);
 const TOLL: Rect = { minX: TOLL_X - 16, maxX: TOLL_X + 16, minZ: LEKKI.z - 20, maxZ: LEKKI.z + 20 };
 const THE_END: Rect = { minX: LEKKI.to - 24, maxX: LEKKI.to, minZ: LEKKI.z - 22, maxZ: LEKKI.z + 22 };
 
-export interface LengthPlan { i: number; town: Town; plots: Plot[] }
+export interface LengthPlan { i: number; town: Town; plots: Plot[]; things: AreaThings }
+
+type Kinds = StreetLook['kinds'];
+/** What lines the expressway, place by place: towers at Ikate, low shops at Ajah, bush where the towns thin out */
+const FRONTS: Record<string, Kinds> = {
+  ikate: [[0.12, 'commercial', 3], [0.32, 'commercial', 5], [0.55, 'commercial', 7], [0.8, 'tower', 9], [0.95, 'tower', 13], [1, 'tower', 18]],
+  'phase-1': [[0.2, 'commercial', 3], [0.55, 'commercial', 5], [0.8, 'commercial', 7], [0.97, 'tower', 9], [1, 'tower', 13]],
+  jakande: [[0.35, 'commercial', 3], [0.9, 'tenement', 3], [1, 'commercial', 5]],
+  agungi: [[0.45, 'commercial', 3], [0.85, 'commercial', 5], [1, 'commercial', 7]],
+  chevron: [[0.4, 'commercial', 3], [0.75, 'commercial', 5], [0.95, 'commercial', 7], [1, 'tower', 9]],
+  vgc: [[0.6, 'commercial', 3], [1, 'commercial', 5]],
+  ikota: [[0.45, 'commercial', 3], [0.85, 'tenement', 3], [1, 'commercial', 5]],
+  ajah: [[0.4, 'commercial', 3], [0.7, 'tenement', 2], [0.9, 'tenement', 4], [1, 'commercial', 5]],
+  ogombo: [[0.5, 'commercial', 3], [0.9, 'tenement', 3], [1, 'commercial', 5]],
+  sangotedo: [[0.45, 'commercial', 3], [0.8, 'tenement', 3], [1, 'tenement', 4]],
+  awoyaya: [[0.4, 'tenement', 2], [0.75, 'commercial', 3], [1, 'tenement', 3]],
+  bogije: [[0.6, 'tenement', 2], [1, 'commercial', 3]],
+  eleko: [[0.55, 'tenement', 2], [0.9, 'commercial', 3], [1, 'tenement', 3]],
+};
+const COUNTRY: Kinds = [[0.75, 'tenement', 2], [1, 'commercial', 3]];
+const TOWN: Kinds = [[0.3, 'commercial', 3], [0.65, 'commercial', 5], [0.88, 'commercial', 7], [0.97, 'tower', 9], [1, 'tower', 13]];
+/** Painted all the one colour in the housing estate at Jakande, white in the new estates, every colour from Ajah on */
+const PAINT: Record<string, Paint> = { jakande: [1.06, 0.98, 0.7], ikota: 'many', ajah: 'many', sangotedo: 'many', awoyaya: 'many', eputu: 'many', bogije: 'many', 'dangote-road': 'many', eleko: 'many', akodo: 'many' };
+export const paintOf = (i: number): Paint | undefined => PAINT[areaAt(LEKKI.from + (i + 0.5) * LENGTH).id];
+/** What the land is where nothing stands on it: swept yards in the towns, grass and bush beyond them and along both shores */
+const groundOf = (i: number): 'town' | 'lawn' => {
+  const a = areaAt(LEKKI.from + (i + 0.5) * LENGTH);
+  return a.id === 'refinery' || a.id === 'free-zone' || (a.built >= 0.3 && !a.estate) ? 'town' : 'lawn';
+};
+/** From here to the lagoon, and from here to the sand, it is bush and coconuts */
+const NORTH_BUSH = -56;
+const SOUTH_BUSH = 622;
+
+/** Lanes between the rows of houses only where there are houses on them, as far as the first and the last, or to the street they come from */
+function trimLanes(town: Town, roads: readonly GridRoad[], x0: number, x1: number): void {
+  const rows = new Map<number, Rect[]>();
+  for (const r of town.lanes) rows.set(r.minZ, [...(rows.get(r.minZ) ?? []), r]);
+  const streets = roads.filter((r) => r.axis === 'z');
+  town.lanes = [];
+  for (const row of rows.values()) {
+    row.sort((a, b) => a.minX - b.minX);
+    const runs: Rect[] = [];
+    for (const r of row) {
+      const last = runs[runs.length - 1];
+      if (last && r.minX - last.maxX < 0.5) last.maxX = r.maxX;
+      else runs.push({ ...r });
+    }
+    for (const run of runs) {
+      const homes = town.bodies.filter((h) => h.maxX > run.minX && h.minX < run.maxX && h.maxZ > run.minZ - 9 && h.minZ < run.maxZ + 9);
+      if (homes.length < 3 || homes.length < (run.maxX - run.minX) / 34) continue;
+      let [a, b] = [Math.min(...homes.map((h) => h.minX)) - 1, Math.max(...homes.map((h) => h.maxX)) + 1];
+      // On to the street at either end of it, or into the next length
+      for (const st of streets) if (run.minZ > st.from - 4 && run.maxZ < st.to + 4) {
+        const edge = st.halfRoad + st.walk;
+        if (Math.abs(run.minX - st.fixed - edge) < 14) a = st.fixed + edge;
+        if (Math.abs(st.fixed - edge - run.maxX) < 14) b = st.fixed - edge;
+      }
+      if (run.minX - x0 < 13) a = x0;
+      if (x1 - run.maxX < 13) b = x1;
+      for (let x = a; x < b - 0.5; x += 8) town.lanes.push({ minX: x, maxX: Math.min(b, x + 8), minZ: run.minZ, maxZ: run.maxZ });
+    }
+  }
+}
+
+/** The ends of the side streets that lead nowhere: a barrier stands across them */
+export function deadEnds(roads: readonly GridRoad[]): Array<{ road: GridRoad; at: number }> {
+  const out: Array<{ road: GridRoad; at: number }> = [];
+  for (const road of roads) {
+    if (isMain(road) || road.drawn) continue;
+    for (const [k, at] of [road.from, road.to].entries()) {
+      if (road.goesOn?.[k] || (road.id === 'eleko' && k === 1) || (road.id === 'elegushi' && k === 1) || (road.id.startsWith('admiralty-way') && at === NARROWS.to)) continue;
+      const [x, z] = road.axis === 'z' ? [road.fixed, at] : [at, road.fixed];
+      const met = roads.some((o) => o !== road && o.axis !== road.axis && Math.abs((o.axis === 'z' ? x : z) - o.fixed) < o.halfRoad + o.walk && (o.axis === 'z' ? z : x) > o.from - 9 && (o.axis === 'z' ? z : x) < o.to + 9);
+      if (!met) out.push({ road, at: at + (k ? 0.6 : -0.6) });
+    }
+  }
+  return out;
+}
 
 /** What stands in a length */
 export function planLength(i: number): LengthPlan {
@@ -42,31 +121,37 @@ export function planLength(i: number): LengthPlan {
   const open = built < 0.3;
   const works = area.id === 'free-zone';
   const mainLook: StreetLook = {
-    kinds: open ? [[0.6, 'commercial', 3], [0.9, 'tenement', 2], [1, 'commercial', 5]]
-      : area.id === 'ajah' || area.id === 'sangotedo' || area.id === 'awoyaya' ? [[0.5, 'commercial', 3], [0.75, 'tenement', 3], [0.95, 'commercial', 5], [1, 'commercial', 7]]
-        : [[0.3, 'commercial', 3], [0.65, 'commercial', 5], [0.88, 'commercial', 7], [0.97, 'tower', 9], [1, 'tower', 13]],
-    back: 4.6, built: built * 0.95, gap: open ? 14 : 4, trees: open ? 15 : 26,
+    kinds: open ? COUNTRY : FRONTS[area.id] ?? TOWN,
+    // (no paved ground before them out in the country: grass comes up to the pavement)
+    back: open ? 2.9 : 4.9, built: works ? 0.08 : built * 0.95, gap: open ? 14 : 4, trees: works ? 40 : open ? 13 : 26,
   };
   const side: StreetLook = { kinds: [[0.45, 'tenement', 2], [0.8, 'tenement', 3], [1, 'commercial', 3]], back: 2.6, built: estate ? 0 : built, gap: 2, trees: 22 };
   const places = PLACES.map((p) => placeGround(p)).filter(here);
-  const keepOut = [...PLACES.map((p) => placeGround(p, 4)).filter(here), ...[TOLL, THE_END, ...LEKKI_SITES].filter(here), ...streetGround(roads)];
+  const closed = [...PLACES.map((p) => placeGround(p, 4)).filter(here), ...[TOLL, THE_END, ...LEKKI_SITES].filter(here), ...streetGround(roads)];
+  const things = areaThings(i, roads, closed);
+  const keepOut = [...closed, ...things.keepOut];
   const north = northShore(x0 + 1);
   // (Victoria Island's own ground ends at 1080)
   const onLand = (r: Rect) => r.minX > Math.max(x0 + 2, 1082) && r.maxX < x1 - 2 && r.minZ > north + 8 && r.maxZ < LEKKI_BEACH.from - 8;
   const town = growTown({
-    seed: 2600 + i, roads, looks: Object.fromEntries(roads.map((r) => [r.id, isMain(r) ? mainLook : side])), keepOut, noTrees: places, onLand,
+    seed: 2600 + i, roads, looks: Object.fromEntries(roads.map((r) => [r.id, isMain(r) ? mainLook : side])), keepOut, noTrees: [...places, ...things.noTrees, ...things.paved, ...things.lakes], onLand, within: [x0, x1],
     shoreside: (road, s) => isMain(road) && s < 0 && x1 <= NARROWS.to + 1,
     rows: {
-      x0: x0 + 4, x1: x1 - 4, z0: Math.max(-40, north + 9), z1: 610, built: works ? 0.1 : estate ? built * 0.3 : built * 0.62, trees: open ? 0.3 : 0.24,
-      kinds: works ? [[1, 'commercial', 3]] : [[0.4, 'tenement', 2], [0.85, 'tenement', 3], [1, 'commercial', 3]],
+      x0: x0 + 4, x1: x1 - 4, z0: Math.max(-40, north + 9), z1: 610, built: works ? 0.1 : area.id === 'jakande' ? 0.8 : estate ? built * 0.3 : built * 0.62, trees: area.id === 'refinery' ? 0 : works ? 0.12 : 0.24,
+      // (out in the country thick by the road, thinner behind; coconuts toward the ocean)
+      palms: open ? 0.55 : 0.35, thick: open && !works ? (z) => (Math.abs(z - LEKKI.z) < 95 ? 2.6 : z > 540 ? 1.8 : 0.9) : undefined,
+      kinds: works ? [[1, 'commercial', 3]] : area.id === 'jakande' ? [[1, 'tenement', 3]] : [[0.4, 'tenement', 2], [0.85, 'tenement', 3], [1, 'commercial', 3]],
     },
   });
+  town.paved.push(...things.paved);
+  town.mouths.push(...things.mouths);
+  trimLanes(town, roads, x0, x1);
   // Big houses behind their walls down the streets of the estates, and here and there in the towns
   const rand = seededRandom(3100 + i);
   const taken: Rect[] = [...keepOut, ...town.bodies, ...town.paved];
   const plots: Plot[] = [];
   const junctions = junctionsOf(roads);
-  if (!open || estate) for (const road of roads) {
+  if ((!open || estate) && area.id !== 'jakande') for (const road of roads) {
     if (isMain(road)) continue;
     for (const s of [-1, 1] as const) {
       const off = road.halfRoad + road.walk + 0.3;
@@ -83,7 +168,13 @@ export function planLength(i: number): LengthPlan {
   }
   // (a tree grown in what is now somebody's garden goes)
   town.trees = town.trees.filter(({ at }) => !plots.some((p) => { const r = plotRect(p, -p.width / 2, p.width / 2, 0, p.depth); return at.x > r.minX && at.x < r.maxX && at.z > r.minZ && at.z < r.maxZ; }));
-  return { i, town, plots };
+  // Coconuts between the last houses and the sand, bush along the lagoon
+  const clear = (x: number, z: number) => ![...keepOut, ...town.bodies].some((t) => x > t.minX - 1.5 && x < t.maxX + 1.5 && z > t.minZ - 1.5 && z < t.maxZ + 1.5);
+  for (const [z0, z1, each, palms] of [[626, 699, 11, 0.92], ...(north === LEKKI_NORTH ? [[LEKKI_NORTH + 6, -62, 10, 0.3]] : [])]) for (let x = Math.max(x0, 1084) + 3; x < x1 - 2; x += each * (0.5 + rand())) {
+    const z = z0 + rand() * (z1 - z0);
+    if (clear(x, z)) town.trees.push({ tree: { kind: rand() < palms ? 'palm' : 'almond', x: 0, z: 0, size: 0.8 + rand() * 0.5 }, at: new THREE.Vector3(x, 0, z) });
+  }
+  return { i, town, plots, things };
 }
 
 /** A board on a gantry over the side of the road the traffic going `dir` along it is on */
@@ -107,7 +198,7 @@ export class LekkiLength extends Quarter {
 
   /** `plain`: its buildings drawn as plain blocks (until the photographs have come) */
   constructor(plan: LengthPlan, plain: boolean) {
-    const { i, town, plots } = plan;
+    const { i, town, plots, things } = plan;
     const x0 = LEKKI.from + i * LENGTH;
     const area = areaAt(x0 + LENGTH / 2);
     super(area.name, LEKKI_ROADS[i], town);
@@ -118,6 +209,7 @@ export class LekkiLength extends Quarter {
       () => this.layStreets(i === LENGTHS - 1 ? [LEKKI_TURN] : []),
       () => this.gardens(plots, () => `House in ${area.name}`, 4000 + i * 100),
       () => this.stand(undefined, plain),
+      () => this.known(things),
       () => this.signs(),
     ];
   }
@@ -140,9 +232,24 @@ export class LekkiLength extends Quarter {
       const on = LEKKI_AREAS.slice(k + 1).filter((n) => !n.estate).slice(0, 2).map((n) => n.name);
       gantry(this, x, 1, [a.name.toUpperCase(), on.length ? on.join(' · ') : 'Dangote Refinery · Epe'], pole);
       const back = LEKKI_AREAS[k - 1];
-      gantry(this, x + 6, -1, [back.name.toUpperCase(), k > 6 ? 'Ajah · Lekki · Victoria Island' : 'Victoria Island · Ikoyi · Ikeja'], pole);
+      // (only what is still ahead that way)
+      const west = [['Sangotedo', 12600], ['Ajah', 9900], ['Lekki', 3700]].filter(([, end]) => back.from > (end as number)).map(([name]) => name).slice(0, 2);
+      gantry(this, x + 6, -1, [back.name.toUpperCase(), [...west, 'Victoria Island', ...(west.length ? [] : ['Ikoyi · Ikeja'])].join(' · ')], pole);
     });
+    for (const { road, at } of deadEnds(this.roads)) this.closeOff(road, at);
     if (i === LENGTHS - 1) this.endOfTheRoad();
+  }
+
+  /** What this place is known by: its market, its gates, its lakes, its tanks */
+  private known(it: AreaThings): void {
+    for (const { owner, r, height, structure } of it.solids) this.solid(owner, r.minX, r.maxX, r.minZ, r.maxZ, height, structure);
+    for (const t of it.things) this.later(t.x, t.z, t.make);
+    for (const r of it.lakes) {
+      const b = new Builder();
+      const [w, d, x, z] = [r.maxX - r.minX, r.maxZ - r.minZ, (r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2];
+      for (const s of [-1, 1]) b.box(0x8a7f63, w + 1.6, 0.16, 0.8, x, -0.05, z + s * (d / 2 + 0.4), { solid: false }).box(0x8a7f63, 0.8, 0.16, d, x + s * (w / 2 + 0.4), -0.05, z, { solid: false });
+      this.put(x, z, b.build('bank of the lake'), waterSheet(w, d, x, 0.012, z, 0x2f5a5e));
+    }
   }
 
   /** The land, the sand and the surf on the ocean, the bank on the lagoon, and the water both sides */
@@ -159,7 +266,11 @@ export class LekkiLength extends Quarter {
       m.userData.surface = true;
       this.group.add(m);
     };
-    sheet(north, LEKKI_BEACH.from, -0.04, -0.04, 'town', 'lekki');
+    const ground = groundOf(this.i);
+    const [n, s] = ground === 'lawn' ? [north, LEKKI_BEACH.from] : [Math.max(north, NORTH_BUSH), SOUTH_BUSH];
+    if (n > north) sheet(north, n, -0.04, -0.04, 'lawn', 'lekki');
+    sheet(n, s, -0.04, -0.04, ground, 'lekki');
+    if (s < LEKKI_BEACH.from) sheet(s, LEKKI_BEACH.from, -0.04, -0.04, 'lawn', 'lekki');
     sheet(LEKKI_BEACH.from, LEKKI_BEACH.surf, 0, 0, 'sand', 'the beach');
     sheet(LEKKI_BEACH.surf, LEKKI_BEACH.surf + 11, 0, -1.7, 'sand', 'the beach');
     this.solid('The surf', x0, x1, LEKKI_BEACH.surf + 0.4, LEKKI_BEACH.surf + 1, 1);
@@ -197,6 +308,10 @@ export class LekkiLength extends Quarter {
   }
 }
 
+/** Where the islands of the toll gate are, out from the middle, and the lanes between them */
+const TOLL_ISLANDS = [0, 4.55, 8.1, 11.9];
+const TOLL_LANES = [2.7, 6.4, 9.9];
+
 /** The toll gate, the narrow land it stands on, the bridge from Ikoyi, and the Nike Art Gallery: there from the start */
 export class LekkiGate extends Quarter {
   /** What can be pressed there */
@@ -229,6 +344,13 @@ export class LekkiGate extends Quarter {
       // The mosaic: a run of small squares in the colours of adire and beads
       if (f > 0) for (let k = 0; k < 40; k++) b.box(tiles[(k * 7 + f * 3) % 6], 0.12, 0.28 + ((k + f) % 3) * 0.12, 0.56, front - 0.05, y - 0.05, Z - deep + 0.6 + k * 0.585, { solid: false });
     }
+    // The other three sides: windows floor by floor, and a great panel of mosaic down the back
+    for (const s of [-1, 1]) for (let f = 0; f < 5; f++) {
+      for (let k = -2; k <= 2; k++) b.box(0x24323f, 1.5, 1.7, 0.1, X + k * 3.3, f * 3.5 + 1.1, Z + s * (deep + 0.02), { pane: true, solid: false }).box(0xffffff, 1.8, 0.1, 0.18, X + k * 3.3, f * 3.5 + 1, Z + s * (deep + 0.06), { solid: false });
+      if (f > 0) for (let k = 0; k < 30; k++) b.box(tiles[(k * 5 + f * 2 + (s > 0 ? 1 : 0)) % 6], 0.56, 0.28 + ((k + f) % 3) * 0.12, 0.12, X - half + 0.6 + k * 0.578, f * 3.5 - 0.05, Z + s * (deep + 0.05), { solid: false });
+    }
+    for (let y = 0; y < 14; y++) for (let k = 0; k < 14; k++) b.box(tiles[(k * k + y * 3 + Math.floor(k / 3) * y) % 6], 0.12, 0.92, 0.92, X + half + 0.05, 1.6 + y, Z - 6.5 + k, { solid: false });
+    for (const s of [-1, 1]) for (let f = 0; f < 5; f++) b.box(0x24323f, 0.1, 1.7, 1.5, X + half + 0.02, f * 3.5 + 1.1, Z + s * 9.6, { pane: true, solid: false });
     // The way in, under a canopy on carved posts
     b.box(0x5b3a1e, 0.16, 2.7, 2.6, front - 0.06, 0, Z, { solid: false }).box(0xe0d7c5, 3, 0.22, 6, front - 1.5, 3.1, Z, { solid: false });
     for (const s of [-1, 1]) {
@@ -259,11 +381,32 @@ export class LekkiGate extends Quarter {
     // A roof on posts over every lane, a booth beside each, its arm up: cars pay by their tag as they pass
     b.box(0xe5e7eb, 12, 0.8, wide, X, 6.4, Z, { solid: false }).box(0x16a34a, 12.3, 0.3, wide + 0.3, X, 7.2, Z, { solid: false });
     for (const z of [-17, 0, 17]) for (const dx of [-4, 4]) b.cylinder(0x9ca3af, 0.3, 6.4, X + dx, 0, Z + z, { sides: 10, solid: false });
-    this.solid('Toll plaza column', X - 4.4, X + 4.4, Z - 0.35, Z + 0.35, 6.4);
+    // The islands between the lanes, each lane with its machine, its bar and its light; a booth in the middle and at each edge
     for (const s of [-1, 1]) {
-      const z = Z + s * 14.3;
-      b.box(0xf8fafc, 4, 2.6, 1.6, X, 0, z, { solid: false }).box(0x1e293b, 2.6, 0.9, 0.05, X, 1.2, z - s * 0.82, { solid: false }).box(0xdc2626, 0.1, 0.1, 3.2, X + s * 2.4, 1.1, z - s * 2.3, { solid: false });
-      this.solid('Toll booth', X - 2, X + 2, z - 0.8, z + 0.8, 2.6);
+      TOLL_ISLANDS.forEach((off, k) => {
+        const z = Z + s * off;
+        const thin = k > 0 && k < TOLL_ISLANDS.length - 1;
+        const wide = thin ? 0.44 : 1.5;
+        if (k === 0 && s < 0) return;
+        b.box(0xb9b4a8, 15, 0.24, wide, X, 0, z, { solid: false });
+        for (let u = -7.4; u < 7.5; u += 1.2) b.box(0xf2c230, 0.6, 0.02, wide + 0.02, X + u, 0.24, z, { solid: false });
+        // Yellow and black drums at either end of it
+        for (const e of [-1, 1]) for (let y = 0; y < 3; y++) b.cylinder(y % 2 ? 0x15181d : 0xf2c230, Math.min(0.36, wide / 2 + 0.1), 0.34, X + e * 7.6, y * 0.34, z, { sides: 12, solid: false });
+        if (thin) b.box(0x374151, 0.7, 1.35, 0.36, X - s * 1.6, 0.24, z, { solid: false }).box(0x67e8f9, 0.42, 0.26, 0.38, X - s * 1.6, 1.15, z, { glow: true, solid: false });
+        else {
+          b.box(0xf1f5f9, 2.7, 1.15, 1.36, X, 0.24, z, { solid: false }).box(0x16324a, 2.6, 1.15, 1.26, X, 1.39, z, { pane: true, solid: false }).box(0x15803d, 3, 0.18, 1.62, X, 2.54, z, { solid: false });
+          for (const e of [-1, 1]) b.box(0xf1f5f9, 0.12, 1.15, 1.34, X + e * 1.32, 1.39, z, { solid: false });
+        }
+        this.solid(thin ? 'Toll island' : 'Toll booth', X - 7.6, X + 7.6, z - wide / 2, z + wide / 2, thin ? 1.6 : 2.7);
+      });
+      // Over each lane its light and its number, beside it its bar, standing up
+      TOLL_LANES.forEach((off, k) => {
+        const z = Z + s * off;
+        const post = Z + s * TOLL_ISLANDS[k + 1];
+        b.box(0x111827, 0.2, 0.9, 1.9, X - s * 5.7, 5.35, z, { solid: false }).box(0x22c55e, 0.06, 0.5, 0.5, X - s * 5.84, 5.55, z - 0.5, { glow: true, solid: false }).box(0xf8fafc, 0.06, 0.5, 0.75, X - s * 5.84, 5.55, z + 0.4, { glow: true, solid: false });
+        b.box(0x9ca3af, 0.36, 1.05, 0.36, X + s * 3.4, 0.24, post, { solid: false });
+        for (let q = 0; q < 6; q++) b.box(q % 2 ? 0xf8fafc : 0xdc2626, 0.09, 0.52, 0.12, X + s * 3.4, 1.1 + q * 0.5, post - s * (0.04 + q * 0.05), { solid: false });
+      });
       for (const d of [-4, 4]) this.solid('Toll plaza column', X + d - 0.3, X + d + 0.3, Z + s * 17 - 0.3, Z + s * 17 + 0.3, 6.4);
       const board = signBoard(['LEKKI TOLL PLAZA', 'eTag lanes · cars ₦400 · pay as you pass'], 20, 2.3, '#166534');
       board.position.set(X - s * 6.2, 6.8, Z);
@@ -378,7 +521,7 @@ export class LekkiGate extends Quarter {
 
 /** How the photographs are put on a length, and taken off again (street/real/RealStreet) */
 export interface Dresser<T> {
-  open(quarter: Quarter, seed: number): Promise<T | null>;
+  open(quarter: Quarter, seed: number, paint?: Paint): Promise<T | null>;
   close(it: T): void;
 }
 
@@ -438,7 +581,7 @@ export class LekkiRoad<T> {
     }
     for (const [i, l] of this.there) {
       // (those that were there before the photographs had come wear them now)
-      if (!l.worn && this.dresser) l.worn = this.dresser.open(l.quarter, 500 + i);
+      if (!l.worn && this.dresser) l.worn = this.dresser.open(l.quarter, 500 + i, paintOf(i));
       l.quarter.update(pos);
     }
   }

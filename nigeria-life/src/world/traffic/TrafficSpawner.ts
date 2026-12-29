@@ -8,6 +8,7 @@ import { isAbroad } from '../StreetLife';
 import { DriversTalk } from './DriversTalk';
 import { EXPRESS } from '../expressway/layout';
 import { SOUTH_TURN } from '../south/SouthLayout';
+import { TOLL_X } from '../lekki/LekkiLayout';
 import { QUARTER_LANES, QUARTER_SIGNALS, stopsOn } from '../quarters/Lanes';
 import type { CarBody, Shove } from '../Bodies';
 import { buildKitCar } from '../vehicles/KitCar';
@@ -1105,6 +1106,8 @@ export class TrafficSpawner {
    */
   private moveOver(lane: Lane, car: Car, first: -1 | 1, only = false, playerPos?: THREE.Vector3): boolean {
     if (!changing(lane) || (car.settle ?? 0) > 0 || (car.off ?? 0) !== 0 || car.hit || car.dwell > 0) return false;
+    // (nor between the islands of the toll gate)
+    if (lane.roves && Math.abs(car.u * lane.dir - TOLL_X) < 45) return false;
     const out = rightOf(lane);
     const long = lane.axis === 'z';
     for (const way of only ? [first] : [first, -first]) {

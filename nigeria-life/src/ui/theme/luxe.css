@@ -1646,6 +1646,20 @@ body.ui-modal-open .route-guide, body[data-ui-mode="world-map"] .route-guide, bo
 
 /* The road down the side of Lagos's map: tap a stop to glide there, or run a thumb along it */
 html body .map-rail { position: fixed; left: 10px; top: 150px; bottom: 150px; width: 128px; z-index: 6; pointer-events: auto; touch-action: none; }
+html body .map-rail-head { position: absolute; left: 0; bottom: calc(100% + 12px); display: flex; flex-direction: column; align-items: flex-start; gap: 1px; max-width: 240px; padding: 7px 14px; border: 0; border-radius: 16px; background: var(--lx-glass-solid, rgba(255, 255, 255, 0.95)); box-shadow: var(--lx-shadow-sm); color: #10231a; cursor: pointer; text-align: left; white-space: nowrap; }
+html body .map-rail-head b { font-size: 14px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; max-width: 212px; }
+html body .map-rail-head span { font-size: 11px; font-weight: 700; color: #0e7a4e; }
+html body .whole-lagos { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(12, 28, 20, 0.45); pointer-events: auto; }
+html body .whole-card { display: flex; flex-direction: column; width: min(94vw, 480px); max-height: 94vh; border-radius: 22px; overflow: hidden; background: #fff; box-shadow: 0 18px 50px rgba(12, 28, 20, 0.35); }
+html body .whole-card header { position: relative; display: flex; flex-direction: column; padding: 12px 56px 10px 16px; color: #10231a; }
+html body .whole-card header b { font-size: 16px; font-weight: 800; }
+html body .whole-card header span { font-size: 12px; color: #4b5a52; }
+html body .whole-close { position: absolute; right: 8px; top: 8px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #eef4f0; color: #10231a; font-size: 15px; cursor: pointer; }
+html body .whole-card svg { flex: 1 1 auto; min-height: 0; width: 100%; display: block; font-family: 'Outfit Variable', Arial, sans-serif; }
+html body .whole-card text { fill: #10231a; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+html body .whole-card .whole-water { fill: #2b6f88; stroke: none; font-size: 12px; font-style: italic; font-weight: 600; }
+html body .whole-place { cursor: pointer; outline: none; }
+html body .whole-place:hover circle:nth-child(2), html body .whole-place:focus-visible circle:nth-child(2) { fill: #0e7a4e; }
 html body .map-rail-track { position: absolute; left: 12px; top: 0; bottom: 0; width: 6px; border-radius: 99px; background: linear-gradient(180deg, #0e7a4e, #1db574 45%, #e5b84b); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85), var(--lx-shadow-sm); }
 html body .map-rail-view { position: absolute; left: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #fff; border: 3px solid var(--lx-brand, #0e7a4e); box-shadow: var(--lx-shadow-sm); transition: top 0.08s linear; }
 html body .map-rail-me { position: absolute; left: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #2563eb; box-shadow: 0 0 0 3px #fff, 0 0 0 6px rgba(37, 99, 235, 0.3); }

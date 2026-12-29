@@ -45,12 +45,14 @@ export interface Growth {
   /** And no tree either (the pavements' own trees come close to the streets, so those are not in it) */
   noTrees: Rect[];
   onLand(r: Rect): boolean;
+  /** Where its streets are cut and go on in the next piece, along x: the paved ground before the fronts runs right up to there */
+  within?: [number, number];
   /** Is this side of a street only a strip before the water? Then low blocks here and there, and palms */
   shoreside?(road: GridRoad, side: 1 | -1): boolean;
   /** Set down before all else, with the same luck */
   first?(town: Town, rand: () => number): void;
   /** The streets of houses inside the blocks: rows back to back from z to z, across x to x, how often a plot is built and what on */
-  rows: { x0: number; x1: number; z0: number; z1: number; built: number; kinds: Array<[number, Kind, number]>; trees: number };
+  rows: { x0: number; x1: number; z0: number; z1: number; built: number; kinds: Array<[number, Kind, number]>; trees: number; /** How much of them are palms, and where the trees stand thicker */ palms?: number; thick?: (z: number) => number };
 }
 
 const STOREY: Record<Kind, number> = { tenement: 3.2, commercial: 3.4, tower: 3.6 };
@@ -107,7 +109,13 @@ export function growTown(g: Growth): Town {
       // The ground before the fronts is paved from one end of the block to the other
       if (back > 3) for (let u = a - 6; u < b + 6; u += 12) {
         const r = strip(road, Math.max(u, a - 6), Math.min(u + 12, b + 6), side * edge, side * (edge + back));
-        if (g.onLand(r) && !g.noTrees.some((t) => overlaps(t, r, 0))) town.paved.push(r);
+        if (g.within && road.axis === 'x') {
+          // (measured a little in from the cut, where nothing is built)
+          [r.minX, r.maxX] = [Math.max(r.minX, g.within[0]), Math.min(r.maxX, g.within[1])];
+          if (r.maxX - r.minX < 0.3) continue;
+        }
+        const inner = g.within ? { ...r, minX: Math.max(r.minX, g.within[0] + 2.1), maxX: Math.min(r.maxX, g.within[1] - 2.1) } : r;
+        if (g.onLand(inner) && !g.noTrees.some((t) => overlaps(t, r, 0))) town.paved.push(r);
       }
       // Trees behind the pavement, clear of those walking on it, thick by the water
       const off = edge + (shore ? 3.4 : back > 5 ? 1.5 : 0.6);
@@ -128,7 +136,7 @@ export function growTown(g: Growth): Town {
       const pick = rand();
       const [, kind, floors] = R.kinds.find(([p]) => pick < p) ?? R.kinds[R.kinds.length - 1];
       if (rand() < R.built && free(r, 2)) stand(r, kind, floors, { dx: 0, dz: row % 2 ? 1 : -1 });
-      else if (rand() < R.trees && free({ minX: x + 3, maxX: x + 7, minZ: z + 3, maxZ: z + 7 }, 1)) tree(x + 5, z + 5, rand() < 0.35, 0.8 + rand() * 0.45);
+      else if (rand() < R.trees * (R.thick?.(z) ?? 1) && free({ minX: x + 3, maxX: x + 7, minZ: z + 3, maxZ: z + 7 }, 1)) tree(x + 5, z + 5, rand() < (R.palms ?? 0.35), 0.8 + rand() * 0.45);
       x += wide + (rand() < 0.14 ? 9 : 1.2);
     }
     // The street they face, a lane of old tar as far as the ground is free

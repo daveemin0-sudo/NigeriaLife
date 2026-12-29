@@ -86,6 +86,9 @@ function unpacked(mesh: THREE.Mesh, names: string[]): THREE.BufferGeometry {
   return out;
 }
 
+/** How the walls of a place are painted: every colour, or all of them the one */
+export type Paint = 'many' | readonly [number, number, number];
+
 /** What the sun has left of the paint on people's walls */
 const PAINTS = [[1, 1, 1], [1.06, 1, 0.84], [0.88, 0.98, 1.08], [1.08, 0.9, 0.85], [1.06, 0.93, 0.74], [0.92, 1.04, 0.9], [1, 1, 1], [1.1, 1.06, 1]].map(([r, g, b]) => new THREE.Color(r, g, b));
 
@@ -163,7 +166,7 @@ export class RealBlocks {
   }
 
   /** Each building of the city gets the model nearest to it in kind, height and size, turned to its street */
-  private put(bodies: readonly Body[], stood: Stood[], fronts: Front[], seed = 20270101): void {
+  private put(bodies: readonly Body[], stood: Stood[], fronts: Front[], seed = 20270101, paint?: Paint): void {
     const rand = seededRandom(seed);
     const turn = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
@@ -194,7 +197,8 @@ export class RealBlocks {
       const warm = (rand() - 0.5) * 0.16;
       tint.setRGB(k * (1 + warm), k, k * (1 - warm));
       // On the mainland many are painted: cream, blue, pink, ochre, green, washed out by the sun
-      if (z < -170) tint.multiply(PAINTS[Math.floor(rand() * PAINTS.length)]);
+      if (paint === 'many' || (!paint && z < -170)) tint.multiply(PAINTS[Math.floor(rand() * PAINTS.length)]);
+      else if (paint) tint.setRGB(k * paint[0], k * paint[1], k * paint[2]);
       const id = this.walls!.addInstance(this.shapes[model].far);
       this.walls!.setMatrixAt(id, m);
       this.walls!.setColorAt(id, tint);
@@ -269,13 +273,13 @@ export class RealBlocks {
   }
 
   /** The buildings and trees of a stretch of road the player is coming to: they stand until `clear` */
-  public raise(bodies: readonly Body[], trees: readonly Grown[], seed: number): Passing | null {
+  public raise(bodies: readonly Body[], trees: readonly Grown[], seed: number, paint?: Paint): Passing | null {
     // (never more than there is room for: a stretch without its buildings is better than a road that stops being built)
     if (!this.walls || this.walls.instanceCount + bodies.length + trees.length > this.walls.maxInstanceCount || this.sheets!.instanceCount + bodies.length > this.sheets!.maxInstanceCount || (this.crowns && this.crowns.instanceCount + trees.length > this.crowns.maxInstanceCount)) return null;
     const s = this.shades;
     if (s && (s.trunks.instanceCount + trees.length > s.trunks.maxInstanceCount || s.crowns.instanceCount + trees.length > s.crowns.maxInstanceCount || (s.walls && s.walls.all.instanceCount + bodies.length > s.walls.all.maxInstanceCount))) return null;
     const it: Passing = { stood: [], grown: [] };
-    this.put(bodies, it.stood, [], seed);
+    this.put(bodies, it.stood, [], seed, paint);
     this.plant(trees, it.grown);
     const shade = this.shades?.walls;
     const m = new THREE.Matrix4();

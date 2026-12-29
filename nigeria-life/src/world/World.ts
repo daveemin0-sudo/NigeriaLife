@@ -517,7 +517,7 @@ export class World {
       await this.realStreet.wear([...rest, this.expressway.group, this.groundMesh, plots], detail, plaster, compile);
       this.realStreet.openRoad(this.expressway);
       for (const quarter of this.quarters()) await this.realStreet.openQuarter(quarter);
-      this.lekki.dresser = { open: (q, seed) => this.realStreet.openStretch(q, seed), close: (it) => this.realStreet.closeStretch(it) };
+      this.lekki.dresser = { open: (q, seed, paint) => this.realStreet.openStretch(q, seed, paint), close: (it) => this.realStreet.closeStretch(it) };
       await this.realStreet.shadeCity(rest, detail);
     } catch (e) {
       console.warn('The rest of Lagos stays as drawn:', e);
@@ -691,12 +691,15 @@ export class World {
         sub: `${cur.openAir ? 'Outdoors' : 'Interior'} • ${cur.districtName}`,
       };
     }
+    return this.placeNameAt(pos);
+  }
 
+  /** What a spot out of doors in the city is called, wherever the player is */
+  public placeNameAt(pos: THREE.Vector3, city = this.cityManager.currentCityId): { name: string; sub: string } {
     // Abuja: the avenue or street the player is on, and the district round it
-    if (this.cityManager.currentCityId === 'abuja') return abujaWhere(pos.x, pos.z);
+    if (city === 'abuja') return abujaWhere(pos.x, pos.z);
 
     // Port Harcourt: its own districts, never Lagos's (the loaded map data may be another city's)
-    const city = this.cityManager.currentCityId;
     if (city === 'port_harcourt') return phWhere(pos.x, pos.z);
     if (city !== 'lagos') {
       this.expressway.skyline.group.visible = false;
