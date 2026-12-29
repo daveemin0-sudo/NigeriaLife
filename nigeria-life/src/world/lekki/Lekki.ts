@@ -174,6 +174,10 @@ export function planLength(i: number): LengthPlan {
     const z = z0 + rand() * (z1 - z0);
     if (clear(x, z)) town.trees.push({ tree: { kind: rand() < palms ? 'palm' : 'almond', x: 0, z: 0, size: 0.8 + rand() * 0.5 }, at: new THREE.Vector3(x, 0, z) });
   }
+  if (i === LENGTHS - 1) for (let k = 0; k < 150; k++) {
+    const [x, z] = [LEKKI.to + 8 + rand() * 300, LEKKI.z + (k % 2 ? 1 : -1) * (15 + rand() ** 1.6 * 260)];
+    town.trees.push({ tree: { kind: rand() < 0.3 ? 'palm' : 'almond', x: 0, z: 0, size: 0.85 + rand() * 0.55 }, at: new THREE.Vector3(x, 0, z) });
+  }
   return { i, town, plots, things };
 }
 
@@ -289,6 +293,16 @@ export class LekkiLength extends Quarter {
     const e = new Builder();
     for (let z = LEKKI.z - 16, k = 0; z <= LEKKI.z + 16; z += 2, k++) e.box(k % 2 ? 0xf8fafc : 0xdc2626, 0.4, 0.95, 1.96, x, 0, z, { solid: false });
     for (const z of [LEKKI.z - 4, LEKKI.z + 4]) e.box(0x57534e, 0.2, 4.2, 0.2, x + 1.4, 0, z, { solid: false });
+    // On past the barrier: the tar runs away into the bush
+    const far = 330;
+    const bush = new THREE.Mesh(new THREE.PlaneGeometry(far, LEKKI_BEACH.from - LEKKI_NORTH, 6, 12).rotateX(-Math.PI / 2), openGround('lawn'));
+    bush.position.set(LEKKI.to + far / 2, -0.04, (LEKKI_BEACH.from + LEKKI_NORTH) / 2);
+    bush.name = 'on to Epe';
+    bush.receiveShadow = true;
+    bush.userData.surface = true;
+    this.group.add(bush);
+    e.ground(QUARTER_STYLE.asphalt, far, LEKKI.half * 2, LEKKI.to + far / 2, 0.012, LEKKI.z);
+    for (let u = 6; u < far; u += 10) for (const o of [-4.5, 0, 4.5]) e.ground(0xe8eaec, 4, 0.14, LEKKI.to + u, 0.017, LEKKI.z + o);
     this.solid('End of the road', x - 0.4, x + 0.4, LEKKI.z - 30, LEKKI.z + 30, 1);
     const board = signBoard(['EPE · IJEBU ODE', 'Road works ahead: turn back here'], 9, 2.2, '#166534');
     board.position.set(x + 1.25, 3.4, LEKKI.z);
@@ -565,11 +579,15 @@ export class LekkiRoad<T> {
     const off = (i: number) => Math.max(LEKKI.from + i * LENGTH - pos.x, pos.x - LEKKI.from - (i + 1) * LENGTH, 0);
     for (const [i, l] of this.there) if (off(i) > SIGHT + 200) this.remove(i, l);
     // One length a time, the nearest first, a step of it a frame, unless the player stands at it
-    let next = -1;
     const mine = lengthOf(pos.x);
-    for (let d = 0; d < 4 && next < 0; d++) for (const i of [mine + d, mine - d]) if (i >= 0 && i < LENGTHS && !this.there.has(i) && off(i) < SIGHT + 60) { next = i; break; }
-    if (next >= 0) {
-      const now = off(next) < 90;
+    const missing = () => {
+      for (let d = 0; d < 4; d++) for (const i of [mine + d, mine - d]) if (i >= 0 && i < LENGTHS && !this.there.has(i) && off(i) < SIGHT + 60) return i;
+      return -1;
+    };
+    // (set down there by a ride: every length right round them at once)
+    let now = true;
+    for (let next = missing(); next >= 0 && now; next = missing()) {
+      now = off(next) < 90;
       do {
         if (this.making?.i !== next) this.making = { i: next, plan: planLength(next) };
         else if (!this.making.quarter) this.making.quarter = new LekkiLength(this.making.plan!, !this.dresser);
