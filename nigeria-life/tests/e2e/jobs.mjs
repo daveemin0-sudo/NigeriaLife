@@ -48,7 +48,9 @@ export async function run(browser, check) {
   const { page, log } = await open(ctx);
   await closeDialogs(page);
 
-  // ------------------------------------------------------------------ To the workplace
+  // ------------------------------------------------------------------ To the workplace, over Eko Bridge: from Creek Road it is a walk
+  await page.evaluate(() => { const g = window.game; g.player.stopMoving?.(); g.player.mesh.position.set(-560, 0.28, 124.4); });
+  await advance(page, 1.5);
   await page.click('#nav-btn-map');
   await wait(1800);
   await page.evaluate(() => document.querySelector('.map-pin[data-place="apapa_port"]')?.click());
@@ -63,7 +65,7 @@ export async function run(browser, check) {
     const gate = g.world.interactiveObjects.find((o) => o.id === 'apapa-port').interactionPoint;
     return { mapOpen: g.world.worldMap.isActive, fromGate: Math.hypot(g.player.position.x - gate.x, g.player.position.z - gate.z) };
   });
-  check('the port is chosen on the map and Go walks the player to its gate on Wharf Road', /Apapa Port/.test(sheet) && !arrived.mapOpen && arrived.fromGate < 3, arrived);
+  check('the port is chosen on the map and Go walks the player to its gate on Creek Road', /Apapa Port/.test(sheet) && !arrived.mapOpen && arrived.fromGate < 3, arrived);
 
   // ------------------------------------------------------------------ Not taken on, no work
   const start = await money(page);
