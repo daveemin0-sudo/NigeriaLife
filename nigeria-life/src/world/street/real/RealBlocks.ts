@@ -271,7 +271,9 @@ export class RealBlocks {
   /** The buildings and trees of a stretch of road the player is coming to: they stand until `clear` */
   public raise(bodies: readonly Body[], trees: readonly Grown[], seed: number): Passing | null {
     // (never more than there is room for: a stretch without its buildings is better than a road that stops being built)
-    if (!this.walls || this.walls.instanceCount + bodies.length + trees.length > this.walls.maxInstanceCount || this.sheets!.instanceCount + bodies.length > this.sheets!.maxInstanceCount) return null;
+    if (!this.walls || this.walls.instanceCount + bodies.length + trees.length > this.walls.maxInstanceCount || this.sheets!.instanceCount + bodies.length > this.sheets!.maxInstanceCount || (this.crowns && this.crowns.instanceCount + trees.length > this.crowns.maxInstanceCount)) return null;
+    const s = this.shades;
+    if (s && (s.trunks.instanceCount + trees.length > s.trunks.maxInstanceCount || s.crowns.instanceCount + trees.length > s.crowns.maxInstanceCount || (s.walls && s.walls.all.instanceCount + bodies.length > s.walls.all.maxInstanceCount))) return null;
     const it: Passing = { stood: [], grown: [] };
     this.put(bodies, it.stood, [], seed);
     this.plant(trees, it.grown);
@@ -332,6 +334,8 @@ export class RealBlocks {
       }
       this.shades = { trunks, crowns, shape: { palm: trunks.addGeometry(palm), almond: trunks.addGeometry(almond) }, crown: crowns.addGeometry(leaves) };
       for (const t of this.trees) this.shadeTree(t.kind, t.matrix);
+      // (the road to Epe, when the game opens on it, stands before its shade does)
+      for (const p of this.passing) for (const t of p.grown) t.shade = this.shadeTree(t.kind, this.walls!.getMatrixAt(t.trunk, new THREE.Matrix4()));
       group.add(trunks, crowns);
     }
     const bare = this.plain.map((g) => new THREE.BufferGeometry().setAttribute('position', g.getAttribute('position')).setIndex(g.index));
@@ -342,6 +346,7 @@ export class RealBlocks {
     const ids = bare.map((g) => all.addGeometry(g));
     const m = new THREE.Matrix4();
     for (const s of this.stood) all.setMatrixAt(all.addInstance(ids[s.model]), this.walls!.getMatrixAt(s.wall, m));
+    for (const p of this.passing) for (const s of p.stood) all.setMatrixAt((s.shade = all.addInstance(ids[s.model])), this.walls!.getMatrixAt(s.wall, m));
     if (this.shades) this.shades.walls = { all, ids };
     group.add(all);
     return group;

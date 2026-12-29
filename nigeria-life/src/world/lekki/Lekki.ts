@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { Builder, signBoard } from '../kit/ArchKit';
+import { Builder, dropBoards, signBoard } from '../kit/ArchKit';
 import { waterSheet } from '../../graphics/Water';
+import { forgetAtNight } from '../street/NightGlow';
 import { openGround } from '../../materials/OpenGround';
 import { seededRandom } from '../../graphics/MeshBaker';
 import { markStillGroup } from '../../graphics/StillMatrices';
@@ -454,6 +455,8 @@ export class LekkiRoad<T> {
     this.group.remove(l.quarter.group);
     void (l.worn ?? Promise.resolve(null)).then((it) => {
       if (it) this.dresser!.close(it);
+      forgetAtNight(l.quarter.group);
+      dropBoards(l.quarter.group);
       l.quarter.group.traverse((o) => {
         const mesh = o as THREE.InstancedMesh;
         if (mesh.isInstancedMesh) mesh.dispose();

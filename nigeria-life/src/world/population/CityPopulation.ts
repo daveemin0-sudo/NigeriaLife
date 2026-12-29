@@ -1015,7 +1015,10 @@ export class CityPopulation {
   private keepRoadwalk(focus: THREE.Vector3): void {
     const road = this.plan.roadwalk;
     if (!road) return;
-    if (road.further && focus.x > road.further.from) return this.keepFurther(focus, road.further.runs);
+    // (carried off in one go, by a cab ride or a game opened there, and not on foot or by car)
+    const carried = Math.hypot(focus.x - this.focusWas.x, focus.z - this.focusWas.z) > 90;
+    this.focusWas.copy(focus);
+    if (road.further && focus.x > road.further.from) return this.keepFurther(focus, road.further.runs, carried);
     const reach = this.drawDistance + 24;
     const going = Math.sign(focus.z - this.roamFrom) || 1;
     if (Math.abs(focus.z - this.roamFrom) > 1) this.roamFrom = focus.z;
@@ -1056,8 +1059,9 @@ export class CityPopulation {
   /** The pavements about the player on that other road, each with the stretch of it in reach, and how many people belong on them */
   private furtherNear: Array<{ run: WalkRun & { every: number }; from: number; to: number; upTo: number }> = [];
   private readonly furtherAt = new THREE.Vector3(Infinity, 0, 0);
+  private readonly focusWas = new THREE.Vector3(Infinity, 0, 0);
 
-  private keepFurther(focus: THREE.Vector3, runs: ReadonlyArray<WalkRun & { every: number }>): void {
+  private keepFurther(focus: THREE.Vector3, runs: ReadonlyArray<WalkRun & { every: number }>, carried: boolean): void {
     const reach = this.drawDistance + 24;
     const jumped = Math.max(Math.abs(focus.x - this.furtherAt.x), Math.abs(focus.z - this.furtherAt.z));
     if (jumped > 12) {
@@ -1089,8 +1093,9 @@ export class CityPopulation {
         r.at = true;
         continue;
       }
-      // Out of the player's sight, or anywhere about when they have only now come here
-      for (let k = 0; k < 6; k++) {
+      // Far enough off not to be seen coming from nowhere, or anywhere about when the player has only now been set down here
+      let found = false;
+      for (let k = 0; k < 14 && !found; k++) {
         const pick = this.rand() * all;
         const on = near.find((n) => pick <= n.upTo)!;
         const along = on.from + this.rand() * (on.to - on.from);
@@ -1099,7 +1104,12 @@ export class CityPopulation {
         [a.x, a.z] = a.axis === 'x' ? [along, across] : [across, along];
         a.min = on.run.from + 1;
         a.max = on.run.to - 1;
-        if (jumped > 90 || Math.hypot(a.x - focus.x, a.z - focus.z) > reach * 0.6) break;
+        found = carried || Math.hypot(a.x - focus.x, a.z - focus.z) > this.drawDistance * 0.9;
+      }
+      if (!found) {
+        r.none = true;
+        a.z = -1e6;
+        continue;
       }
       a.fx = a.fz = a.ft = a.ox = a.oz = 0;
       a.solidBlock = false;
