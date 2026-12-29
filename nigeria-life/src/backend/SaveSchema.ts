@@ -440,7 +440,8 @@ export function parseSavedAccount(json: string): LoadedAccount | null {
   // Version 5 -> 6: Lagos laid out afresh, the expressway running north off Broad Street. Spots on
   // the ground are carried over (src/backend/LagosMoves.ts); the caller keeps a copy of the old save.
   // Version 6 -> 7: Victoria Island over its bridge, and the places that went there.
-  if (savedVersion < 7) moveLagosSpots(parsed, savedVersion < 6 ? 1 : 2);
+  // Version 7 -> 8: Ikoyi, and Banana Island where it is, over the causeway from it.
+  if (savedVersion < 8) moveLagosSpots(parsed, savedVersion < 6 ? 1 : savedVersion < 7 ? 2 : 3);
   // A future shape change converts `parsed` here, one step per version.
 
   const repaired: string[] = [];

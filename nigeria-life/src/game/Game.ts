@@ -191,7 +191,9 @@ import { carryLagosSpot } from '../backend/LagosMoves';
 import { parseSavedAccount } from '../backend/SaveSchema';
 import { placeMouth } from '../world/expressway/PlaceFrame';
 import { kerbsFrom, wayIn, type KerbSet } from '../world/plan/Kerbs';
-import { estateRoads } from '../world/BananaEstate';
+import { IKOYI_ROADS, estateRoads } from '../world/ikoyi/IkoyiLayout';
+import { SOUTH_ROADS } from '../world/south/SouthLayout';
+import { ABUJA_ROADS, mediansOf } from '../world/plan/GridRoads';
 import { isRushHour } from '../world/StreetLife';
 import { ResidentialInterior } from '../interiors/templates/ResidentialInterior';
 import { standardOf } from '../housing/HomeStandard';
@@ -222,8 +224,8 @@ import { StandIns } from '../graphics/people/StandIns';
 /** How often the player's position, the time of day and their vitals are written to the save */
 const AUTOSAVE_SECONDS = 5;
 
-/** Where people live: no hawkers or conductors calling (Banana Island's estate off Martins Street) */
-const QUIET_ESTATES = [{ minX: 100, maxX: 330, minZ: -160, maxZ: 160 }];
+/** Where people live: no hawkers or conductors calling (the gardens of Ikoyi either side of Glover and MacPherson, and Banana Island) */
+const QUIET_ESTATES = [{ minX: 285, maxX: 680, minZ: -550, maxZ: -80 }, { minX: 285, maxX: 860, minZ: -44, maxZ: 160 }, { minX: 400, maxX: 1115, minZ: -1115, maxZ: -650 }];
 
 /** Broad Street's carriageway, away from the crossings at the Martins Street junction: not to be walked onto */
 const NO_CROSSING = [
@@ -4451,8 +4453,8 @@ export class Game {
       // (from its own street's kerb where it stands elsewhere, to 4 m in)
       for (const place of ROADSIDE) if (takesCars.test(place.id)) ways.push(place.at ? placeMouth(place) : across(place.side, place.z - place.length / 2, place.z + place.length / 2));
       for (const road of SIDE_ROADS) ways.push(across(road.side, road.z - road.half - 2, road.z + road.half + 2));
-      // The forecourts of Victoria Island's offices, and Quilox's car park
-      ways.push(...this.world.south.mouths());
+      // The forecourts of the offices in Victoria Island and Ikoyi, and Quilox's car park
+      ways.push(...this.world.south.mouths(), ...this.world.ikoyi.mouths());
       // Broad Street: the NaijaPetro forecourt (its pad 18 m along the road) and God's Grace Auto Works
       ways.push(wayIn(-13.5, 78.2, 1, 0, 17), wayIn(-13.5, 109, 1, 0, 10));
     }
@@ -5049,7 +5051,7 @@ export class Game {
         // People on the pavement are not in its way
         for (const p of Bodies.peopleNear(x, z, range)) if (DrivableVehicle.onRoad?.(p.x, p.z) ?? true) out.push({ x: p.x, z: p.z, yaw: 0, halfWidth: p.r, halfLength: p.r });
       },
-      onRoad: (x, z) => DrivableVehicle.onRoad?.(x, z) ?? true,
+      onRoad: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && !this.medians().some((r) => x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ && z < r.maxZ),
       divided: () => (this.world.cityManager.currentCityId === 'lagos' ? { from: EXPRESS.from, to: EXPRESS.junction, half: EXPRESS.half, gaps: EXPRESS.uTurns, ring: { z: EXPRESS.ring.z, r: (EXPRESS.ring.island + EXPRESS.ring.road) / 2 } } : null),
       limitAt: (x, z) => {
         const point = this.world.cityManager.currentCityId === 'lagos' ? this.world.interactiveObjects.find((o) => o.id === 'street-checkpoint')?.interactionPoint : null;
@@ -5062,6 +5064,13 @@ export class Game {
     showGameToast(`🚗 Auto drive to ${this.routeGuide.destination}. Touch the wheel or a pedal to take over.`, 'success', 4200);
   }
   private autoWanted = false;
+  private raised: { city: string; medians: ReturnType<typeof mediansOf> } | null = null;
+  /** The raised medians of the city's avenues: a car on auto drive keeps off them */
+  private medians(): ReturnType<typeof mediansOf> {
+    const city = this.world.cityManager.currentCityId;
+    if (this.raised?.city !== city) this.raised = { city, medians: mediansOf(city === 'lagos' ? [...IKOYI_ROADS, ...SOUTH_ROADS] : city === 'abuja' ? ABUJA_ROADS : []) };
+    return this.raised.medians;
+  }
 
   /** The soft dark patch on the road under the car being driven (see contactShadowTexture) */
   private carContact: THREE.Mesh | null = null;

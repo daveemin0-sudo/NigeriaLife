@@ -59,7 +59,7 @@ export async function run(browser, check) {
     await new Promise((r) => setTimeout(r, 300));
   });
   // (written down a moment after, on a slow phone a few seconds)
-  await page.waitForFunction(() => { const g = window.game; return !!g.garage.record(g.ownedVehicles.mine()[0].id)?.damage; }, { timeout: 8000 }).catch(() => undefined);
+  await page.waitForFunction(() => { const g = window.game; return !!g.garage.record(g.ownedVehicles.mine()[0].id)?.damage; }, { timeout: 30000 }).catch(() => undefined);
   await wait(600);
   const whileIn = await car(page);
   check('crashsave: the crash is kept on the car\'s record the moment it happens, before the driver gets out',

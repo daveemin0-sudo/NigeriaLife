@@ -13,6 +13,7 @@ import { fences, powerLines } from './RoadsideThings';
 import { SideStreets } from './SideStreets';
 import { Skyline } from './Skyline';
 import { backLand } from './BackLand';
+import { IKOYI_LAND } from '../ikoyi/IkoyiLayout';
 import type { TreeAt } from '../kit/Trees';
 import { Roadside } from './Roadside';
 import { Billboards } from './Billboards';
@@ -365,7 +366,9 @@ export class Expressway {
       for (const h of backLand().bodies) if (h.minZ >= z0 && h.minZ < z1) this.solid('House behind the road', h.minX, h.maxX, h.minZ, h.maxZ, h.height, true);
       const cars = parkedCars(bays.filter((bay) => bay.parked).map((bay) => ({ x: bay.side * (EXPRESS.half + LAYBY.depth / 2 + 0.05), z: bay.z + LAYBY.core - 2.4, yaw: bay.side > 0 ? Math.PI : 0 })), Math.round(metres), undefined, CAR_PAINT);
       if (cars) this.add(z0, cars);
-      o.box(0x8b7d62, 520, 0.02, len, 0, -0.06, mid);
+      // (as far as Ikoyi east of it, where that is)
+      const east = mid > IKOYI_LAND.minZ ? IKOYI_LAND.minX : 260;
+      o.box(0x8b7d62, 260 + east, 0.02, len, (east - 260) / 2, -0.06, mid);
       if (z0 < FRONTAGE) {
         for (const w of fences(b, this.gaps, Math.round(metres))) this.solid('Compound wall', w.minX, w.maxX, w.minZ, w.maxZ, 2.3, true);
         for (const p of powerLines(b, z0, z1, bays, Math.floor(metres / 100) % 2 === 1 ? { side: Math.floor(metres / 200) % 2 ? 1 : -1, z: mid } : null)) this.solid('Power pole', p.x - 0.16, p.x + 0.16, p.z - 0.16, p.z + 0.16, 9, false, true);

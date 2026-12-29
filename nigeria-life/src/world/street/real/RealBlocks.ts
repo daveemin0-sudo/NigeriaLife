@@ -3,10 +3,13 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Body } from '../../density/CityFabric';
 import type { TreeAt } from '../../kit/Trees';
+import type { VillaSpot } from '../../quarters/Villas';
 import { SIDE_STREETS } from '../../density/StreetLayout';
 import { seededRandom } from '../../../graphics/MeshBaker';
 import { nextFrame, sheetMaterial, surfaceMaterial, type StreetPictures } from './StreetSurfaces';
-import MODELS from './blocks.json';
+import SHAPES from './blocks.json';
+
+const MODELS = SHAPES as Array<{ id: string; kind: string; floors: number; w: number; d: number; h: number; balcony: boolean; smart?: boolean }>;
 
 /**
  * The buildings of the rest of Lagos in the look of Broad Street: seventeen of them, built beforehand from the same
@@ -71,12 +74,16 @@ const PAINTS = [[1, 1, 1], [1.06, 1, 0.84], [0.88, 0.98, 1.08], [1.08, 0.9, 0.85
 const ROOM = 700;
 /** Buildings and trees further away than this along the ground are not drawn */
 const SEEN = 340;
+/** A building is drawn only while the whole of it is within this: the camera sees 300 m */
+const WHOLE = 299;
 
 export interface Front {
   body: Body;
   dx: number;
   dz: number;
   out: number;
+  /** One of the smart ones: offices and flats, no shops on its ground floor */
+  smart: boolean;
 }
 
 export class RealBlocks {
@@ -95,7 +102,7 @@ export class RealBlocks {
   private crowns: THREE.BatchedMesh | null = null;
   private leaves: THREE.BufferGeometry | null = null;
   private growing: { shape: Record<TreeAt['kind'], { near: number; far: number }>; trunks: Record<TreeAt['kind'], THREE.BufferGeometry>; crown: number } | null = null;
-  private readonly grown: Array<{ kind: TreeAt['kind']; x: number; z: number; trunk: number; crown: number; shown: boolean; near: boolean }> = [];
+  private readonly grown: Array<{ kind: TreeAt['kind']; x: number; z: number; trunk: number; crown: number; size: number; shown: boolean; near: boolean }> = [];
   private shades: { trunks: THREE.BatchedMesh; crowns: THREE.BatchedMesh; shape: Record<TreeAt['kind'], number>; crown: number } | null = null;
   private readonly lookedFrom = new THREE.Vector3(Infinity, 0, 0);
 
@@ -103,7 +110,7 @@ export class RealBlocks {
     this.group.name = 'real blocks';
   }
 
-  public async load(url: string, looks: { pics: StreetPictures; signs: THREE.Texture; leaves: THREE.Material }, bodies: Body[], trees: Grown[]): Promise<void> {
+  public async load(url: string, looks: { pics: StreetPictures; signs: THREE.Texture; leaves: THREE.Material }, bodies: Body[], trees: Grown[], houses: readonly VillaSpot[], smart: (x: number, z: number) => number): Promise<void> {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     const file = await loader.loadAsync(url);
@@ -119,8 +126,8 @@ export class RealBlocks {
     const trunks = { palm: unpacked(mesh('main_palm'), ['_layer']), almond: unpacked(mesh('main_tree'), ['_layer']) };
     const bare = { palm: unpacked(mesh('main_palm_far'), ['_layer']), almond: unpacked(mesh('main_tree_far'), ['_layer']) };
     const size = (list: THREE.BufferGeometry[]) => [list.reduce((n, g) => n + g.getAttribute('position').count, 0), list.reduce((n, g) => n + g.index!.count, 0)] as const;
-    const walls = (this.walls = new THREE.BatchedMesh(bodies.length + trees.length + ROOM, ...size([...near, ...this.plain, trunks.palm, trunks.almond, bare.palm, bare.almond]), surfaceMaterial(looks.pics)));
-    const sheets = (this.sheets = new THREE.BatchedMesh(bodies.length, ...size(over), sheetMaterial(looks.signs, 'over')));
+    const walls = (this.walls = new THREE.BatchedMesh(bodies.length + houses.length + trees.length + ROOM, ...size([...near, ...this.plain, trunks.palm, trunks.almond, bare.palm, bare.almond]), surfaceMaterial(looks.pics)));
+    const sheets = (this.sheets = new THREE.BatchedMesh(bodies.length + houses.length, ...size(over), sheetMaterial(looks.signs, 'over')));
     for (const b of [walls, sheets]) {
       b.sortObjects = false;
       b.receiveShadow = true;
@@ -130,19 +137,21 @@ export class RealBlocks {
     sheets.name = 'real blocks, signs';
     sheets.renderOrder = 1;
     MODELS.forEach((_, i) => this.shapes.push({ near: walls.addGeometry(near[i]), far: walls.addGeometry(this.plain[i]), sheet: sheets.addGeometry(over[i]) }));
-    this.put(bodies);
+    this.put(bodies, smart);
+    this.house(houses);
     this.grow(trees, trunks, bare, unpacked(mesh('things_tree'), []), looks.leaves);
     this.group.add(walls, sheets);
   }
 
   /** Each building of the city gets the model nearest to it in kind, height and size, turned to its street */
-  private put(bodies: Body[]): void {
+  private put(bodies: Body[], smart: (x: number, z: number) => number): void {
     const rand = seededRandom(20270101);
     const turn = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     const m = new THREE.Matrix4();
     const tint = new THREE.Color();
     let last = -1;
+    let before: Body | null = null;
     for (const b of bodies) {
       const w = b.maxX - b.minX;
       const d = b.maxZ - b.minZ;
@@ -152,30 +161,56 @@ export class RealBlocks {
       const deep = front.dx !== 0 ? w : d;
       // (made deeper, a model's balconies and awnings would reach further out as well)
       const fits = (i: number) => Math.abs(Math.log(along / MODELS[i].w)) + Math.abs(Math.log(deep / MODELS[i].d)) + Math.max(0, Math.log(deep / MODELS[i].d));
-      const alike = MODELS.map((_, i) => i).filter((i) => MODELS[i].kind === b.kind && MODELS[i].floors === b.floors);
+      const share = smart(x, z);
+      // (a place of more than one part is one building: every part wears the same)
+      const same = b.named && before?.named && before.floors === b.floors && Math.abs(before.maxX - b.minX) + Math.abs(before.maxZ - b.minZ) > 0 && Math.min(Math.abs(before.maxX - b.minX), Math.abs(b.maxX - before.minX), Math.abs(before.maxZ - b.minZ), Math.abs(b.maxZ - before.minZ)) < 0.05;
+      const fine = b.kind !== 'tenement' && (b.named || (share > 0 && (rand() < share || b.kind === 'tower')));
+      const all = MODELS.map((_, i) => i).filter((i) => MODELS[i].kind === b.kind && MODELS[i].floors === b.floors);
+      const alike = all.filter((i) => !!MODELS[i].smart === fine);
+      before = b;
       const best = Math.min(...alike.map(fits));
       const options = alike.filter((i) => fits(i) < best + 0.35);
       // (never the one that stands next to it, where there is another)
       const others = options.filter((i) => i !== last);
-      const model = (others.length ? others : options)[Math.floor(rand() * (others.length || options.length))];
+      const model = same ? last : (others.length ? others : options)[Math.floor(rand() * (others.length || options.length))];
       last = model;
       const it = MODELS[model];
       turn.setFromAxisAngle(up, Math.atan2(front.dz, -front.dx));
       m.compose(new THREE.Vector3(x, 0, z), turn, new THREE.Vector3(deep / it.d, b.height / it.h, along / it.w));
       // No two quite alike: a little warmer, cooler, darker
-      const k = 0.82 + rand() * 0.3;
-      const warm = (rand() - 0.5) * 0.16;
+      const k = it.smart ? 0.93 + rand() * 0.14 : 0.82 + rand() * 0.3;
+      const warm = (rand() - 0.5) * (it.smart ? 0.08 : 0.16);
       tint.setRGB(k * (1 + warm), k, k * (1 - warm));
       // On the mainland many are painted: cream, blue, pink, ochre, green, washed out by the sun
-      if (z < -170) tint.multiply(PAINTS[Math.floor(rand() * PAINTS.length)]);
+      if (z < -170 && !it.smart) tint.multiply(PAINTS[Math.floor(rand() * PAINTS.length)]);
       const id = this.walls!.addInstance(this.shapes[model].far);
       this.walls!.setMatrixAt(id, m);
       this.walls!.setColorAt(id, tint);
       const over = this.sheets!.addInstance(this.shapes[model].sheet);
       this.sheets!.setMatrixAt(over, m);
       this.sheets!.setVisibleAt(over, false);
-      this.fronts.push({ body: b, dx: front.dx, dz: front.dz, out: it.balcony ? deep / it.d : 0 });
+      this.fronts.push({ body: b, dx: front.dx, dz: front.dz, out: it.balcony ? deep / it.d : 0, smart: !!it.smart });
       this.stood.push({ model, x, z, reach: Math.max(w, d) / 2, near: false, shown: true });
+    }
+  }
+
+  /** The big houses of Ikoyi and Banana Island, each as it was modelled, turned to its street */
+  private house(houses: readonly VillaSpot[]): void {
+    const first = MODELS.findIndex((m) => m.kind === 'villa');
+    const m = new THREE.Matrix4();
+    const turn = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const h of houses) {
+      const model = first + h.design;
+      // (its front looks to -x in the file)
+      m.compose(new THREE.Vector3(h.x, 0, h.z), turn.setFromAxisAngle(up, h.yaw + Math.PI / 2), new THREE.Vector3(1, 1, 1));
+      const id = this.walls!.addInstance(this.shapes[model].far);
+      this.walls!.setMatrixAt(id, m);
+      this.walls!.setColorAt(id, new THREE.Color(h.tint));
+      const over = this.sheets!.addInstance(this.shapes[model].sheet);
+      this.sheets!.setMatrixAt(over, m);
+      this.sheets!.setVisibleAt(over, false);
+      this.stood.push({ model, x: h.x, z: h.z, reach: MODELS[model].w / 2, near: false, shown: true });
     }
   }
 
@@ -223,7 +258,7 @@ export class RealBlocks {
       walls.setColorAt(trunk, new THREE.Color(1, 1, 1).multiplyScalar(0.92 + (n % 4) * 0.05));
       let head = -1;
       if (t.kind === 'almond') crowns.setMatrixAt((head = crowns.addInstance(crown)), m);
-      this.grown.push({ kind: t.kind, x: t.at.x, z: t.at.z, trunk, crown: head, shown: true, near: false });
+      this.grown.push({ kind: t.kind, x: t.at.x, z: t.at.z, trunk, crown: head, size: t.size, shown: true, near: false });
       this.trees.push({ kind: t.kind, matrix: m });
       this.shadeTree(t.kind, m);
     }
@@ -292,7 +327,8 @@ export class RealBlocks {
     this.stood.forEach((s, i) => {
       const away = Math.hypot(s.x - eye.x, s.z - eye.z) - s.reach;
       // (a few metres' grace, so one at the edge does not change back and forth)
-      const shown = away < SEEN;
+      // Whole or not at all: past 300 m the camera cuts everything off, and half a tower would hang in the haze
+      const shown = away + s.reach * 2.5 < WHOLE;
       if (shown !== s.shown) this.walls!.setVisibleAt(i, (s.shown = shown));
       const near = away < this.reach + (s.near ? 5 : 0);
       if (near === s.near) return;
@@ -307,7 +343,9 @@ export class RealBlocks {
         t.near = near;
         this.walls!.setGeometryIdAt(t.trunk, this.growing!.shape[t.kind][near ? 'near' : 'far']);
       }
-      const shown = away < SEEN * 0.75;
+      // (with the camera up among its leaves they are dark blades across the whole picture: that one is left out)
+      const among = away < 4 * t.size && eye.y > 2.6 * t.size && eye.y < 9 * t.size;
+      const shown = away < SEEN * 0.75 && !among;
       if (shown === t.shown) continue;
       t.shown = shown;
       this.walls!.setVisibleAt(t.trunk, shown);

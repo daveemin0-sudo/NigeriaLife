@@ -21,7 +21,7 @@ export function unfinished(bodies: readonly Body[]): Set<Body> {
   let since = 9;
   for (const b of [...bodies].sort((p, q) => p.minZ - q.minZ || p.minX - q.minX)) {
     const near = Math.min(Math.abs(b.minX), Math.abs(b.maxX));
-    if (near > front + 3 || near < front - 1 || b.floors < 2 || b.floors > 4 || b.maxZ - b.minZ < 7 || b.maxX - b.minX < 6 || b.maxZ > -300) continue;
+    if (b.named || near > front + 3 || near < front - 1 || b.floors < 2 || b.floors > 4 || b.maxZ - b.minZ < 7 || b.maxX - b.minX < 6 || b.maxZ > -300) continue;
     since += 1;
     const pick = Math.abs(Math.sin(b.minZ * 12.9898 + b.minX * 78.233) * 43758.5453) % 1;
     if (since < 13 || pick > 0.35) continue;

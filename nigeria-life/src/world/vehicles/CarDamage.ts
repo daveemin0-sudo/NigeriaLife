@@ -51,6 +51,14 @@ function scratches(): THREE.CanvasTexture {
     g.lineTo(x + len, y + len * tilt);
     g.stroke();
   }
+  // Gone before its edges, so it never ends in a straight line
+  g.globalCompositeOperation = 'destination-in';
+  for (const [x1, y1] of [[256, 0], [0, 128]]) {
+    const fade = g.createLinearGradient(0, 0, x1, y1);
+    for (const [at, a] of [[0.01, 0], [0.16, 1], [0.84, 1], [0.99, 0]]) fade.addColorStop(at, `rgba(0,0,0,${a})`);
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 256, 128);
+  }
   scratchTexture = new THREE.CanvasTexture(c);
   scratchTexture.colorSpace = THREE.SRGBColorSpace;
   return scratchTexture;
@@ -149,8 +157,8 @@ export class CarDamage {
     for (const face of FACES) {
       const v = this.faces[face];
       if (v < 0.01) continue;
-      if (v > 0.08) this.scratch(face, 0.5);
       this.dent(face, v);
+      if (v > 0.08) this.scratch(face, 0.4 + v);
       if ((face === 'front' || face === 'rear') && v > 0.32) this.lights?.breakEnd(face === 'front');
     }
     if (this.bonnetOff) this.tearBonnet(0, false);
@@ -185,8 +193,8 @@ export class CarDamage {
     const before = this.faces[face];
     // A panel already bent takes the next knock on what is bent already: small knocks never add up to a wreck
     this.faces[face] = Math.min(1, Math.max(before, amount) + Math.min(before, amount) * 0.25);
-    if (scrape || amount > 0.08) this.scratch(face, scrape ? 0.8 : 0.5);
     if (!scrape) this.dent(face, amount);
+    if (scrape || amount > 0.08) this.scratch(face, scrape ? 0.8 : 0.4 + amount);
     if ((face === 'front' || face === 'rear') && this.faces[face] > 0.32 && before <= 0.32) this.lights?.breakEnd(face === 'front');
     if (face === 'front' && !this.bonnetOff && (amount > TEARS_BONNET || (this.faces.front > 0.9 && amount > 0.4))) this.tearBonnet(v);
     return amount;
@@ -247,7 +255,8 @@ export class CarDamage {
     const carInv = this.car.matrixWorld.clone().invert();
     const v = new THREE.Vector3();
     const local = new THREE.Vector3();
-    for (const mesh of this.bodyMeshes()) {
+    // (scratches it had before go in with the panel they are on)
+    for (const mesh of [...this.bodyMeshes(), ...(this.marks.children as THREE.Mesh[])]) {
       toCar.multiplyMatrices(carInv, mesh.matrixWorld);
       inv.copy(toCar).invert();
       // Quick reject: nowhere near the blow
@@ -264,8 +273,8 @@ export class CarDamage {
         const d = local.distanceTo(point);
         if (d >= reach) continue;
         const t = 1 - d / reach;
-        // Crumpled, not smooth: each point goes in by its own share
-        const wobble = 0.75 + 0.5 * Math.abs(Math.sin(i * 12.9898) * 43758.5453 % 1);
+        // Crumpled, not smooth: each place on it goes in by its own share (the same for all the points there, or the panel tears)
+        const wobble = 0.75 + 0.5 * Math.abs(Math.sin(local.x * 19 + local.y * 31 + local.z * 13));
         v.addScaledVector(pushLocal, depth * t * t * wobble);
         pos.setXYZ(i, v.x, v.y, v.z);
         moved = true;
@@ -288,33 +297,86 @@ export class CarDamage {
     return copy;
   }
 
-  /** Scratches down a face of the body, more of them the harder it has been hit */
+  /** Scratches down a face of the body, more of them the harder it has been hit: laid on the panels themselves, never past them */
   private scratch(face: Face, strength: number): void {
-    scratchMaterial ??= new THREE.MeshStandardMaterial({ map: scratches(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.6 });
+    scratchMaterial ??= new THREE.MeshStandardMaterial({ map: scratches(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.6, side: THREE.DoubleSide });
     const b = this.box;
     const size = b.getSize(new THREE.Vector3());
     const c = b.getCenter(new THREE.Vector3());
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), scratchMaterial);
-    const h = size.y * 0.32 * (0.8 + strength * 0.4);
-    const y = b.min.y + size.y * (0.3 + Math.random() * 0.15);
-    if (face === 'left' || face === 'right') {
-      const len = size.z * (0.3 + Math.random() * 0.35);
-      plane.scale.set(len, h, 1);
-      const side = face === 'left' ? 1 : -1;
-      plane.position.set(side > 0 ? b.max.x + 0.012 : b.min.x - 0.012, y, c.z + (Math.random() - 0.5) * (size.z - len) * 0.8);
-      plane.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
-    } else {
-      const len = size.x * (0.4 + Math.random() * 0.4);
-      plane.scale.set(len, h, 1);
-      const front = face === 'front';
-      plane.position.set(c.x + (Math.random() - 0.5) * (size.x - len) * 0.6, y, front ? b.max.z + 0.012 : b.min.z - 0.012);
-      plane.rotation.y = front ? 0 : Math.PI;
-    }
-    plane.rotation.z = (Math.random() - 0.5) * 0.12;
-    plane.renderOrder = 1;
-    this.marks.add(plane);
+    const flank = face === 'left' || face === 'right';
+    const end = face === 'left' || face === 'front' ? 1 : -1;
+    const across = flank ? size.z : size.x;
+    const long = across * (flank ? 0.3 + Math.random() * 0.35 : 0.4 + Math.random() * 0.4);
+    const tall = size.y * 0.32 * (0.8 + strength * 0.4);
+    const u0 = (flank ? c.z : c.x) + (Math.random() - 0.5) * (across - long) * (flank ? 0.8 : 0.6) - long / 2;
+    const v0 = b.min.y + size.y * (0.3 + Math.random() * 0.15) - tall / 2;
+    const shape = this.panelUnder(flank, end, u0, long, v0, tall);
+    if (!shape) return;
+    const mark = new THREE.Mesh(shape, scratchMaterial);
+    mark.renderOrder = 1;
+    this.owned.add(shape);
+    this.marks.add(mark);
     // A wreck is not covered in a hundred of them
-    while (this.marks.children.length > 14) this.marks.remove(this.marks.children[0]);
+    while (this.marks.children.length > 14) this.wipe(this.marks.children[0] as THREE.Mesh);
+  }
+
+  private wipe(mark: THREE.Mesh): void {
+    this.marks.remove(mark);
+    this.owned.delete(mark.geometry);
+    mark.geometry.dispose();
+  }
+
+  /** The outside of the body behind a patch of one of its faces (`u0`, `v0` its low corner, along the face and up), in the car's frame */
+  private panelUnder(flank: boolean, end: number, u0: number, long: number, v0: number, tall: number): THREE.BufferGeometry | null {
+    const carInv = this.car.matrixWorld.clone().invert();
+    const m = new THREE.Matrix4();
+    const reach = new THREE.Box3();
+    const p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const e = new THREE.Vector3();
+    const n = new THREE.Vector3();
+    const found: Array<{ at: number[]; out: number }> = [];
+    let front = -Infinity;
+    for (const mesh of this.bodyMeshes()) {
+      if (/^wheel/.test(mesh.parent?.name ?? '') || mesh.userData.notBody) continue;
+      m.multiplyMatrices(carInv, mesh.matrixWorld);
+      // Quick reject: a part nowhere near the patch
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      reach.copy(mesh.geometry.boundingBox!).applyMatrix4(m);
+      if (reach.min.y > v0 + tall || reach.max.y < v0 || (flank ? reach.min.z : reach.min.x) > u0 + long || (flank ? reach.max.z : reach.max.x) < u0) continue;
+      const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
+      const list = mesh.geometry.index;
+      for (let i = 0; i + 2 < (list ?? pos).count; i += 3) {
+        for (let k = 0; k < 3; k++) p[k].fromBufferAttribute(pos, list ? list.getX(i + k) : i + k).applyMatrix4(m);
+        if (Math.min(p[0].y, p[1].y, p[2].y) > v0 + tall || Math.max(p[0].y, p[1].y, p[2].y) < v0) continue;
+        const [a, b, c] = flank ? [p[0].z, p[1].z, p[2].z] : [p[0].x, p[1].x, p[2].x];
+        if (Math.min(a, b, c) > u0 + long || Math.max(a, b, c) < u0) continue;
+        n.subVectors(p[1], p[0]).cross(e.subVectors(p[2], p[0]));
+        const area = n.length();
+        if (area < 1e-9 || Math.abs(flank ? n.x : n.z) / area < 0.25) continue;
+        const out = ((flank ? p[0].x + p[1].x + p[2].x : p[0].z + p[1].z + p[2].z) / 3) * end;
+        front = Math.max(front, out);
+        found.push({ at: p.flatMap((q) => [q.x, q.y, q.z]), out });
+      }
+    }
+    const position: number[] = [];
+    const uv: number[] = [];
+    const normal: number[] = [];
+    for (const f of found) {
+      // (further in are the seats and the engine)
+      if (f.out < front - 0.4) continue;
+      for (let k = 0; k < 9; k += 3) {
+        const [x, y, z] = [f.at[k], f.at[k + 1], f.at[k + 2]];
+        position.push(flank ? x + end * 0.008 : x, y, flank ? z : z + end * 0.008);
+        uv.push(((flank ? z : x) - u0) / long, (y - v0) / tall);
+        normal.push(flank ? end : 0, 0, flank ? 0 : end);
+      }
+    }
+    if (!position.length) return null;
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    shape.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    return shape;
   }
 
   /**
@@ -488,8 +550,8 @@ export class CarDamage {
       own.dispose();
     }
     this.originals.clear();
+    for (const mark of [...this.marks.children]) this.wipe(mark as THREE.Mesh);
     this.owned.clear();
-    this.marks.clear();
     if (this.engine) {
       this.car.remove(this.engine);
       this.engine = null;

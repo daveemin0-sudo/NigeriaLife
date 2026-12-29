@@ -64,6 +64,8 @@ export interface Body {
   maxZ: number;
   height: number;
   front?: { dx: number; dz: number };
+  /** An office or a bank with its own name over the door: no shops hang their boards on it */
+  named?: boolean;
 }
 
 interface Archetype {
@@ -175,7 +177,7 @@ export class CityFabric {
     // Keep corridors ahead of all street ends and dead-ends clear so roads and walkways never terminate into building walls
     for (const st of SIDE_STREETS) {
       const r = st.halfRoad + st.walk;
-      if (st.id === 'banana') {
+      if (st.id === 'onikan') {
         this.mark(st.fixed - r - 2, st.fixed + r + 2, st.to, st.to + 16, NO_BUILD);
         this.mark(st.fixed - r - 2, st.fixed + r + 2, st.from - 10, st.from, NO_BUILD);
       } else if (st.id === 'back_west') {
