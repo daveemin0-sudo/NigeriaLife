@@ -18,8 +18,19 @@ export async function run(browser, check) {
   const sides = await page.evaluate(() => {
     const lanes = window.game.world.trafficSpawner.lanes;
     // Going +z the driver's right is -x; going +x it is +z (Martins Street runs along x at z = -62)
-    // (each street's middle is halfway between its lanes: a lane is judged against the nearest one that runs the other way)
-    const wrong = lanes.filter((l) => { const back = lanes.filter((o) => o.axis === l.axis && o.dir !== l.dir && o.uMax > -l.uMax && o.uMin < -l.uMin).sort((p, q) => Math.abs(p.fixed - l.fixed) - Math.abs(q.fixed - l.fixed))[0]; return back && Math.sign(l.fixed - back.fixed) !== (l.axis === 'z' ? -l.dir : l.dir); }).map((l) => `${l.axis} ${l.fixed} ${l.dir}`);
+    // (each lane is judged against the middle of the carriageway it is on)
+    const tar = window.game.modules.zonesFor('lagos').filter((zone) => zone.kind === 'carriageway');
+    const on = (l) => {
+      const along = ((l.uMin + l.uMax) / 2) * l.dir;
+      const [x, z] = l.axis === 'z' ? [l.fixed, along] : [along, l.fixed];
+      return tar.find((r) => (r.axis ?? l.axis) === l.axis && x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ);
+    };
+    const wrong = lanes.filter((l) => {
+      const road = on(l);
+      if (!road) return true;
+      const side = l.fixed - (l.axis === 'z' ? (road.minX + road.maxX) / 2 : (road.minZ + road.maxZ) / 2);
+      return Math.sign(side) !== (l.axis === 'z' ? -l.dir : l.dir);
+    }).map((l) => `${l.axis} ${l.fixed} ${l.dir}`);
     return { lanes: lanes.length, wrong };
   });
   check('roads: every lane of traffic (Broad Street, the expressway, Martins Street) drives on the right-hand side', sides.lanes >= 10 && sides.wrong.length === 0, sides);

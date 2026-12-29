@@ -301,7 +301,7 @@ export async function trafficGoesRound(page, from, round) {
     const away = (p) => Math.hypot(p[0] - from.x, p[1] - from.z) > 430;
     const where = () => {
       const m = new Map();
-      for (const l of mine) for (const c of l.cars) m.set(c, l.axis === 'z' ? [l.fixed, c.u * l.dir, c.v, c.owed ?? 0] : [c.u * l.dir, l.fixed, c.v, c.owed ?? 0]);
+      for (const l of mine) for (const c of l.cars) m.set(c, l.axis === 'z' ? [l.fixed, c.u * l.dir, c.v, c.owed ?? 0, 0] : [c.u * l.dir, l.fixed, c.v, c.owed ?? 0, 1]);
       for (const t of s.turning) if (t.lane.bend) { const p = t.lane.bend.p, k = t.t, q = 1 - k; m.set(t.car, [0, 1].map((i) => q * q * q * p[i] + 3 * q * q * k * p[2 + i] + 3 * q * k * k * p[4 + i] + k * k * k * p[6 + i])); }
       return m;
     };
@@ -313,7 +313,10 @@ export async function trafficGoesRound(page, from, round) {
     for (let i = 0; i < 1500; i++) {
       s.update(0.1, at);
       const now = where();
-      for (const [c, p] of now) { const o = was.get(c); if (o) { const d = Math.hypot(p[0] - o[0], p[1] - o[1]); if (d > 60 && away(o) && away(p)) continue; jump = Math.max(jump, d - Math.max(o[2] ?? 0, p[2] ?? 0) * (o[3] ?? 0)); moved += d; } }
+      for (const [c, p] of now) { const o = was.get(c); if (o) { 
+        // (moving over into the next lane it is on that one at once, and drawn going across to it)
+        const over = p[4] !== undefined && p[4] === o[4] && Math.abs(p[p[4]] - o[p[4]]) < 3.8 ? 1 - p[4] : -1;
+        const d = over < 0 ? Math.hypot(p[0] - o[0], p[1] - o[1]) : Math.abs(p[over] - o[over]); if (d > 60 && away(o) && away(p)) continue; jump = Math.max(jump, d - Math.max(o[2] ?? 0, p[2] ?? 0) * (o[3] ?? 0)); moved += d; } }
       turned = Math.max(turned, s.turning.filter((t) => t.lane.bend).length);
       for (const l of mine) for (let k = 1; k < l.cars.length; k++) if (l.cars[k - 1].u - l.cars[k].u < (l.cars[k - 1].length + l.cars[k].length) / 2 - 0.4) through++;
       was = now;

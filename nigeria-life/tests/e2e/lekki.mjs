@@ -85,6 +85,8 @@ export async function run(browser, check) {
   const before = await page.evaluate(() => window.game.solidsHere().count);
   for (const x of [16_000, 9_000]) { await go(x, 328.6); await page.evaluate(() => window.__hold()); }
   await go(300, 330);
+  // (a length that was still being dressed as the player left is put away when that is done)
+  await page.waitForFunction(() => { const used = new Set(); window.game.scene.traverse((o) => { if (o.geometry) used.add(o.geometry); }); return [...window.__held].every(([g, gone]) => gone || used.has(g)); }, { timeout: 60_000, polling: 500 }).catch(() => {});
   const away = await page.evaluate(() => {
     const used = new Set();
     window.game.scene.traverse((o) => { if (o.geometry) used.add(o.geometry); });
