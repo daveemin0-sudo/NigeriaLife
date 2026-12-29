@@ -1,4 +1,4 @@
-import { EXPRESS } from '../expressway/layout.ts';
+import { EXPRESS, SIDE_ROADS } from '../expressway/layout.ts';
 import * as THREE from 'three';
 import { MAIN_ROAD, SIDE_STREETS, MAIN_JUNCTION_GAPS, splitAroundJunctions, quietLane, type SideStreet } from '../density/StreetLayout.ts';
 import { ABUJA_ROADS, PH_ROADS, gridZones } from './GridRoads.ts';
@@ -168,6 +168,11 @@ export function lagosZones(): Zone[] {
   zones.push(...gridZones([LEKKI_LINK], true), ...LEKKI_ROADS.flatMap((roads) => gridZones(roads, true)));
   // Eko Bridge, and the avenue from Apapa up to Surulere
   zones.push(...gridZones([EKO_ROAD], true), ...WEST_ROADS.flatMap((roads) => gridZones(roads, true)));
+  // (and the street at its end that is drawn with Ikorodu Road, so the way there is known to whoever is shown it)
+  for (const r of SIDE_ROADS) if (r.goesOn) {
+    const [a, b] = [r.side * EXPRESS.half, r.side * (EXPRESS.half + EXPRESS.walk + r.length)];
+    zones.push({ id: `${r.id}:road`, kind: 'carriageway', street: r.name, axis: 'x', clear: CLEAR_LANE * 2, lanes: [2.2], minX: Math.min(a, b), maxX: Math.max(a, b), minZ: r.z - r.half, maxZ: r.z + r.half });
+  }
   return zones;
 }
 
