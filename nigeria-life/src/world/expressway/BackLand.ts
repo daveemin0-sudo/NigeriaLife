@@ -75,12 +75,15 @@ export function backLand(): { bodies: Body[]; trees: Array<{ tree: TreeAt; at: T
   // Behind the shops of each side street, more streets of houses beside it, and houses across its far end
   for (const r of STREETS) {
     const start = EXPRESS.half + EXPRESS.walk;
-    const add = (x0: number, x1: number, z0: number, z1: number, front: { dx: number; dz: number }, floors: number, kind: Body['kind'] = 'tenement') => {
-      const [minX, maxX] = [Math.min(r.side * x0, r.side * x1), Math.max(r.side * x0, r.side * x1)];
+    const taken = (x0: number, x1: number, z0: number, z1: number): boolean => {
       // (what stands along it on its own ground; `z` grows north here, and south there)
       const back = r.half + SIDE_WALK;
-      if (r.kept?.some((k) => x1 > start + k.from - 3 && x0 < start + k.to + 3 && (k.side < 0 ? z1 > r.z + back && z0 < r.z + back + k.depth + 3 : z0 < r.z - back && z1 > r.z - back - k.depth - 3))) return;
-      if (PLACES.some((p) => p.side === r.side && z1 > p.z - p.length / 2 - 3 && z0 < p.z + p.length / 2 + 3 && x0 < start + p.depth + 5)) return;
+      return !!r.kept?.some((k) => x1 > start + k.from - 3 && x0 < start + k.to + 3 && (k.side < 0 ? z1 > r.z + back && z0 < r.z + back + k.depth + 3 : z0 < r.z - back && z1 > r.z - back - k.depth - 3))
+        || PLACES.some((p) => p.side === r.side && z1 > p.z - p.length / 2 - 3 && z0 < p.z + p.length / 2 + 3 && x0 < start + p.depth + 5);
+    };
+    const add = (x0: number, x1: number, z0: number, z1: number, front: { dx: number; dz: number }, floors: number, kind: Body['kind'] = 'tenement') => {
+      if (taken(x0, x1, z0, z1)) return;
+      const [minX, maxX] = [Math.min(r.side * x0, r.side * x1), Math.max(r.side * x0, r.side * x1)];
       bodies.push({ kind, floors, minX, maxX, minZ: z0, maxZ: z1, height: floors * (kind === 'commercial' ? 3.4 : 3.2), front });
     };
     for (const e of [-1, 1]) [27, 45, 61].forEach((off, row) => {
@@ -93,7 +96,11 @@ export function backLand(): { bodies: Body[]; trees: Array<{ tree: TreeAt; at: T
       }
     });
     for (let z = r.z - 20; z < r.z + 14; z += 12) add(start + r.length + 8, start + r.length + 20, z, z + 11, { dx: -r.side, dz: 0 }, 3);
-    for (const e of [-1, 1]) for (let x = start + 26; x < start + r.length; x += 24 + rand() * 20) trees.push({ tree: { kind: rand() < 0.3 ? 'palm' : 'almond', x: 0, z: 0, size: 0.8 + rand() * 0.4 }, at: new THREE.Vector3(r.side * x, 0, r.z + e * 42) });
+    for (const e of [-1, 1]) for (let x = start + 26; x < start + r.length; x += 24 + rand() * 20) {
+      const tree: TreeAt = { kind: rand() < 0.3 ? 'palm' : 'almond', x: 0, z: 0, size: 0.8 + rand() * 0.4 };
+      const z = r.z + e * 42;
+      if (!taken(x - 1, x + 1, z - 1, z + 1)) trees.push({ tree, at: new THREE.Vector3(r.side * x, 0, z) });
+    }
   }
   // Round the far side of the roundabout, where the road ends
   const ring = EXPRESS.ring.road;

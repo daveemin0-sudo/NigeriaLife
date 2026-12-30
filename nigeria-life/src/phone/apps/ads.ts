@@ -141,7 +141,7 @@ export const adsApp: PhoneApp = {
         <div id="ads-boards">
           ${group('Lagos Island · the dearest', boards.filter((b) => metresUp(b.face.z) < 1000))}
           ${group('The expressway and the bridge', boards.filter((b) => metresUp(b.face.z) >= 1000 && metresUp(b.face.z) < 4110))}
-          ${group('Ikorodu Road, Ikeja', boards.filter((b) => metresUp(b.face.z) >= 4110))}
+          ${group('Ikorodu Road, Mushin to Agege', boards.filter((b) => metresUp(b.face.z) >= 4110))}
         </div>
         ${boards.length ? '' : empty('📢', 'No boards here', 'The billboards are on the expressway in Lagos.')}`,
     };
