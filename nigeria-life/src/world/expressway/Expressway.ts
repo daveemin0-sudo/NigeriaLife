@@ -264,9 +264,13 @@ export class Expressway {
   public update({ x: playerX, z: playerZ }: { x: number; z: number }): void {
     if (this.pendingChunks.length || this.pendingExtras.length) this.ensureChunksNear(playerZ);
     for (const chunk of this.chunks) chunk.group.visible = Math.abs(chunk.z + CHUNK / 2 - playerZ) < DRAW;
+    if (this.water) this.water.visible = playerZ > EXPRESS.lagoonFrom - DRAW && playerZ < EXPRESS.lagoonTo + DRAW;
     this.roadside.update({ x: playerX, z: playerZ });
     this.sideStreets.update(playerZ);
   }
+
+  /** The lagoon, once its piece of the road has been built */
+  private water: THREE.Object3D | null = null;
 
   private add(chunkZ: number, object: THREE.Object3D): void {
     let chunk = this.chunks.find((c) => c.z === chunkZ);
@@ -756,12 +760,11 @@ export class Expressway {
     addWater(-800, 800, EXPRESS.lagoonFrom, EXPRESS.lagoonTo);
     addWayOverWater(-(EXPRESS.half + EXPRESS.walk + 0.5), EXPRESS.half + EXPRESS.walk + 0.5, EXPRESS.lagoonFrom - 1, EXPRESS.lagoonTo + 1);
     addWayOverWater(-42.5, -37.5, EXPRESS.lagoonFrom - 1, EXPRESS.lagoonFrom + 13);
-    // Drawn whenever any part of the bridge is
-    this.add(EXPRESS.lagoonFrom, water);
-    const near = water.clone();
-    this.add(Math.floor(EXPRESS.pylon / CHUNK) * CHUNK, near);
-    const far = water.clone();
-    this.add(Math.floor((EXPRESS.lagoonTo - 50) / CHUNK) * CHUNK, far);
+    // Drawn whenever any part of the bridge is, once
+    water.visible = false;
+    this.water = water;
+    this.group.add(water);
+    markStillGroup(water);
     // The shore on each side, with a few fishing canoes
     const b = new Builder();
     for (const z of [EXPRESS.lagoonFrom, EXPRESS.lagoonTo]) b.box(0xc2a878, 520, 3.12, 20, 0, -3.2, z + (z === EXPRESS.lagoonFrom ? -10 : 10));

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Builder, signBoard } from '../kit/ArchKit';
-import { waterSheet } from '../../graphics/Water';
+import { surf as breakers, waterSheet } from '../../graphics/Water';
 import { openGround } from '../../materials/OpenGround';
 import { markStillGroup } from '../../graphics/StillMatrices';
 import type { Rect } from '../plan/CityPlan';
@@ -98,6 +98,8 @@ export class South extends Quarter {
     const surf = SOUTH_BEACH.maxZ;
     beach(SOUTH_BEACH.minZ, surf, 0, 0);
     beach(surf, surf + 11, 0, -1.7);
+    // (the waves that break on it, over the last of the slope)
+    this.group.add(breakers(eko.maxX, vi.maxX, surf, 0, surf + (11 * -y) / 1.7, y));
     this.solid('The surf', eko.maxX, vi.maxX, surf + 0.4, surf + 1, 1);
     this.dressBeach();
     // The Great Wall of Lagos: rock and concrete blocks heaped along Eko Atlantic's three sea sides, a walk behind it
@@ -117,7 +119,7 @@ export class South extends Quarter {
     this.group.add(built);
     // Five Cowries Creek from the harbour east, and the Atlantic (drawn on under the edge of the harbour's own water)
     const W = SOUTH_WATER;
-    this.group.add(waterSheet(W.maxX - W.minX + 60, W.maxZ - W.minZ, (W.minX - 60 + W.maxX) / 2, y, (W.minZ + W.maxZ) / 2, 0x1d5f73));
+    this.group.add(waterSheet(W.maxX - W.minX + 60, W.maxZ - W.minZ, (W.minX - 60 + W.maxX) / 2, y, (W.minZ + W.maxZ) / 2, 0x2a4c46));
     addWater(W.minX, W.maxX, n + 0.7, s - 0.5);
     addWater(W.minX, vi.minX, s - 0.5, W.maxZ);
     addWater(vi.maxX, W.maxX, s - 0.5, W.maxZ);

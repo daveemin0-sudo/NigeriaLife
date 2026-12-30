@@ -5,6 +5,7 @@ import { Sequence, steps, type Step } from '../../interactions/Sequence';
 import { PlaceActions, type PlaceHost } from '../../destinations/PlaceActions';
 import { Figure } from '../../interiors/places/Worship';
 import type { InteractiveObject } from '../World';
+import { mirroredIn } from '../../graphics/Water';
 import { EXPRESS } from './layout';
 import { CHURCH, buildVillage, canoeHull, type Village } from './Makoko';
 import { lampHalos } from '../street/NightGlow';
@@ -357,6 +358,11 @@ export class Lagoon {
     church.rotation.y = OUT > 0 ? Math.PI : 0;
     this.group.add(church);
     this.homes = village.homes;
+    // The village and the bridge upside down in the water: the houses, the shade under them, and the long deck
+    this.group.add(mirroredIn(WATER, [
+      ...village.homes.map((h) => ({ minX: h.minX, maxX: h.maxX, minZ: h.minZ, maxZ: h.maxZ, low: h.floor, high: h.ridge, colour: h.colour })),
+      { minX: -(EXPRESS.half + EXPRESS.walk), maxX: EXPRESS.half + EXPRESS.walk, minZ: EXPRESS.lagoonFrom, maxZ: EXPRESS.lagoonTo, low: -1.1, high: 1, colour: 0x9a968c },
+    ]));
     this.settle(village);
     // Canoes tied up by the houses, one shape for each owner's paint
     for (let k = 0; k < 4; k++) {

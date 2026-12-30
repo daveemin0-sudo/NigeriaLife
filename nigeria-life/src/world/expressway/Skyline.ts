@@ -17,8 +17,6 @@ const BELOW = 0.05;
 /** How long the change from one to the other takes, metres of road either side of the water's edge */
 const FADE = 110;
 
-const MIST = new THREE.Color();
-
 export class Skyline {
   public readonly group = new THREE.Group();
   private readonly land: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -47,7 +45,7 @@ export class Skyline {
       colour[i * 4 + 3] = row === 0 ? 0 : 1;
     }
     strip.setAttribute('color', new THREE.BufferAttribute(colour, 4));
-    this.haze = new THREE.Mesh(strip, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false }));
+    this.haze = new THREE.Mesh(strip, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false, toneMapped: false }));
     this.haze.renderOrder = -12;
     this.haze.name = 'skyline haze';
     for (const m of [this.haze, this.land, this.shore]) {
@@ -105,15 +103,14 @@ export class Skyline {
   }
 
   /** South of the island, by the creek and the ocean: only the haze where the water ends */
-  public overWater(haze: THREE.Color): void {
+  public overWater(water: THREE.Color): void {
     this.land.visible = this.shore.visible = this.lit.visible = false;
-    // The colour of the sky low over the sea: as light as the haze is, without the dust of the streets
-    const light = Math.max(haze.r, haze.g, haze.b);
-    this.haze.material.color.setRGB(light * 0.88, light * 0.93, light);
+    // The far water itself, on to the horizon
+    this.haze.material.color.copy(water);
   }
 
   /** Where the player is along the road, and what colour the haze and the daylight are now */
-  public update(z: number, haze: THREE.Color): void {
+  public update(z: number, haze: THREE.Color, water: THREE.Color): void {
     const { lagoonFrom: a, lagoonTo: b } = EXPRESS;
     const out = THREE.MathUtils.smoothstep(Math.min(z - Math.min(a, b), Math.max(a, b) - z), -FADE, FADE);
     this.land.material.opacity = 0.82 * (1 - out);
@@ -121,8 +118,8 @@ export class Skyline {
     this.land.visible = out < 0.99;
     this.shore.visible = out > 0.01;
     this.lit.visible = true;
-    // (over the water it is a blue-grey mist, as the far water is)
-    this.haze.material.color.copy(haze).multiply(MIST.setRGB(1 - 0.36 * out, 1 - 0.25 * out, 1 - 0.18 * out));
+    // (over the lagoon it is the far water itself)
+    this.haze.material.color.copy(haze).lerp(water, out);
     // As light as the day is: the haze has the colour of it
     const light = THREE.MathUtils.clamp(Math.max(haze.r, haze.g, haze.b) * 1.15, 0.015, 1);
     for (const m of [this.land, this.shore]) m.material.color.setRGB(light, light, light).lerp(haze, 0.25);

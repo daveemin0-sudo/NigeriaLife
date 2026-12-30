@@ -215,6 +215,8 @@ if (uNight > 0.0 && vStreetAt.y < 3.5) {
 diffuseColor.rgb = photo.rgb * mix(vec3(1.0), vPaint, photo.a);
 vec3 skin = texture(uSurface, vec3(vPhoto, vLayer)).rgb;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = skin.b;')
+      // The moon is no lamp: planks and leaves do not shine back at it like metal
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nif (metalnessFactor < 0.5) reflectedLight.directSpecular *= 1.0 - uNight;`)
       // Panes of glass: mostly what they reflect
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor = 0.0;
 if (abs(vLayer - ${GLASS}.0) < 0.5) { metalnessFactor = 0.55; roughnessFactor = 0.12; diffuseColor.rgb = diffuseColor.rgb * 1.1 + 0.12; }

@@ -848,9 +848,9 @@ export class World {
       const sky = this.expressway.skyline;
       const south = playerPos.z > CREEK_BRIDGE.from;
       sky.group.visible = south || playerPos.z < -172;
-      if (south) sky.overWater(haze);
-      else if (sky.group.visible) sky.update(playerPos.z, haze);
-      skyOnWater(haze);
+      const water = skyOnWater();
+      if (south) sky.overWater(water);
+      else if (sky.group.visible) sky.update(playerPos.z, haze, water);
     }
 
     // Update ambient NPC walking & animations

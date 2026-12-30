@@ -68,7 +68,7 @@ export interface Village {
   /** The lanes, for whoever walks them: from one end to the other */
   lanes: Array<{ x0: number; x1: number; z: number; y: number }>;
   /** What every house stands on, porch and all: nothing afloat comes through here */
-  homes: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }>;
+  homes: Array<{ minX: number; maxX: number; minZ: number; maxZ: number; /** How high its floor and its ridge are, and its colour from far */ floor: number; ridge: number; colour: number }>;
   /** Canoes tied up by the houses: where, which way they lie, whose paint */
   moored: Array<{ x: number; z: number; yaw: number; which: number }>;
   /** Where fish is being smoked */
@@ -140,7 +140,8 @@ export function buildVillage(place: VillagePlace): Village {
       const [p, q] = [at(0.1, -FLOOR + 0.25, porch - 0.12), at(w - 0.1, -0.12, porch - 0.12)];
       pole(g, p.x, p.y, p.z, q.x, q.y, q.z, 0.035, grey, 3);
     }
-    homes.push({ minX: x - w / 2 - 0.15, maxX: x + w / 2 + 0.15, minZ: Math.min(front - n.z * d, front + n.z * porch), maxZ: Math.max(front - n.z * d, front + n.z * porch) });
+    homes.push({ minX: x - w / 2 - 0.15, maxX: x + w / 2 + 0.15, minZ: Math.min(front - n.z * d, front + n.z * porch), maxZ: Math.max(front - n.z * d, front + n.z * porch), floor: y, ridge: y + 2.6, colour: grey });
+    const home = homes[homes.length - 1];
     // The floor runs out in front as a porch
     slab(g, 'planks', at(-0.12, -0.1, -d), U(w + 0.24), 0.1, N(d + porch), grey);
     const two = rand() < 0.11;
@@ -204,6 +205,8 @@ export function buildVillage(place: VillagePlace): Village {
     const lean = (rand() - 0.5) * 0.16;
     const eave = 0.3;
     const sheet: Photo = rand() < 0.72 ? 'rustRoof' : 'roof';
+    home.ridge = y + high + rise * 0.6;
+    if (paint !== grey) home.colour = paint;
     const sheen = sheet === 'roof' ? pick([0xb5b2aa, 0x9f9a90, 0xc4beb0]) : pick(RUST);
     const ridge0 = at(-eave, high + rise + lean, -d / 2);
     const along = U(w + eave * 2).addScaledVector(UP, -lean * 2);
@@ -374,7 +377,7 @@ export function buildVillage(place: VillagePlace): Village {
     const y = water + FLOOR;
     const [w, d] = [CHURCH.w, CHURCH.d];
     const s = -out;
-    homes.push({ minX: CHURCH.x - w / 2, maxX: CHURCH.x + w / 2, minZ: Z(CHURCH.m) - d / 2, maxZ: Z(CHURCH.m) + d / 2 });
+    homes.push({ minX: CHURCH.x - w / 2, maxX: CHURCH.x + w / 2, minZ: Z(CHURCH.m) - d / 2, maxZ: Z(CHURCH.m) + d / 2, floor: water + 1.4, ridge: water + 6, colour: 0xb9b4a6 });
     const o = v(CHURCH.x - (s * w) / 2, y, Z(CHURCH.m - d / 2));
     const u = v(s * w, 0, 0);
     const n = v(0, 0, s * d);

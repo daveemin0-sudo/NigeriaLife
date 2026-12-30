@@ -245,7 +245,7 @@ export function hyacinth(patches: ReadonlyArray<{ x: number; z: number; r: numbe
       for (let k = 0; k < 4; k++) {
         const w = turn + (k * Math.PI) / 2;
         const [s, c2] = [Math.sin(w), Math.cos(w)];
-        const size = 0.12 + rand() * 0.1;
+        const size = 0.2 + rand() * 0.15;
         g.piece('plain', V(x + s * 0.06 - c2 * size * 0.5, water + 0.1, z + c2 * 0.06 + s * size * 0.5), V(c2 * size, 0, -s * size), V(s * 0.16, 0.2 + rand() * 0.14, c2 * 0.16), tint, { low: 0.45, open: 0.95 });
       }
       if (rand() < 0.07) round(g, 'plain', V(x, water + 0.2, z), V(x, water + 0.48, z), 0.05, 0.03, 0xa78bd0, 4);
