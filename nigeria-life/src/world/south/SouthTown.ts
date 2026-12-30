@@ -1,8 +1,10 @@
+import * as THREE from 'three';
 import type { Body } from '../density/CityFabric';
 import type { Rect } from '../plan/CityPlan';
 
 import { growTown, streetGround, type StreetLook, type Town } from '../quarters/Grow';
 import { ROADSIDE } from '../expressway/layout';
+import { seededRandom } from '../../graphics/MeshBaker';
 import { placeGround } from '../expressway/PlaceFrame';
 import { CREEK_BRIDGE, EKO_TOWER, QUILOX_AT, SOUTH_BEACH, SOUTH_LAND, SOUTH_ROADS } from './SouthLayout';
 
@@ -71,6 +73,11 @@ export function southTown(): Town {
       kinds: [[0.3, 'tenement', 2], [0.6, 'tenement', 3], [0.8, 'tenement', 4], [0.93, 'commercial', 3], [1, 'commercial', 5]],
     },
   });
+  // Bonny Camp's old trees, down both sides of it between the barracks and its edge: that ground lay bare
+  const rand = seededRandom(1095);
+  for (const x0 of [38, 50, 164, 178]) for (let z = 352; z < 412; z += 13 + rand() * 5) {
+    made.trees.push({ tree: { kind: rand() < 0.2 ? 'palm' : 'almond', x: 0, z: 0, size: 0.95 + rand() * 0.45 }, at: new THREE.Vector3(x0 + rand() * 7, 0, z) });
+  }
   return made;
 }
 

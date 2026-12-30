@@ -119,9 +119,9 @@ export function layPlot(b: Builder, p: Plot, town: Town, solid: (owner: string, 
   // Behind it the pool, its deck and two loungers
   const back = SETBACK + size.d + 0.4;
   if (p.pool && p.depth - back > 4.6) {
-    flat(0xb79a72, 9.6, 5.2, p.hand * -2, 0.022, back + 2.9);
-    flat(0x2aa7c9, 7, 3, p.hand * -2, 0.034, back + 2.9);
-    for (const x of [0.6, 2]) box(0xf8fafc, 0.7, 0.3, 1.8, p.hand * (3.4 + x * 0.9), 0.02, back + 3);
+    flat(0xb79a72, 9.6, 4, p.hand * -2, 0.022, back + 4);
+    flat(0x2aa7c9, 7, 2.6, p.hand * -2, 0.034, back + 4);
+    for (const x of [0.6, 2]) box(0xf8fafc, 0.7, 0.3, 1.8, p.hand * (3.4 + x * 0.9), 0.02, back + 4);
   }
   // Cars on the drive, and trees where the lawn is
   if (rand() < 0.7) {
@@ -134,6 +134,24 @@ export function layPlot(b: Builder, p: Plot, town: Town, solid: (owner: string, 
   };
   tree(-p.hand * (W - 2), 2.6, rand() < 0.55, 0.7 + rand() * 0.35);
   if (rand() < 0.5) tree(-p.hand * (W - 6.4), 2.4, true, 0.6 + rand() * 0.3);
+  // Over the wall of many, an electric fence; and by some gates the gateman's post, its window to the street
+  const k = Math.abs(Math.round(p.x * 7 + p.z * 13));
+  if (k % 5 < 3) {
+    for (const [a, c] of [[-W, g0], [g1, W]]) {
+      if (c - a < 0.8) continue;
+      for (const y of [2.42, 2.62, 2.82]) box(0x9aa0a4, c - a, 0.018, 0.018, (a + c) / 2, y, 0.4);
+      const n = Math.max(1, Math.round((c - a) / 2.8));
+      for (let i = 0; i <= n; i++) box(0x55595d, 0.04, 0.72, 0.04, a + ((c - a) * i) / n, 2.2, 0.4);
+    }
+  }
+  if (k % 3 === 0) {
+    const x = drive - p.hand * 3.35;
+    box(p.wall, 1.7, 2.55, 1.6, x, 0, 1.02);
+    box(0x4a4d52, 2.1, 0.12, 2, x, 2.55, 1.02);
+    box(0x20262b, 1, 0.8, 0.04, x, 1.15, 0.2);
+    box(0x8f9599, 1.1, 0.06, 0.1, x, 1.09, 0.19);
+    solid(`Wall of ${name}`, plotRect(p, x - 0.85, x + 0.85, 0.24, 1.82), 2.6);
+  }
   // A clipped hedge along the inside of the wall
   box(0x2f5a2a, Math.max(1, W * 2 - 6.6), 0.8, 0.55, -p.hand * 2.6, 0, 0.95);
 }

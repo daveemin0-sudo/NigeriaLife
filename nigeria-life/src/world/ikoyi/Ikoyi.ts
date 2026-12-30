@@ -5,14 +5,16 @@ import { openGround } from '../../materials/OpenGround';
 import { seededRandom } from '../../graphics/MeshBaker';
 import { markStillGroup } from '../../graphics/StillMatrices';
 import type { Rect } from '../plan/CityPlan';
+import type { Body } from '../density/CityFabric';
+import { LAGOS_PLOTS } from '../../realestate/PlotCatalogue';
 import { addWater } from '../density/StreetLayout';
 import { EXPRESS, ROADSIDE } from '../expressway/layout';
 import { placeGround } from '../expressway/PlaceFrame';
 import { SOUTH_WATER } from '../south/SouthLayout';
 import { between, junctionsOf, strip, type GridRoad } from '../plan/GridRoads';
-import { Quarter, SIGHT, TILE, type GroundLaid } from '../quarters/Quarter';
+import { QUARTER_STYLE, Quarter, SIGHT, TILE, type GroundLaid } from '../quarters/Quarter';
 import { growTown, overlaps, streetGround, type StreetLook, type Town } from '../quarters/Grow';
-import { plotRect, plotsAlong, type Plot } from '../quarters/Plots';
+import { gateOf, plotRect, plotsAlong, type Plot } from '../quarters/Plots';
 import { LINK_BRIDGE } from '../lekki/LekkiLayout';
 import { CAUSEWAY, GOLF, IKOYI_LAND, IKOYI_ROADS } from './IkoyiLayout';
 
@@ -53,7 +55,7 @@ function golfTrees(rand: () => number): Array<[number, number]> {
   return out;
 }
 
-function plan(): { town: Town; plots: Plot[] } {
+function plan(): { town: Town; plots: Plot[]; yards: Rect[] } {
   const places = ROADSIDE.filter((p) => p.at).map((p) => placeGround(p));
   const keepOut: Rect[] = [...ROADSIDE.filter((p) => p.at).map((p) => placeGround(p, 4)), ...streetGround(IKOYI_ROADS), GOLF, FORESHORE, ...PARKVIEW];
   const town = growTown({
@@ -95,14 +97,108 @@ function plan(): { town: Town; plots: Plot[] } {
     const r = { minX: px - 1, maxX: px + 1, minZ: pz - 1, maxZ: pz + 1 };
     if (rand() < 0.52 && !taken.some((t) => overlaps(t, r, 1.2)) && !town.mouths.some((m) => overlaps(m, r, 0.6))) town.trees.push({ tree: { kind: rand() < 0.28 ? 'palm' : 'almond', x: 0, z: 0, size: 0.9 + rand() * 0.6 }, at: new THREE.Vector3(px, 0, pz) });
   }
-  return { town, plots };
+  return { town, plots, yards: obalende(town, taken) };
+}
+
+/**
+ * Obalende: the ground between the last houses of Lagos Island and the first of Ikoyi, which lay bare from the lagoon
+ * to the creek. Shops along Awolowo Road, behind them rows of old flats back to back, on the lines of the rows east of
+ * them, their lanes carried on to these. Stood last, and with its own luck, so nothing else moves for it. Returns its yards.
+ */
+function obalende(town: Town, taken: Rect[]): Rect[] {
+  const rand = seededRandom(1914 + 62);
+  const [west, east] = [134, 167];
+  const yards: Rect[] = [];
+  const kinds: Array<[number, Body['kind'], number]> = [[0.28, 'tenement', 2], [0.62, 'tenement', 3], [0.8, 'tenement', 4], [0.93, 'commercial', 3], [1, 'commercial', 5]];
+  const yard = (z0: number, z1: number) => {
+    for (let x = west; x < east - 1; x += 11) yards.push({ minX: x, maxX: x + 11, minZ: z0, maxZ: z1 });
+  };
+  const free = (r: Rect) => !taken.some((t) => overlaps(t, r, 0.6)) && !LAGOS_PLOTS.some((l) => overlaps(l.rect, r, 1));
+  const tree = (x: number, z: number, palm: boolean, size: number) => town.trees.push({ tree: { kind: palm ? 'palm' : 'almond', x: 0, z: 0, size }, at: new THREE.Vector3(x, 0, z) });
+  /** Two buildings and the gap between them. `shops`: which two, else as luck has it (never the same twice) */
+  const row = (z: number, faces: 1 | -1, shops?: typeof kinds) => {
+    let last = '';
+    for (let x = 136.6, k = 0; x < 154; k++) {
+      const wide = 11.4 + rand() * 1.8;
+      const r = { minX: x, maxX: x + wide, minZ: z, maxZ: z + 11.6 + rand() * 0.8 };
+      let i = kinds.findIndex(([p], j) => rand() < p && `${kinds[j][1]}${kinds[j][2]}` !== last);
+      if (i < 0) i = 1;
+      const [, kind, floors] = shops?.[k] ?? kinds[i];
+      last = `${kind}${floors}`;
+      if ((shops || rand() < 0.9) && free(r)) {
+        taken.push(r);
+        town.bodies.push({ kind, floors, height: floors * (kind === 'commercial' ? 3.4 : 3.2), ...r, front: { dx: 0, dz: faces } });
+      } else tree(x + 6, z + 6, rand() < 0.3, 0.95 + rand() * 0.4);
+      x += wide + 1.2;
+    }
+  };
+  /** A lane, a car or two left beside it, a tree at its edge */
+  const lane = (z: number) => {
+    for (let x = west; x < east; x += 8) town.lanes.push({ minX: x, maxX: Math.min(x + 8, 168), minZ: z, maxZ: z + 5 });
+    for (let x = 139; x < 164; x += 6.5) {
+      if (rand() < 0.4) town.yards.push({ x, z: z - 1.2, yaw: rand() < 0.5 ? Math.PI / 2 : -Math.PI / 2 });
+      else if (rand() < 0.3) tree(x, z + 6.3, rand() < 0.35, 0.7 + rand() * 0.35);
+    }
+  };
+  for (const [z0, z1] of [[-606, -88], [-33.5, 151]]) {
+    let from = z0 - 4;
+    for (let k = 0, z = z0; z + 12.4 < z1; z += k % 2 ? 26 : 16.5, k++) {
+      row(z, k % 2 ? 1 : -1);
+      if (k % 2 && z + 22 < z1) {
+        lane(z + 17);
+        yard(from, z + 17);
+        from = z + 22;
+      }
+    }
+    yard(from, z1 - 1);
+  }
+  row(-85.8, 1, [[1, 'commercial', 5], [1, 'tenement', 4]]);
+  row(-50.4, -1, [[1, 'tenement', 4], [1, 'commercial', 3]]);
+  // Shade on the open corner beside them
+  for (const [x, z] of [[131, -80], [126, -90]]) tree(x, z, false, 1.1);
+  // Coconut palms and shade trees along the creek, from the one bridge to the other
+  for (let x = 24; x < 242; x += 8 + rand() * 6) {
+    const z = 150.5 + rand() * 6;
+    if (x < west - 2 || free({ minX: x - 1, maxX: x + 1, minZ: z - 1, maxZ: z + 1 })) tree(x, z, rand() < 0.7, 0.8 + rand() * 0.4);
+  }
+  yard(-88, -72.6);
+  yard(-51.4, -37.5);
+  // No tree of the pavement's grows through a wall
+  town.trees = town.trees.filter(({ at }) => !(at.x > west - 2 && at.x < east + 2) || !town.bodies.some((b) => at.x > b.minX - 0.7 && at.x < b.maxX + 0.7 && at.z > b.minZ - 0.7 && at.z < b.maxZ + 0.7));
+  return yards;
+}
+
+let planned: ReturnType<typeof plan> | null = null;
+const thePlan = () => (planned ??= plan());
+
+/** Cars left half up on the kerbs of the quiet streets, for the traffic to draw with its own: visitors, drivers waiting. Never before a gate, by a lamp or at a corner */
+export function ikoyiParking(): Array<{ x: number; z: number; yaw: number; lift: number; roll: number }> {
+  const out: Array<{ x: number; z: number; yaw: number; lift: number; roll: number }> = [];
+  const rand = seededRandom(1960);
+  const gates = thePlan().plots.map(gateOf);
+  const junctions = junctionsOf(IKOYI_ROADS);
+  const top = QUARTER_STYLE.top;
+  for (const road of IKOYI_ROADS) {
+    if (!GARDENS.includes(road.id) || road.traffic !== false || road.halfRoad < 4) continue;
+    for (const side of [-1, 1] as const) for (const [a, b] of between(road, junctions, 0, side)) for (let u = a + 13; u < b - 13; u += 6.4 + rand() * 9) {
+      const lamp = (((u - a - (road.lampEvery ?? 34) / 2) % (road.lampEvery ?? 34)) + (road.lampEvery ?? 34)) % (road.lampEvery ?? 34);
+      const across = road.fixed + side * (road.halfRoad - 0.15);
+      const [x, z] = road.axis === 'z' ? [across, u] : [u, across];
+      if (rand() < 0.5 || Math.min(lamp, (road.lampEvery ?? 34) - lamp) < 3.2 || gates.some(([gx, gz]) => Math.hypot(gx - x, gz - z) < 6.4)) continue;
+      // Facing the way the traffic on that side goes, its kerb wheels up
+      const yaw = road.axis === 'z' ? (side > 0 ? Math.PI : 0) : side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      const kerb = road.axis === 'x' ? side * -Math.sin(yaw) : side * Math.cos(yaw);
+      out.push({ x, z, yaw, lift: top / 2, roll: Math.sign(kerb) * Math.atan2(top, 1.72) });
+    }
+  }
+  return out;
 }
 
 export class Ikoyi extends Quarter {
   public readonly plots: Plot[];
 
   constructor() {
-    const { town, plots } = plan();
+    const { town, plots } = thePlan();
     super('Ikoyi', IKOYI_ROADS, town);
     this.plots = plots;
     this.layLand();
@@ -219,6 +315,7 @@ export class Ikoyi extends Quarter {
 
   protected override alsoLaid(at: (r: Rect) => GroundLaid): void {
     at(JOIN).road.push(JOIN);
+    for (const r of thePlan().yards) at(r).yard.push(r);
   }
 
   /** Where streets stop: Rewane by the lagoon, the drive, the closes */
