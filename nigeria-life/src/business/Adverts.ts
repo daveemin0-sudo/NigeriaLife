@@ -2,7 +2,8 @@ import { BackendService } from '../backend/BackendService';
 import { OnlineAccount } from '../online/OnlineAccount';
 import { Activity } from '../life/Activity';
 import { Billboards, type BoardFace } from '../world/expressway/Billboards';
-import { ROADSIDE, metresUp } from '../world/expressway/layout';
+import { EXPRESS, ROADSIDE, metresUp } from '../world/expressway/layout';
+import { mainlandArea } from '../world/mainland/MainlandLayout';
 import { PLACE_SPECS } from '../interiors/places/PlaceSpecs';
 import { adPrice, AD_LIFT, AD_LIFT_MOST, DAY_MS, type AdDays } from './adPrices';
 
@@ -197,7 +198,7 @@ function nearTo(z: number): string {
     const d = Math.abs(p.z - z);
     if (!best || d < best.d) best = { id: p.id, d };
   }
-  if (!best || best.d > 260) return metresUp(z) < 1000 ? 'Lagos Island' : metresUp(z) >= 4110 ? 'Ikorodu Road, Ikeja' : 'the expressway';
+  if (!best || best.d > 260) return metresUp(z) < 1000 ? 'Lagos Island' : metresUp(z) >= -EXPRESS.lagoonFrom ? `Ikorodu Road, ${mainlandArea(metresUp(z)).name}` : 'the expressway';
   return NAMES.get(best.id) ?? best.id.replace(/-/g, ' ');
 }
 

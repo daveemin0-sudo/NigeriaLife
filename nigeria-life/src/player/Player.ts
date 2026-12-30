@@ -17,6 +17,7 @@ import {
 import { personShadowMesh } from '../graphics/PersonShadow';
 import { loadSelf } from '../graphics/people/real/RealPerson';
 import { bridgeNear, groundAt, onWater } from '../world/density/StreetLayout';
+import { STADIUM_AT } from '../world/mainland/MainlandLayout';
 import type { Solids } from '../world/plan/Solids';
 import { closestFreeOnSolids, WALKER_RADIUS } from '../world/plan/CollisionSpace';
 import { Bodies, outOfCar, outOfPerson, waysRoundCar } from '../world/Bodies';
@@ -861,9 +862,7 @@ export class Player {
   public stadiumHeight(x: number, z: number): number | null {
     if (this.footbridge && !this.footbridge()) return null;
 
-    // National Stadium Surulere center at (-74, 15)
-    const sx = -74;
-    const sz = 15;
+    const { x: sx, z: sz } = STADIUM_AT;
     const dx = x - sx;
     const dz = z - sz;
     const absX = Math.abs(dx);

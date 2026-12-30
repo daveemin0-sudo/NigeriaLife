@@ -43,7 +43,9 @@ export const EXPRESS_BRIDGES: number[] = (() => {
   // Every 400 m up the road, from the island out
   for (let z = -400; z > EXPRESS.from; z -= 400) {
     const water = z > EXPRESS.lagoonFrom - 20 && z < EXPRESS.lagoonTo + 20;
-    if (z < EXPRESS.to - 100 && !water) out.push(z);
+    // (the two that would stand before the airfield's terminal and the Shrine's front cross a little further on)
+    const at = z === -5200 ? -5350 : z === -6400 ? -6358 : z;
+    if (z < EXPRESS.to - 100 && !water) out.push(at);
   }
   return out;
 })();

@@ -450,7 +450,7 @@ export class Expressway {
     // Direction signs
     if ((metres < 400 && metres >= 300) || (metres < 2900 && metres >= 2800)) {
       const at = z1 - 10;
-      const toward = metres < 2000 ? ['THIRD MAINLAND BRIDGE', 'Yaba · Oshodi · Ikeja · Airport'] : ['YABA · OSHODI · IKEJA', 'Roundabout at the end: turn back for Lagos Island'];
+      const toward = metres < 2000 ? ['THIRD MAINLAND BRIDGE', 'Yaba · Oshodi · Airport · Ikeja'] : ['YABA · OSHODI · AIRPORT', 'Roundabout at the end: turn back for Lagos Island'];
       const board = sign(toward[0], toward[1], 14, 3.2, '#166534');
       // Over the northbound lanes (the east side), facing the drivers coming up from the island
       board.position.set(H / 2 + 0.5, 7.6, at + 0.2);

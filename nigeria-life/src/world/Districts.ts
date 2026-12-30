@@ -46,11 +46,11 @@ export class Districts {
     // 1. Build Victoria Island & Eko Atlantic Waterfront (South)
     this.buildVictoriaIsland();
 
-    // 2. Build Computer Village & Otigba Street (North)
-    this.buildComputerVillage();
+    // 2. The phone plaza by Nnamdi Azikiwe Street
+    this.buildPhonePlaza();
 
-    // 3. Build Amala Shitta & Abula Bukateria (Mainland)
-    this.buildAmalaShitta();
+    // 3. The buka across the road from it
+    this.buildIslandBuka();
 
     // 5. Build Yaba Tech Corridor & CcHub Innovation Hub (Central)
     this.buildYabaTechStrip();
@@ -162,13 +162,13 @@ export class Districts {
   }
 
   // =========================================================================
-  // 2. COMPUTER VILLAGE & OTIGBA STREET (North: Z -60 to -140)
+  // 2. THE PHONE PLAZA ON NNAMDI AZIKIWE STREET (North: Z -60 to -140)
   // =========================================================================
-  private buildComputerVillage(): void {
+  private buildPhonePlaza(): void {
     const cvGroup = new THREE.Group();
     cvGroup.position.set(0, 0, -95);
 
-    // Otigba Electronics Plaza
+    // The plaza
     const plazaGroup = new THREE.Group();
     plazaGroup.position.set(22, 0, 0);
 
@@ -235,10 +235,10 @@ export class Districts {
 
     this.interactiveList.push({
       mesh: plazaGroup,
-      id: 'cv-plaza',
-      name: 'Otigba Tech Plaza & Computer Village Hub',
+      id: 'phone-plaza',
+      name: 'Azikiwe Phone Plaza',
       category: 'Electronics & Repairs',
-      description: 'Lagos largest ICT market. Smartphone repairs, high-capacity power banks, laptop parts, and hacker gear.',
+      description: 'Three floors of phones on Lagos Island: repairs, power banks, chargers and laptop parts.',
       interactionPoint: new THREE.Vector3(12, 0, -95),
     });
 
@@ -247,7 +247,7 @@ export class Districts {
       id: 'nepa-generator',
       name: 'Tiger "I Pass My Neighbor" Generator & Fuel Keg',
       category: 'Essential Power & Backup',
-      description: 'When NEPA strikes in Computer Village, pull the starter cord and pour ₦1,200 fuel to keep the hustle glowing!',
+      description: 'When NEPA takes light at the plaza, pull the starter cord and pour ₦1,200 fuel to keep the hustle glowing!',
       interactionPoint: new THREE.Vector3(12.5, 0, -105),
     });
 
@@ -255,9 +255,9 @@ export class Districts {
   }
 
   // =========================================================================
-  // 3. AMALA SHITTA & ABUJA BUGA BUKATERIA (Mainland: Z -85)
+  // 3. A BUKA ON LAGOS ISLAND (Z -85)
   // =========================================================================
-  private buildAmalaShitta(): void {
+  private buildIslandBuka(): void {
     const amalaGroup = new THREE.Group();
     amalaGroup.position.set(-24, 0, -85);
 
@@ -277,14 +277,14 @@ export class Districts {
     roof.rotation.y = Math.PI / 4;
     amalaGroup.add(roof);
 
-    // Amala Shitta signboard
+    // Signboard
     const signGeo = new THREE.BoxGeometry(9.5, 1.4, 0.3);
     const signMat = new THREE.MeshBasicMaterial({ color: 0x166534 });
     const sign = new THREE.Mesh(signGeo, signMat);
     sign.position.set(0, 4.4, 6.15);
     amalaGroup.add(sign);
     // Its name on the side the street sees
-    const nameBoard = signBoard(['AMALA SHITTA', 'Amala · Gbegiri · Ewedu · Goat meat'], 9.5, 1.4, '#166534', '#fef08a');
+    const nameBoard = signBoard(['IYA MORIA BUKA', 'Amala · Gbegiri · Ewedu · Goat meat'], 9.5, 1.4, '#166534', '#fef08a');
     nameBoard.position.set(7.12, 4.35, 0);
     nameBoard.rotation.y = Math.PI / 2;
     amalaGroup.add(nameBoard);
@@ -324,10 +324,10 @@ export class Districts {
 
     this.interactiveList.push({
       mesh: amalaGroup,
-      id: 'amala-shitta',
-      name: 'Amala Shitta & Abula Joint',
+      id: 'iya-moria-buka',
+      name: 'Iya Moria Buka',
       category: 'Authentic Nigerian Buka',
-      description: 'Legendary steaming hot Amala dudu, rich Gbegiri, fresh Ewedu, tender goat meat, and assorted beef (Orisirisi).',
+      description: 'Steaming hot Amala dudu, rich Gbegiri, fresh Ewedu, tender goat meat, and assorted beef (Orisirisi).',
       interactionPoint: new THREE.Vector3(-16, 0, -85),
     });
   }
@@ -380,6 +380,11 @@ export class Districts {
       panel.rotation.x = 0.15;
       hubGroup.add(panel);
     }
+    // Its name over the door, on the side the road sees
+    const name = signBoard(['CcHUB', 'Co-Creation Hub · Yaba'], 6.4, 1.7, '#f97316', '#ffffff');
+    name.position.set(7.95, 5.75, 0);
+    name.rotation.y = Math.PI / 2;
+    hubGroup.add(name);
     dressBuilding(hubGroup, { style: 'office', facing: Math.PI / 2, floors: 3, accent: 0xf97316, trim: 0x475569, frontBays: 5, flatRoof: false });
 
     // Street developer hackathon workbench with outdoor chairs
@@ -443,6 +448,21 @@ export class Districts {
     [[-14, -8], [14, -8], [-15, -17], [15, -17]].forEach(([x, z], n) => plantPalm(grounds, x, z, n + 23));
     campusGroup.add(grounds.build('campus grounds', { roughness: 0.95, scattered: true }));
 
+    // The campus fence: a low wall with green railings, from the gate round to the back of the grounds
+    const fence = new Builder();
+    const run = (x0: number, x1: number, z0: number, z1: number) => {
+      const [w, d] = [Math.max(0.24, x1 - x0), Math.max(0.24, z1 - z0)];
+      const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+      fence.box(0xe5dcc8, w, 0.8, d, x, 0, z).box(0x065f46, Math.max(0.06, w - 0.1), 0.07, Math.max(0.06, d - 0.1), x, 1.25, z).box(0x065f46, Math.max(0.06, w - 0.1), 0.07, Math.max(0.06, d - 0.1), x, 1.95, z);
+      const long = Math.max(x1 - x0, z1 - z0);
+      const n = Math.round(long / 0.6);
+      for (let i = 0; i <= n; i++) fence.box(0x065f46, 0.05, 1.3, 0.05, x0 + ((x1 - x0) * i) / n, 0.8, z0 + ((z1 - z0) * i) / n);
+    };
+    run(-19.3, -6.9, 0, 0);
+    run(6.9, 19.3, 0, 0);
+    for (const x of [-19.3, 19.3]) run(x, x, -42, 0);
+    campusGroup.add(fence.build('campus fence', { roughness: 0.8 }));
+
     // Senate Roof Gold Cap & Finial
     const cap = new THREE.Mesh(
       new THREE.BoxGeometry(16.5, 1.2, 10.5),
@@ -497,8 +517,8 @@ export class Districts {
       new THREE.BoxGeometry(2.4, 3.0, 2.4),
       new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
     );
-    // Inside the gate, off the public pavement
-    booth.position.set(-4.2, 1.5, 2.2);
+    // Behind the fence, beside the way in
+    booth.position.set(-8.2, 1.5, -1.6);
     gateGroup.add(booth);
 
     // Security Boom Barrier
@@ -506,7 +526,7 @@ export class Districts {
       new THREE.BoxGeometry(7.0, 0.15, 0.15),
       new THREE.MeshBasicMaterial({ color: 0xef4444 })
     );
-    barrier.position.set(-2.2, 1.0, 1.2);
+    barrier.position.set(-1.7, 1.0, -0.2);
     gateGroup.add(barrier);
 
     // Campus Boulevard Palm Trees

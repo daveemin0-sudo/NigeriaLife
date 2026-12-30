@@ -92,7 +92,7 @@ export const COURSES: Course[] = [
     id: 'ikorodu',
     city: 'lagos',
     name: 'Ikorodu Road',
-    blurb: 'Past Computer Village, Ikeja City Mall, Oshodi and LASUTH: 1.5 km',
+    blurb: 'Past Ladipo market, Oshodi and the airport to Ikeja: 1.5 km',
     kind: 'sprint',
     laps: 1,
     lap: straight(NORTH, -4150, -5650),
@@ -103,8 +103,8 @@ export const COURSES: Course[] = [
   {
     id: 'ikeja',
     city: 'lagos',
-    name: 'Ikeja circuit',
-    blurb: 'Two laps of Ikorodu Road, turning back through the median by Awolowo Way and by Allen Avenue: 4.5 km',
+    name: 'Airport circuit',
+    blurb: 'Two laps of Ikorodu Road past the airport, turning back through the median in Ikeja and at Oshodi: 4.5 km',
     kind: 'circuit',
     laps: 2,
     lap: join(
@@ -114,7 +114,7 @@ export const COURSES: Course[] = [
       uTurn(-4700, SOUTH, NORTH, false),
       straight(NORTH, -4700, -4760),
     ),
-    // Up to Ladipo, back past the mall, round the south turn; the finish is the start line
+    // Up into Ikeja, back past the airport, round the turn at Oshodi; the finish is the start line
     gates: [520, 1060, 1600, 2160, 2230.8],
     lanes: EXPRESS_LANES,
     reach: [4.0, 6.4],
@@ -122,8 +122,8 @@ export const COURSES: Course[] = [
   {
     id: 'island_airport',
     city: 'lagos',
-    name: 'Island to the airport',
-    blurb: 'From Broad Street over the bridge and up Ikorodu Road to Murtala Muhammed: 6.3 km',
+    name: 'Island to Ikeja',
+    blurb: 'From Broad Street over the bridge and up Ikorodu Road, past the airport, into Ikeja: 6.3 km',
     kind: 'sprint',
     laps: 1,
     // Broad Street's northbound lanes (1.8 and 5.0 east of the middle) become the expressway's

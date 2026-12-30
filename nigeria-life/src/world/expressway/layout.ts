@@ -32,7 +32,7 @@ export const EXPRESS = {
   pylon: -1950,
   ring: { z: -7175, island: 16, road: 36 },
   /** Gaps in the barrier where a car may turn back */
-  uTurns: [-700, -2900, -3500, -4700, -5800, -6800],
+  uTurns: [-700, -2900, -3500, -3880, -4700, -5800, -6800],
 };
 
 /** How far up the road from the middle of Broad Street a z is, in metres; and the z of a place so many metres up it */
