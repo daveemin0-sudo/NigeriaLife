@@ -99,7 +99,7 @@ const PAINTS = [[1, 1, 1], [1.06, 1, 0.84], [0.88, 0.98, 1.08], [1.08, 0.9, 0.85
 /** Trees that places along the long road may still bring once they are drawn */
 const ROOM = 700;
 /** And as many of each as may come and go with the player along the road to Epe */
-const PASSING = { bodies: 1600, trees: 1800 };
+const PASSING = { bodies: 2000, trees: 1800 };
 /** Buildings and trees further away than this along the ground are not drawn */
 const SEEN = 340;
 /** A building is drawn only while the whole of it is within this: the camera sees 300 m */
