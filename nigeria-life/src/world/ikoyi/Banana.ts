@@ -26,7 +26,7 @@ import { AVENUE, BANANA, BANANA_GATE, CAUSEWAY, CLOSES, CLOSE_END, IKOYI_LAND, I
 const OWNERS = ['Chief Adebayo Ogunleye', 'Dr. Ngozi Eze', 'Alhaji Musa Danjuma', 'Mrs. Funmilayo Adeyemi', 'Engr. Chukwuemeka Obi', 'Barrister Aisha Bello', 'Mr. Tunde Bakare', 'Hon. Ifeoma Nwosu', 'Otunba Segun Ajayi', 'Mrs. Halima Yusuf', 'Dr. Emeka Okafor', 'Chief Mrs. Bisi Alakija', 'Mr. Kelechi Umeh', 'Alhaja Risikat Balogun', 'Prince Dapo Adeniji'];
 const RAD = Math.PI / 180;
 const PALE = 0xb3a998;
-const TAR = 0x24272c;
+const TAR = 0x4b4946;
 
 /** The green by the bay: nothing is built there */
 const GREEN = { deg: 4, out: -58, w: 74, d: 40 };
@@ -99,7 +99,7 @@ function plan(): { town: Town; homes: Home[]; roads: Rect[] } {
   // And here and there on the lawns, more of them where nothing is built: round the towers and at the near end
   for (let k = 0; k < 420; k++) {
     const p = bananaAt(BANANA.from - 18 + rand() * (BANANA.to - BANANA.from + 36), (rand() - 0.5) * (BANANA.half * 2 - 14));
-    if (rand() < 0.3 || Math.abs((BANANA.from + BANANA.to) / 2 - Math.atan2(p.x - BANANA.x, BANANA.z - p.z) / RAD) > 58) tree(p.x, p.z, rand() < 0.55, 0.8 + rand() * 0.45, 1.6);
+    if (rand() < 0.6 || Math.abs((BANANA.from + BANANA.to) / 2 - Math.atan2(p.x - BANANA.x, BANANA.z - p.z) / RAD) > 58) tree(p.x, p.z, rand() < 0.55, 0.8 + rand() * 0.45, 1.6);
   }
   return { town, homes, roads };
 }

@@ -1423,7 +1423,10 @@ export class CityPopulation {
         if (inside(was) || !inside(along)) continue;
         const kerb = a.dir > 0 ? g.from - 0.25 : g.to + 0.25;
         const far = a.dir > 0 ? g.to + 0.6 : g.from - 0.6;
-        a.xing = { c: g, phase: 'kerb', kx: a.x, kz: kerb, tx: a.x, tz: far, sx: a.x, sz: far, bx: a.x, bz: kerb, pace: a.speed, waited: 0, patience: 70 + this.rand() * 40, back: false };
+        // At the zebra, before the stop line: further off the road the first car of the queue stands in the way
+        const av = this.plan.avenue;
+        const zx = (Math.sign(a.x) || 1) * THREE.MathUtils.clamp(Math.abs(a.x), av.halfRoad + 0.5, av.halfRoad + av.walk - 0.9);
+        a.xing = { c: g, phase: 'kerb', kx: zx, kz: kerb, tx: zx, tz: far, sx: zx, sz: far, bx: a.x, bz: kerb, pace: a.speed, waited: 0, patience: 70 + this.rand() * 40, back: false };
         return false;
       }
     }
@@ -1485,7 +1488,16 @@ export class CityPopulation {
     const mx = (a.x + x.tx) / 2;
     const mz = (a.z + x.tz) / 2;
     if (!x.c.group) {
-      for (const car of Bodies.carsNear(mx, mz, far / 2 + LOOK_BOTH_WAYS)) if (!car.parked) return false;
+      const over = far / x.pace + 1;
+      const paces = Math.max(1, Math.ceil(far / 0.6));
+      for (const car of Bodies.carsNear(mx, mz, far / 2 + LOOK_BOTH_WAYS)) {
+        if (car.parked) continue;
+        // One that will be here before they are over; but in a go-slow they go through between the ones that stand
+        const to = (mx - car.x) * Math.sin(car.yaw) + (mz - car.z) * Math.cos(car.yaw);
+        const pace = car.speed ?? 6;
+        if (pace > 0.6 && to > -car.halfLength - 1 && to < car.halfLength + 3 + pace * over) return false;
+        for (let k = 0; k <= paces; k++) if (inCar(a.x + ((x.tx - a.x) * k) / paces, a.z + ((x.tz - a.z) * k) / paces, car, 0.35, 0)) return false;
+      }
       return true;
     }
     if ((this.walkTime?.(x.c.group) ?? 0) < far / x.pace + CROSS_MARGIN) return false;

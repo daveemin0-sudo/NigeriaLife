@@ -21,6 +21,8 @@ export interface QuarterLane {
   end: number;
   stops: Array<{ u: number; group: 'main' | 'cross' }>;
   heavy: boolean;
+  /** Kekes on it (where left out: as `heavy`) */
+  keke?: boolean;
   gap: number;
   /** It is kilometres long: its cars are always the ones about the player (see TrafficSpawner) */
   roves?: boolean;
@@ -78,6 +80,8 @@ const FREEDOM = midway(2440) - 4;
 const AVENUE = WEST_ROADS.flat().filter(isWestMain).map((r) => r.id);
 const EKO_LINE = ['eko-bridge', 'ijora-causeway'];
 const JOIN = EKO_ROAD.fixed;
+/** Where Awolowo Road's lanes start, a few metres on from the end of Martins Street's */
+const FROM_MARTINS = 132;
 
 export const QUARTER_LANES: QuarterLane[] = [
   // (and on past the toll gate, the whole road to Epe)
@@ -101,9 +105,13 @@ export const QUARTER_LANES: QuarterLane[] = [
   lane('l4', 'ajose', 2.2, 630, 478, 'l1', 120),
   // Ikoyi: Awolowo and Bourdillon Roads' own, and two rounds by right turns: Gerrard Road, Alexander Avenue, Bourdillon and Rewane Roads;
   // and Osborne Road, Alexander Avenue, Gerrard and Rewane Roads
-  // (over the link bridge and down Admiralty Way as far as Freedom Way)
-  lane('bo-e', IKOYI_LINE, 5.3, 152, FREEDOM, 'bo-w', 74, true),
-  lane('bo-w', IKOYI_LINE, 5.3, FREEDOM, 152, 'bo-e', 74, true),
+  // (Awolowo Road carries on from Martins Street's outer lanes and back into them; over the link bridge and down Admiralty Way
+  // as far as Freedom Way; no buses or lorries, which Martins Street has no room for)
+  { ...lane('bo-e', IKOYI_LINE, 5.3, FROM_MARTINS, FREEDOM, 'bo-w', 74), keke: true },
+  { ...lane('bo-w', IKOYI_LINE, 5.3, FREEDOM, FROM_MARTINS, 'martins-w', 74), keke: true },
+  // Its inner lanes go as far as the lights at Rewane Road and back
+  { ...lane('aw-e', 'awolowo-road', 1.9, FROM_MARTINS, 236, 'aw-w', 40), keke: true },
+  { ...lane('aw-w', 'awolowo-road', 1.9, 236, FROM_MARTINS, 'martins-w', 40), keke: true },
   lane('i1', 'gerrard', 2.2, 271, 692, 'i2', 110),
   lane('i2', 'alexander', 2.2, -290, -73, 'i3', 110),
   lane('i3', 'bourdillon', 1.9, 690, 271, 'i4', 120),

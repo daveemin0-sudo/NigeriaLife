@@ -31,6 +31,8 @@ export interface FacadeSpec {
   doorAt?: number;
   /** Tinted curtain wall instead of separate windows: this many bays across each face, a floor to a pane */
   curtainWall?: number;
+  /** What that glass is toned with */
+  glass?: number;
   /** A row of this many shopfronts along the ground floor: goods behind glass, or a shutter down */
   shopfronts?: number;
   /** Bands and boards already on the walls: no window is put between these heights (on that side, within `half` of `at`) */
@@ -210,7 +212,7 @@ export function dressBuilding(group: THREE.Group, spec: FacadeSpec): void {
         for (let bay = 0; bay < spec.curtainWall; bay++) {
           const along = -wallLength(side) / 2 + 0.45 + bayW * (bay + 0.5);
           const y = floor * floorH + floorH / 2;
-          if (isClear(side, along, y, bayW, floorH * 0.8)) picture(side, along, y, bayW - 0.1, floorH - 0.3, 'glass');
+          if (isClear(side, along, y, bayW, floorH * 0.8)) picture(side, along, y, bayW - 0.1, floorH - 0.3, 'glass', 0.05, spec.glass);
         }
       }
     }

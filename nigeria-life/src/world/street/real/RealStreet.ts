@@ -9,6 +9,7 @@ import { StreetSun, streetSunIn } from './StreetSun';
 import { RealBlocks, type Grown, type Paint, type Passing } from './RealBlocks';
 import { openLongRoad, uproot } from './LongRoad';
 import { openQuarter } from './RealQuarter';
+import type { VillaSpot } from '../../quarters/Villas';
 import type { Quarter } from '../../quarters/Quarter';
 import type { Expressway } from '../../expressway/Expressway';
 import { wearPhotos } from './Wear';
@@ -163,11 +164,11 @@ export class RealStreet {
   }
 
   /** The rest of Lagos in the same look: its other buildings and streets, once Broad Street itself is up */
-  public async openCity(fabric: CityFabric, more: { bodies: Body[]; trees: Grown[]; shops: (x: number, z: number) => 'shops' | 'quiet' | null }, trees: THREE.Object3D[], detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): Promise<THREE.Object3D> {
+  public async openCity(fabric: CityFabric, more: { bodies: Body[]; trees: Grown[]; houses: VillaSpot[]; shops: (x: number, z: number) => 'shops' | 'quiet' | null; smart: (x: number, z: number) => number }, trees: THREE.Object3D[], detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): Promise<THREE.Object3D> {
     const city = new THREE.Group();
     city.name = 'real city';
     const grown = trees.flatMap((o) => (o.userData.trees as TreeAt[]).map((t) => ({ ...t, at: o.localToWorld(new THREE.Vector3(t.x, 0, t.z)) }))).filter((t) => !covers(t.at.x, t.at.z));
-    await this.blocks.load(`${BASE}blocks.glb`, { pics: this.pics!, signs: this.signs!, leaves: this.leaves! }, [...fabric.bodies.filter((b) => !covers((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2)), ...more.bodies], [...grown, ...more.trees]);
+    await this.blocks.load(`${BASE}blocks.glb`, { pics: this.pics!, signs: this.signs!, leaves: this.leaves! }, [...fabric.bodies.filter((b) => !covers((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2)), ...more.bodies], [...grown, ...more.trees], more.houses, more.smart);
     this.blocks.reach = detail === 'full' ? 85 : 42;
     this.blocks.hang(fabric.boards);
     // Along the long road every shop has its board
@@ -249,8 +250,11 @@ export class RealStreet {
   /** Over the creek: the ground of Victoria Island, and the real buildings in the plain ones' place */
   /** A stretch of the road to Epe the player is coming to: its buildings and trees, then its ground. Undone with `closeStretch` */
   public async openStretch(quarter: Quarter, seed: number, paint?: Paint): Promise<Passing | null> {
-    const it = this.blocks.raise(quarter.bodies(), [...quarter.trees().map(({ tree, at }) => ({ ...tree, at })), ...uproot(quarter.group)], seed, paint);
-    if (it) await openQuarter(quarter, this.pics!);
+    const it = this.blocks.raise(quarter.bodies(), quarter.villas(), [...quarter.trees().map(({ tree, at }) => ({ ...tree, at })), ...uproot(quarter.group)], seed, paint);
+    if (it) {
+      quarter.housesStand();
+      await openQuarter(quarter, this.pics!);
+    }
     return it;
   }
 
@@ -260,6 +264,7 @@ export class RealStreet {
 
   public async openQuarter(quarter: Quarter): Promise<void> {
     this.blocks.plant(uproot(quarter.group));
+    quarter.housesStand();
     await openQuarter(quarter, this.pics!);
   }
 

@@ -145,9 +145,11 @@ export function inIkoyi(x: number, z: number): 'ikoyi' | 'banana' | null {
   return null;
 }
 
-/** Do the buildings here hang out shop boards? Awolowo Road is all shops; a few do in the streets west of Rewane (null: not Ikoyi's to say) */
+/** Do the buildings here hang out shop boards? Awolowo Road is all shops; a few do in the streets west of Rewane and in Obalende (null: not Ikoyi's to say) */
 export function ikoyiShops(x: number, z: number): 'shops' | 'quiet' | null {
-  if (inIkoyi(x, z) !== 'ikoyi' || x > 290) return null;
+  // (Obalende, west of it, has its shops along the same road)
+  const obalende = x > 134 && x < 165 && z > -606 && z < 152;
+  if ((inIkoyi(x, z) !== 'ikoyi' && !obalende) || x > 290) return null;
   return Math.abs(z + 62) < 28 ? 'shops' : 'quiet';
 }
 

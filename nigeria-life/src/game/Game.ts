@@ -191,9 +191,11 @@ import { carryLagosSpot } from '../backend/LagosMoves';
 import { parseSavedAccount } from '../backend/SaveSchema';
 import { placeMouth } from '../world/expressway/PlaceFrame';
 import { kerbsFrom, RectIndex, wayIn, type KerbSet } from '../world/plan/Kerbs';
-import { estateRoads } from '../world/ikoyi/IkoyiLayout';
-import { LEKKI, TOLL_X } from '../world/lekki/LekkiLayout';
-import { APAPA_GATE } from '../world/west/WestLayout';
+import { IKOYI_ROADS, estateRoads } from '../world/ikoyi/IkoyiLayout';
+import { SOUTH_ROADS } from '../world/south/SouthLayout';
+import { ABUJA_ROADS, mediansOf } from '../world/plan/GridRoads';
+import { LEKKI, LEKKI_ROADS, TOLL_X } from '../world/lekki/LekkiLayout';
+import { APAPA_GATE, WEST_ROADS } from '../world/west/WestLayout';
 import { isRushHour } from '../world/StreetLife';
 import { ResidentialInterior } from '../interiors/templates/ResidentialInterior';
 import { standardOf } from '../housing/HomeStandard';
@@ -5114,7 +5116,7 @@ export class Game {
         // People on the pavement are not in its way
         for (const p of Bodies.peopleNear(x, z, range)) if (DrivableVehicle.onRoad?.(p.x, p.z) ?? true) out.push({ x: p.x, z: p.z, yaw: 0, halfWidth: p.r, halfLength: p.r });
       },
-      onRoad: (x, z) => DrivableVehicle.onRoad?.(x, z) ?? true,
+      onRoad: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && ![...this.medians().near({ minX: x, maxX: x, minZ: z, maxZ: z })].some((r) => x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ && z < r.maxZ),
       divided: () => (this.world.cityManager.currentCityId === 'lagos' ? { from: EXPRESS.from, to: EXPRESS.junction, half: EXPRESS.half, gaps: EXPRESS.uTurns, ring: { z: EXPRESS.ring.z, r: (EXPRESS.ring.island + EXPRESS.ring.road) / 2 } } : null),
       limitAt: (x, z) => {
         const point = this.world.cityManager.currentCityId === 'lagos' ? this.world.interactiveObjects.find((o) => o.id === 'street-checkpoint')?.interactionPoint : null;
@@ -5129,6 +5131,13 @@ export class Game {
     showGameToast(`🚗 Auto drive to ${this.routeGuide.destination}. Touch the wheel or a pedal to take over.`, 'success', 4200);
   }
   private autoWanted = false;
+  private raised: { city: string; medians: RectIndex<ReturnType<typeof mediansOf>[number]> } | null = null;
+  /** The raised medians of the city's avenues: a car on auto drive keeps off them */
+  private medians(): RectIndex<ReturnType<typeof mediansOf>[number]> {
+    const city = this.world.cityManager.currentCityId;
+    if (this.raised?.city !== city) this.raised = { city, medians: new RectIndex([city === 'lagos' ? [...IKOYI_ROADS, ...SOUTH_ROADS] : city === 'abuja' ? ABUJA_ROADS : [], ...(city === 'lagos' ? [...LEKKI_ROADS, ...WEST_ROADS] : [])].flatMap(mediansOf)) };
+    return this.raised.medians;
+  }
 
   /** The soft dark patch on the road under the car being driven (see contactShadowTexture) */
   private carContact: THREE.Mesh | null = null;

@@ -5,7 +5,7 @@ import { markStillGroup } from '../../graphics/StillMatrices';
 import { wearLater } from '../street/real/Wear';
 import { seededRandom } from '../../graphics/MeshBaker';
 import { layPlot, villaOn, type Plot } from './Plots';
-import { standVillas } from './Villas';
+import { standVillas, type VillaSpot } from './Villas';
 import { buildGrid, type GridStyle } from '../../cities/CityGrid';
 import type { Obstruction, Rect } from '../plan/CityPlan';
 import type { Body } from '../density/CityFabric';
@@ -73,6 +73,9 @@ export abstract class Quarter {
   protected readonly tiles: Tile[] = [];
   private readonly carTiles: Tile[] = [];
   private readonly bridges: BridgeSpec[] = [];
+  /** The big houses behind their walls: drawn plainly here until the real ones stand there (street/real/RealBlocks) */
+  private readonly villaSpots: VillaSpot[] = [];
+  private plainHouses = true;
 
   /** Is it near enough to be drawn at all? */
   protected abstract near(x: number, z: number): boolean;
@@ -90,6 +93,16 @@ export abstract class Quarter {
 
   public bodies(): Body[] {
     return this.town.bodies;
+  }
+
+  public villas(): VillaSpot[] {
+    return this.villaSpots;
+  }
+
+  /** The real houses stand: the plain ones are not made any more */
+  public housesStand(): void {
+    this.plainHouses = false;
+    for (const t of this.tiles) if (t.made) this.putAway(t);
   }
 
   public trees(): Town['trees'] {
@@ -201,6 +214,7 @@ export abstract class Quarter {
 
   /** Big houses in their gardens: walls, gates and houses solid from the start, drawn as somebody comes near */
   protected gardens(plots: readonly Plot[], nameOf: (i: number) => string, seed: number): void {
+    this.villaSpots.push(...plots.map(villaOn));
     const byTile = new Map<string, number[]>();
     plots.forEach((p, i) => {
       const key = `${Math.floor(p.x / TILE)},${Math.floor(p.z / TILE)}`;
@@ -210,7 +224,7 @@ export abstract class Quarter {
     for (const list of byTile.values()) this.later(plots[list[0]].x, plots[list[0]].z, () => {
       const b = new Builder();
       for (const i of list) layPlot(b, plots[i], { ...this.town, yards: [], trees: [] }, () => {}, '', seededRandom(seed + i));
-      return [b.build('gardens', { kept: true }), ...standVillas(list.map((i) => villaOn(plots[i])))];
+      return [b.build('gardens', { kept: true }), ...(this.plainHouses ? standVillas(list.map((i) => villaOn(plots[i]))) : [])];
     });
   }
 
