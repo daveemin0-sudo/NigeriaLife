@@ -23,9 +23,10 @@ interface Junction {
 /** The big junctions. (The bridges have signs of their own at either end.) */
 export const SIGNED: Junction[] = [
   // Lagos Island
-  { x: 0, z: -61.5, from: 'n' },
+  // (back far enough to stand in front of the December lights over Broad Street, not behind them)
+  { x: 0, z: -61.5, from: 'n', back: { n: 45.5 } },
   // (a footbridge stands between the two: a sign for the way south goes before it)
-  { x: 0, z: -124, from: 'ns' },
+  { x: 0, z: -124, from: 'ns', back: { n: 42 } },
   // Victoria Island
   { x: 0, z: 316, from: 'nw' },
   { x: 260, z: 316, from: 'new' },
@@ -70,6 +71,8 @@ export interface Sign {
   z: number;
   heading: string;
   half: number;
+  /** Metres to the middle of its junction */
+  back: number;
   rows: SignRow[];
 }
 
@@ -116,12 +119,12 @@ export function signsFor(roads: readonly Zone[]): Sign[] {
       }
       if (!rows.length) continue;
       const mid = road.axis === 'z' ? { x: (road.minX + road.maxX) / 2, z: at.z } : { x: at.x, z: (road.minZ + road.maxZ) / 2 };
-      signs.push({ ...mid, heading, half: (road.axis === 'z' ? road.maxX - road.minX : road.maxZ - road.minZ) / 2, rows });
+      signs.push({ ...mid, heading, half: (road.axis === 'z' ? road.maxX - road.minX : road.maxZ - road.minZ) / 2, back, rows });
     }
   }
   for (const [z, heading, name, on] of SIDE_SIGNS) {
     const road = roadAt(roads, 0, z, 0);
-    if (road) signs.push({ x: (road.minX + road.maxX) / 2, z, heading, half: (road.maxX - road.minX) / 2, rows: [{ turn: 'right', text: name }, { turn: 'straight', text: on }] });
+    if (road) signs.push({ x: (road.minX + road.maxX) / 2, z, heading, half: (road.maxX - road.minX) / 2, back: BACK, rows: [{ turn: 'right', text: name }, { turn: 'straight', text: on }] });
   }
   return signs;
 }
@@ -178,7 +181,8 @@ export class RoadSigns {
     return s.half + 0.7;
   }
   private middle(s: Sign): number {
-    return Math.max(BOARD / 2 + 0.4, s.half * 0.52);
+    // (on a narrow road the board comes over the middle, so its post stays beside it and not in front of the words)
+    return Math.min(Math.max(BOARD / 2 + 0.4, s.half * 0.52), this.reach(s) - BOARD / 2 - 0.25);
   }
   /** A spot so far to the right of the middle of the road, as its traffic sees it */
   private across(s: Sign, by: number): { x: number; z: number } {

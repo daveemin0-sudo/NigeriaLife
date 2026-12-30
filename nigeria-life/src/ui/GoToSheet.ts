@@ -82,7 +82,8 @@ export class GoToSheet {
       this.list();
     });
     // The phone's keyboard comes up over the bottom of the screen: while a name is typed the list is at the top
-    this.el.addEventListener('focusin', (event) => this.el.classList.toggle('is-typing', (event.target as HTMLElement).tagName === 'INPUT'));
+    // (and stays there till it is closed: moved as a row is pressed, the press would land on nothing)
+    this.el.addEventListener('focusin', (event) => { if ((event.target as HTMLElement).tagName === 'INPUT') this.el.classList.add('is-typing'); });
     // What is typed here is a place's name, not the game's keys
     for (const kind of ['keydown', 'keyup'] as const) this.el.addEventListener(kind, (event) => { if ((event as KeyboardEvent).key !== 'Escape') event.stopPropagation(); });
     UIStateManager.getInstance().registerModal('goto', { id: 'goto', close: () => this.close(), isOpen: () => this.isOpen });
@@ -104,8 +105,10 @@ export class GoToSheet {
       <div class="goto-foot">${going ? '<button class="goto-more" data-stop>Stop the directions</button>' : ''}<button class="goto-more" data-map>Choose on the map</button></div>`;
     this.list();
     if (this.isOpen) return;
-    this.el.style.display = 'flex';
+    this.el.style.display = '';
     UIStateManager.getInstance().pushModal('goto');
+    // With a keyboard on the desk, straight to typing; on a phone its keyboard would cover the list
+    if (window.matchMedia('(pointer: fine)').matches) this.el.querySelector('input')?.focus();
   }
 
   public close(): void {
@@ -125,7 +128,8 @@ export class GoToSheet {
       parts.push(['', all.map((p) => ({ p, s: score(p) })).filter((r) => r.s < 9).sort((a, b) => a.s - b.s || Math.hypot(a.p.x - at.x, a.p.z - at.z) - Math.hypot(b.p.x - at.x, b.p.z - at.z)).slice(0, 12).map((r) => r.p)]);
     } else {
       const home = this.hooks.home();
-      const been = PlacesBeen.in(this.hooks.city()).filter((p) => p.name !== home?.name);
+      // (where each stands now: a place can have moved since, or gone)
+      const been = PlacesBeen.in(this.hooks.city()).map((b) => all.find((p) => p.id === b.id) ?? all.find((p) => p.name === b.name)).filter((p): p is GoToPlace => !!p);
       if (home) parts.push(['', [home]]);
       if (been.length) parts.push(['Places you have been', been]);
       const known = WELL_KNOWN.map((name) => all.find((p) => name.test(p.name))).filter((p): p is GoToPlace => !!p && !been.some((b) => b.name === p.name));

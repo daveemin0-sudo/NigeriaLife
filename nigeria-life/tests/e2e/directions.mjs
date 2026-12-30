@@ -58,7 +58,7 @@ export async function run(browser, check) {
   });
   check('directions: from Broad Street to Quilox it says the next junction is a left into Ozumba Mbadiwe, then straight on with the club on the right, and stops on arriving',
     trip.found && trip.start.shown && trip.start.say === 'Next junction, turn left' && /Ozumba Mbadiwe/.test(trip.start.into) && /^\d+ m$/.test(trip.start.metres) && trip.near.say === 'Next junction, turn left' && parseInt(trip.near.metres, 10) <= 40
-    && trip.turned.say === 'Straight on' && /Quilox.*on the right/.test(trip.turned.into) && !trip.there.active, trip);
+    && trip.turned.say === 'Straight on' && trip.turned.into === 'It is on the right' && !trip.there.active, trip);
   check('directions: facing the wrong way it says to make a U-turn', trip.wrong.say === 'Make a U-turn', trip.wrong);
 
   // Over the barrier of the long road there is no crossing: a place on the far side is reached by the gap past it
@@ -102,7 +102,7 @@ export async function run(browser, check) {
   await page.type('.goto-sheet input', 'quilox');
   await wait(250);
   const typed = await page.evaluate(() => [...document.querySelectorAll('.goto-row strong')].map((r) => r.textContent));
-  await page.evaluate(() => document.querySelector('.goto-row').click());
+  await page.tap('.goto-row');
   await wait(400);
   const going = await page.evaluate(() => ({ to: window.game.routeGuide.destination, open: window.game.goTo.isOpen }));
   check('directions: a tap on the small map lists the places been to, a name typed finds the place, and one tap shows the way', been.length >= 3 && typed[0] === 'Quilox Nightclub' && going.to === 'Quilox Nightclub' && !going.open, { been, typed, going });
@@ -122,7 +122,7 @@ export async function run(browser, check) {
         rows++;
         if (SIDE.includes(r.text) || (r.turn === 'straight' && SIDE.some((n) => s.rows.some((o) => o.text === n)))) continue;
         const way = D[r.turn === 'left' ? L[s.heading] : r.turn === 'right' ? R[s.heading] : s.heading];
-        const [x, z] = [s.x + D[s.heading][0] * 38 + way[0] * 34, s.z + D[s.heading][1] * 38 + way[1] * 34];
+        const [x, z] = [s.x + D[s.heading][0] * s.back + way[0] * 34, s.z + D[s.heading][1] * s.back + way[1] * 34];
         const road = roads.find((q) => (q.axis === 'x') === (way[0] !== 0) && x >= q.minX && x <= q.maxX && z >= q.minZ && z <= q.maxZ);
         if (!road) wrong.push(`${s.x},${s.z} ${s.heading}: no road ${r.turn} for "${r.text}"`);
       }

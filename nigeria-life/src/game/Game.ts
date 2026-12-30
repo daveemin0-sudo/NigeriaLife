@@ -2904,6 +2904,7 @@ export class Game {
     // Driving yourself: the way along the streets drawn on the road
     this.scene.add(this.routeGuide.group);
     this.routeGuide.divided = () => this.dividedRoad();
+    this.routeGuide.onFoot = () => !this.player.isDriving;
     this.routeGuide.onArrived = (name) => showGameToast(`🏁 You have arrived at ${name}.`, 'success', 4200);
     // Street racing on the long roads (the Racing app): raced in the player's own car
     Racing.get().hooks = {
@@ -2929,7 +2930,7 @@ export class Game {
     this.hud.worldMapUI.driveOption = () => (this.player.isDriving || this.ownedVehicles.ownCar()
       ? { mode: 'drive', label: 'Drive yourself', icon: '🧭', fare: 0, travelTimeSec: 60, description: 'You at the wheel; arrows on the road show the way' }
       : null);
-    this.hud.onDriveTo = (name, at) => this.driveTo(name, at);
+    this.hud.onDriveTo = (name, at) => !this.onATrip() && this.driveTo(name, at);
     this.routeGuide.onCancelled = () => {
       DrivableVehicle.auto = null;
       this.rideHail.guideCancelled();
@@ -4760,6 +4761,8 @@ export class Game {
     if (this.world.cityManager.currentCityId === cityId) return;
     // A vehicle stays in the city it was left in: nobody arrives by air or coach still at its wheel
     if (this.player.isDriving) this.exitVehicle();
+    // The way to a place in the city left behind is no use in this one
+    this.routeGuide.stop();
 
     this.world.cityManager.switchCity(cityId, this.player, (newObjs) => {
       this.world.interactiveObjects = newObjs;
@@ -5133,8 +5136,16 @@ export class Game {
     return out;
   }
 
+  /** With an Eko Rides passenger the directions are to where the passenger is going, and stay so */
+  private onATrip(): boolean {
+    if (!['pickup', 'boarding', 'riding'].includes(this.rideHail.where)) return false;
+    showGameToast(`Finish the trip with ${this.rideHail.current?.who ?? 'your passenger'} first.`, 'info', 3200);
+    return true;
+  }
+
   /** The way to a place from where the player is: at the wheel by car, else on foot along the same streets */
   private showTheWay(place: GoToPlace): void {
+    if (this.onATrip()) return;
     const at = new THREE.Vector3(place.x, 0, place.z);
     const ok = this.player.isDriving ? this.driveTo(place.name, at) : this.routeGuide.start(() => DrivableVehicle.roads?.() ?? null, this.player.position, at, place.name);
     if (!ok && !this.player.isDriving) showGameToast(`No way to ${place.name} by road from here.`, 'warning', 3200);
@@ -5228,6 +5239,8 @@ export class Game {
       this.player.isDriving = false;
       this.player.currentVehicle = null;
       this.hud.hideDrivingHUD();
+      // The seller at the window goes with the car
+      LagosStreetLifeSystem.getInstance().updateTrafficHawker(0, 0, false);
       UIStateManager.getInstance().setMode('street');
     }
   }

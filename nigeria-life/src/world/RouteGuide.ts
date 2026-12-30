@@ -57,6 +57,9 @@ export class RouteGuide {
   public turnAt: THREE.Vector3 | null = null;
   /** The road with a barrier down its middle, if the city has one */
   public divided: (() => Divided | null) | null = null;
+  /** Whether the player is on foot: no barrier to drive round then */
+  public onFoot: (() => boolean) | null = null;
+  private laidOnFoot = false;
   /** Seconds facing the wrong way */
   private wrong = 0;
   private saidAt = 0;
@@ -152,7 +155,8 @@ export class RouteGuide {
   private lay(path: THREE.Vector3[], from: { x: number; z: number }): void {
     this.path = path;
     const door = path[path.length - 1];
-    const road = this.divided?.() ?? null;
+    this.laidOnFoot = this.onFoot?.() ?? false;
+    const road = this.laidOnFoot ? null : this.divided?.() ?? null;
     let line = path;
     if (road) {
       const round = roundBarrier(path.slice(0, -1), new THREE.Vector3(from.x, 0, from.z), road, door);
@@ -218,7 +222,6 @@ export class RouteGuide {
     this.put('left', `${far(left)} to go`);
     const turn = this.turns.find((t) => t.kind !== 'straight' && t.at > gone + 1.5);
     this.turnAt = turn ? this.line[this.along.findIndex((m) => m >= turn.at - 0.01)] ?? null : null;
-    this.bar.classList.toggle('is-last', !turn && !this.waiting);
     if (this.waiting) {
       this.put('arrow', 'straight');
       this.put('metres', '');
@@ -263,7 +266,7 @@ export class RouteGuide {
     this.put('arrow', left > 60 ? 'straight' : 'there');
     this.put('metres', far(left));
     this.put('say', left > 60 ? 'Straight on' : 'You are nearly there');
-    this.put('into', `${name} is ${side}`);
+    this.put('into', side === 'ahead' ? 'It is just ahead' : `It is ${side}`);
   }
 
   /** Each frame: the arrows for the stretch ahead of `at`, what to do next, arrival. `yaw`: the way the car points, if in one */
@@ -296,9 +299,10 @@ export class RouteGuide {
         bestT = t;
       }
     }
-    // Off the way: a new one from here, now and then
+    // Off the way, or into a car or out of it: a new one from here, now and then
     this.rethink -= delta;
-    if (bestD > 22 && this.rethink <= 0 && this.roads) {
+    const changed = (this.onFoot?.() ?? false) !== this.laidOnFoot;
+    if ((changed || bestD > (yaw === null ? 22 : 15)) && this.rethink <= 0 && this.roads) {
       this.rethink = 2;
       const list = this.roads();
       const fresh = list ? driveRoute(list, at, target) : null;
