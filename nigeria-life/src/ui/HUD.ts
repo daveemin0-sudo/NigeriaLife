@@ -513,13 +513,7 @@ export class HUD {
           <button class="btn-hud-gate" id="btn-drive-gate" title="Open / Close Compound Gate [Key G / O]" style="display: none; background: #0284c7; color: #fff; border: 0; padding: 6px 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px;">🚪 Open Gate [G]</button>
           <button class="btn-hud-exit-veh" id="btn-drive-exit" title="Exit Vehicle [Key F]">🚪 Exit [F]</button>
         </div>
-        <div id="driving-hawker-pill" style="display: none; align-items: center; justify-content: space-between; gap: 8px; background: rgba(20, 83, 45, 0.95); border: 1px solid #4ade80; border-radius: 8px; padding: 4px 10px; margin-top: 6px; font-size: 11px;">
-          <span style="color: #fef08a; font-weight: 700;">🥤 Chidi at Window:</span>
-          <div style="display: flex; gap: 6px;">
-            <button id="btn-traffic-water" style="background: #0284c7; color: #fff; border: 0; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-weight: 700; min-height: 36px;">💧 Water ₦100</button>
-            <button id="btn-traffic-gala" style="background: #b91c1c; color: #fff; border: 0; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-weight: 700; min-height: 36px;">🌭 Gala ₦250</button>
-          </div>
-        </div>
+        <div class="drive-seller-desk" id="driving-hawker-pill" hidden><span></span><button type="button" id="btn-traffic-water">pure water ₦100 [J]</button><button type="button" id="btn-traffic-gala">gala ₦250 [G]</button><button type="button" id="btn-traffic-no" aria-label="No, thank you">✕</button></div>
       </div>
 
       <!-- The place whose grounds the player is on: the way in, beside whatever else is close -->
@@ -545,6 +539,7 @@ export class HUD {
     document.getElementById('btn-traffic-gala')?.addEventListener('click', () => {
       LagosStreetLifeSystem.getInstance().buyFromWindowHawker('gala');
     });
+    document.getElementById('btn-traffic-no')?.addEventListener('click', () => LagosStreetLifeSystem.getInstance().waveOffWindowHawker());
     document.getElementById('btn-drive-gate')?.addEventListener('click', () => {
       this.onGateAction?.();
     });
@@ -2177,6 +2172,8 @@ export class HUD {
   }
 
   private areaShownAt = 0;
+  /** The name of the street at a spot, for the line under the speed */
+  public streetAt?: () => string;
 
   public updateDrivingHUD(
     speedMps: number,
@@ -2196,7 +2193,7 @@ export class HUD {
     if (now - this.areaShownAt > 500 && this.world && this.player) {
       this.areaShownAt = now;
       const area = document.getElementById('speedo-area');
-      if (area) area.textContent = this.world.getDistrictAtPosition(this.player.position).name;
+      if (area) area.textContent = this.streetAt?.() || this.world.getDistrictAtPosition(this.player.position).name;
     }
     if (fuel !== undefined) {
       const fuelValEl = document.getElementById('driving-fuel-val');
@@ -2219,7 +2216,14 @@ export class HUD {
     }
     const hawkerPill = document.getElementById('driving-hawker-pill');
     if (hawkerPill) {
-      hawkerPill.style.display = LagosStreetLifeSystem.getInstance().isHawkerAtWindow ? 'flex' : 'none';
+      // One line of plain words, never a card
+      const line = LagosStreetLifeSystem.getInstance().windowLine;
+      if (hawkerPill.hidden === !!line) hawkerPill.hidden = !line;
+      if (line) {
+        hawkerPill.classList.toggle('is-told', !line.selling);
+        const words = hawkerPill.firstElementChild!;
+        if (words.textContent !== line.text) words.textContent = line.text;
+      }
     }
   }
 

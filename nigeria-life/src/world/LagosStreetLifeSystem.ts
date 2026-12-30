@@ -45,7 +45,6 @@ export class LagosStreetLifeSystem {
   // In-Traffic Hawker State
   public isHawkerAtWindow: boolean = false;
   private trafficWaitTimer: number = 0;
-  private lastHawkerToastTime: number = 0;
 
   // Agbero Checkpoint State
   private lastAgberoInteractionTime: number = 0;
@@ -198,36 +197,56 @@ export class LagosStreetLifeSystem {
   // =========================================================================
   // 3. IN-TRAFFIC WINDOW HAWKER (Pure Water & Beef Gala)
   // =========================================================================
+  /**
+   * One line of plain words at the driver's window, never a card: what is for sale, or what was just
+   * bought. Null when there is nothing to say.
+   */
+  public get windowLine(): { text: string; selling: boolean } | null {
+    if (performance.now() < this.toldUntil) return { text: this.told, selling: false };
+    return this.isHawkerAtWindow ? { text: 'Chidi:', selling: true } : null;
+  }
+
+  private told = '';
+  private toldUntil = 0;
+  /** Seconds the seller has stood at the window, and until none comes again */
+  private atWindowFor = 0;
+  private sellerRests = 0;
+
+  private tell(text: string): void {
+    this.told = text;
+    this.toldUntil = performance.now() + 2200;
+  }
+
+  /** "No, thank you": he goes at once, and nobody else comes for a good while */
+  public waveOffWindowHawker(): void {
+    this.isHawkerAtWindow = false;
+    this.toldUntil = 0;
+    this.sellerRests = 180;
+  }
+
   public updateTrafficHawker(delta: number, speedMps: number, isDriving: boolean): void {
-    if (!isDriving) {
+    this.sellerRests = Math.max(0, this.sellerRests - delta);
+    // Gone the moment the car moves off
+    if (!isDriving || Math.abs(speedMps) >= 2.2) {
+      if (this.isHawkerAtWindow) this.sellerRests = Math.max(this.sellerRests, 45);
       this.isHawkerAtWindow = false;
       this.trafficWaitTimer = 0;
       return;
     }
-
-    // If vehicle is crawling in go-slow (< 2.2 m/s / ~8 km/h)
-    if (Math.abs(speedMps) < 2.2) {
-      this.trafficWaitTimer += delta;
-      if (this.trafficWaitTimer >= 1.6 && !this.isHawkerAtWindow) {
-        this.isHawkerAtWindow = true;
-        const now = Date.now();
-        if (now - this.lastHawkerToastTime > 18000) {
-          this.lastHawkerToastTime = now;
-          SoundEngine.getInstance().playClickSound();
-          const touch = typeof matchMedia === 'function'
-            && (matchMedia('(pointer: coarse)').matches || matchMedia('(hover: none)').matches);
-          showGameToast(
-            touch
-              ? '🥤 Chidi at your window: "Oga buy cold pure water! Hot Gala dey!" Tap Water or Gala.'
-              : '🥤 Chidi at your window: "Oga buy cold pure water! Hot Gala dey!" [Press J for Water, G for Gala]',
-            'info',
-            4500,
-          );
-        }
+    if (this.isHawkerAtWindow) {
+      // Nobody buying: he moves on to the next car
+      this.atWindowFor += delta;
+      if (this.atWindowFor > 8) {
+        this.isHawkerAtWindow = false;
+        this.sellerRests = Math.max(this.sellerRests, 90);
       }
-    } else {
-      this.isHawkerAtWindow = false;
-      this.trafficWaitTimer = 0;
+      return;
+    }
+    // Crawling in go-slow (under 8 km/h)
+    this.trafficWaitTimer += delta;
+    if (this.trafficWaitTimer >= 1.6 && this.sellerRests <= 0) {
+      this.isHawkerAtWindow = true;
+      this.atWindowFor = 0;
     }
   }
 
@@ -238,7 +257,7 @@ export class LagosStreetLifeSystem {
     if (itemType === 'water') {
       const price = 100;
       if (data.walletCash < price) {
-        showGameToast('Oga your money no reach ₦100 for pure water o.', 'warning', 2500);
+        this.tell('Your money no reach ₦100 for pure water.');
         return false;
       }
       backend.spendCash(price, 'Pure Water from Traffic Hawker', 'FOOD_PURCHASE');
@@ -254,12 +273,13 @@ export class LagosStreetLifeSystem {
         usable: true,
         energyRestore: 15,
       }, 1);
-      showGameToast('💧 Chilled Pure Water bought through car window! Energy +15 restored.', 'success', 3000);
+      this.atWindowFor = 4;
+      this.tell('Pure water in your bag, ₦100 paid.');
       return true;
     } else {
-      const price = 500;
+      const price = 250;
       if (data.walletCash < price) {
-        showGameToast('Oga your money no reach ₦250 for Gala o.', 'warning', 2500);
+        this.tell('Your money no reach ₦250 for gala.');
         return false;
       }
       backend.spendCash(price, 'Beef Gala from Traffic Hawker', 'FOOD_PURCHASE');
@@ -271,11 +291,12 @@ export class LagosStreetLifeSystem {
         category: 'food',
         icon: '🌭',
         description: 'The legendary King of highway and street snacks.',
-        price: 500,
+        price: 250,
         usable: true,
         energyRestore: 25,
       }, 1);
-      showGameToast('🌭 Hot Beef Gala bought through window! Hunger satisfied.', 'success', 3000);
+      this.atWindowFor = 4;
+      this.tell('Gala in your bag, ₦250 paid.');
       return true;
     }
   }

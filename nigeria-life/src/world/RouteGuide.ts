@@ -1,100 +1,35 @@
 import * as THREE from 'three';
 import type { Zone } from './plan/CityPlan';
+import { roundBarrier, type Divided } from './AutoDrive';
+import { crossingsOf, driveRoute, measured, nextCrossing, turnsOf, type Turn, type TurnKind } from './Streets';
 
 /**
- * Directions while driving yourself: the way along the streets to a place the player chose,
- * drawn as glowing arrows on their side of the road for the stretch ahead, moving the way to
- * go, and a line at the top saying where to and how far. On arrival it says so and clears.
- * If they leave the way, it finds a new one from where they are.
+ * Directions to a place the player chose: glowing arrows on their side of the road for the stretch
+ * ahead, moving the way to go, and at the top what to do next as a person would say it ("Next
+ * junction, turn left", the street it goes into, how far), then which side the place is on. On
+ * arrival it says so and clears. If they leave the way, it finds a new one from where they are; if
+ * they face the wrong way, it says where to turn round.
  */
 
 const SPACING = 4.5;
 const AHEAD = 95;
 const MAX_ARROWS = Math.ceil(AHEAD / SPACING) + 2;
 const ARRIVE = 14;
+/** How far out from the middle the way is drawn on a road with a barrier down it, so the way up and the way back are two lines */
+const OUT = 4.4;
 
-interface Node {
-  x: number;
-  z: number;
-  roads: number[];
-}
+const ARROW: Record<TurnKind | 'there', string> = {
+  left: '<path d="M17 21V11a3 3 0 0 0-3-3H6M10 3.5 5.5 8l4.5 4.5"/>',
+  right: '<path d="M7 21V11a3 3 0 0 1 3-3h8M14 3.5 18.5 8 14 12.5"/>',
+  round: '<path d="M18 21V9.5a5 5 0 0 0-10 0V17M3.8 13 8 17.4 12.2 13"/>',
+  straight: '<path d="M12 21V4M6.5 9.5 12 4l5.5 5.5"/>',
+  there: '<path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.2"/>',
+};
 
-/** The way along the carriageways from one point to another, as the corners to drive through */
-export function driveRoute(roads: readonly Zone[], from: { x: number; z: number }, to: { x: number; z: number }): THREE.Vector3[] | null {
-  const lanes = roads.filter((r) => r.kind === 'carriageway');
-  if (!lanes.length) return null;
-  const centre = (r: Zone) => ({ x: (r.minX + r.maxX) / 2, z: (r.minZ + r.maxZ) / 2 });
-  /** A point brought onto a road's middle line */
-  const onto = (r: Zone, p: { x: number; z: number }) => (r.axis === 'z'
-    ? { x: centre(r).x, z: Math.min(r.maxZ, Math.max(r.minZ, p.z)) }
-    : { x: Math.min(r.maxX, Math.max(r.minX, p.x)), z: centre(r).z });
-  const distTo = (r: Zone, p: { x: number; z: number }) => {
-    const dx = Math.max(r.minX - p.x, 0, p.x - r.maxX);
-    const dz = Math.max(r.minZ - p.z, 0, p.z - r.maxZ);
-    return Math.hypot(dx, dz);
-  };
-  const nearest = (p: { x: number; z: number }) => lanes.reduce((best, r, i) => (distTo(r, p) < distTo(lanes[best], p) ? i : best), 0);
-  const startRoad = nearest(from);
-  const endRoad = nearest(to);
-  // Corners: where two carriageways cross or meet
-  const nodes: Node[] = [];
-  const start = onto(lanes[startRoad], from);
-  const end = onto(lanes[endRoad], to);
-  nodes.push({ ...start, roads: [startRoad] }, { ...end, roads: [endRoad] });
-  for (let i = 0; i < lanes.length; i++) {
-    for (let j = i + 1; j < lanes.length; j++) {
-      const a = lanes[i];
-      const b = lanes[j];
-      const minX = Math.max(a.minX, b.minX);
-      const maxX = Math.min(a.maxX, b.maxX);
-      const minZ = Math.max(a.minZ, b.minZ);
-      const maxZ = Math.min(a.maxZ, b.maxZ);
-      if (minX > maxX + 1 || minZ > maxZ + 1) continue;
-      if (a.axis === b.axis) {
-        // One road carrying on as another (Broad Street into the expressway): joined where they meet
-        nodes.push(a.axis === 'z' ? { x: (Math.max(minX, Math.min(maxX, centre(a).x)) + centre(b).x) / 2, z: (minZ + maxZ) / 2, roads: [i, j] } : { x: (minX + maxX) / 2, z: (Math.max(minZ, Math.min(maxZ, centre(a).z)) + centre(b).z) / 2, roads: [i, j] });
-        continue;
-      }
-      const along = a.axis === 'z' ? a : b;
-      const across = a.axis === 'z' ? b : a;
-      nodes.push({ x: centre(along).x, z: centre(across).z, roads: [i, j] });
-    }
-  }
-  // Along each road, from each corner to the next
-  const edges = new Map<number, Array<{ to: number; cost: number }>>();
-  const link = (u: number, v: number) => {
-    const cost = Math.hypot(nodes[u].x - nodes[v].x, nodes[u].z - nodes[v].z);
-    (edges.get(u) ?? edges.set(u, []).get(u)!).push({ to: v, cost });
-    (edges.get(v) ?? edges.set(v, []).get(v)!).push({ to: u, cost });
-  };
-  for (let r = 0; r < lanes.length; r++) {
-    const on = nodes.map((n, i) => ({ n, i })).filter(({ n }) => n.roads.includes(r));
-    on.sort((a, b) => (lanes[r].axis === 'z' ? a.n.z - b.n.z : a.n.x - b.n.x));
-    for (let k = 1; k < on.length; k++) link(on[k - 1].i, on[k].i);
-  }
-  // The shortest way through them
-  const dist = new Array(nodes.length).fill(Infinity);
-  const prev = new Array<number>(nodes.length).fill(-1);
-  const done = new Array(nodes.length).fill(false);
-  dist[0] = 0;
-  for (let step = 0; step < nodes.length; step++) {
-    let u = -1;
-    for (let i = 0; i < nodes.length; i++) if (!done[i] && (u < 0 || dist[i] < dist[u])) u = i;
-    if (u < 0 || dist[u] === Infinity) break;
-    if (u === 1) break;
-    done[u] = true;
-    for (const e of edges.get(u) ?? []) {
-      if (dist[u] + e.cost < dist[e.to]) {
-        dist[e.to] = dist[u] + e.cost;
-        prev[e.to] = u;
-      }
-    }
-  }
-  if (dist[1] === Infinity) return null;
-  const path: THREE.Vector3[] = [];
-  for (let at = 1; at >= 0; at = prev[at]) path.unshift(new THREE.Vector3(nodes[at].x, 0, nodes[at].z));
-  return path;
-}
+/** "Ozumba Mbadiwe Ave": a long street's name cut the way the signs cut it, so it fits a phone */
+const brief = (name: string) => (name.length < 16 ? name : name.replace(/ Avenue$/, ' Ave').replace(/ Street$/, ' St').replace(/ Road$/, ' Rd').replace(/ Crescent$/, ' Cres'));
+
+const far = (m: number): string => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : m >= 200 ? `${Math.round(m / 50) * 50} m` : `${Math.max(10, Math.round(m / 10) * 10)} m`);
 
 export class RouteGuide {
   public readonly group = new THREE.Group();
@@ -104,11 +39,29 @@ export class RouteGuide {
   private readonly scale = new THREE.Vector3(1, 1, 1);
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly spot = new THREE.Vector3();
+  private readonly here = new THREE.Vector3();
   private path: THREE.Vector3[] = [];
-  /** The way being shown, for the minimap (empty when none is) */
+  /** The way along the middle of the roads, for the car that drives itself (empty when none is shown) */
   public get way(): readonly THREE.Vector3[] {
     return this.path;
   }
+  /** The way as it is driven: round the barrier of a divided road where that has to be; for the arrows and the small map */
+  private line: THREE.Vector3[] = [];
+  public get shown(): readonly THREE.Vector3[] {
+    return this.line;
+  }
+  private along: number[] = [];
+  private turns: Turn[] = [];
+  private crossings: number[] = [];
+  /** Where the next turn is, for the small map */
+  public turnAt: THREE.Vector3 | null = null;
+  /** The road with a barrier down its middle, if the city has one */
+  public divided: (() => Divided | null) | null = null;
+  /** Seconds facing the wrong way */
+  private wrong = 0;
+  private saidAt = 0;
+  /** "Quilox, 1.4 km", for the line beside the street's name */
+  public trip = '';
   private target: { x: number; z: number; name: string } | null = null;
   /** For this trip only: told on arrival instead of `onArrived` */
   private arrived: ((name: string) => void) | null = null;
@@ -162,7 +115,7 @@ export class RouteGuide {
     this.bar.id = 'route-guide';
     this.bar.className = 'route-guide';
     this.bar.hidden = true;
-    this.bar.innerHTML = '<span class="rg-icon">🧭</span><span class="rg-text"><strong id="route-guide-name"></strong><em id="route-guide-left"></em></span><button type="button" class="rg-auto" id="route-guide-auto" hidden>Auto drive</button><button type="button" class="rg-x" aria-label="Stop the directions">✕</button>';
+    this.bar.innerHTML = '<span class="rg-turn"><svg id="route-guide-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><b id="route-guide-metres"></b></span><span class="rg-text" aria-live="polite"><strong id="route-guide-say"></strong><em id="route-guide-into"></em><em class="rg-trip"><span id="route-guide-name"></span> · <span id="route-guide-left"></span></em></span><button type="button" class="rg-auto" id="route-guide-auto" hidden>Auto drive</button><button type="button" class="rg-x" aria-label="Stop the directions">✕</button>';
     this.bar.querySelector('.rg-auto')!.addEventListener('click', () => this.onAuto?.());
     this.bar.querySelector('.rg-x')!.addEventListener('click', () => {
       this.stop();
@@ -186,26 +139,135 @@ export class RouteGuide {
     if (!path) return false;
     path.push(new THREE.Vector3(to.x, 0, to.z));
     this.roads = roads;
-    this.path = path;
     this.target = { ...to, name };
+    this.lay(path, from);
     this.arrived = arrived ?? null;
     this.group.visible = true;
     this.bar.hidden = false;
-    (this.bar.querySelector('#route-guide-name') as HTMLElement).textContent = name;
+    this.say(new THREE.Vector3(from.x, 0, from.z), 0, this.along[this.along.length - 1], null);
     return true;
+  }
+
+  /** Takes a way: how it is driven, and what there is to say along it */
+  private lay(path: THREE.Vector3[], from: { x: number; z: number }): void {
+    this.path = path;
+    const door = path[path.length - 1];
+    const road = this.divided?.() ?? null;
+    let line = path;
+    if (road) {
+      const round = roundBarrier(path.slice(0, -1), new THREE.Vector3(from.x, 0, from.z), road, door);
+      const [lo, hi] = [Math.min(road.from, road.to), Math.max(road.from, road.to)];
+      const middle = (p: THREE.Vector3) => Math.abs(p.x) < 0.6 && p.z >= lo - 5 && p.z <= hi + 5;
+      // Each piece on the divided road over to its own side of the barrier, the turn between two of them going across
+      line = [];
+      const put = (x: number, z: number) => {
+        const was = line[line.length - 1];
+        if (!was || Math.hypot(was.x - x, was.z - z) > 0.5) line.push(new THREE.Vector3(x, 0, z));
+      };
+      for (let i = 0; i < round.length; i++) {
+        const [p, q] = [round[i], round[i + 1]];
+        const x = q && middle(p) && middle(q) && Math.abs(q.z - p.z) > 1 ? (q.z > p.z ? -OUT : OUT) : null;
+        if (x === null) {
+          if (!(i > 0 && middle(p) && middle(round[i - 1]))) put(p.x, p.z);
+        } else {
+          put(x, p.z);
+          put(x, q.z);
+        }
+      }
+      line.push(door);
+    }
+    this.line = line;
+    this.along = measured(line);
+    const roads = this.roads?.() ?? [];
+    this.turns = turnsOf(roads, line);
+    this.crossings = crossingsOf(roads, line);
+    this.wrong = 0;
+    this.saidAt = 0;
   }
 
   public stop(): void {
     this.target = null;
     this.arrived = null;
     this.path = [];
+    this.line = [];
+    this.turns = [];
+    this.turnAt = null;
+    this.trip = '';
     this.arrows.count = 0;
     this.group.visible = false;
     this.bar.hidden = true;
   }
 
-  /** Each frame: the arrows for the stretch ahead of `at`, the distance left, arrival */
-  public update(delta: number, at: THREE.Vector3): void {
+  private readonly parts = new Map<string, HTMLElement>();
+  /** Writes into the bar only what has changed */
+  private put(id: string, text: string): void {
+    let el = this.parts.get(id);
+    if (!el) this.parts.set(id, (el = this.bar.querySelector<HTMLElement>(`#route-guide-${id}`)!));
+    if (el.dataset.is === text) return;
+    el.dataset.is = text;
+    if (id === 'arrow') el.innerHTML = ARROW[text as TurnKind];
+    else el.textContent = text;
+  }
+
+  /** What to do next, `gone` metres along the way with `left` to go; `yaw` is the way the car points */
+  private say(at: THREE.Vector3, gone: number, left: number, yaw: number | null): void {
+    const roads = this.roads?.() ?? [];
+    const name = this.target!.name;
+    this.trip = `${name}, ${far(left)}`;
+    this.put('name', name);
+    this.put('left', `${far(left)} to go`);
+    const turn = this.turns.find((t) => t.kind !== 'straight' && t.at > gone + 1.5);
+    this.turnAt = turn ? this.line[this.along.findIndex((m) => m >= turn.at - 0.01)] ?? null : null;
+    this.bar.classList.toggle('is-last', !turn && !this.waiting);
+    if (this.waiting) {
+      this.put('arrow', 'straight');
+      this.put('metres', '');
+      this.put('say', this.waiting);
+      this.put('into', '');
+      return;
+    }
+    // The car points away from the way: where it can turn round
+    if (this.wrong > 0.8 && yaw !== null) {
+      const next = nextCrossing(roads, at.x, at.z, yaw);
+      this.put('arrow', 'round');
+      this.put('metres', next && next.metres < 600 ? far(next.metres) : '');
+      this.put('say', 'Make a U-turn');
+      this.put('into', next && next.metres < 600 ? `at ${brief(next.name)}` : 'where the road is clear');
+      return;
+    }
+    const door = this.line[this.line.length - 1];
+    if (turn) {
+      const metres = turn.at - gone;
+      const what = turn.kind === 'round' ? 'make a U-turn' : `turn ${turn.kind}`;
+      const passed = this.crossings.some((m) => m > gone + 5 && m < turn.at - 9);
+      if (metres > 400) {
+        this.put('arrow', 'straight');
+        this.put('say', 'Straight on');
+        this.put('into', `then ${what}${turn.into ? (turn.kind === 'round' ? '' : ` into ${brief(turn.into)}`) : ''}`);
+      } else {
+        this.put('arrow', turn.kind);
+        this.put('say', turn.kind === 'round' ? 'Make a U-turn' : passed ? `Turn ${turn.kind}` : `Next junction, turn ${turn.kind}`);
+        this.put('into', turn.kind === 'round' ? 'at the gap in the barrier' : turn.into ? `into ${brief(turn.into)}` : '');
+      }
+      this.put('metres', far(metres));
+      return;
+    }
+    // The last stretch: which side of the road the place is on
+    const [p, q] = [this.line[this.line.length - 3], this.line[this.line.length - 2]];
+    let side = 'ahead';
+    if (p && q) {
+      const len = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+      const over = ((door.x - q.x) * -(q.z - p.z) + (door.z - q.z) * (q.x - p.x)) / len;
+      if (Math.abs(over) > 3) side = over > 0 ? 'on the right' : 'on the left';
+    }
+    this.put('arrow', left > 60 ? 'straight' : 'there');
+    this.put('metres', far(left));
+    this.put('say', left > 60 ? 'Straight on' : 'You are nearly there');
+    this.put('into', `${name} is ${side}`);
+  }
+
+  /** Each frame: the arrows for the stretch ahead of `at`, what to do next, arrival. `yaw`: the way the car points, if in one */
+  public update(delta: number, at: THREE.Vector3, yaw: number | null = null): void {
     if (!this.target) return;
     this.clock += delta;
     const target = this.target;
@@ -217,23 +279,21 @@ export class RouteGuide {
       return;
     }
     // Drop the corners already passed: the nearest point of the way, and on from there
+    const line = this.line;
     let best = 0;
     let bestD = Infinity;
-    let bestPoint = this.path[0];
-    for (let i = 0; i < this.path.length - 1; i++) {
-      const a = this.path[i];
-      const b = this.path[i + 1];
+    let bestT = 0;
+    for (let i = 0; i < line.length - 1; i++) {
+      const a = line[i];
+      const b = line[i + 1];
       const abx = b.x - a.x;
       const abz = b.z - a.z;
-      const len2 = abx * abx + abz * abz || 1;
-      const t = Math.max(0, Math.min(1, ((at.x - a.x) * abx + (at.z - a.z) * abz) / len2));
-      const px = a.x + abx * t;
-      const pz = a.z + abz * t;
-      const d = Math.hypot(at.x - px, at.z - pz);
+      const t = Math.max(0, Math.min(1, ((at.x - a.x) * abx + (at.z - a.z) * abz) / (abx * abx + abz * abz || 1)));
+      const d = Math.hypot(at.x - a.x - abx * t, at.z - a.z - abz * t);
       if (d < bestD) {
         bestD = d;
         best = i;
-        bestPoint = new THREE.Vector3(px, 0, pz);
+        bestT = t;
       }
     }
     // Off the way: a new one from here, now and then
@@ -244,15 +304,24 @@ export class RouteGuide {
       const fresh = list ? driveRoute(list, at, target) : null;
       if (fresh) {
         fresh.push(new THREE.Vector3(target.x, 0, target.z));
-        this.path = fresh;
+        this.lay(fresh, at);
         return;
       }
     }
-    const ahead = [bestPoint, ...this.path.slice(best + 1)];
+    const [from, to] = [line[best], line[best + 1]];
+    const bestPoint = this.here.copy(from).lerp(to, bestT);
+    const gone = this.along[best] + from.distanceTo(bestPoint);
     // How far is left along it
-    let left = 0;
-    for (let i = 0; i < ahead.length - 1; i++) left += ahead[i].distanceTo(ahead[i + 1]);
-    (this.bar.querySelector('#route-guide-left') as HTMLElement).textContent = this.waiting ? this.waiting : left >= 1000 ? `${(left / 1000).toFixed(1)} km to go` : `${Math.round(left / 10) * 10} m to go`;
+    const left = this.along[this.along.length - 1] - gone;
+    // Pointing back the way it came (not on the last few steps to the door, nor in the middle of a turn)
+    const facing = yaw === null ? 1 : (Math.sin(yaw) * (to.x - from.x) + Math.cos(yaw) * (to.z - from.z)) / (from.distanceTo(to) || 1);
+    this.wrong = facing < -0.6 && best < line.length - 2 ? this.wrong + delta : 0;
+    this.saidAt -= delta;
+    if (this.saidAt <= 0) {
+      this.saidAt = 0.2;
+      this.say(at, gone, left, yaw);
+    }
+    const ahead = [bestPoint, ...line.slice(best + 1)];
     // Arrows every few metres for the next stretch, on the right-hand side of the road, drifting forward
     const phase = (this.clock * 5) % SPACING;
     let n = 0;
@@ -267,7 +336,7 @@ export class RouteGuide {
       const dx = (b.x - a.x) / len;
       const dz = (b.z - a.z) / len;
       // On the right of the way travelled, (-dz, dx); in the middle for the last bit to the door
-      const off = i === ahead.length - 2 ? 0 : 2.0;
+      const off = i === ahead.length - 2 || Math.abs(Math.abs(b.x) - OUT) < 0.01 ? 0 : 2.0;
       while (next <= walked + len && n < MAX_ARROWS && next < AHEAD) {
         const s = next - walked;
         if (next >= 3) {

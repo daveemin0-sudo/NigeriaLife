@@ -6,21 +6,25 @@ export async function run(browser, check) {
   const { page, log } = await open(ctx, { w: 390, h: 844 });
   await closeDialogs(page);
 
-  // Force phone-like insets (touch + narrow) so --nl-inset-top floors at 47
-  const inset = await page.evaluate(() => {
-    document.documentElement.style.setProperty('--nl-inset-top', '47px');
-    // Re-run safe insets with touch media mocked via coarse pointer where possible
-    return getComputedStyle(document.documentElement).getPropertyValue('--nl-inset-top').trim();
+  // The street is what the screen is for: the money and the needs are one slim card at the very top, and
+  // everything else that is always there is in the row or two under it
+  const topOf = () => page.evaluate(() => {
+    const seen = (sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return r.height && getComputedStyle(e).display !== 'none' ? { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) } : null; };
+    return { inset: getComputedStyle(document.documentElement).getPropertyValue('--nl-inset-top').trim(), card: seen('.hud-center-pill-bar'), money: seen('#hud-money'), plus: seen('#btn-quick-topup'), health: seen('.vital-health'), menu: seen('#top-menu-btn'), place: seen('.hud-location'), streak: seen('#hud-today-chip'), tall: innerHeight, wide: innerWidth };
   });
-  check('hudphone: --nl-inset-top is applied for phone chrome', inset === '47px' || parseInt(inset, 10) >= 44, { inset });
-
-  const topBar = await page.evaluate(() => {
-    const bar = document.querySelector('.hud-center-pill-bar');
-    const clock = document.getElementById('hud-clock-val') || document.querySelector('.hud-center-pill-bar');
-    const r = bar?.getBoundingClientRect();
-    return { top: r ? +r.top.toFixed(1) : null, height: r ? +r.height.toFixed(1) : null };
-  });
-  check('hudphone: top pill bar sits below Dynamic Island floor (≥ 47+8)', topBar.top != null && topBar.top >= 50, topBar);
+  const up = await topOf();
+  check('hudphone: in a browser page nothing is kept empty above the money (the page already starts under the clock)', up.inset === '0px' && up.card?.top <= 8, up);
+  check('hudphone: money, needs, menu, street and streak all sit in the top fifth of the screen', [up.card, up.menu, up.place, up.streak].every((b) => !b || b.bottom <= up.tall * 0.2), up);
+  await page.setViewport({ width: 780, height: 312 });
+  await wait(700);
+  const side = await topOf();
+  check('hudphone: with the phone on its side the money and the needs are whole, on one line along the top edge', side.card?.bottom <= 48 && side.card.left >= 0 && side.card.right <= side.wide && side.plus && side.plus.right <= side.card.right + 1 && side.health && side.health.left >= side.card.left - 1 && side.menu?.bottom <= 48, side);
+  await page.setViewport({ width: 390, height: 844 });
+  // A phone that does say how deep its notch is has the card just under it
+  await page.evaluate(() => document.documentElement.style.setProperty('--nl-inset-top', '47px'));
+  await wait(300);
+  const notch = await page.evaluate(() => document.querySelector('.hud-center-pill-bar').getBoundingClientRect().top);
+  check('hudphone: on a phone with a notch the card starts just under it', notch >= 47 && notch <= 56, { notch });
 
   // Money: wallet 0, bank full → HUD must not show ₦0
   const money = await page.evaluate(() => {

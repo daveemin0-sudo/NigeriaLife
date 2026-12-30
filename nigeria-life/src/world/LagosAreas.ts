@@ -1,0 +1,16 @@
+/**
+ * The parts of Lagos a driver asks for by name, each at a spot on one of its streets: for "Where
+ * to?" and for the green signs over the road, which work out from here which way each one lies.
+ * `in`: how far it reaches (x from, x to, z from, z to), for not pointing to a place from inside it.
+ */
+export const LAGOS_AREAS: Array<{ id: string; name: string; icon: string; x: number; z: number; in?: [number, number, number, number] }> = [
+  { id: 'area-broad-street', name: 'Broad Street', icon: '🏙️', x: 0, z: 20 },
+  { id: 'area-victoria-island', name: 'Victoria Island', icon: '🏝️', x: 260, z: 470, in: [-130, 1080, 290, 735] },
+  { id: 'area-eko-atlantic', name: 'Eko Atlantic', icon: '🌊', x: 200, z: 790, in: [-90, 440, 735, 900] },
+  { id: 'area-ikoyi', name: 'Ikoyi', icon: '🌳', x: 480, z: -62, in: [180, 870, -600, 130] },
+  { id: 'area-banana-island', name: 'Banana Island', icon: '🏡', x: 516, z: -800 },
+  { id: 'area-ikeja', name: 'Ikeja', icon: '🏬', x: 5, z: -4500 },
+];
+
+/** Doors on the street that can be gone to, by the id of the thing that is pressed there (not the people, the cars or the things inside homes) */
+export const PLACE_DOORS = /^(quilox-club|lagos-bank|mama-put|beauty-salon|bet-shop|sabo-textiles|pharmacy|supermarket|victory-phones|barber-shop|fuel-station|mechanic|amala-shitta|roadside-|redline-.*-e$)/;
