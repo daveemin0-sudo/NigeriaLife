@@ -251,7 +251,7 @@ const STOREYS = { tenement: 3.2, commercial: 3.4, tower: 3.6 } as const;
  * Buildings of the city's own real models shoulder to shoulder over a rectangle's front, `front` the way they look
  * (a unit step along x or z). Where the models cannot be had, plain blocks of the same size stand there. Says how high.
  */
-export function block(b: Builder, at: { minX: number; maxX: number; minZ: number; maxZ: number }, front: { dx: number; dz: number }, kind: Body['kind'], floors: number, wall: number, height = floors * STOREYS[kind]): number {
+export function block(b: Builder, at: { minX: number; maxX: number; minZ: number; maxZ: number }, front: { dx: number; dz: number }, kind: Body['kind'], floors: number, wall: number, height = floors * STOREYS[kind], named = false): number {
   const alongX = front.dz !== 0;
   const [long, deep] = alongX ? [at.maxX - at.minX, at.maxZ - at.minZ] : [at.maxZ - at.minZ, at.maxX - at.minX];
   const parts = Math.max(1, Math.round(long / 12.5));
@@ -264,6 +264,7 @@ export function block(b: Builder, at: { minX: number; maxX: number; minZ: number
       ? { kind, floors, height, front, minX: at.minX + p, maxX: at.minX + q, minZ: front.dz < 0 ? at.minZ : at.maxZ - d, maxZ: front.dz < 0 ? at.minZ + d : at.maxZ }
       : { kind, floors, height, front, minZ: at.minZ + p, maxZ: at.minZ + q, minX: front.dx < 0 ? at.minX : at.maxX - d, maxX: front.dx < 0 ? at.minX + d : at.maxX });
   }
+  if (named) for (const h of bodies) h.named = true;
   b.body(bodies, () => b.box(wall, at.maxX - at.minX, height, at.maxZ - at.minZ, (at.minX + at.maxX) / 2, 0, (at.minZ + at.maxZ) / 2, { solid: false }));
   return height;
 }

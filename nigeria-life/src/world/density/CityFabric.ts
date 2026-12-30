@@ -64,6 +64,8 @@ export interface Body {
   maxZ: number;
   height: number;
   front?: { dx: number; dz: number };
+  /** An office or a bank with its own name over the door: no shops hang their boards on it */
+  named?: boolean;
 }
 
 interface Archetype {

@@ -1,7 +1,7 @@
 // blocks.mjs  the buildings of the rest of Lagos: seventeen of them, stood along the side streets at the sizes the game's plots ask for
 import fs from 'fs'; import { fileURLToPath } from 'url';
 import { V, quad, box, face, picture, tube, lathe, frame, at, rnd, reseed, pick, between, making, pieceOf, pieces, lin, LAY } from './kit.mjs'; import { tree, drawnIn } from './tree.mjs';
-import { block, shutterShop, glassShop, door, awning } from './block.mjs';
+import { block, shutterShop, glassShop, door, awning } from './block.mjs'; import { SMART } from './smart.mjs'; import { fine } from './fine.mjs'; import { VILLAS } from './villas.mjs';
 const UP = 0.02; // (their ground is the pavement's own)
 /** What faces the street on the ground: shutters some open, a glass shop, the door to the flats upstairs */
 const shops = (kinds, { h = 2.45, dt = '#5b3a22', dw = 0.95, canopy } = {}) => ({ F, w, hole, wo }) => {
@@ -48,6 +48,15 @@ for (const far of [false, true]) LIST.forEach(([id, , floors, w, d, fh, look], i
   making.name = `${id}${far ? '_far' : ''}`; making.far = far; reseed(3000 + i * 17);
   const base = fh; block({ side: 'E', x: -d / 2, z0: -w / 2, z1: w / 2, depth: d, base, fh, floors: floors - 1, ...look });
 });
+// The smart ones of Victoria Island, Ikoyi and Eko Atlantic
+for (const far of [false, true]) SMART.forEach(([id, , floors, w, d, fh, look], i) => {
+  making.name = `${id}${far ? '_far' : ''}`; making.far = far; reseed(7000 + i * 31); fine(w, d, floors, fh, look(w, d));
+  if (!far) picture(frame(V(d / 2 - 0.5, 0, w / 2 - 0.5), V(0, 0, -1), V(1, 0, 0)), 0.6, 0.2, 1.4, 1.2, 0.02, 'leak1'); // (every model has a sheet of its own)
+});
+for (const far of [false, true]) VILLAS.forEach(([id, w, d, , build], i) => {
+  making.name = `${id}${far ? '_far' : ''}`; making.far = far; reseed(9000 + i * 13); build();
+  if (!far) picture(frame(V(d / 2 - 0.4, 0, w / 2 - 0.5), V(0, 0, -1), V(1, 0, 0)), 0.6, 0.2, 1.2, 1, -0.6, 'leak1');
+});
 // ------------------------------------------------------------------ what grows there: a coconut palm, and a shade tree from a scan
 {
   making.name = 'palm'; making.far = false; reseed(4100);
@@ -67,4 +76,4 @@ for (const far of [false, true]) LIST.forEach(([id, , floors, w, d, fh, look], i
 { making.name = 'tree'; reseed(4200); tree(0, 0, 0, 0.42, 0.4); drawnIn(pieces.get('main_tree')); }
 making.name = null; making.far = false;
 export { pieces };
-if (process.argv[1] === fileURLToPath(import.meta.url)) { let near = 0, dist = 0; for (const [k, m] of pieces) { const t = m.i.length / 3; if (k.endsWith('_far')) dist += t; else near += t; console.log(k, t); } console.log({ near, dist }); fs.writeFileSync('out/blocks.json', JSON.stringify(LIST.map(([id, kind, floors, w, d, fh, look]) => ({ id, kind, floors, w, d, h: +(floors * fh).toFixed(2), balcony: look.style === 'balcony' })))); }
+if (process.argv[1] === fileURLToPath(import.meta.url)) { let near = 0, dist = 0; for (const [k, m] of pieces) { const t = m.i.length / 3; if (k.endsWith('_far')) dist += t; else near += t; console.log(k, t); } console.log({ near, dist }); fs.writeFileSync('out/blocks.json', JSON.stringify([...LIST.map(([id, kind, floors, w, d, fh, look]) => ({ id, kind, floors, w, d, h: +(floors * fh).toFixed(2), balcony: look.style === 'balcony' })), ...SMART.map(([id, kind, floors, w, d, fh]) => ({ id, kind, floors, w, d, h: +(floors * fh).toFixed(2), balcony: false, smart: true })), ...VILLAS.map(([id, w, d, h]) => ({ id, kind: 'villa', floors: 0, w, d, h, balcony: false }))])); }

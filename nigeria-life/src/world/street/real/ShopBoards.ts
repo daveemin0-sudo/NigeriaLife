@@ -75,7 +75,7 @@ export function shopBoards(fronts: readonly Front[], picture: THREE.Texture, wan
   const taken = (x: number, z: number, not: Front) => fronts.some((f) => f !== not && x > f.body.minX - 0.1 && x < f.body.maxX + 0.1 && z > f.body.minZ - 0.1 && z < f.body.maxZ + 0.1);
   for (const f of fronts) {
     const { body: b, out, dx, dz } = f;
-    if (b.kind === 'tower') continue;
+    if (b.kind === 'tower' || b.named || f.smart) continue;
     const [cx, cz] = [(b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2];
     const kind = wanted(cx, cz);
     if (!kind) continue;

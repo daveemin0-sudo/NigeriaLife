@@ -32,26 +32,26 @@ export const LINK_BRIDGE = { z: -62, from: 848, to: 1625, shoreWest: 860, shoreE
 const STREET = { halfRoad: 4.6, walk: 3, lanes: [2.2] as readonly number[], median: 0, lampEvery: 34, traffic: false };
 
 /** The towns and estates along it, west to east: what the place is called from `from` on */
-export const LEKKI_AREAS: Array<{ id: string; name: string; from: number; built: number; estate?: boolean }> = [
-  { id: 'toll', name: 'Lekki Toll Gate', from: 1060, built: 0.6 },
-  { id: 'phase-1', name: 'Lekki Phase 1', from: 1500, built: 0.75, estate: true },
-  { id: 'ikate', name: 'Ikate Elegushi', from: 3700, built: 0.75 },
-  { id: 'jakande', name: 'Jakande', from: 5050, built: 0.75 },
-  { id: 'agungi', name: 'Agungi', from: 5900, built: 0.75 },
-  { id: 'chevron', name: 'Chevron', from: 6600, built: 0.65, estate: true },
-  { id: 'ikota', name: 'Ikota', from: 8050, built: 0.6 },
-  { id: 'vgc', name: 'Victoria Garden City', from: 8760, built: 0.6, estate: true },
+export const LEKKI_AREAS: Array<{ id: string; name: string; from: number; built: number; estate?: boolean; /** How many of its offices and flats are smart ones (0 to 1) */ smart?: number }> = [
+  { id: 'toll', name: 'Lekki Toll Gate', from: 1060, built: 0.6, smart: 0.6 },
+  { id: 'phase-1', name: 'Lekki Phase 1', from: 1500, built: 0.75, estate: true, smart: 0.75 },
+  { id: 'ikate', name: 'Ikate Elegushi', from: 3700, built: 0.75, smart: 0.45 },
+  { id: 'jakande', name: 'Jakande', from: 5050, built: 0.75, smart: 0.15 },
+  { id: 'agungi', name: 'Agungi', from: 5900, built: 0.75, smart: 0.35 },
+  { id: 'chevron', name: 'Chevron', from: 6600, built: 0.65, estate: true, smart: 0.6 },
+  { id: 'ikota', name: 'Ikota', from: 8050, built: 0.6, smart: 0.3 },
+  { id: 'vgc', name: 'Victoria Garden City', from: 8760, built: 0.6, estate: true, smart: 0.7 },
   { id: 'ajah', name: 'Ajah', from: 9900, built: 0.85 },
   { id: 'ogombo', name: 'Abraham Adesanya', from: 11300, built: 0.55, estate: true },
   { id: 'sangotedo', name: 'Sangotedo', from: 12600, built: 0.7 },
   { id: 'awoyaya', name: 'Awoyaya', from: 14000, built: 0.65 },
   { id: 'eputu', name: 'Eputu', from: 15500, built: 0.16 },
-  { id: 'lakowe', name: 'Lakowe', from: 16400, built: 0.22, estate: true },
+  { id: 'lakowe', name: 'Lakowe', from: 16400, built: 0.22, estate: true, smart: 0.5 },
   { id: 'bogije', name: 'Bogije', from: 18000, built: 0.5 },
   { id: 'dangote-road', name: 'Ibeju-Lekki', from: 18900, built: 0.07 },
   { id: 'eleko', name: 'Eleko', from: 20000, built: 0.45 },
   { id: 'akodo', name: 'Akodo', from: 21100, built: 0.06 },
-  { id: 'free-zone', name: 'Lekki Free Zone', from: 25000, built: 0.22 },
+  { id: 'free-zone', name: 'Lekki Free Zone', from: 25000, built: 0.22, smart: 0.5 },
   { id: 'refinery', name: 'Dangote Refinery', from: 27900, built: 0 },
 ];
 export const areaAt = (x: number): (typeof LEKKI_AREAS)[number] => LEKKI_AREAS.reduce((best, a) => (x >= a.from ? a : best));
