@@ -2,7 +2,7 @@ import type { Obstruction } from './CityPlan';
 import { MIN_SOLID_HEIGHT } from './CollisionSpace';
 
 /** What stands on the ground, and whether it is a street lamp (thin, but walked round) */
-type Standing = Obstruction & { pole?: boolean };
+export type Standing = Obstruction & { pole?: boolean };
 
 /**
  * What cannot be walked or driven through in a city: the bodies of its buildings, walls and
@@ -14,7 +14,7 @@ type Standing = Obstruction & { pole?: boolean };
  * can always walk out.
  */
 
-interface Solid {
+export interface Solid {
   minX: number;
   maxX: number;
   minZ: number;
@@ -55,7 +55,8 @@ export class Solids {
    * Adds what has been put up since: a stretch of the expressway is built as the player nears it, after the
    * city's solids were first gathered, and its parapets, barrier and buildings must stop a car all the same.
    */
-  public add(obstructions: Standing[]): void {
+  public add(obstructions: Standing[]): Solid[] {
+    const from = this.list.length;
     for (const thing of obstructions) {
       // Kerb edges and ground stripes < 0.65m are stepped over; real physical props & structures block movement
       if (thing.height < MIN_SOLID_HEIGHT) continue;
@@ -80,6 +81,25 @@ export class Solids {
         }
       }
     }
+    return this.list.slice(from);
+  }
+
+  /** Takes away again what an `add` put in (a length of road put away behind the player) */
+  public take(gone: readonly Solid[]): void {
+    const set = new Set(gone);
+    for (const solid of set) {
+      for (let cx = Math.floor(solid.minX / CELL); cx <= Math.floor(solid.maxX / CELL); cx++) {
+        for (let cz = Math.floor(solid.minZ / CELL); cz <= Math.floor(solid.maxZ / CELL); cz++) {
+          const key = `${cx},${cz}`;
+          const left = this.cells.get(key)?.filter((s) => !set.has(s)) ?? [];
+          if (left.length) this.cells.set(key, left);
+          else this.cells.delete(key);
+        }
+      }
+    }
+    const left = this.list.filter((s) => !set.has(s));
+    this.counted -= this.list.length - left.length;
+    this.list.splice(0, this.list.length, ...left);
   }
 
   /** Everything solid that a circle at this point touches. */

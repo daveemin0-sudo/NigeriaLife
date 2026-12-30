@@ -11,7 +11,7 @@ import type { Obstruction, Rect } from '../plan/CityPlan';
 import type { Body } from '../density/CityFabric';
 import { addPavement } from '../density/StreetLayout';
 import { parkedCars } from '../expressway/Facades';
-import { between, junctionsOf, reaches, strip, type GridRoad } from '../plan/GridRoads';
+import { between, junctionsOf, reaches, stopShort, strip, type GridRoad } from '../plan/GridRoads';
 import type { Town } from './Grow';
 
 /**
@@ -186,18 +186,22 @@ export abstract class Quarter {
     return this.roads.filter((r) => !r.drawn);
   }
 
+  /** How high its pavements are, for whoever walks on them */
+  protected pave(): void {
+    const junctions = junctionsOf(this.roads);
+    for (const road of this.drawnRoads()) for (const side of [-1, 1]) for (const [a, c] of between(road, junctions, 0, side)) {
+      const r = strip(road, a, c, side * road.halfRoad, side * (road.halfRoad + road.walk));
+      addPavement(r.minX, r.maxX, r.minZ, r.maxZ, QUARTER_STYLE.top);
+    }
+  }
+
   /** The streets with their lamps, and the paved ground before the fronts. `more`: other tar laid with them */
   protected layStreets(more: Rect[] = []): void {
-    const roads = this.drawnRoads();
     const grid = buildGrid(`${this.name} streets`, this.roads, QUARTER_STYLE);
     this.group.add(grid.group);
     this.drawnGround.push(grid.group.children[0]);
     this.obstructions.push(...grid.obstructions.map((o) => ({ ...o, pole: o.height > 5 && o.maxX - o.minX < 0.6 })));
-    const junctions = junctionsOf(this.roads);
-    for (const road of roads) for (const side of [-1, 1]) for (const [a, c] of between(road, junctions, 0, side)) {
-      const r = strip(road, a, c, side * road.halfRoad, side * (road.halfRoad + road.walk));
-      addPavement(r.minX, r.maxX, r.minZ, r.maxZ, QUARTER_STYLE.top);
-    }
+    this.pave();
     const b = new Builder();
     const flat = (hex: number, r: Rect, y: number) => b.ground(hex, r.maxX - r.minX, r.maxZ - r.minZ, (r.minX + r.maxX) / 2, y, (r.minZ + r.maxZ) / 2);
     for (const r of more) flat(QUARTER_STYLE.asphalt, r, 0.011);
@@ -239,7 +243,7 @@ export abstract class Quarter {
   }
 
   /** The buildings (as plain blocks, until the real ones stand there), their yards and the cars in them */
-  protected stand(ownerOf: (h: Body) => string = () => `Building in ${this.name}`): void {
+  protected stand(ownerOf: (h: Body) => string = () => `Building in ${this.name}`, plain = true): void {
     const walls: Record<Body['kind'], number[]> = { tenement: [0xe7d3b3, 0xf1e4c8, 0xd9cba9], commercial: [0xe2e8f0, 0xf1f5f9, 0xd6d3d1], tower: [0x9fb6c9, 0x7f97ab, 0xb8c4cf] };
     const byTile = new Map<string, Body[]>();
     for (const h of this.bodies()) {
@@ -247,7 +251,7 @@ export abstract class Quarter {
       const key = `${Math.floor((h.minX + h.maxX) / 2 / TILE)},${Math.floor((h.minZ + h.maxZ) / 2 / TILE)}`;
       byTile.set(key, [...(byTile.get(key) ?? []), h]);
     }
-    for (const list of byTile.values()) {
+    if (plain) for (const list of byTile.values()) {
       const b = new Builder();
       list.forEach((h, i) => b.body([h], () => b.box(walls[h.kind][i % 3], h.maxX - h.minX, h.height, h.maxZ - h.minZ, (h.minX + h.maxX) / 2, 0, (h.minZ + h.maxZ) / 2, { solid: false })));
       this.put((list[0].minX + list[0].maxX) / 2, (list[0].minZ + list[0].maxZ) / 2, b.build('plain blocks'));
@@ -386,7 +390,7 @@ export abstract class Quarter {
         }
       }
       for (const side of [-1, 1]) for (const [a, b] of between(road, junctions, 6, side)) {
-        cut(a + 1, b - 1, 12, (p, q) => paint(p, q, side * (road.halfRoad - 0.38) - 0.07, side * (road.halfRoad - 0.38) + 0.07));
+        cut(...stopShort(road, [a, b], 1), 12, (p, q) => paint(p, q, side * (road.halfRoad - 0.38) - 0.07, side * (road.halfRoad - 0.38) + 0.07));
       }
       if (!road.drawn) for (const side of [-1, 1]) for (const [a, b] of between(road, junctions, 0, side)) {
         cut(a, b, 6, (p, q) => at(strip(road, p, q, -1, 1)).walk.push(strip(road, p, q, side * (road.halfRoad + 0.25), side * (road.halfRoad + road.walk))));

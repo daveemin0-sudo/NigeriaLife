@@ -190,10 +190,11 @@ import { EXPRESS, ROADSIDE, SIDE_ROADS } from '../world/expressway/layout';
 import { carryLagosSpot } from '../backend/LagosMoves';
 import { parseSavedAccount } from '../backend/SaveSchema';
 import { placeMouth } from '../world/expressway/PlaceFrame';
-import { kerbsFrom, wayIn, type KerbSet } from '../world/plan/Kerbs';
+import { kerbsFrom, RectIndex, wayIn, type KerbSet } from '../world/plan/Kerbs';
 import { IKOYI_ROADS, estateRoads } from '../world/ikoyi/IkoyiLayout';
 import { SOUTH_ROADS } from '../world/south/SouthLayout';
 import { ABUJA_ROADS, mediansOf } from '../world/plan/GridRoads';
+import { LEKKI, LEKKI_ROADS, TOLL_X } from '../world/lekki/LekkiLayout';
 import { isRushHour } from '../world/StreetLife';
 import { ResidentialInterior } from '../interiors/templates/ResidentialInterior';
 import { standardOf } from '../housing/HomeStandard';
@@ -652,13 +653,13 @@ export class Game {
     // 9. Travel Modal Inter-District Arrival Warp
     this.hud.travelModal.onTravelArrived = (destId: string) => {
       if (destId === 'dest_lekki') {
-        this.player.mesh.position.set(55, 0, 0);
+        this.player.mesh.position.set(2680, 0, 302.6);
       } else if (destId === 'dest_oshodi') {
-        this.player.mesh.position.set(12, 0, -85);
+        this.player.mesh.position.set(-13, 0, -4868);
       } else if (destId === 'dest_vi') {
-        this.player.mesh.position.set(0, 0, 85);
+        this.player.mesh.position.set(9, 0, 400);
       } else if (destId === 'dest_ikeja') {
-        this.player.mesh.position.set(0, 0, -25);
+        this.player.mesh.position.set(13, 0, -5440);
       }
     };
 
@@ -2807,6 +2808,7 @@ export class Game {
     DrivableVehicle.hootTraffic = (x, z, dirX, dirZ, range, halfWidth) =>
       (this.world.cityManager.currentCityId === 'lagos' ? this.world.trafficSpawner : this.world.cityManager.lifeHere()?.traffic)?.hoot(x, z, dirX, dirZ, range, halfWidth) ?? 0;
     const roadsByCity = new Map<string, ReturnType<typeof zonesFor>>();
+    const carriageways = new Map<string, RectIndex<ReturnType<typeof zonesFor>[number]>>();
     // The roads a car drives on: the city's streets, and in Lagos Banana Island's estate roads too
     DrivableVehicle.roads = () => {
       const city = this.world.cityManager.currentCityId;
@@ -2819,9 +2821,10 @@ export class Game {
     DrivableVehicle.onRoad = (x, z) => {
       const roads = DrivableVehicle.roads?.();
       if (!roads) return true;
-      for (const zone of roads) if (zone.kind === 'carriageway' && x >= zone.minX && x <= zone.maxX && z >= zone.minZ && z <= zone.maxZ) return true;
-      for (const mouth of this.kerbsHere()?.junctions ?? []) if (x >= mouth.minX && x <= mouth.maxX && z >= mouth.minZ && z <= mouth.maxZ) return true;
-      return false;
+      const city = this.world.cityManager.currentCityId;
+      let index = carriageways.get(city);
+      if (!index) carriageways.set(city, (index = new RectIndex(roads.filter((zone) => zone.kind === 'carriageway'))));
+      return index.has(x, z) || !!this.kerbsHere()?.inMouth(x, z);
     };
     // What players build on their plots is solid too: when that changes, the list is made again
     this.registry.subscribe((state) => {
@@ -4234,11 +4237,12 @@ export class Game {
     };
   }
   private lastDrivenZ: number | null = null;
+  private lastDrivenX = 0;
   private rushToldAt = -1;
 
   /**
-   * Driving on the expressway: the toll is paid passing the plaza (either way), and at rush hour
-   * the driver is told what they are in for.
+   * Driving: the toll is paid passing the gate to Lekki (either way), and at rush hour whoever goes
+   * up the expressway is told what they are in for.
    */
   private onTheExpressway(): void {
     const car = this.player.isDriving ? this.player.currentVehicle : null;
@@ -4247,10 +4251,13 @@ export class Game {
       return;
     }
     const z = car.mesh.position.z;
+    const x = car.mesh.position.x;
     const before = this.lastDrivenZ;
+    const beforeX = this.lastDrivenX;
     this.lastDrivenZ = z;
-    if (before === null || Math.abs(car.mesh.position.x) > EXPRESS.half + 2) return;
-    if ((before - EXPRESS.toll) * (z - EXPRESS.toll) < 0) {
+    this.lastDrivenX = x;
+    if (before === null) return;
+    if ((beforeX - TOLL_X) * (x - TOLL_X) < 0 && Math.abs(z - LEKKI.z) < LEKKI.half + 4) {
       const toll = Math.round(400 * Policies.toll());
       if (toll === 0) showGameToast('🛣️ No toll this week: the Senator made the roads toll-free.', 'info', 3200);
       else {
@@ -4258,6 +4265,7 @@ export class Game {
         showGameToast(paid.success ? `🛣️ Toll ₦${toll} paid by eTag. Safe journey!` : '🛣️ eTag empty: the toll could not be paid. Top up soon o.', paid.success ? 'info' : 'warning', 3200);
       }
     }
+    if (Math.abs(x) > EXPRESS.half + 2) return;
     // Entering the expressway at rush hour
     if (before > MAIN_ROAD.zMin && z <= MAIN_ROAD.zMin && isRushHour(this.world.skyEnvironment.currentHour) && this.world.skyEnvironment.day !== this.rushToldAt) {
       this.rushToldAt = this.world.skyEnvironment.day;
@@ -4410,6 +4418,8 @@ export class Game {
       solids.add(expressway.slice(this.expresswaySolids));
       this.expresswaySolids = expressway.length;
     }
+    // The road to Epe comes and goes with the player
+    if (city === 'lagos') this.world.lekki.keep(solids);
     return solids;
   }
 
@@ -4419,6 +4429,7 @@ export class Game {
   private expresswayPavements = 0;
 
   private kerbsByCity = new Map<string, KerbSet>();
+  private lekkiKerbs = 0;
 
   /** The pavements a driven car may not go onto, where the player is (none indoors) */
   public kerbsHere(): KerbSet | null {
@@ -4427,7 +4438,13 @@ export class Game {
     let kerbs = this.kerbsByCity.get(city);
     // The expressway's pavements are laid as each stretch is built: made again when more have been
     if (kerbs && city === 'lagos' && this.world.expressway.pavements.length !== this.expresswayPavements) kerbs = undefined;
+    // The forecourts along the road to Epe come with its lengths: their ways in are opened as they do
+    if (kerbs && city === 'lagos' && this.world.lekki.version !== this.lekkiKerbs) {
+      this.lekkiKerbs = this.world.lekki.version;
+      kerbs.open(this.world.lekki.mouths());
+    }
     if (!kerbs) {
+      if (city === 'lagos') this.lekkiKerbs = this.world.lekki.version;
       if (city === 'lagos') this.expresswayPavements = this.world.expressway.pavements.length;
       this.kerbsByCity.set(city, (kerbs = this.kerbsIn(city)));
     }
@@ -4454,7 +4471,7 @@ export class Game {
       for (const place of ROADSIDE) if (takesCars.test(place.id)) ways.push(place.at ? placeMouth(place) : across(place.side, place.z - place.length / 2, place.z + place.length / 2));
       for (const road of SIDE_ROADS) ways.push(across(road.side, road.z - road.half - 2, road.z + road.half + 2));
       // The forecourts of the offices in Victoria Island and Ikoyi, and Quilox's car park
-      ways.push(...this.world.south.mouths(), ...this.world.ikoyi.mouths());
+      ways.push(...this.world.south.mouths(), ...this.world.ikoyi.mouths(), ...this.world.lekki.mouths());
       // Broad Street: the NaijaPetro forecourt (its pad 18 m along the road) and God's Grace Auto Works
       ways.push(wayIn(-13.5, 78.2, 1, 0, 17), wayIn(-13.5, 109, 1, 0, 10));
     }
@@ -5051,12 +5068,14 @@ export class Game {
         // People on the pavement are not in its way
         for (const p of Bodies.peopleNear(x, z, range)) if (DrivableVehicle.onRoad?.(p.x, p.z) ?? true) out.push({ x: p.x, z: p.z, yaw: 0, halfWidth: p.r, halfLength: p.r });
       },
-      onRoad: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && !this.medians().some((r) => x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ && z < r.maxZ),
+      onRoad: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && ![...this.medians().near({ minX: x, maxX: x, minZ: z, maxZ: z })].some((r) => x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ && z < r.maxZ),
       divided: () => (this.world.cityManager.currentCityId === 'lagos' ? { from: EXPRESS.from, to: EXPRESS.junction, half: EXPRESS.half, gaps: EXPRESS.uTurns, ring: { z: EXPRESS.ring.z, r: (EXPRESS.ring.island + EXPRESS.ring.road) / 2 } } : null),
       limitAt: (x, z) => {
         const point = this.world.cityManager.currentCityId === 'lagos' ? this.world.interactiveObjects.find((o) => o.id === 'street-checkpoint')?.interactionPoint : null;
         return point && Math.hypot(x - point.x, z - point.z) < 45 ? 8.5 : Infinity;
       },
+      // The road to Epe past the toll gate is as fast as its traffic
+      cruiseAt: (x, z) => (this.world.cityManager.currentCityId === 'lagos' && x > TOLL_X + 60 && Math.abs(z - LEKKI.z) < LEKKI.half ? 22 : 13.5),
       lightAhead: (x, z, yaw) => (this.world.cityManager.currentCityId === 'lagos' ? this.world.trafficSpawner : this.world.cityManager.lifeHere()?.traffic)?.lightAhead(x, z, yaw) ?? Infinity,
     });
     auto.take(this.routeGuide.way, this.player.currentVehicle?.mesh.position);
@@ -5064,11 +5083,11 @@ export class Game {
     showGameToast(`🚗 Auto drive to ${this.routeGuide.destination}. Touch the wheel or a pedal to take over.`, 'success', 4200);
   }
   private autoWanted = false;
-  private raised: { city: string; medians: ReturnType<typeof mediansOf> } | null = null;
+  private raised: { city: string; medians: RectIndex<ReturnType<typeof mediansOf>[number]> } | null = null;
   /** The raised medians of the city's avenues: a car on auto drive keeps off them */
-  private medians(): ReturnType<typeof mediansOf> {
+  private medians(): RectIndex<ReturnType<typeof mediansOf>[number]> {
     const city = this.world.cityManager.currentCityId;
-    if (this.raised?.city !== city) this.raised = { city, medians: mediansOf(city === 'lagos' ? [...IKOYI_ROADS, ...SOUTH_ROADS] : city === 'abuja' ? ABUJA_ROADS : []) };
+    if (this.raised?.city !== city) this.raised = { city, medians: new RectIndex([city === 'lagos' ? [...IKOYI_ROADS, ...SOUTH_ROADS] : city === 'abuja' ? ABUJA_ROADS : [], ...(city === 'lagos' ? LEKKI_ROADS : [])].flatMap(mediansOf)) };
     return this.raised.medians;
   }
 
@@ -5576,7 +5595,7 @@ export class Game {
       this.hud.worldMapUI.updatePins(this.world.worldMap.mapCamera);
       const map = this.world.worldMap;
       const lagosMap = map.showingRealWorld && map.renderer.currentCityId === 'lagos';
-      this.hud.worldMapUI.updateRail(lagosMap, map.view.z, lagosMap && this.world.cityManager.currentCityId === 'lagos' ? this.player.position.z : null, map.reach);
+      this.hud.worldMapUI.updateRail(lagosMap, map.focus, lagosMap && this.world.cityManager.currentCityId === 'lagos' ? this.player.position : null, map.reach);
     }
 
     // Ripples move on every water surface

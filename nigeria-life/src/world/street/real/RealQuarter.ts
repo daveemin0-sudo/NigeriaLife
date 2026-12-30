@@ -4,9 +4,13 @@ import type { Rect } from '../../plan/CityPlan';
 import { layStreets, type Laid } from './RealGround';
 import { nextFrame, surfaceMaterial, type StreetPictures } from './StreetSurfaces';
 
+/** One look for all of them: the road to Epe lays its ground again and again */
+const looks = new WeakMap<StreetPictures, THREE.Material>();
+
 /** The ground of a quarter (Victoria Island and its bridge, Ikoyi) in the look of Broad Street, square by square. Its buildings stand with the rest of Lagos's (RealBlocks) */
 export async function openQuarter(quarter: Quarter, pics: StreetPictures): Promise<void> {
-  const look = surfaceMaterial(pics);
+  const look = looks.get(pics) ?? surfaceMaterial(pics);
+  looks.set(pics, look);
   const flat = (y: number) => (r: Rect): Laid => ({ x: (r.minX + r.maxX) / 2, y, z: (r.minZ + r.maxZ) / 2, w: r.maxX - r.minX, d: r.maxZ - r.minZ });
   // Every square is made ready before the first is laid, so the drawn ground and the real one are never both there
   const ready: Array<[number, number, THREE.Mesh]> = [];

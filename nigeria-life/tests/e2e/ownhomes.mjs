@@ -105,7 +105,8 @@ export async function run(browser, check) {
   check('work: sent from the phone to the refinery, on arrival the player is taken to the supervisor, who offers the job and a shift',
     sent.exposed && sent.inside === 'interior_place_dangote-refinery' && offered.some((c) => /start a shift/i.test(c)), { sent, offered });
   await choose(page, 'start a shift now');
-  await wait(2500);
+  await page.waitForFunction(() => window.__shifts.current && window.game.player.uniform, { timeout: 30_000 }).catch(() => {});
+  await wait(500);
   const started = await page.evaluate(() => ({ shift: window.__shifts.current ? { ...window.__shifts.current } : null, uniform: window.game.player.uniform?.outfit ?? null, hat: window.game.player.uniform?.hat ?? null }));
   // Trying to leave in the middle of it
   const held = await page.evaluate(() => window.game.world.interiorManager.constructor.holdIn?.());

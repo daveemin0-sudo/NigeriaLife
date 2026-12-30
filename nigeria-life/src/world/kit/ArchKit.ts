@@ -381,5 +381,17 @@ export function signBoard(lines: string[], width: number, height: number, backgr
   texture.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture }));
   mesh.userData.surface = true;
+  // (its picture is its own: see `dropBoards`)
+  mesh.userData.board = true;
   return mesh;
+}
+
+/** Frees the pictures of the boards in `root`, which is put away for good */
+export function dropBoards(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    if (!o.userData.board) return;
+    const look = (o as THREE.Mesh).material as THREE.MeshBasicMaterial;
+    look.map?.dispose();
+    look.dispose();
+  });
 }

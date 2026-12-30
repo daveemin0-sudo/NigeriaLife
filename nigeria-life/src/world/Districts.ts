@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { EKO_TOWER } from './south/SouthLayout';
+import { AJAH_SITE } from './lekki/LekkiLayout';
 import type { InteractiveObject } from './World';
 import { createColorCanvasTexture } from '../utils/TextureUtils';
-import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { markStillGroup } from '../graphics/StillMatrices';
 import { dressBuilding } from './FacadeKit';
 import { Builder, signBoard } from './kit/ArchKit';
@@ -51,9 +51,6 @@ export class Districts {
     // 3. Build Amala Shitta & Abula Bukateria (Mainland)
     this.buildAmalaShitta();
 
-    // 4. Build Lekki Phase 1 & Lekki-Ikoyi Link Bridge (East)
-    this.buildLekkiPhaseOne();
-
     // 5. Build Yaba Tech Corridor & CcHub Innovation Hub (Central)
     this.buildYabaTechStrip();
 
@@ -74,7 +71,7 @@ export class Districts {
 
 
     // 11. District Connecting Roads & Billboards
-    this.buildDistrictRoadsAndBillboards();
+    this.buildDistrictBillboards();
 
     // Precompute bounding spheres for whole-group distance culling and mark static district groups still
     const box = new THREE.Box3();
@@ -335,118 +332,6 @@ export class Districts {
   }
 
   // =========================================================================
-  // 3. LEKKI PHASE 1 & LEKKI-IKOYI LINK BRIDGE (East: X +45 to +110)
-  // =========================================================================
-  private buildLekkiPhaseOne(): void {
-    const lekkiGroup = new THREE.Group();
-    // The bridge lands on the east side of Kakawa Street, not across it
-    lekkiGroup.position.set(68.6, 0, 0);
-
-    // Lekki-Ikoyi Link Bridge Iconic Suspension Pylon
-    const pylonGroup = new THREE.Group();
-    pylonGroup.position.set(0, 0, 0);
-
-    // Twin concrete A-frame pillars
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.3 });
-    const pylonLeft = new THREE.Mesh(new THREE.BoxGeometry(1.6, 28, 1.6), pillarMat);
-    pylonLeft.position.set(0, 14, -6.5);
-    pylonLeft.rotation.x = -0.06;
-    pylonGroup.add(pylonLeft);
-
-    const pylonRight = new THREE.Mesh(new THREE.BoxGeometry(1.6, 28, 1.6), pillarMat);
-    pylonRight.position.set(0, 14, 6.5);
-    pylonRight.rotation.x = 0.06;
-    pylonGroup.add(pylonRight);
-
-    // Cross beam joining the pylons near the apex
-    const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.6, 12.5), pillarMat);
-    crossBeam.position.set(0, 24, 0);
-    pylonGroup.add(crossBeam);
-
-    // Steel stay-cables stretching down to bridge deck
-    const cableMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
-    for (let z of [-18, -12, -6, 6, 12, 18]) {
-      const cablePoints = [
-        new THREE.Vector3(0, 24, 0),
-        new THREE.Vector3(0, 0.4, z * 1.5),
-      ];
-      const cableGeo = new THREE.BufferGeometry().setFromPoints(cablePoints);
-      const cable = new THREE.Line(cableGeo, cableMat);
-      pylonGroup.add(cable);
-    }
-
-    // Lekki Toll Plaza Canopy
-    const tollCanopyGeo = new THREE.BoxGeometry(6, 1.2, 14);
-    const tollCanopyMat = new THREE.MeshStandardMaterial({ color: 0x059669 });
-    const tollCanopy = new THREE.Mesh(tollCanopyGeo, tollCanopyMat);
-    tollCanopy.position.set(-18, 4.2, 0);
-    pylonGroup.add(tollCanopy);
-
-    // Toll booths with green LED clearance lights
-    for (let tz of [-4, 0, 4]) {
-      const boothGeo = new THREE.BoxGeometry(1.6, 2.4, 1.4);
-      const boothMat = new THREE.MeshStandardMaterial({ color: 0x334155 });
-      const booth = new THREE.Mesh(boothGeo, boothMat);
-      booth.position.set(-18, 1.2, tz);
-      pylonGroup.add(booth);
-
-      const lightGeo = new THREE.SphereGeometry(0.2, 12, 12);
-      const lightMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-      const light = new THREE.Mesh(lightGeo, lightMat);
-      light.position.set(-18, 2.6, tz);
-      pylonGroup.add(light);
-    }
-
-    lekkiGroup.add(pylonGroup);
-
-    this.interactiveList.push({
-      mesh: pylonGroup,
-      id: 'lekki-bridge',
-      name: 'Lekki-Ikoyi Cable-Stayed Link Bridge & Toll Plaza',
-      category: 'Infrastructure Landmark',
-      description: 'Iconic suspension bridge connecting Ikoyi to Admiralty Way, Lekki Phase 1. Scenic coastal expressway.',
-      interactionPoint: new THREE.Vector3(48.6, 0, 0),
-    });
-
-    // Nike Art Gallery & Luxury Studio (Admiralty Way)
-    const galleryGroup = new THREE.Group();
-    galleryGroup.position.set(22, 0, -18);
-
-    const galleryGeo = new THREE.BoxGeometry(14, 7, 14);
-    const galleryMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.6 });
-    const gallery = new THREE.Mesh(galleryGeo, galleryMat);
-    gallery.position.y = 3.5;
-    galleryGroup.add(gallery);
-
-    // Traditional Yoruba sculptured mosaic facade panels
-    const mosaicGeo = new THREE.BoxGeometry(14.2, 3.2, 0.3);
-    const mosaicMat = new THREE.MeshStandardMaterial({ color: 0xb45309 });
-    const mosaic = new THREE.Mesh(mosaicGeo, mosaicMat);
-    mosaic.position.set(0, 4.5, 7.15);
-    galleryGroup.add(mosaic);
-
-    // Bronze Sculpture in courtyard
-    const sculptureGeo = new THREE.CylinderGeometry(0.6, 0.9, 3.2, 8);
-    const sculptureMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.8, roughness: 0.2 });
-    const sculpture = new THREE.Mesh(sculptureGeo, sculptureMat);
-    sculpture.position.set(0, 1.6, 10.5);
-    galleryGroup.add(sculpture);
-
-    lekkiGroup.add(galleryGroup);
-
-    this.interactiveList.push({
-      mesh: galleryGroup,
-      id: 'nike-art-gallery',
-      name: 'Nike Art & Contemporary African Studio',
-      category: 'Arts & Culture',
-      description: 'Legendary 5-story cultural gallery showcasing handmade Adire batiks, beadwork, and bronze masterpieces.',
-      interactionPoint: new THREE.Vector3(75.6, 0, -8),
-    });
-
-    this.group.add(lekkiGroup);
-  }
-
-  // =========================================================================
   // 5. YABA TECH STRIP & CCHUB INNOVATION INCUBATOR (Central: X -15, Z -25)
   // =========================================================================
   private buildYabaTechStrip(): void {
@@ -650,7 +535,8 @@ export class Districts {
   // =========================================================================
   private buildAjahDevelopingEstate(): void {
     const ajahGroup = new THREE.Group();
-    ajahGroup.position.set(90, 0, 25);
+    // On the road into Ajah
+    ajahGroup.position.set(AJAH_SITE.x, 0, AJAH_SITE.z);
 
     const estateGroup = new THREE.Group();
 
@@ -705,7 +591,7 @@ export class Districts {
       name: 'Crown Luxury Estate Construction Site',
       category: 'Ajah Peninsula Developments',
       description: 'Fast-developing luxury duplexes on the Lekki-Epe expressway. Lucrative building artisan gigs and off-plan real estate investment.',
-      interactionPoint: new THREE.Vector3(90, 0, 20),
+      interactionPoint: new THREE.Vector3(AJAH_SITE.x, 0, AJAH_SITE.z - 13),
     });
 
     this.group.add(ajahGroup);
@@ -923,15 +809,7 @@ export class Districts {
   // =========================================================================
   // 12. CONNECTING ROADS & NAIJA LED BILLBOARDS
   // =========================================================================
-  private buildDistrictRoadsAndBillboards(): void {
-    // East-West Arterial Road to Lekki (X: 10 to 80, Z: 0)
-    const lekkiRoadGeo = new THREE.PlaneGeometry(80, 12);
-    const asphaltMat = MaterialLibrary.getInstance().asphaltMaterial;
-    const lekkiRoad = new THREE.Mesh(lekkiRoadGeo, asphaltMat);
-    lekkiRoad.rotation.x = -Math.PI / 2;
-    lekkiRoad.position.set(48, 0.015, 0);
-    this.group.add(lekkiRoad);
-
+  private buildDistrictBillboards(): void {
     // Giant Lagos LED Digital Billboards
     this.createBillboard(new THREE.Vector3(12, 0, 50), 0, 'NIGERIALIFE AIR', 'Lagos · Abuja · Port Harcourt', 0x1e3a8a);
     this.createBillboard(new THREE.Vector3(-12, 0, -50), Math.PI, 'GIANT CEMENT', 'Building the Giant of Africa', 0xb91c1c);
