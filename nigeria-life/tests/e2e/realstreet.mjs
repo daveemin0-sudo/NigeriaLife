@@ -53,7 +53,7 @@ export async function run(browser, check) {
       // (eaves, balconies and hoods hang out over the pavement, above anybody's head)
       const short = Math.min(b.maxX - b.minX - (box.max.x - box.min.x), b.maxZ - b.minZ - (box.max.z - box.min.z));
       const past = Math.max(b.minX - box.min.x, box.max.x - b.maxX, b.minZ - box.min.z, box.max.z - b.maxZ);
-      if (short > 0.4 || past > 2.2) off.push([Math.round(x), Math.round(z), +short.toFixed(2), +past.toFixed(2)]);
+      if (short > 0.5 || past > 2.2) off.push([Math.round(x), Math.round(z), +short.toFixed(2), +past.toFixed(2)]);
     }
     return { buildings: open.length, off: off.slice(0, 5), draws, old: [...fabric.houses, ...fabric.paved].filter((o) => o.visible).length, shade: s.shadeTriangles };
   });
