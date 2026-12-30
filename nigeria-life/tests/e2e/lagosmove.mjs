@@ -1,5 +1,5 @@
 // Lagos laid out afresh (the expressway now runs north off Broad Street): a save made anywhere in the
-// old Lagos opens at the same place in the new one (for a place that has gone to Victoria Island, there), facing the same way along the road, and the save as
+// old Lagos opens at the same place in the new one (for a place that has gone to Victoria Island or Lekki, there), facing the same way along the road, and the save as
 // it was is kept. The road, the maps and the south end of Broad Street agree with each other.
 import { open, reload, newPlayer, closeDialogs, advance } from './lib.mjs';
 
@@ -13,7 +13,7 @@ const STOOD = [
   { area: '1004 Estate, now on Ozumba Mbadiwe', x: -13.5, z: 976, yaw: -Math.PI / 2, to: { x: 360, z: 327.5, yaw: 0 } },
   { area: 'Third Mainland Bridge', x: 13, z: 1900, yaw: Math.PI, to: { x: 13, z: -1900, yaw: 0 } },
   { area: 'the airfield', x: 40, z: 2810, yaw: 0, to: { x: 40, z: -2850, yaw: 0 } },
-  { area: 'Lekki Phase 1', x: -13.5, z: 2950, yaw: 0, to: { x: -13.5, z: -2950, yaw: Math.PI } },
+  { area: 'Lekki Phase 1, now down the road to Epe', x: -13.5, z: 2950, yaw: 0, to: { x: 2710, z: 302.5, yaw: Math.PI / 2 } },
   { area: 'Computer Village', x: 13.5, z: 4320, yaw: Math.PI / 2, to: { x: 13.5, z: -4320, yaw: Math.PI / 2 } },
   { area: 'the airport', x: -14, z: 6320, yaw: 0, to: { x: -14, z: -6320, yaw: Math.PI } },
   { area: 'the Ikeja end', x: 13, z: 6790, yaw: 0, to: { x: 13, z: -6790, yaw: Math.PI } },
@@ -33,7 +33,7 @@ export async function run(browser, check) {
       const p = g.player.mesh;
       return { x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2), yaw: +p.rotation.y.toFixed(3), inside: g.solidsHere().at(p.position.x, p.position.z, 0.3), cash: g.hud.backend.getData().walletCash, version: g.hud.backend.getData().schemaVersion, old: localStorage.getItem(`${key}__backup_old_lagos`) };
     }, SAVE_KEY);
-    landed.push({ area: s.area, at, to: s.to, ok: Math.hypot(at.x - s.to.x, at.z - s.to.z) < 1 && turn(at.yaw, s.to.yaw) < 0.05 && !at.inside && at.cash === 4321 && at.version === 8 && at.old === text && !log.errors.length, errors: log.errors.slice(0, 2) });
+    landed.push({ area: s.area, at, to: s.to, ok: Math.hypot(at.x - s.to.x, at.z - s.to.z) < 1 && turn(at.yaw, s.to.yaw) < 0.05 && !at.inside && at.cash === 4321 && at.version === 9 && at.old === text && !log.errors.length, errors: log.errors.slice(0, 2) });
     // The last of them: closed and opened again, it is moved once only
     if (s === STOOD[STOOD.length - 1]) {
       await advance(page, 1);

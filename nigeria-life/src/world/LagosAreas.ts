@@ -1,3 +1,8 @@
+import { LEKKI, midway } from './lekki/LekkiLayout';
+
+/** On the road to Epe, a little past where the side street near `x` comes in */
+const onRoad = (x: number) => ({ x: midway(x) + 30, z: LEKKI.z });
+
 /**
  * The parts of Lagos a driver asks for by name, each at a spot on one of its streets: for "Where
  * to?" and for the green signs over the road, which work out from here which way each one lies.
@@ -9,6 +14,12 @@ export const LAGOS_AREAS: Array<{ id: string; name: string; icon: string; x: num
   { id: 'area-eko-atlantic', name: 'Eko Atlantic', icon: '🌊', x: 200, z: 790, in: [-90, 440, 735, 900] },
   { id: 'area-ikoyi', name: 'Ikoyi', icon: '🌳', x: 480, z: -62, in: [180, 870, -600, 130] },
   { id: 'area-banana-island', name: 'Banana Island', icon: '🏡', x: 516, z: -800 },
+  { id: 'area-lekki', name: 'Lekki Phase 1', icon: '🏘️', ...onRoad(1890), in: [1040, 3700, -290, 735] },
+  { id: 'area-chevron', name: 'Chevron', icon: '🏢', ...onRoad(6700), in: [6600, 8050, -290, 735] },
+  { id: 'area-ajah', name: 'Ajah', icon: '🛍️', ...onRoad(10270), in: [9900, 11300, -290, 735] },
+  { id: 'area-sangotedo', name: 'Sangotedo', icon: '🏪', ...onRoad(13020), in: [12600, 14000, -290, 735] },
+  { id: 'area-eleko', name: 'Eleko', icon: '🏖️', ...onRoad(20500), in: [20000, 21100, -290, 735] },
+  { id: 'area-refinery', name: 'Dangote Refinery', icon: '🏭', x: LEKKI.to - 60, z: LEKKI.z },
   { id: 'area-ikeja', name: 'Ikeja', icon: '🏬', x: 5, z: -4500 },
 ];
 

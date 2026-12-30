@@ -28,6 +28,59 @@ export interface KerbSet {
   readonly openings: readonly Rect[];
   /** The mouths of the roads where they meet another across its pavement: road, at any speed (the rest of the openings are driveways, to be turned into slowly) */
   readonly junctions: readonly Rect[];
+  /** Is (x, z) in the mouth of a road? */
+  inMouth(x: number, z: number): boolean;
+  /** More ways in for vehicles, of places that have come up since (a way already open stays as it is) */
+  open(ways: readonly Rect[]): void;
+}
+
+/**
+ * Rectangles found by where they are. Lagos has a thousand pavements and as many roads over 35 km: looking
+ * through them all for every wheel of a car, or for every road that might cross a pavement, took a phone too long.
+ */
+export class RectIndex<R extends Rect> {
+  private readonly cells = new Map<number, Set<R>>();
+  public readonly all = new Set<R>();
+  private static readonly CELL = 32;
+
+  constructor(rects: Iterable<R> = []) {
+    for (const r of rects) this.add(r);
+  }
+
+  private each(r: Rect, visit: (key: number) => void): void {
+    const C = RectIndex.CELL;
+    for (let i = Math.floor(r.minX / C); i <= Math.floor(r.maxX / C); i++) for (let j = Math.floor(r.minZ / C); j <= Math.floor(r.maxZ / C); j++) visit((i + 32768) * 65536 + j + 32768);
+  }
+
+  public add(r: R): void {
+    this.all.add(r);
+    this.each(r, (key) => {
+      const cell = this.cells.get(key);
+      if (cell) cell.add(r);
+      else this.cells.set(key, new Set([r]));
+    });
+  }
+
+  public remove(r: R): void {
+    if (this.all.delete(r)) this.each(r, (key) => this.cells.get(key)?.delete(r));
+  }
+
+  /** Those that may overlap this one */
+  public near(r: Rect): Set<R> {
+    const out = new Set<R>();
+    this.each(r, (key) => { for (const o of this.cells.get(key) ?? []) out.add(o); });
+    return out;
+  }
+
+  /** Is (x, z) in one of them, or within `pad` of it? */
+  public has(x: number, z: number, pad = 0): boolean {
+    const C = RectIndex.CELL;
+    for (let i = Math.floor((x - pad) / C); i <= Math.floor((x + pad) / C); i++) for (let j = Math.floor((z - pad) / C); j <= Math.floor((z + pad) / C); j++) {
+      const cell = this.cells.get((i + 32768) * 65536 + j + 32768);
+      if (cell) for (const o of cell) if (inside(o, x, z, pad)) return true;
+    }
+    return false;
+  }
 }
 
 const inside = (r: Rect, x: number, z: number, pad: number) => x >= r.minX - pad && x <= r.maxX + pad && z >= r.minZ - pad && z <= r.maxZ + pad;
@@ -61,13 +114,16 @@ const overlaps = (a: Rect, b: Rect) => a.minX < b.maxX && a.maxX > b.minX && a.m
  */
 function roadMouths(roads: readonly Zone[]): Rect[] {
   const mouths: Rect[] = [];
+  const index = new RectIndex(roads);
   const REACH = 8;
   for (const road of roads) {
     const ends: Rect[] = road.axis === 'z'
       ? [{ minX: road.minX, maxX: road.maxX, minZ: road.minZ - REACH, maxZ: road.minZ + 0.1 }, { minX: road.minX, maxX: road.maxX, minZ: road.maxZ - 0.1, maxZ: road.maxZ + REACH }]
       : [{ minX: road.minX - REACH, maxX: road.minX + 0.1, minZ: road.minZ, maxZ: road.maxZ }, { minX: road.maxX - 0.1, maxX: road.maxX + REACH, minZ: road.minZ, maxZ: road.maxZ }];
     for (const end of ends) {
-      if (!roads.some((other) => other !== road && overlaps(end, other))) continue;
+      let meets = false;
+      for (const other of index.near(end)) meets ||= other !== road && overlaps(end, other);
+      if (!meets) continue;
       const C = MOUTH_CORNER;
       mouths.push(road.axis === 'z' ? { ...end, minX: end.minX - C, maxX: end.maxX + C } : { ...end, minZ: end.minZ - C, maxZ: end.maxZ + C });
     }
@@ -96,19 +152,33 @@ export function kerbsFrom(zones: readonly Zone[], extraPavements: readonly Rect[
   const roads = [...zones.filter((z) => z.kind === 'carriageway'), ...extraRoads];
   // Where a pavement is laid over a carriageway (the end of a side street under the pavement of the
   // street it meets), the road wins: that part is not pavement
-  let pavements: Rect[] = [...zones.filter((z) => z.kind === 'walkway'), ...extraPavements];
-  for (const road of roads) pavements = pavements.flatMap((walk) => without(walk, road));
+  const pavements = new RectIndex<Rect>([...zones.filter((z) => z.kind === 'walkway'), ...extraPavements]);
+  const cut = (by: Rect) => {
+    for (const walk of pavements.near(by)) if (overlaps(walk, by)) {
+      pavements.remove(walk);
+      for (const left of without(walk, by)) pavements.add(left);
+    }
+  };
+  for (const road of roads) cut(road);
   const junctions = roadMouths(roads);
+  const mouths = new RectIndex(junctions);
   const openings = [...ways, ...junctions];
   // And where a way crosses a pavement, that part is not pavement either
-  for (const way of openings) pavements = pavements.flatMap((walk) => without(walk, way));
+  for (const way of openings) cut(way);
+  const name = (r: Rect) => `${r.minX},${r.minZ},${r.maxX},${r.maxZ}`;
+  const opened = new Set(openings.map(name));
   return {
-    pavements,
+    get pavements() { return [...pavements.all]; },
     openings,
     junctions,
-    at(x, z, r) {
-      for (const walk of pavements) if (inside(walk, x, z, r)) return true;
-      return false;
+    at: (x, z, r) => pavements.has(x, z, r),
+    inMouth: (x, z) => mouths.has(x, z),
+    open(more) {
+      for (const way of more) if (!opened.has(name(way))) {
+        opened.add(name(way));
+        openings.push(way);
+        cut(way);
+      }
     },
     offRoad(x, z) {
       let best = Infinity;

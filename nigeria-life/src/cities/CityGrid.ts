@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder } from '../world/kit/ArchKit';
 import type { Obstruction } from '../world/plan/CityPlan';
-import { between, junctionsOf, strip, type GridRoad } from '../world/plan/GridRoads';
+import { between, junctionsOf, stopShort, strip, type GridRoad } from '../world/plan/GridRoads';
 import { lampHalos, lampPools, lightAtNight, poolMaterial, type GroundPatch, type LampSpot } from '../world/street/NightGlow';
 
 export type { GridRoad } from '../world/plan/GridRoads';
@@ -66,8 +66,10 @@ export function buildGrid(name: string, roads: readonly GridRoad[], style: GridS
     for (const [a, b] of runs) {
       // The median: raised and planted, its ends nosed in white; or a centre line
       if (road.median > 0) {
-        along(things, road, style.kerb, a + 2, b - 2, -road.median, road.median, 0, 0.2);
-        along(things, road, style.medianTop, a + 2.2, b - 2.2, -road.median + 0.15, road.median - 0.15, 0.2, 0.04);
+        const [m0, m1] = stopShort(road, [a, b], 2);
+        const [t0, t1] = stopShort(road, [a, b], 2.2);
+        along(things, road, style.kerb, m0, m1, -road.median, road.median, 0, 0.2);
+        along(things, road, style.medianTop, t0, t1, -road.median + 0.15, road.median - 0.15, 0.2, 0.04);
       } else {
         for (let u = a + 3; u < b - 3; u += 6) along(ground, road, style.centre, u, u + 3, -0.08, 0.08, 0.013, 0.004);
         if (style.centre !== style.line) along(ground, road, style.centre, a + 1, b - 1, 0.14, 0.24, 0.013, 0.004);
@@ -77,7 +79,7 @@ export function buildGrid(name: string, roads: readonly GridRoad[], style: GridS
       for (let i = 0; i + 1 < road.lanes.length; i++) dividers.push((road.lanes[i] + road.lanes[i + 1]) / 2);
       for (const side of [-1, 1]) {
         for (const d of dividers) for (let u = a + 4; u < b - 4; u += 10) along(ground, road, style.line, u, u + 4, side * d - 0.07, side * d + 0.07, 0.013, 0.004);
-        along(ground, road, style.line, a + 1, b - 1, side * (road.halfRoad - 0.45), side * (road.halfRoad - 0.3), 0.013, 0.004);
+        along(ground, road, style.line, ...stopShort(road, [a, b], 1), side * (road.halfRoad - 0.45), side * (road.halfRoad - 0.3), 0.013, 0.004);
       }
     }
     for (const side of [-1, 1]) {

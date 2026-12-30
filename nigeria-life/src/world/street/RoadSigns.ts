@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Obstruction, Zone } from '../plan/CityPlan';
 import { LAGOS_AREAS } from '../LagosAreas';
+import { LEKKI, midway } from '../lekki/LekkiLayout';
 import { metresTo, roadAt, streetLabel } from '../Streets';
 
 /**
@@ -42,6 +43,8 @@ export const SIGNED: Junction[] = [
   { x: 260, z: -300, from: 'ns' },
   { x: 260, z: -560, from: 'n' },
   { x: 516, z: -560, from: 'ew' },
+  // The road to Epe: Admiralty Road, Chevron Drive, Badore Road in Ajah, Eleko Beach Road
+  ...[1890, 6700, 10270, 20500].map((x) => ({ x: midway(x), z: LEKKI.z, from: 'ew' })),
 ];
 
 /** Signs for the side streets of the long road, on the right of the traffic they are for: [z, the way it goes, the street, what lies straight on] */

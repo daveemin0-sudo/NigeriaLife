@@ -31,13 +31,13 @@ export async function run(browser, check) {
   // ------------------------------------------------------------------ Which street this is
   const streets = await page.evaluate(async () => {
     const out = [];
-    for (const [x, z, yaw] of [[-4.9, 0, 0], [40, -61, Math.PI / 2], [600, 322, Math.PI / 2], [265, -200, Math.PI], [600, -58, Math.PI / 2], [5, -1900, Math.PI], [5, -4400, Math.PI]]) {
+    for (const [x, z, yaw] of [[-4.9, 0, 0], [40, -61, Math.PI / 2], [600, 322, Math.PI / 2], [265, -200, Math.PI], [600, -58, Math.PI / 2], [5, -1900, Math.PI], [5, -4400, Math.PI], [5000, 312, -Math.PI / 2]]) {
       await window.__put(x, z, yaw);
       out.push(document.querySelector('.drive-street b').textContent);
     }
     return out;
   });
-  check('directions: at the wheel the street the car is on is named, on seven roads of Lagos', streets.join('|') === 'Broad Street|Martins Street|Ozumba Mbadiwe Avenue|Alfred Rewane Road|Bourdillon Road|Third Mainland Bridge|Ikorodu Road', streets);
+  check('directions: at the wheel the street the car is on is named, on eight roads of Lagos', streets.join('|') === 'Broad Street|Martins Street|Ozumba Mbadiwe Avenue|Alfred Rewane Road|Bourdillon Road|Third Mainland Bridge|Ikorodu Road|Lekki-Epe Expressway', streets);
 
   // ------------------------------------------------------------------ Broad Street to Quilox, turn by turn
   const trip = await page.evaluate(async () => {
@@ -77,7 +77,7 @@ export async function run(browser, check) {
   // Every pair of well-known places has a way, and saying it costs a frame nothing
   const all = await page.evaluate(async () => {
     const g = window.game;
-    const names = ['Broad Street', 'Victoria Island', 'Ikoyi', 'Banana Island', 'Quilox Nightclub', 'Computer Village', 'Eko Grand Hotel'];
+    const names = ['Broad Street', 'Victoria Island', 'Ikoyi', 'Banana Island', 'Quilox Nightclub', 'Computer Village', 'Eko Grand Hotel', 'Ajah'];
     const none = [];
     let slowest = 0;
     for (const a of names) for (const b of names) {
@@ -92,7 +92,7 @@ export async function run(browser, check) {
     g.routeGuide.stop();
     return { none, slowest: Math.round(slowest) };
   });
-  check('directions: there is a way between every two of seven well-known places, worked out in under a tenth of a second', !all.none.length && all.slowest < 100, all);
+  check('directions: there is a way between every two of eight well-known places, worked out in under a tenth of a second', !all.none.length && all.slowest < 100, all);
 
   // ------------------------------------------------------------------ Where to?
   await page.evaluate(() => window.__put(4.9, 10, Math.PI));

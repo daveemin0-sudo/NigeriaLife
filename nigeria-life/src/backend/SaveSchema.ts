@@ -41,7 +41,7 @@ const SAVED_CITIES: ReadonlySet<string> = new Set(['lagos', 'abuja', 'port_harco
  * Lagos's 61 ride destinations) back toward the centre on every reload.
  */
 export const SAVED_CITY_BOUNDS: Readonly<Record<string, { minX: number; maxX: number; minZ: number; maxZ: number }>> = {
-  lagos: { minX: -1000, maxX: 1500, minZ: -7500, maxZ: 1300 },
+  lagos: { minX: -1000, maxX: 28_600, minZ: -7500, maxZ: 1300 },
   abuja: { minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1500 },
   port_harcourt: { minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1000 },
 };
@@ -441,7 +441,8 @@ export function parseSavedAccount(json: string): LoadedAccount | null {
   // the ground are carried over (src/backend/LagosMoves.ts); the caller keeps a copy of the old save.
   // Version 6 -> 7: Victoria Island over its bridge, and the places that went there.
   // Version 7 -> 8: Ikoyi, and Banana Island where it is, over the causeway from it.
-  if (savedVersion < 8) moveLagosSpots(parsed, savedVersion < 6 ? 1 : savedVersion < 7 ? 2 : 3);
+  // Version 8 -> 9: Lekki, down the road to Epe.
+  if (savedVersion < 9) moveLagosSpots(parsed, savedVersion < 6 ? 1 : savedVersion - 4);
   // A future shape change converts `parsed` here, one step per version.
 
   const repaired: string[] = [];

@@ -266,7 +266,7 @@ export class RouteGuide {
     this.put('arrow', left > 60 ? 'straight' : 'there');
     this.put('metres', far(left));
     this.put('say', left > 60 ? 'Straight on' : 'You are nearly there');
-    this.put('into', side === 'ahead' ? 'It is just ahead' : `It is ${side}`);
+    this.put('into', side === 'ahead' ? (left > 150 ? 'all the way there' : 'It is just ahead') : `It is ${side}`);
   }
 
   /** Each frame: the arrows for the stretch ahead of `at`, what to do next, arrival. `yaw`: the way the car points, if in one */
