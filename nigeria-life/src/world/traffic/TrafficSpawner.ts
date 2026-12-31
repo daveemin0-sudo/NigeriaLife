@@ -63,16 +63,17 @@ const KINDS: KindSpec[] = [
   { kind: 'police', weight: 1, cruise: 13, tinted: false, stopsForPassengers: false, parkable: false },
 ];
 
-/** Lagos street paints: fleet neutrals, market brights, and supercar accents (lime / pearl / deep orange) */
+/** Lagos street paints: what most of them are (silver, grey, black, white, ash), then the wines, golds, greens and blues */
 const PAINTS = [
   0xf8fafc, 0xe5e7eb, 0xd1d5db, 0x9ca3af, 0x64748b, 0x475569,
   0x18181b, 0x111827, 0x0f172a,
-  0xfacc15, 0xf59e0b, 0xb45309, 0xea580c,
-  0x7f1d1d, 0x9f1239, 0x1e3a8a, 0x1d4ed8,
-  0x14532d, 0x166534, 0x0f766e, 0x44403c,
-  // Supercar showroom accents — rare but loud on Broad Street
+  0xc9a24a, 0xb08a4a, 0xb45309, 0x8a8f86,
+  0x7f1d1d, 0x5e1524, 0x1e3a8a, 0x23407a,
+  0x14532d, 0x166534, 0x0f5f5a, 0x44403c,
+  // Supercar showroom accents: rare, loud, and on nothing else
   0x84cc16, 0xa3e635, 0xf97316, 0xfb923c, 0x22d3ee, 0xe879f9,
 ];
+const LOUD = 6;
 /** Sentinel paint colour used to find the tintable body panels of a prototype */
 const PAINT_KEY = 0xfe01fd;
 
@@ -1018,7 +1019,7 @@ export class TrafficSpawner {
   private lookFor(kind: number, parked = false): THREE.Color {
     const roll = this.rand();
     const { ridden, spec } = this.batches[kind];
-    if (!ridden) return new THREE.Color(PAINTS[Math.floor(roll * PAINTS.length)]);
+    if (!ridden) return new THREE.Color(PAINTS[Math.floor(roll * (PAINTS.length - (/aventador|porsche|chiron/.test(spec.body ?? '') ? 0 : LOUD)))]);
     const own = (roll * 97.31) % 1;
     // Left at the kerb: now and then its man sits in it waiting, mostly nobody
     if (parked) return new THREE.Color(roll < 0.25 ? 1 : 0, own, 0);
