@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Builder, signBoard } from '../kit/ArchKit';
-import { waterMaterial, waterSheet } from '../../graphics/Water';
+import { sheetShape, waterMaterial, waterSheet } from '../../graphics/Water';
 import { seededRandom } from '../../graphics/MeshBaker';
 import { openGround } from '../../materials/OpenGround';
 import { markStillGroup } from '../../graphics/StillMatrices';
@@ -447,7 +447,7 @@ export class WestGate extends Quarter {
     for (const h of [0.5, 0.92]) b.box(0xe5e7eb, W - WEST_LAND.minX, 0.06, 0.06, (W + WEST_LAND.minX) / 2, h, WEST_LAND.south, { solid: false });
     this.put(-700, WEST_LAND.south, b.build('quay'));
     this.solid('Apapa waterside', WEST_LAND.minX, W, WEST_LAND.south - 0.5, WEST_LAND.south + 0.5, 1);
-    const colour = 0x1d5f73;
+    const colour = 0x2a5052;
     const mid = (W + L.shoreEast) / 2;
     const wide = L.shoreEast - W;
     this.group.add(waterSheet(wide, WEST_LAND.south - level, mid, y, (WEST_LAND.south + level) / 2, colour));
@@ -455,7 +455,7 @@ export class WestGate extends Quarter {
     // Down to where the lagoon lies under Third Mainland Bridge
     const drop = -3.2 - y;
     const run = level - EXPRESS.lagoonTo;
-    const slope = new THREE.Mesh(new THREE.PlaneGeometry(wide, Math.hypot(run, drop)).rotateX(-Math.PI / 2 - Math.atan2(drop, run)), waterMaterial(colour));
+    const slope = new THREE.Mesh(sheetShape(wide, Math.hypot(run, drop)).rotateX(-Math.PI / 2 - Math.atan2(drop, run)), waterMaterial(colour));
     slope.position.set(mid, y + drop / 2, (level + EXPRESS.lagoonTo) / 2);
     slope.name = 'water';
     this.group.add(slope);

@@ -5,6 +5,8 @@ import { shopBoards } from './ShopBoards';
 import type { Obstruction } from '../../plan/CityPlan';
 import { assetUrl } from '../../../assets/assetUrl';
 import { nextFrame, sheetMaterial, streetPictures, surfaceMaterial } from './StreetSurfaces';
+import { siteLook } from './BuildingWork';
+import { buildSites, unfinished } from './Sites';
 import { StreetSun, streetSunIn } from './StreetSun';
 import { RealBlocks, type Grown, type Paint, type Passing } from './RealBlocks';
 import { openLongRoad, uproot } from './LongRoad';
@@ -170,8 +172,19 @@ export class RealStreet {
   public async openCity(fabric: CityFabric, more: { bodies: Body[]; trees: Grown[]; houses: VillaSpot[]; shops: (x: number, z: number) => 'shops' | 'quiet' | null; smart: (x: number, z: number) => number }, trees: THREE.Object3D[], detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): Promise<THREE.Object3D> {
     const city = new THREE.Group();
     city.name = 'real city';
+    siteLook.material = this.surface();
+    const goingUp = unfinished(more.bodies);
+    this.sites = new THREE.Group();
+    this.sites.name = 'building sites';
+    for (const shape of buildSites(goingUp)) {
+      const m = new THREE.Mesh(shape, this.surface());
+      m.name = 'real building site';
+      m.userData.surface = true;
+      m.receiveShadow = true;
+      this.sites.add(m);
+    }
     const grown = trees.flatMap((o) => (o.userData.trees as TreeAt[]).map((t) => ({ ...t, at: o.localToWorld(new THREE.Vector3(t.x, 0, t.z)) }))).filter((t) => !covers(t.at.x, t.at.z));
-    await this.blocks.load(`${BASE}blocks.glb`, { pics: this.pics!, signs: this.signs!, leaves: this.leaves! }, [...fabric.bodies.filter((b) => !covers((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2)), ...more.bodies], [...grown, ...more.trees], more.houses, more.smart);
+    await this.blocks.load(`${BASE}blocks.glb`, { pics: this.pics!, signs: this.signs!, leaves: this.leaves! }, [...fabric.bodies.filter((b) => !covers((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2)), ...more.bodies.filter((b) => !goingUp.has(b))], [...grown, ...more.trees], more.houses, more.smart);
     this.greens.push(...grown.map((t) => t.at), ...more.trees.map((t) => t.at));
     this.blocks.reach = detail === 'full' ? 85 : 42;
     this.blocks.hang(fabric.boards);
@@ -189,7 +202,7 @@ export class RealStreet {
     layBroad(ground, gap[1], STRETCH.from);
     layBroad(ground, STRETCH.to, MAIN_ROAD.zMax);
     await nextFrame();
-    const paving = new THREE.Mesh(ground.shape(), surfaceMaterial(this.pics!));
+    const paving = new THREE.Mesh(ground.shape(), this.surface());
     paving.name = 'real ground';
     paving.receiveShadow = true;
     city.add(paving, this.blocks.group);
@@ -243,14 +256,21 @@ export class RealStreet {
   }
   public shadeTriangles = 0;
   private boards: THREE.Group | null = null;
+  private sites: THREE.Group | null = null;
 
   /** The road out over the lagoon, the mainland and Ikeja: its ground, its trees and the places along it */
   public openRoad(road: Expressway): void {
     // (made ready with the city, they belong to the road: a stretch of them is drawn when it is in view)
     if (this.boards) road.group.add(this.boards);
+    if (this.sites) this.group.add(this.sites);
     openLongRoad(road, this.blocks, this.pics!);
   }
 
+  /** The photographs themselves, for shapes made with `Ground` */
+  public surface(): THREE.Material {
+    return (this.photographs ??= surfaceMaterial(this.pics!));
+  }
+  private photographs: THREE.Material | null = null;
   /** Over the creek: the ground of Victoria Island, and the real buildings in the plain ones' place */
   /** A stretch of the road to Epe the player is coming to: its buildings and trees, then its ground. Undone with `closeStretch` */
   public async openStretch(quarter: Quarter, seed: number, paint?: Paint): Promise<Passing | null> {

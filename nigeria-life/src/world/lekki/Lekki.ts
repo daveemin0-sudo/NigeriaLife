@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Builder, signBoard } from '../kit/ArchKit';
-import { waterSheet } from '../../graphics/Water';
+import { surf, waterSheet } from '../../graphics/Water';
 import { openGround } from '../../materials/OpenGround';
 import { seededRandom } from '../../graphics/MeshBaker';
 import { markStillGroup } from '../../graphics/StillMatrices';
@@ -220,7 +220,7 @@ export class LekkiLength extends Quarter {
       const b = new Builder();
       const [w, d, x, z] = [r.maxX - r.minX, r.maxZ - r.minZ, (r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2];
       for (const s of [-1, 1]) b.box(0x8a7f63, w + 1.6, 0.16, 0.8, x, -0.05, z + s * (d / 2 + 0.4), { solid: false }).box(0x8a7f63, 0.8, 0.16, d, x + s * (w / 2 + 0.4), -0.05, z, { solid: false });
-      this.put(x, z, b.build('bank of the lake'), waterSheet(w, d, x, 0.012, z, 0x2f5a5e));
+      this.put(x, z, b.build('bank of the lake'), waterSheet(w, d, x, 0.012, z, 0x34544c));
     }
   }
 
@@ -245,13 +245,14 @@ export class LekkiLength extends Quarter {
     if (s < LEKKI_BEACH.from) sheet(s, LEKKI_BEACH.from, -0.04, -0.04, 'lawn', 'lekki');
     sheet(LEKKI_BEACH.from, LEKKI_BEACH.surf, 0, 0, 'sand', 'the beach');
     sheet(LEKKI_BEACH.surf, LEKKI_BEACH.surf + 11, 0, -1.7, 'sand', 'the beach');
+    this.group.add(surf(x0, x1, LEKKI_BEACH.surf, 0, LEKKI_BEACH.surf + (11 * -y) / 1.7, y));
     this.solid('The surf', x0, x1, LEKKI_BEACH.surf + 0.4, LEKKI_BEACH.surf + 1, 1);
     // (off Victoria Island the ocean and the lagoon are drawn already)
-    if (x0 >= SOUTH_WATER.maxX - LENGTH / 2) this.group.add(waterSheet(LENGTH, 760, mid, y - 0.004, LEKKI_BEACH.surf + 376, 0x1d5f73));
+    if (x0 >= SOUTH_WATER.maxX - LENGTH / 2) this.group.add(waterSheet(LENGTH, 760, mid, y - 0.004, LEKKI_BEACH.surf + 376, 0x2a4c46));
     if (north === LEKKI_NORTH) {
       sheet(north - 9, north, -1.5, -0.04, 'lawn', 'the bank');
       this.solid('Lagoon shore', x0, x1, north - 1, north - 0.4, 1);
-      this.group.add(waterSheet(LENGTH, 700, mid, y - 0.004, north - 346, 0x2f5a5e));
+      this.group.add(waterSheet(LENGTH, 700, mid, y - 0.004, north - 346, 0x34544c));
     }
   }
 
@@ -496,8 +497,8 @@ export class LekkiGate extends Quarter {
     this.group.add(b.build('shores'));
     // The lagoon, on from where Ikoyi's is drawn to
     const ikoyi = SOUTH_WATER.maxX + 60;
-    this.group.add(waterSheet(N.to - ikoyi, N.north + 700, (N.to + ikoyi) / 2, y, (N.north - 700) / 2, 0x2f5a5e));
-    this.group.add(waterSheet(ikoyi - SOUTH_WATER.maxX, N.north - SOUTH_WATER.minZ, (ikoyi + SOUTH_WATER.maxX) / 2, y, (N.north + SOUTH_WATER.minZ) / 2, 0x2f5a5e));
+    this.group.add(waterSheet(N.to - ikoyi, N.north + 700, (N.to + ikoyi) / 2, y, (N.north - 700) / 2, 0x34544c));
+    this.group.add(waterSheet(ikoyi - SOUTH_WATER.maxX, N.north - SOUTH_WATER.minZ, (ikoyi + SOUTH_WATER.maxX) / 2, y, (N.north + SOUTH_WATER.minZ) / 2, 0x34544c));
   }
 }
 

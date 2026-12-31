@@ -545,6 +545,13 @@ export class World {
       plots.receiveShadow = true;
       await this.realStreet.wear([...rest, this.expressway.group, this.groundMesh, plots], detail, plaster, compile);
       this.realStreet.openRoad(this.expressway);
+      // The building sites drawn before stay as what is solid and what is tapped
+      for (const root of [this.buildings.group, this.landmarks.group]) root.traverse((o) => {
+        if (!o.userData.siteDrawn) return;
+        o.visible = false;
+        o.userData.redrawn = true;
+      });
+      this.lagoon.wear(this.realStreet.surface());
       for (const quarter of this.quarters()) await this.realStreet.openQuarter(quarter);
       this.west.dresser = this.lekki.dresser = { open: (q, seed, paint) => this.realStreet.openStretch(q, seed, paint), close: (it) => this.realStreet.closeStretch(it) };
       await this.realStreet.shadeCity(rest, detail);
@@ -894,9 +901,9 @@ export class World {
       const west = playerPos.x < -125;
       const south = playerPos.z > CREEK_BRIDGE.from && !west;
       sky.group.visible = south || west || playerPos.z < -172;
-      if (south) sky.overWater(haze);
-      else if (sky.group.visible) sky.update(west && playerPos.x > -1100 ? 0 : playerPos.z, haze);
-      skyOnWater(haze);
+      const water = skyOnWater();
+      if (south) sky.overWater(water);
+      else if (sky.group.visible) sky.update(west && playerPos.x > -1100 ? 0 : playerPos.z, haze, water);
     }
 
     // Update ambient NPC walking & animations
