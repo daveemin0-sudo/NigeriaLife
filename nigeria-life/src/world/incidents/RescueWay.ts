@@ -328,6 +328,10 @@ export class RescueDriver {
   private held = 0;
   /** What holds it up is a vehicle (as it was last looked at), not somebody on foot */
   private stuck = false;
+  private edging = false;
+  /** What holds it up now, and whatever it has waited for long enough */
+  private by: CarBody | null = null;
+  private readonly past = new Set<unknown>();
   private still = false;
   private met: CarBody | null = null;
   private hold = Infinity;
@@ -416,7 +420,7 @@ export class RescueDriver {
       if (road && off && near > 0 && !this.hooks.canDrive(p.x + p.dz * Math.sign(off) * 0.2, p.z - p.dx * Math.sign(off) * 0.2)) return 0;
       if (road && Math.abs(off) > 0.8 && near > 0 && !this.hooks.canDrive(p.x + p.dz * Math.sign(off) * 0.9, p.z - p.dx * Math.sign(off) * 0.9)) return 0;
       for (const c of this.cars) {
-        const r = d < 1 ? 0.96 : room;
+        const r = d < 1 ? Math.min(0.96, room) : room;
         let hit = touchesCar(p.x, p.z, r, c);
         // (and somebody coming across: where they will be by the time it gets there)
         if (!hit && d > 0 && c.speed && Math.abs(Math.sin(c.yaw) * p.dx + Math.cos(c.yaw) * p.dz) < 0.5) {
@@ -477,7 +481,10 @@ export class RescueDriver {
           }
         }
       }
+      // (on past what it only brushes, never on into it)
+      if (this.free === BESIDE && this.clear(this.off, 1.6, 0.72, false) < 1.6) this.free = 0;
       const by = car as CarBody | null;
+      this.by = by;
       this.stuck = !!by && by.halfWidth > 0.5 && this.free < reach;
       // (a parked car, or the player's, will not be moving)
       this.still = !!by && !by.shoved;
@@ -504,7 +511,12 @@ export class RescueDriver {
     this.held = this.speed < 0.6 ? this.held + delta : Math.max(0, this.held - delta * 0.6);
     if (this.speed < 0.6) this.waited += delta;
     if (left <= this.slack && this.held > 1.2 && this.speed < 0.3) this.short = true;
-    else if (this.held > (this.stuck && !this.still ? Math.max(1.5, this.patience - this.waited * 0.35) : 2.5)) limit = Math.max(limit, Math.min(top, 1.6));
+    // (once it goes, it goes on steadily till it is through)
+    if (this.held > (this.stuck && !this.still ? Math.max(1.5, this.patience - this.waited * 0.35) : 2.5)) {
+      this.edging = true;
+      this.past.add(this.by?.ref);
+    } else if ((this.free > 3 && this.held < 1.5) || (this.stuck && !this.past.has(this.by?.ref))) this.edging = false;
+    if (this.edging) limit = Math.max(limit, Math.min(top, 1.6));
     this.speed += THREE.MathUtils.clamp(limit - this.speed, -7 * delta, 3.4 * delta);
     this.speed = Math.max(0, this.speed);
     const step = Math.min(left, this.speed * delta);
