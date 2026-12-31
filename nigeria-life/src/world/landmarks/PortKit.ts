@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Builder, signBoard } from '../kit/ArchKit';
+import { Builder } from '../kit/ArchKit';
 
 /**
  * The things a container port is made of, made to look like the real ones: shipping containers (ribbed
@@ -179,92 +179,6 @@ export class ContainerStacks {
     }
     return group;
   }
-}
-
-/** A hull plan (x across, z along) from the stern at z = -half to a bow at z = +half */
-function hullShape(halfWidth: number, half: number, inset = 0): THREE.Shape {
-  const w = halfWidth - inset;
-  const s = new THREE.Shape();
-  // The shape is drawn in (x, -z) so that, extruded and stood up, its bow points to +z
-  s.moveTo(-w, half - inset * 0.5);
-  s.lineTo(-w + 1.2, half - 0.2 - inset * 0.5);
-  s.lineTo(w - 1.2, half - 0.2 - inset * 0.5);
-  s.lineTo(w, half - inset * 0.5);
-  s.lineTo(w, -half * 0.45);
-  s.quadraticCurveTo(w, -half + 3, 0, -half + inset);
-  s.quadraticCurveTo(-w, -half + 3, -w, -half * 0.45);
-  s.lineTo(-w, half - inset * 0.5);
-  return s;
-}
-
-/** A slab of the hull, height h, standing on y = baseY */
-function hullSlab(halfWidth: number, half: number, h: number, inset = 0): THREE.BufferGeometry {
-  const geo = new THREE.ExtrudeGeometry(hullShape(halfWidth, half, inset), { depth: h, bevelEnabled: false, curveSegments: 10 });
-  // Extruded along z: stood up so that depth is height, and the drawn (x, -z) becomes (x, z)
-  geo.rotateX(-Math.PI / 2);
-  return geo;
-}
-
-/**
- * A container ship, built round its own middle with its bow to the south (+z): red below the waterline,
- * dark blue above, a white line along the deck edge; a white superstructure aft with its bridge, bridge
- * wings, funnel in the line's colours, mast and radar; lifeboats; boxes on deck in bays between
- * lashing bridges; anchors at the bow and the name on bow and stern.
- */
-export function containerShip(name: string, random: () => number, deckBoxes = new ContainerStacks(), at: [number, number] = [0, 0]): { ship: THREE.Group; deckBoxes: ContainerStacks } {
-  const b = new Builder();
-  const HALF_W = 5.2;
-  const HALF_L = 24;
-  // The hull: 1.6 m of red under the waterline, then the dark topsides, then the deck edge
-  b.shape(0x8b1e1e, hullSlab(HALF_W, HALF_L, 2.7), 0, -1.6, 0);
-  b.shape(0x1e293b, hullSlab(HALF_W, HALF_L, 3.9), 0, 1.1, 0);
-  b.shape(0xf8fafc, hullSlab(HALF_W + 0.04, HALF_L + 0.04, 0.18), 0, 4.95, 0);
-  b.shape(0x57534e, hullSlab(HALF_W - 0.25, HALF_L - 0.25, 0.1), 0, 5.0, 0, {});
-  // The forecastle at the bow, raised a little, with a breakwater
-  // (where the hull is still full width, so nothing stands out past its sides as it narrows)
-  b.box(0x1e293b, 9.8, 1.2, 3.2, 0, 5.1, 11.6).box(0xe5e7eb, 9.4, 0.9, 0.25, 0, 6.3, 10.1);
-  // Anchors in their hawse pipes, each side of the bow, flush with the narrowing hull
-  for (const s of [-1, 1]) b.box(0x111827, 0.15, 1.1, 1.2, s * 3.9, 2.9, 15.5, { yaw: -s * 0.35 }).box(0x374151, 0.2, 0.4, 0.4, s * 3.8, 4.2, 16);
-  // The superstructure aft: five decks, windows all round, the bridge on top with wings
-  b.box(0xf8fafc, 9, 9.5, 6.6, 0, 5.1, -16.6);
-  for (let deck = 0; deck < 4; deck++) b.windows(6, 1, 8.4, 5.9 + deck * 2.2, 1.6, 0, -13.26, 0, 'glass');
-  b.box(0xf8fafc, 12.4, 2.1, 3.4, 0, 14.6, -15.2).box(0x0f172a, 11.6, 0.8, 0.08, 0, 15.6, -13.48, { glow: true });
-  b.box(0xe5e7eb, 12.8, 0.25, 3.8, 0, 16.7, -15.2);
-  // The funnel in the line's colours (green, white, green), a little behind the bridge
-  b.box(0x0b7a43, 3.2, 4.2, 3.6, 0, 14.6, -19).box(0xf8fafc, 3.25, 1.2, 3.65, 0, 16.2, -19).box(0x111827, 3.25, 0.6, 3.65, 0, 18.8, -19);
-  // Mast with radar and lights
-  b.cylinder(0xe5e7eb, 0.12, 5, 0, 16.9, -15.6).box(0xe5e7eb, 2.6, 0.12, 0.12, 0, 20.6, -15.6).box(0x9ca3af, 1.6, 0.18, 0.3, 0, 21.6, -15.6);
-  b.box(0xfef3c7, 0.2, 0.2, 0.2, 0, 22, -15.6, { glow: true });
-  // Lifeboats on davits each side of the superstructure
-  for (const s of [-1, 1]) {
-    // Hung out over the side, clear of the superstructure, on their davit arms
-    b.tube(0xf97316, 0.75, 0.6, 5, s * 5.6, 9.6, -17, { yaw: Math.PI / 2, sides: 10 });
-    for (const dz of [-19, -15]) b.box(0xf8fafc, 0.15, 2.2, 0.15, s * 4.7, 9.2, dz).box(0xf8fafc, 1.2, 0.15, 0.15, s * 5.2, 11.3, dz);
-  }
-  // Boxes on deck: bays of three rows across and up to four high, lashing bridges between the bays (the
-  // boxes go into the stacks given, placed where the ship will be: the yard's batches draw them too)
-  for (let bay = 0; bay < 4; bay++) {
-    const z = -9 + bay * 6.5;
-    b.box(0x9ca3af, 9.6, 2.6, 0.25, 0, 5.1, z - 3.3).box(0x6b7280, 9.6, 0.15, 0.6, 0, 7.7, z - 3.3);
-    for (let column = 0; column < 3; column++) {
-      // The bay nearest the crane is part unloaded
-      const high = bay === 1 ? Math.floor(random() * 2) : 1 + Math.floor(random() * 4);
-      for (let level = 0; level < high; level++) deckBoxes.put(Math.floor(random() * LIVERIES.length), at[0] + (column - 1) * 2.7, 5.1 + level * BOX_H, at[1] + z);
-    }
-  }
-  const ship = b.build('cargo ship', { roughness: 0.55, metalness: 0.2 });
-  // The name on both sides of the bow, and on the stern with the port of registry
-  for (const s of [-1, 1]) {
-    const plate = signBoard([name], 7, 0.9, '#1e293b', '#f8fafc');
-    plate.position.set(s * (HALF_W + 0.03), 4.0, 15);
-    plate.rotation.y = s * Math.PI / 2;
-    ship.add(plate);
-  }
-  const stern = signBoard([name, 'LAGOS'], 6, 1.6, '#1e293b', '#f8fafc');
-  stern.position.set(0, 3.2, -HALF_L - 0.05);
-  stern.rotation.y = Math.PI;
-  ship.add(stern);
-  return { ship, deckBoxes };
 }
 
 /**

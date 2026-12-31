@@ -120,6 +120,8 @@ export class PortLife {
   private readonly anchored = new THREE.Group();
   private readonly spark: THREE.Mesh;
   private round = -1;
+  /** What is drawn only from so near, or only from so far: metres from its edge */
+  private readonly byDistance: Array<{ mesh: THREE.Mesh; x: number; z: number; r: number; from: number; to: number }> = [];
 
   constructor(options: PortLifeOptions) {
     this.o = options;
@@ -161,9 +163,10 @@ export class PortLife {
   private async fetch(): Promise<void> {
     const { group, ships, lorries, bay, yardTruck } = this.o;
     const add = (to: THREE.Object3D, parts: THREE.Mesh[]) => { for (const p of parts) { p.layers.mask = group.children[0].layers.mask; to.add(p); } };
-    const [ship, tug, stacker, forklift, lorry] = await Promise.all([model('ship'), model('tug'), model('stacker'), model('forklift'), model('lorry')]);
+    const [ship, tug, stacker, forklift, lorry, shipFar, lorryFar] = await Promise.all(['ship', 'tug', 'stacker', 'forklift', 'lorry', 'ship.far', 'lorry.far'].map(model));
     const m = new THREE.Matrix4();
-    const many = (parts: THREE.Mesh[], places: Array<{ x: number; z: number; yaw: number }>, colours?: number[]) => {
+    const many = (parts: THREE.Mesh[], places: Array<{ x: number; z: number; yaw: number }>, colours?: number[], reach?: { to?: number; from?: number }) => {
+      if (!places.length) return;
       for (const p of parts) {
         const mesh = new THREE.InstancedMesh(p.geometry, p.material, places.length);
         places.forEach((at, i) => {
@@ -171,14 +174,25 @@ export class PortLife {
           if (colours) mesh.setColorAt(i, new THREE.Color((p.material as THREE.Material).name === 'paint' ? colours[i % colours.length] : 0xffffff));
         });
         mesh.computeBoundingSphere();
+        if (reach) this.byDistance.push({ mesh, x: mesh.boundingSphere!.center.x, z: mesh.boundingSphere!.center.z, r: mesh.boundingSphere!.radius, from: reach.from ?? 0, to: reach.to ?? Infinity });
         mesh.name = p.name;
         mesh.userData.surface = true;
         mesh.castShadow = mesh.receiveShadow = true;
         add(group, [mesh]);
       }
     };
-    many(ship, ships.map((s) => ({ x: s.x, z: s.z, yaw: s.turn })));
-    many(lorry, lorries.map((l) => ({ ...l, yaw: l.yaw })), CABS);
+    // (each ship, and the lorries in two halves, are the light ones from across the water or down the road)
+    const sure = shipFar.length && lorryFar.length;
+    for (const s of ships) {
+      const at = [{ x: s.x, z: s.z, yaw: s.turn }];
+      many(ship, at, undefined, sure ? { to: 90 } : undefined);
+      if (sure) many(shipFar, at, undefined, { from: 90 });
+    }
+    for (let i = 0; i < lorries.length; i += 8) {
+      const [row, paint] = [lorries.slice(i, i + 8), i % 16 ? [...CABS].reverse() : CABS];
+      many(lorry, row, paint, sure ? { to: 32 } : undefined);
+      if (sure) many(lorryFar, row, paint, { from: 32 });
+    }
     add(this.tug, tug);
     add(this.boom, stacker.filter((p) => p.userData.part === 'boom').map((p) => { p.geometry.translate(0, -3.4, 3.1); return p; }));
     add(this.stacker, stacker.filter((p) => p.userData.part !== 'boom'));
@@ -263,13 +277,18 @@ export class PortLife {
   }
 
   /** `near`: the port is close enough to be looked at */
-  public update(delta: number, near: boolean): void {
+  public update(delta: number, near: boolean, eye?: THREE.Vector3): void {
     this.time += delta;
     if (!this.asked && near) {
       this.asked = true;
       void this.fetch();
     }
-    if (near) this.pose(this.time);
+    if (!near) return;
+    this.pose(this.time);
+    if (eye) for (const o of this.byDistance) {
+      const d = Math.hypot(eye.x - o.x, eye.z - o.z) - o.r;
+      o.mesh.visible = d >= o.from && d < o.to;
+    }
   }
 
   public place(x: number, y: number, z: number): void {

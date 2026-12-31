@@ -271,7 +271,8 @@ export function createPort(options: PortOptions): Landmark {
   group.add(stacks);
   // When they are drawn, the port is in sight
   let seen = 0;
-  for (const o of stacks.children) (o as THREE.Mesh).onBeforeRender = () => { seen = 1; };
+  const eye = new THREE.Vector3();
+  for (const o of stacks.children) (o as THREE.Mesh).onBeforeRender = (_r, _s, camera) => { seen = 1; group.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld)); };
 
   // --- The working crane: a trolley that fetches boxes off the ship -------------------------
   const zc = craneAt[0];
@@ -491,7 +492,7 @@ export function createPort(options: PortOptions): Landmark {
     update(delta) {
       time += delta;
       seen = Math.max(0, seen - delta * 0.5);
-      life.update(delta, seen > 0);
+      life.update(delta, seen > 0, eye);
       // The crane: up off the ship with a box, across, down onto the waiting tractor, and back empty
       const u = (time % CRANE_CYCLE) / CRANE_CYCLE;
       const thisCycle = Math.floor(time / CRANE_CYCLE);

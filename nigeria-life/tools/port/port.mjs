@@ -4,6 +4,9 @@
 import { THREE, TAU, V, maker, shade, write } from '../kit.mjs';
 
 const WHITE = 0xdfe2de, BLACK = 0x17181a, RUBBER = 0x141415, STEEL = 0x8f9396, DARK = 0x2b2d30, GLASS = 0x182027, RUST = 0x6d3b24;
+// The far ones, for from across the water: no rounding, plain wheels, and nothing smaller than a hand can hold
+let FAR = 0;
+const start = () => { const m = maker(FAR > 0); const put = m.put; if (FAR) m.put = (node, mat, g, c, t) => { g.computeBoundingSphere(); if (g.boundingSphere.radius > FAR) put(node, mat, g, c, t); }; return m; };
 const both = (fn) => [-1, 1].forEach(fn);
 const lerp = (a, b, t) => a + (b - a) * t;
 const curve = (keys, t) => {
@@ -50,6 +53,7 @@ const rail = (m, pts, y, high = 1, colour = 0xd8dbd6) => {
   }
 };
 const wheel = (m, node, x, y, z, r, wide, hub = 0xb9a04a, sides = 22, bolts = 8) => {
+  if (FAR) { m.put(node, 'plain', new THREE.CylinderGeometry(r, r, wide, 9).rotateZ(Math.PI / 2).translate(x, y, z), RUBBER); return; }
   const { put } = m;
   const p = [[r * 0.5, -wide * 0.5], [r * 0.86, -wide * 0.52], [r * 0.98, -wide * 0.4], [r, -wide * 0.2], [r, wide * 0.2], [r * 0.98, wide * 0.4], [r * 0.86, wide * 0.52], [r * 0.5, wide * 0.5]].map(([a, b]) => new THREE.Vector2(a, b));
   put(node, 'plain', new THREE.LatheGeometry(p, sides).rotateZ(Math.PI / 2).translate(x, y, z), RUBBER);
@@ -63,7 +67,7 @@ const wheel = (m, node, x, y, z, r, wide, hub = 0xb9a04a, sides = 22, bolts = 8)
 // ================================================================ the ship: 112 m, waterline at y = 0
 export const SHIP = { half: 56, beam: 8.6, deck: 5.1, bays: [-27.2, -20.2, -13.2, -6.2, 0.8, 7.8, 14.8, 21.8, 28.8, 35.8], columns: 6 };
 function ship() {
-  const m = maker(); const { put, sheet, box, rod, tube, steps } = m;
+  const m = start(); const { put, sheet, box, rod, tube, steps } = m;
   const at = (t) => {
     const z = lerp(-56, 52, t);
     const [deck, water, high, rake] = curve([[0, 7.4, 5.2, 5.4, -1.2], [0.06, 8.4, 7.6, 5.2, -0.5], [0.14, 8.6, 8.5, 5.1, 0], [0.7, 8.6, 8.55, 5.1, 0], [0.8, 8.5, 7.7, 5.3, 0.3], [0.88, 7.6, 5, 6.6, 1.2], [0.95, 5.2, 2, 7.6, 2.6], [1, 0.25, 0.06, 8.2, 4]], t);
@@ -126,7 +130,7 @@ function ship() {
 
 // ================================================================ the harbour tug: 24 m
 function tug() {
-  const m = maker(); const { put, sheet, box, rod, tube, steps } = m;
+  const m = start(); const { put, sheet, box, rod, tube, steps } = m;
   const at = (t) => { const [deck, water, high, rake] = curve([[0, 2.6, 1.8, 1.5, -0.4], [0.12, 3.7, 3.1, 1.4, 0], [0.55, 4, 3.6, 1.7, 0], [0.8, 3.6, 2.6, 2.4, 0.3], [0.93, 2, 0.9, 3, 0.8], [1, 0.3, 0.1, 3.2, 1.1]], t); return [lerp(-12, 11, t), deck, water, 2, high, rake]; };
   hull(m, { at, n: 26, bands: [[-99, 0.1, 4, 0x7c2a22], [0.1, 0.78, 3, 0x18191b], [0.78, 99, 1, 0xd8a31c]] });
   put('body', 'plain', sheet(steps(0, 1, 18).map((t) => { const [z, d, , , h, r] = at(t); return steps(-1, 1, 2).map((s) => V(s * Math.max(0.02, d - 0.1), h - 0.55, z + r * 0.8)); }), { flip: true }), 0x6e3428);
@@ -150,7 +154,7 @@ function tug() {
 
 // ================================================================ the reach stacker: body, and the boom that lifts (node 'boom', turning at y 3.3, z -3.1)
 function stacker() {
-  const m = maker(); const { put, box, rod, tube, sheet, steps } = m; const Y = 0xd99a12;
+  const m = start(); const { put, box, rod, tube, sheet, steps } = m; const Y = 0xd99a12;
   put('body', 'plain', box(2.3, 0.75, 7.6, 0, 1.45, -0.2, 0.1), 0x3a3c3f); put('body', 'plain', box(3.4, 1.2, 2.2, 0, 1.75, -3.7, 0.25), Y); put('body', 'plain', box(3.1, 0.35, 0.3, 0, 1, -4.85, 0.06), BLACK);
   both((s) => { put('body', 'plain', box(0.95, 0.7, 3.4, s * 1.5, 1.85, -0.9, 0.1), Y); put('body', 'plain', box(1.25, 0.1, 2.1, s * 1.72, 1.78, 2.7, 0.04), Y); put('body', 'plain', box(0.12, 0.5, 2.1, s * 1.12, 1.6, 2.7, 0.03), Y); put('body', 'plain', box(1.25, 0.3, 0.1, s * 1.72, 1.66, 1.62, 0.03, [0.5, 0, 0]), Y); put('body', 'plain', box(0.06, 0.55, 0.06, s * 1.55, 0.85, -0.3), DARK);
     for (let i = 0; i < 3; i++) put('body', 'plain', box(0.5, 0.05, 0.28, s * 1.9, 0.75 + i * 0.4, -0.6, 0.01), DARK);
@@ -170,7 +174,7 @@ function stacker() {
 
 // ================================================================ the forklift
 function forklift() {
-  const m = maker(); const { put, box, rod } = m; const Y = 0xc9471b;
+  const m = start(); const { put, box, rod } = m; const Y = 0xc9471b;
   put('body', 'plain', box(1.1, 0.62, 1.5, 0, 0.62, -0.25, 0.1), Y); put('body', 'plain', box(1.14, 0.75, 0.5, 0, 0.72, -0.98, 0.16), 0x3c3e41); put('body', 'plain', box(0.5, 0.12, 0.45, 0, 1.02, -0.4, 0.05), BLACK); put('body', 'plain', box(0.48, 0.5, 0.1, 0, 1.3, -0.64, 0.04, [-0.12, 0, 0]), BLACK);
   both((s) => { wheel(m, 'body', s * 0.5, 0.33, 0.62, 0.33, 0.24, 0xd8d8d0, 16); wheel(m, 'body', s * 0.46, 0.27, -0.85, 0.27, 0.2, 0xd8d8d0, 16); put('body', 'plain', rod([s * 0.5, 0.9, 0.45], [s * 0.42, 2.08, 0.2], 0.03, 6), BLACK); put('body', 'plain', rod([s * 0.5, 0.95, -1], [s * 0.42, 2.08, -0.75], 0.03, 6), BLACK);
     put('body', 'plain', box(0.09, 2.2, 0.12, s * 0.3, 1.2, 0.98, 0.02), 0x2c2e31); put('fork', 'plain', box(0.11, 0.04, 1.1, s * 0.22, 0.12, 1.62, 0.01), 0x55585c); put('fork', 'plain', box(0.11, 0.55, 0.04, s * 0.22, 0.38, 1.08, 0.01), 0x55585c); });
@@ -182,7 +186,7 @@ function forklift() {
 
 // ================================================================ the lorry: an old cab-over tractor and its skeleton trailer (the paint is given in the game)
 function lorry() {
-  const m = maker(); const { put, box, rod, tube, sheet, steps } = m;
+  const m = start(); const { put, box, rod, tube, sheet, steps } = m;
   // The cab, z 3.4 to 5.6: sides, a windscreen that leans, a sun visor, the grille, step and bumper
   const F = 5.62, B = 3.55, W = 1.2;
   const prof = [[B, 1.05], [B, 3.0], [B + 0.25, 3.12], [F - 0.42, 3.1], [F - 0.28, 2.98], [F - 0.02, 1.95], [F, 1.3], [F - 0.03, 0.75], [B + 1.5, 0.75], [B + 1.42, 1.05]];
@@ -210,6 +214,13 @@ function lorry() {
   return m.parts;
 }
 
-const MAKE = { ship: [ship, 0.55], tug: [tug, 0.45], stacker: [stacker, 0.5], forklift: [forklift, 0.5], lorry: [lorry, 0.5] };
+const MAKE = { ship: [ship, 0.55, 0.9], tug: [tug, 0.45], stacker: [stacker, 0.5], forklift: [forklift, 0.5], lorry: [lorry, 0.5, 0.3] };
 const [out, ...names] = process.argv.slice(2);
-if (out) for (const n of names.length ? names : Object.keys(MAKE)) { const [make, ratio] = MAKE[n]; await write(make(), `${out}/${n}.glb`, { ratio, looks: { paint: [[1, 1, 1, 1], 0.55, 0.1] } }); }
+for (const n of out ? (names.length ? names : Object.keys(MAKE)) : []) {
+  const [make, ratio, skip] = MAKE[n];
+  FAR = 0;
+  await write(make(), `${out}/${n}.glb`, { ratio, looks: { paint: [[1, 1, 1, 1], 0.55, 0.1] } });
+  if (!skip) continue;
+  FAR = skip;
+  await write(make(), `${out}/${n}.far.glb`, { ratio: 0.4, looks: { paint: [[1, 1, 1, 1], 0.55, 0.1] } });
+}
