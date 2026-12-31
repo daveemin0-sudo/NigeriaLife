@@ -711,6 +711,7 @@ export class RoadRideExperience {
   }
 
   /** Where the camera is for this view: fixed to the vehicle, wide enough on a tall phone screen */
+  private over = 0;
   private placeRideCamera(): void {
     const ride = this.ride;
     if (!ride) return;
@@ -718,7 +719,11 @@ export class RoadRideExperience {
     this.vehicleGroup.updateMatrixWorld(true);
     // (on the real streets the side view is from the kerb's side: the other may have a barrier down it)
     const from = view.at.clone();
-    if (this.real && this.currentCameraView === 'side') from.x = -Math.abs(from.x) * 0.85;
+    if (this.real && this.currentCameraView === 'side') {
+      from.x = -Math.abs(from.x) * 0.85;
+      // (and over the roof of whatever comes up between)
+      from.y += this.over;
+    }
     const at = ride.body.localToWorld(from);
     const look = ride.body.localToWorld(view.look.clone());
     this.rideCamera.position.copy(at);
@@ -814,6 +819,7 @@ export class RoadRideExperience {
       this.vehicleGroup.position.copy(this.real.at);
       this.vehicleGroup.rotation.y = this.real.yaw;
       this.poseVehicle(delta);
+      if (this.currentCameraView === 'side') this.over += ((this.real.hiddenFrom(4.8) ? 2.6 : 0) - this.over) * Math.min(1, delta * 4);
       this.placeRideCamera();
       this.shade(this.real.dark);
       if (this.real.done) this.completeRide();

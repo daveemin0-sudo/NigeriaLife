@@ -111,13 +111,20 @@ export async function run(browser, check) {
         const isOurs = (o) => { for (; o; o = o.parent) if (o === v.body || o === v.passenger || o === v.driver?.root) return true; return false; };
         const ours = !!entry && !hits.some((h) => h.distance < reach - 0.05 && !isOurs(h.object));
         g.renderer.render(g.scene, cam);
-        return { inside, onScreen: Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1, ours, passengerShown: v.passenger.visible, calls: g.renderer.info.render.calls };
+        const all = g.renderer.info.render.calls;
+        // The ride's own share, without the street it goes down (its traffic, people and stalls are on layer 1): the rest is what driving there costs
+        cam.layers.disable(1);
+        g.renderer.render(g.scene, cam);
+        const calls = g.renderer.info.render.calls;
+        cam.layers.enable(1);
+        return { all, inside, onScreen: Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1, ours, passengerShown: v.passenger.visible, calls };
       });
     }
     check(`the ${label}'s inside view is from a seat in it, with the player's own figure out of the way`, views.inside.inside && !views.inside.passengerShown, views.inside);
     check(`the ${label}'s chase and side views frame the vehicle from outside, nothing in front of it, the player seen riding`,
       ['chase', 'side'].every((v) => !views[v].inside && views[v].onScreen && views[v].ours && views[v].passengerShown), { chase: views.chase, side: views.side });
-    check(`the ${label} ride stays light enough for a phone (under 220 draws a frame)`, Object.values(views).every((v) => v.calls < 220), Object.fromEntries(Object.entries(views).map(([k, v]) => [k, v.calls])));
+    check(`the ${label} ride stays light enough for a phone (under 220 draws a frame, but for the street's own traffic and people)`, Object.values(views).every((v) => v.calls < 220), Object.fromEntries(Object.entries(views).map(([k, v]) => [k, v.calls])));
+    check(`the ${label} goes through the city's traffic and people, not an empty street`, views.chase.all > views.chase.calls, { all: views.chase.all, own: views.chase.calls });
 
     await page.evaluate(() => window.game.roadRideExperience.skipRide());
     const done = await playUntil(page, () => (!window.game.roadRideExperience.isActive && !window.game.rides.ride ? { shown: window.game.player.mesh.visible } : null), 20);

@@ -295,26 +295,21 @@ export function taxiMarks(specId: string, flank?: Flank): THREE.Group {
   group.add(sign, tray);
   // (each stroke: middle, size, turn; the foot of the box is wider than its top, so the faces lean back)
   const strokes: number[][] = [[-0.15, 0.03, 0.07, 0.016], [-0.15, -0.005, 0.018, 0.075], [-0.068, 0, 0.016, 0.08, 0.32], [-0.032, 0, 0.016, 0.08, -0.32], [-0.05, -0.015, 0.035, 0.012], [0.055, 0, 0.016, 0.086, 0.62], [0.055, 0, 0.016, 0.086, -0.62], [0.14, 0, 0.018, 0.076]];
-  for (const face of [0, Math.PI]) {
-    const words = new THREE.Group();
-    for (const [x, y, w, h, turn = 0] of strokes) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), taxiBlack);
-      m.position.set(x, y, 0);
-      m.rotation.z = -turn;
-      words.add(m);
-    }
-    const lean = new THREE.Group();
-    lean.rotation.x = -0.16;
-    lean.position.z = 0.0765;
-    lean.add(words);
-    const turned = new THREE.Group();
-    turned.position.copy(sign.position);
-    turned.rotation.y = face;
-    turned.add(lean);
-    group.add(turned);
+  const black = group.children.filter((m) => m !== sign).map((m) => { m.updateMatrix(); return plainOf((m as THREE.Mesh).geometry).applyMatrix4(m.matrix); });
+  for (const face of [0, Math.PI]) for (const [x, y, w, h, turn = 0] of strokes) {
+    const put = new THREE.Matrix4().makeTranslation(sign.position).multiply(new THREE.Matrix4().makeRotationY(face)).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.0765)).multiply(new THREE.Matrix4().makeRotationX(-0.16)).multiply(new THREE.Matrix4().makeTranslation(x, y, 0)).multiply(new THREE.Matrix4().makeRotationZ(-turn));
+    black.push(plainOf(new THREE.PlaneGeometry(w, h)).applyMatrix4(put));
   }
+  // (all that is black in one piece)
+  group.clear();
+  group.add(sign, new THREE.Mesh(mergeGeometries(black), taxiBlack));
   return group;
 }
+const plainOf = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
+  const out = g.index ? g.toNonIndexed() : g.clone();
+  out.deleteAttribute('uv');
+  return out;
+};
 /** The foot of each band, over the ground */
 const TAXI_BANDS = [0.66, 0.76];
 const taxiBlack = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.5 });

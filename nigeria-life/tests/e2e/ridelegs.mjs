@@ -248,8 +248,11 @@ export async function run(browser, check) {
           for (let p = o.parent; p && shown; p = p.parent) if (!p.visible) shown = false;
           if (shown) liveShown = true;
         });
+        // (the ride's own share: the street's traffic and people, on layer 1, cost what they cost to drive among)
         window.game.renderer.info.reset();
+        r.rideCamera.layers.disable(1);
         window.game.renderer.render(window.game.scene, r.rideCamera);
+        r.rideCamera.layers.enable(1);
         return { passengerGroup: v.passenger.visible, liveShown, calls: window.game.renderer.info.render.calls };
       });
       await shot(page, `${mode}-${view}`);

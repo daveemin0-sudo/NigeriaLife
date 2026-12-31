@@ -134,6 +134,19 @@ export class CityRide {
     this.at.z += cos * off;
   }
 
+  /** Is another vehicle between the ride and somebody `metres` out on its kerb side, or right where they are? */
+  public hiddenFrom(metres: number): boolean {
+    const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+    this.near.length = 0;
+    this.hooks.bodies(this.at.x, this.at.z, metres + 3, this.near);
+    return this.near.some((b) => {
+      const [dx, dz] = [b.x - this.at.x, b.z - this.at.z];
+      // (across is to its right: the kerb's side)
+      const across = -(dx * cos - dz * sin);
+      return across > this.size.w / 2 && across < metres + b.halfWidth + 0.3 && Math.abs(dx * sin + dz * cos) < b.halfLength + this.size.l / 2 - 0.4;
+    });
+  }
+
   public step(delta: number): void {
     // Two shorter steps on a long frame, as the driven car takes
     const steps = Math.min(4, Math.max(1, Math.ceil(delta / 0.05)));
