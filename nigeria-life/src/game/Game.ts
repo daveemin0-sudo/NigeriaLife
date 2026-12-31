@@ -920,7 +920,7 @@ export class Game {
     // A place pressed on the bar of nearby places is walked to, not jumped to
     const tooFar = (x: number, z: number): boolean => {
       const away = Math.hypot(x - this.player.position.x, z - this.player.position.z);
-      if (away < 40 || this.world.cityManager.currentCityId !== 'lagos' || this.wayOn(this.player.position.x, this.player.position.z, x, z)) return false;
+      if (away < 260 || this.world.cityManager.currentCityId !== 'lagos' || this.wayOn(this.player.position.x, this.player.position.z, x, z)) return false;
       showGameToast('🛺 That is too far to walk from here. Take a ride from your phone or drive there.', 'info', 3600);
       return true;
     };

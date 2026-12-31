@@ -188,7 +188,7 @@ export async function run(browser, check) {
   const over = await page.evaluate(() => ({ moving: window.game.player.isMoving, said: document.body.textContent.includes('too far to walk') }));
   check('a district too far to walk to is not set off for, and the player is told so', !over.moving && over.said, over);
   if (!(await page.evaluate(() => window.game.world.worldMap.isActive))) { await page.click('#nav-btn-map'); await wait(1800); }
-  await page.evaluate(() => [...document.querySelectorAll('.district-chip-btn')].find((b) => /Ikoyi/.test(b.textContent))?.click());
+  await page.evaluate(() => [...document.querySelectorAll('.district-chip-btn')].find((b) => /Lagos Island/.test(b.textContent))?.click());
   await wait(500);
   await page.evaluate(() => document.getElementById('btn-card-travel-dest')?.click());
   await wait(500);
