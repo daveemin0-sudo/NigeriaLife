@@ -14,7 +14,7 @@ export const LAGOS_AIRPORT = { x: -73, z: AIRPORT_ROAD_Z - 55 };
 export const LAGOS_AIRPORT_KERB = AIRPORT_KERB_AT;
 import { createClub } from './Club';
 import { JIBOWU_AT, STADIUM_AT } from '../mainland/MainlandLayout';
-import { APAPA_PORT } from '../west/WestLayout';
+import { APAPA_PORT, LORRY_PARK } from '../west/WestLayout';
 import { createMotorPark, type MotorParkLandmark } from './MotorPark';
 import { createBuildingSite } from './BuildingSite';
 import { CLUB } from '../../interiors/club/ClubService';
@@ -51,7 +51,7 @@ export class Landmarks {
       teams: ['Eko United', 'Rivers Stars'],
       hour: () => this.hour(),
     });
-    this.port = createPort({ id: 'apapa-port', name: 'Apapa Port', x: APAPA_PORT.x, z: APAPA_PORT.z, ship: 'MV EKO PRIDE' });
+    this.port = createPort({ id: 'apapa-port', name: 'Apapa Port', x: APAPA_PORT.x, z: APAPA_PORT.z, ship: 'MV EKO PRIDE', lorryPark: LORRY_PARK });
     // Murtala Muhammed, in Ikeja: behind its hall on Ikorodu Road, with its own road out to it
     this.airport = createAirport({
       ids: ['dest_lagos_airport', 'mma-airport'],

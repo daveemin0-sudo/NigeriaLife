@@ -95,12 +95,15 @@ export const APAPA_PORT = { x: WEST_LAND.shore - 16.5, z: westMid(14) - 28 };
 export const APAPA_GATE = { x: APAPA_PORT.x - 42.5, z: APAPA_PORT.z + 28 };
 /** The fuel depot on Burma Road: its tanks' ground, and its gate on the pavement */
 export const FUEL_DEPOT = { minX: -842, maxX: -768, minZ: 158, maxZ: 226, gate: { x: -766.2, z: 192 } };
+/** Where the lorries wait for the port, on the south side of Creek Road */
+export const LORRY_PARK = { minX: -596, maxX: -494, minZ: westMid(14) + 7.8, maxZ: westMid(14) + 27 };
 /** Ground kept clear of ordinary building */
 export const WEST_SITES = [
   { minX: THEATRE.x - 44, maxX: THEATRE.x + 44, minZ: THEATRE.z - 44, maxZ: THEATRE.z + 44 },
   // (and nothing between it and the avenue: it is seen from there)
   { minX: WEST.x + WEST.half + WEST.walk, maxX: THEATRE.x - 43, minZ: THEATRE.z - 30, maxZ: THEATRE.z + 30 },
   { minX: APAPA_PORT.x - 44, maxX: WEST_LAND.shore + 1, minZ: APAPA_PORT.z - 38, maxZ: APAPA_PORT.z + 38 },
+  { minX: LORRY_PARK.minX, maxX: LORRY_PARK.maxX, minZ: LORRY_PARK.minZ, maxZ: LORRY_PARK.maxZ + 1 },
   { minX: FUEL_DEPOT.minX, maxX: FUEL_DEPOT.maxX, minZ: FUEL_DEPOT.minZ, maxZ: FUEL_DEPOT.maxZ },
   // (where the bridge comes down)
   { minX: EKO_BRIDGE.from - 2, maxX: WEST_LAND.shore + 1, minZ: EKO_BRIDGE.z - 13, maxZ: EKO_BRIDGE.z + 13 },
