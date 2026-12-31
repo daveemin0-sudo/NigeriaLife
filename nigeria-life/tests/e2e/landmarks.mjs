@@ -72,8 +72,8 @@ export async function run(browser, check) {
     // The airport's trees are photographed ones now, drawn on their own: one more than the rest
     great.every((p) => !!p && p.triangles > 1000 && p.meshes <= (p === built.landmarks['apapa-port'] ? 48 : p === built.landmarks.dest_lagos_airport ? 25 : 24) && p.bodies >= 1), built.landmarks);
   check('nothing of the generated city stands on the ground of any of them', places.every((p) => p.inZone === 0), built.landmarks);
-  check('each has a road of its own to its gate: Stadium Road, Wharf Road and Airport Road, laid their whole length',
-    ['Stadium Road', 'Wharf Road', 'Airport Road'].every((road) => built.roads.includes(road)) && built.gaps.length === 0, { roads: built.roads, gaps: built.gaps });
+  check('the streets on the west side of the island, Breadfruit Street, Davies Street and Wharf Road to the gate of the port, are laid their whole length',
+    ['Breadfruit Street', 'Wharf Road', 'Davies Street'].every((road) => built.roads.includes(road)) && built.gaps.length === 0, { roads: built.roads, gaps: built.gaps });
   check('with them in it, Lagos still passes its city plan: roads clear, pavements walkable, nothing overlapping, every gate reachable on foot', built.plan.length === 0, built.plan.slice(0, 6));
   check('the old white box of a stadium is gone', built.old === 0, built.old);
 
@@ -126,7 +126,7 @@ export async function run(browser, check) {
   }, 30);
   const afterSeat = await money(page);
   check('with the ticket the card offers the seat, and the player walks in through Gate A and sits at the pitch side, charged nothing more',
-    /take your seat/.test(card.label || '') && !!seated && seated.x < -46.5 && seated.x > -55 && afterSeat.cash === after.cash, { card, seated, paid: after.cash - afterSeat.cash });
+    /take your seat/.test(card.label || '') && !!seated && seated.x < -38.5 && seated.x > -47 && afterSeat.cash === after.cash, { card, seated, paid: after.cash - afterSeat.cash });
   await page.evaluate(() => window.game.player.actor.hold?.release());
   const up = await page.evaluate(() => { const a = window.game.player.actor; return !a.hold && a.pose.legs !== 'sit'; });
   check('the player gets up from the seat and is free to walk again', up, up);

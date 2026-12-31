@@ -1104,7 +1104,7 @@ const SPECS: PlaceSpec[] = [
     ] },
   ], [{ at: [-2, 5], facing: Math.PI, outfit: 0x0ea5e9, sit: true }], [18, 16]),
   // Lagos VI bureau: naira ↔ dollars / pounds (hard currency for high-roller spraying)
-  venue('bureau-fx', 'Victoria Island Bureau de Change', 'Victoria Island · FX desk', 'USD · GBP · Parallel rates', '#0f766e', 0xecfdf5, 0xf0fdfa, (b) => {
+  venue('bureau-fx', 'Adeola Odeku Bureau de Change', 'Victoria Island · FX desk', 'USD · GBP · Parallel rates', '#0f766e', 0xecfdf5, 0xf0fdfa, (b) => {
     counter(b, 0, -5, 8, 0x0f766e, 0xf8fafc);
     desk(b, -6, 2, 0xd1fae5); desk(b, 6, 2, 0xd1fae5);
     b.box(0x0f172a, 2.4, 1.6, 0.08, 0, 1.2, -7.2);
@@ -2743,4 +2743,15 @@ for (const spec of [...ABUJA_SPECS, ...PH_SPECS]) {
   }
 }
 
-export const PLACE_SPECS: PlaceSpec[] = [...SPECS, ...IKEJA, ...OUTDOOR, ...SIDE, LAGOS_BARBERS, SUPERMARKET_SPEC, mart('station-island', 'NaijaPetro Mart, Island'), mart('station-bridge', 'NaijaPetro Mart, Bridge End'), mart('station-mainland', 'NaijaPetro Mart, Mainland'), mart('station-ikeja', 'NaijaPetro Mart, Ikeja'), ...HOTEL_SPECS, ...NICON_ROOMS, ...ABUJA_SPECS, ...PH_SPECS, ...townRooms('abuja', 'Abuja'), ...townRooms('port_harcourt', 'Port Harcourt'), AIRPORT_UPPER, IKEJA_MALL_UPPER];
+/** Mama Bisi's on Funsho Williams Avenue: the same chairs, mirrors and prices as the salon on Allen Avenue, her own people */
+const BISI: PlaceSpec = (() => {
+  const like = SIDE.find((s) => s.key === 'allen-salon')!;
+  const names: Record<string, string> = { 'Oga Kaka': 'Brother Sunny', 'Aunty Joy': 'Mama Bisi' };
+  return {
+    ...like, key: 'bisi-salon', name: "Mama Bisi's Hair & Beauty Salon", district: 'Surulere · salon', sign: { text: 'MAMA BISI', sub: 'Hair & beauty · Braids · Nails', bg: '#be185d' },
+    staff: like.staff.map((s) => ({ ...s, name: names[s.name] ?? s.name })),
+    stations: like.stations.map((s) => ({ ...s, who: names[s.who] ?? s.who })),
+  };
+})();
+
+export const PLACE_SPECS: PlaceSpec[] = [...SPECS, ...IKEJA, ...OUTDOOR, ...SIDE, BISI, LAGOS_BARBERS, SUPERMARKET_SPEC, mart('station-island', 'NaijaPetro Mart, Island'), mart('station-bridge', 'NaijaPetro Mart, Bridge End'), mart('station-mainland', 'NaijaPetro Mart, Mainland'), mart('station-ikeja', 'NaijaPetro Mart, Ikeja'), ...HOTEL_SPECS, ...NICON_ROOMS, ...ABUJA_SPECS, ...PH_SPECS, ...townRooms('abuja', 'Abuja'), ...townRooms('port_harcourt', 'Port Harcourt'), AIRPORT_UPPER, IKEJA_MALL_UPPER];

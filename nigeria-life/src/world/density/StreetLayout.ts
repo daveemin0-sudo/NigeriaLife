@@ -43,7 +43,9 @@ export const EXPRESS_BRIDGES: number[] = (() => {
   // Every 400 m up the road, from the island out
   for (let z = -400; z > EXPRESS.from; z -= 400) {
     const water = z > EXPRESS.lagoonFrom - 20 && z < EXPRESS.lagoonTo + 20;
-    if (z < EXPRESS.to - 100 && Math.abs(z - EXPRESS.toll) > 60 && !water) out.push(z);
+    // (the two that would stand before the airfield's terminal and the Shrine's front cross a little further on)
+    const at = z === -5200 ? -5350 : z === -6400 ? -6358 : z;
+    if (z < EXPRESS.to - 100 && !water) out.push(at);
   }
   return out;
 })();
@@ -97,13 +99,21 @@ export const MAIN_ROAD = {
  * filling station forecourts and other pads (Broad Street's own pavements are known from MAIN_ROAD).
  * [minX, maxX, minZ, maxZ, top]
  */
-const PAVEMENTS: Array<[number, number, number, number, number]> = [];
+type Raised = readonly [number, number, number, number, number];
+/** By the squares of the ground they lie in: Lagos is 35 km long, and this is asked for everybody on foot */
+const PAVEMENTS = new Map<string, Raised[]>();
+const RAISED_CELL = 160;
 export function addPavement(minX: number, maxX: number, minZ: number, maxZ: number, top: number = MAIN_ROAD.sidewalkTop): void {
-  PAVEMENTS.push([minX, maxX, minZ, maxZ, top]);
+  const it: Raised = [minX, maxX, minZ, maxZ, top];
+  for (let i = Math.floor(minX / RAISED_CELL); i <= Math.floor(maxX / RAISED_CELL); i++) for (let k = Math.floor(minZ / RAISED_CELL); k <= Math.floor(maxZ / RAISED_CELL); k++) {
+    const list = PAVEMENTS.get(`${i},${k}`);
+    if (list) list.push(it);
+    else PAVEMENTS.set(`${i},${k}`, [it]);
+  }
 }
 /** The one shop front on Broad Street with a raised floor out over the pavement: [minX, maxX, minZ, maxZ, top] */
 const RAISED_FRONT = [8.85, 10.6, -28, -16, 0.42] as const;
-PAVEMENTS.push([...RAISED_FRONT]);
+addPavement(...RAISED_FRONT);
 /** What someone on Broad Street's pavement stands on: the pavement, or that raised floor */
 export function frontAt(x: number, z: number): number {
   return x >= RAISED_FRONT[0] && x <= RAISED_FRONT[1] && z >= RAISED_FRONT[2] && z <= RAISED_FRONT[3] ? RAISED_FRONT[4] : 0;
@@ -113,10 +123,11 @@ export function frontAt(x: number, z: number): number {
  * Whoever stands, parks or is put here stands on it, not sunk into it.
  */
 export function groundAt(x: number, z: number): number {
+  for (const l of LOW_WAYS) if (x >= l.minX && x <= l.maxX && z >= l.minZ && z <= l.maxZ) return l.y(x, z);
   let top = 0;
   const ax = Math.abs(x);
   if (ax >= MAIN_ROAD.halfRoad && ax <= MAIN_ROAD.halfRoad + MAIN_ROAD.walk && z >= MAIN_ROAD.zMin && z <= MAIN_ROAD.zMax && !isInJunctionGap(z)) top = MAIN_ROAD.sidewalkTop;
-  for (const [a, b, c, d, t] of PAVEMENTS) if (t > top && x >= a && x <= b && z >= c && z <= d) top = t;
+  for (const [a, b, c, d, t] of PAVEMENTS.get(`${Math.floor(x / RAISED_CELL)},${Math.floor(z / RAISED_CELL)}`) ?? []) if (t > top && x >= a && x <= b && z >= c && z <= d) top = t;
   return top;
 }
 /**
@@ -130,6 +141,12 @@ export function addWater(minX: number, maxX: number, minZ: number, maxZ: number)
 }
 export function addWayOverWater(minX: number, maxX: number, minZ: number, maxZ: number): void {
   OVER_WATER.push([minX, maxX, minZ, maxZ]);
+}
+/** Ways over the water that run lower than the shore (Makoko's boardwalks), and how high each is along its length */
+const LOW_WAYS: Array<{ minX: number; maxX: number; minZ: number; maxZ: number; y: (x: number, z: number) => number }> = [];
+export function addLowWay(minX: number, maxX: number, minZ: number, maxZ: number, y: (x: number, z: number) => number): void {
+  addWayOverWater(minX, maxX, minZ, maxZ);
+  LOW_WAYS.push({ minX, maxX, minZ, maxZ, y });
 }
 /** Is this spot open water (not a bridge or a jetty over it)? Nobody steps onto it */
 export function onWater(x: number, z: number): boolean {
@@ -157,12 +174,12 @@ export const SIDE_STREETS: SideStreet[] = [
   { id: 'north_cap', name: 'Nnamdi Azikiwe Street', axis: 'x', fixed: -124, from: -52, to: 116, halfRoad: 4.2, walk: 2.2, traffic: false },
   { id: 'back_west', name: 'Odunlami Street', axis: 'z', fixed: -46, from: -120, to: -8, halfRoad: 3.8, walk: 2, traffic: false },
   { id: 'back_east', name: 'Kakawa Street', axis: 'z', fixed: 44, from: -120, to: 94, halfRoad: 3.8, walk: 2, traffic: false },
-  // The estate road of Banana Island, off the east end of Martins Street
-  { id: 'banana', name: 'Banana Island Road', axis: 'z', fixed: 112, from: -55, to: 14, halfRoad: 4.8, walk: 2.2, traffic: false },
-  // The ways in to the great places on the west side: each runs from a street to a gate
-  { id: 'stadium', name: 'Stadium Road', axis: 'x', fixed: 5, from: -42, to: -14, halfRoad: 3.4, walk: 1.8, traffic: false },
+  // At the east end of Martins Street, where Awolowo Road leaves for Ikoyi
+  { id: 'onikan', name: 'Onikan Road', axis: 'z', fixed: 112, from: -55, to: 14, halfRoad: 4.8, walk: 2.2, traffic: false },
+  // Quiet streets on the west side, and the way in to the port
+  { id: 'breadfruit', name: 'Breadfruit Street', axis: 'x', fixed: 5, from: -100, to: -14, halfRoad: 3.4, walk: 1.8, traffic: false },
   { id: 'wharf', name: 'Wharf Road', axis: 'x', fixed: 48, from: -44.5, to: -13.5, halfRoad: 3.4, walk: 1.8, traffic: false },
-  { id: 'airport', name: 'Airport Road', axis: 'z', fixed: -80, from: -90, to: -62, halfRoad: 3.4, walk: 1.8, traffic: false },
+  { id: 'davies', name: 'Davies Street', axis: 'z', fixed: -80, from: -90, to: -62, halfRoad: 3.4, walk: 1.8, traffic: false },
 ];
 
 /** Z ranges where Broad Street's sidewalks, kerbs and gutters open for a junction */

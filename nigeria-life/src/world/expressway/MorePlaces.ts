@@ -13,6 +13,9 @@ import type { Body } from '../density/CityFabric';
  * expressway with its own look, its sign, and things to do there at today's prices.
  */
 
+/** The filling stations on the road to Epe, each by the name of where it is */
+const STATION_AREAS: Record<string, string> = { 'station-lekki': 'Lekki', 'station-chevron': 'Chevron', 'station-ajah': 'Ajah', 'station-awoyaya': 'Awoyaya', 'station-eleko': 'Eleko', 'station-free-zone': 'Free Zone' };
+
 export interface PlaceShape {
   b: Builder;
   place: { id: string; side: -1 | 1; z: number; length: number; depth: number };
@@ -81,7 +84,7 @@ export function buildMorePlace(k: PlaceShape): Card | null {
     k.obstruct(Math.min(at(place.depth - 8), at(place.depth)), Math.max(at(place.depth - 8), at(place.depth)), place.z - 7, place.z + 7, 3.6);
     b.box(0x16a34a, 0.4, 7, 0.4, at(1), 0, place.z - along / 2 + 3).box(0x16a34a, 0.35, 2.4, 3.2, at(1), 7, place.z - along / 2 + 3);
     k.label('NAIJAPETRO', `Petrol ₦${(950).toLocaleString()} per litre · Shop · Air`, '#15803d', 6.6, 18);
-    return { name: place.id === 'station-island' ? 'NaijaPetro, Island' : place.id === 'station-bridge' ? 'NaijaPetro, Bridge End' : 'NaijaPetro, Mainland', category: 'Filling station', description: 'Drive onto the forecourt to fill up. Petrol at the pump price, and a shop for water and snacks.' };
+    return { name: place.id === 'station-island' ? 'NaijaPetro, Island' : place.id === 'station-bridge' ? 'NaijaPetro, Bridge End' : STATION_AREAS[place.id] ? `NaijaPetro, ${STATION_AREAS[place.id]}` : 'NaijaPetro, Mainland', category: 'Filling station', description: 'Drive onto the forecourt to fill up. Petrol at the pump price, and a shop for water and snacks.' };
   }
   switch (place.id) {
     case 'marina-towers': {
@@ -154,7 +157,9 @@ export function buildMorePlace(k: PlaceShape): Card | null {
       b.box(0xe4e0d6, place.depth - 0.6, 8.4, along - 0.4, depthMid + s * 0.4, 0, place.z, { solid: false });
       b.box(0x5b8fc4, 0.1, 7.6, along - 1, faceX - s * 0.02, 0.3, place.z, { solid: false, pane: true });
       b.box(0x2a2e35, 0.3, 0.5, along, faceX - s * 0.08, 3.9, place.z, { solid: false }).box(0x2a2e35, place.depth + 0.3, 0.8, along + 0.2, depthMid, 8.1, place.z, { solid: false });
-      for (let i = 0; i <= 8; i++) b.box(i % 4 === 0 ? 0xd4611f : 0x2a2e35, i % 4 === 0 ? 1.1 : 0.24, 8.9, i % 4 === 0 ? 0.4 : 0.1, faceX - s * (i % 4 === 0 ? 0.4 : 0.1), 0, z0 + 0.2 + (i * (along - 0.4)) / 8, { solid: false });
+      // (none of the big ones in the middle, where the name hangs)
+      const big = (i: number) => i % 2 === 0 && i !== 4;
+      for (let i = 0; i <= 8; i++) b.box(big(i) ? 0xd4611f : 0x2a2e35, big(i) ? 1.1 : 0.24, 8.9, big(i) ? 0.4 : 0.1, faceX - s * (big(i) ? 0.4 : 0.1), 0, z0 + 0.2 + (i * (along - 0.4)) / 8, { solid: false });
       for (const e of [-1, 1]) windowRow(b, depthMid, place.z + e * (along / 2 - 0.2), e > 0 ? 0 : Math.PI, place.depth - 3, 6, 2, 4, 1.8, 1.6);
       for (let i = 0; i < 5; i++) b.box(0xa3a8ab, 1.6, 1.2, 1.6, at(14), 8.9, z0 + 6 + i * 5.4, { solid: false });
       k.footprint(8.5);
@@ -455,6 +460,7 @@ export const DESTINATIONS_HERE: Record<string, string> = {
   'dest_lagos_radio': 'radio-house',
   'dest_lagos_balogun_market': 'balogun-market',
   'dest_lagos_amala_shitta': 'amala-shitta',
+  'dest_lagos_mama_bisi_salon': 'bisi-salon',
   'dest_lagos_viewing_centre': 'viewing-centre',
   'dest_lagos_polling_unit': 'polling-unit',
   'dest_lagos_nis_passport': 'nis-passport',

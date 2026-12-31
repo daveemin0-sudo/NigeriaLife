@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { MAIN_ROAD, SIDE_STREETS, MAIN_JUNCTION_GAPS, splitAroundJunctions, quietLane, type SideStreet } from '../density/StreetLayout.ts';
 import { ABUJA_ROADS, PH_ROADS, gridZones } from './GridRoads.ts';
 import { SOUTH_ROADS } from '../south/SouthLayout.ts';
+import { IKOYI_ROADS } from '../ikoyi/IkoyiLayout.ts';
+import { LEKKI_LINK, LEKKI_ROADS } from '../lekki/LekkiLayout.ts';
 
 /**
  * The city plan: what each piece of ground in Lagos is for.
@@ -50,6 +52,8 @@ export interface Obstruction extends Rect {
   /** A building body, as opposed to a stall, a pole, a bin or a bus shelter */
   structure: boolean;
   height: number;
+  /** Made for the traffic to pass on either side of it, lane by lane (the islands of a toll gate) */
+  between?: true;
 }
 
 export const rectArea = (r: Rect) => Math.max(0, r.maxX - r.minX) * Math.max(0, r.maxZ - r.minZ);
@@ -157,6 +161,10 @@ export function lagosZones(): Zone[] {
   for (const st of SIDE_STREETS) zones.push(...zonesForSideStreet(st));
   // Over the creek: the bridge, Victoria Island and Eko Atlantic
   zones.push(...gridZones(SOUTH_ROADS, true));
+  // East of the island: Ikoyi, and the road to Banana Island
+  zones.push(...gridZones(IKOYI_ROADS, true));
+  // The link bridge, and the road to Epe
+  zones.push(...gridZones([LEKKI_LINK], true), ...LEKKI_ROADS.flatMap((roads) => gridZones(roads, true)));
   return zones;
 }
 
@@ -304,6 +312,72 @@ function clearGaps(lo: number, hi: number, blocked: Array<[number, number]>): Ar
   return gaps;
 }
 
+/** The most ground (m²) walked over in one go; a longer city is walked neighbourhood by neighbourhood */
+const WHOLE_AT_ONCE = 15_000_000;
+const NEIGHBOURHOOD = 400;
+
+function byNeighbourhood(doors: PlanInput['doors']): Array<{ around: Rect; doors: PlanInput['doors'] }> {
+  const N = NEIGHBOURHOOD;
+  const PAD = 120;
+  const by = new Map<string, { around: Rect; doors: PlanInput['doors'] }>();
+  for (const door of doors) {
+    const [i, j] = [Math.floor(door.x / N), Math.floor(door.z / N)];
+    const it = by.get(`${i},${j}`) ?? { around: { minX: i * N - PAD, maxX: (i + 1) * N + PAD, minZ: j * N - PAD, maxZ: (j + 1) * N + PAD }, doors: [] };
+    it.doors.push(door);
+    by.set(`${i},${j}`, it);
+  }
+  return [...by.values()];
+}
+
+/** The doors in `area` nobody can walk to from any of `starts` without going through something */
+function cutOff(area: Rect, obstructions: readonly Obstruction[], doors: PlanInput['doors'], starts: ReadonlyArray<{ x: number; z: number }>): PlanInput['doors'] {
+  const CELL = 0.5;
+  const { minX, minZ } = area;
+  const cols = Math.ceil((area.maxX - minX) / CELL);
+  const rows = Math.ceil((area.maxZ - minZ) / CELL);
+  const solid = new Uint8Array(cols * rows);
+  for (const thing of obstructions) {
+    // Thin posts and rails do not stop someone walking round them at this scale
+    if (thing.maxX - thing.minX < 0.45 && thing.maxZ - thing.minZ < 0.45) continue;
+    const c0 = Math.max(0, Math.floor((thing.minX - minX) / CELL));
+    const c1 = Math.min(cols - 1, Math.floor((thing.maxX - minX) / CELL));
+    const r0 = Math.max(0, Math.floor((thing.minZ - minZ) / CELL));
+    const r1 = Math.min(rows - 1, Math.floor((thing.maxZ - minZ) / CELL));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) solid[r * cols + c] = 1;
+  }
+  const cellOf = (x: number, z: number) => ({ c: Math.floor((x - minX) / CELL), r: Math.floor((z - minZ) / CELL) });
+  const reached = new Uint8Array(cols * rows);
+  const queue: number[] = [];
+  for (const start of starts) {
+    const { c, r } = cellOf(start.x, start.z);
+    if (c < 0 || r < 0 || c >= cols || r >= rows || reached[r * cols + c]) continue;
+    queue.push(r * cols + c);
+    reached[r * cols + c] = 1;
+  }
+  for (let head = 0; head < queue.length; head++) {
+    const index = queue[head];
+    const c = index % cols;
+    const r = (index - c) / cols;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nc = c + dc;
+      const nr = r + dr;
+      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+      const next = nr * cols + nc;
+      if (reached[next] || solid[next]) continue;
+      reached[next] = 1;
+      queue.push(next);
+    }
+  }
+  return doors.filter((door) => {
+    // A door is in a wall: the ground just outside it is what must be reachable
+    for (let dr = -3; dr <= 3; dr++) for (let dc = -3; dc <= 3; dc++) {
+      const { c, r } = cellOf(door.x + dc * CELL, door.z + dr * CELL);
+      if (c >= 0 && r >= 0 && c < cols && r < rows && reached[r * cols + c]) return false;
+    }
+    return true;
+  });
+}
+
 /**
  * Checks a city against the plan and returns everything that breaks it. An empty list means
  * the roads are clear, the pavements can be walked from end to end and every door can be reached.
@@ -339,7 +413,7 @@ export function validatePlan(input: PlanInput): Violation[] {
     const to = alongZ ? walk.maxZ : walk.maxX;
     const lo = alongZ ? walk.minX : walk.minZ;
     const hi = alongZ ? walk.maxX : walk.maxZ;
-    const near = obstructions.filter((thing) => intersection(walk, thing));
+    const near = obstructions.filter((thing) => intersection(walk, thing) && !(thing.between && walk.kind !== 'walkway'));
     let previous: Array<[number, number]> | null = null;
     let badFrom: number | null = null;
     let culprit = '';
@@ -406,56 +480,23 @@ export function validatePlan(input: PlanInput): Violation[] {
   }
 
   // 4. Every door can be walked to. People walk anywhere that is not inside something.
-  const CELL = 0.5;
-  const all = obstructions;
-  const minX = Math.min(input.start.x, ...input.doors.map((d) => d.x), ...zones.map((z) => z.minX)) - 6;
-  const maxX = Math.max(input.start.x, ...input.doors.map((d) => d.x), ...zones.map((z) => z.maxX)) + 6;
-  const minZ = Math.min(input.start.z, ...input.doors.map((d) => d.z), ...zones.map((z) => z.minZ)) - 6;
-  const maxZ = Math.max(input.start.z, ...input.doors.map((d) => d.z), ...zones.map((z) => z.maxZ)) + 6;
-  const cols = Math.ceil((maxX - minX) / CELL);
-  const rows = Math.ceil((maxZ - minZ) / CELL);
-  const solid = new Uint8Array(cols * rows);
-  for (const thing of all) {
-    // Thin posts and rails do not stop someone walking round them at this scale
-    if (thing.maxX - thing.minX < 0.45 && thing.maxZ - thing.minZ < 0.45) continue;
-    const c0 = Math.max(0, Math.floor((thing.minX - minX) / CELL));
-    const c1 = Math.min(cols - 1, Math.floor((thing.maxX - minX) / CELL));
-    const r0 = Math.max(0, Math.floor((thing.minZ - minZ) / CELL));
-    const r1 = Math.min(rows - 1, Math.floor((thing.maxZ - minZ) / CELL));
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) solid[r * cols + c] = 1;
-  }
-  const cellOf = (x: number, z: number) => ({ c: Math.floor((x - minX) / CELL), r: Math.floor((z - minZ) / CELL) });
-  const reached = new Uint8Array(cols * rows);
-  const queue: number[] = [];
-  const seed = cellOf(input.start.x, input.start.z);
-  queue.push(seed.r * cols + seed.c);
-  reached[seed.r * cols + seed.c] = 1;
-  for (let head = 0; head < queue.length; head++) {
-    const index = queue[head];
-    const c = index % cols;
-    const r = (index - c) / cols;
-    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nc = c + dc;
-      const nr = r + dr;
-      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
-      const next = nr * cols + nc;
-      if (reached[next] || solid[next]) continue;
-      reached[next] = 1;
-      queue.push(next);
-    }
-  }
-  for (const door of input.doors) {
-    // A door is in a wall: the ground just outside it is what must be reachable
-    let ok = false;
-    for (let dr = -3; dr <= 3 && !ok; dr++) {
-      for (let dc = -3; dc <= 3 && !ok; dc++) {
-        const { c, r } = cellOf(door.x + dc * CELL, door.z + dr * CELL);
-        if (c >= 0 && r >= 0 && c < cols && r < rows && reached[r * cols + c]) ok = true;
-      }
-    }
-    if (!ok) {
-      violations.push({ rule: 'door-unreachable', what: door.name, at: { x: +door.x.toFixed(1), z: +door.z.toFixed(1) }, detail: 'No way to walk to this entrance from the street' });
-    }
+  const bound = {
+    minX: Math.min(input.start.x, ...input.doors.map((d) => d.x), ...zones.map((z) => z.minX)) - 6,
+    maxX: Math.max(input.start.x, ...input.doors.map((d) => d.x), ...zones.map((z) => z.maxX)) + 6,
+    minZ: Math.min(input.start.z, ...input.doors.map((d) => d.z), ...zones.map((z) => z.minZ)) - 6,
+    maxZ: Math.max(input.start.z, ...input.doors.map((d) => d.z), ...zones.map((z) => z.maxZ)) + 6,
+  };
+  const unreached = rectArea(bound) < WHOLE_AT_ONCE
+    ? cutOff(bound, obstructions, input.doors, [input.start])
+    : byNeighbourhood(input.doors).flatMap(({ around, doors }) => {
+      // A city kilometres long, neighbourhood by neighbourhood: from its streets, which rule 2 holds open end to end
+      const starts = zones.map((zone) => intersection(zone, around)).filter((r): r is Rect => !!r)
+        // (not from the middle, where a barrier may run)
+        .flatMap((r) => [0.25, 0.75].flatMap((u) => [0.25, 0.75].map((v) => ({ x: r.minX + (r.maxX - r.minX) * u, z: r.minZ + (r.maxZ - r.minZ) * v }))));
+      return cutOff(around, obstructions.filter((thing) => intersection(thing, around)), doors, starts.length ? starts : [input.start]);
+    });
+  for (const door of unreached) {
+    violations.push({ rule: 'door-unreachable', what: door.name, at: { x: +door.x.toFixed(1), z: +door.z.toFixed(1) }, detail: 'No way to walk to this entrance from the street' });
   }
 
   // 5. Planned road that was never laid because a building sits where it should run

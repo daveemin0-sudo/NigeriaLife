@@ -1,5 +1,6 @@
 import { gridWalkRuns, type GridRoad } from '../plan/GridRoads.ts';
 import type { WalkRun } from '../density/CityFabric';
+import { FALOMO_BRIDGE, streetNear } from '../ikoyi/IkoyiLayout.ts';
 
 /**
  * South of Lagos Island: the bridge over Five Cowries Creek at the south end of Broad Street,
@@ -39,9 +40,10 @@ const STREET = { halfRoad: 4.6, walk: 3, lanes: [2.2] as readonly number[], medi
 
 export const SOUTH_ROADS: GridRoad[] = [
   { id: 'independence-bridge', name: CREEK_BRIDGE.name, axis: 'z', fixed: 0, from: CREEK_BRIDGE.from, to: CREEK_BRIDGE.to, halfRoad: CREEK_BRIDGE.half, walk: CREEK_BRIDGE.walk, lanes: [1.8, 5.0], median: 0, traffic: false, drawn: true },
+  { id: 'falomo-bridge', name: FALOMO_BRIDGE.name, axis: 'z', fixed: FALOMO_BRIDGE.x, from: FALOMO_BRIDGE.from, to: 306.9, halfRoad: FALOMO_BRIDGE.half, walk: FALOMO_BRIDGE.walk, lanes: [2.6, 5.9], median: 0, traffic: false, drawn: true },
   { id: 'ahmadu-bello', name: 'Ahmadu Bello Way', axis: 'z', fixed: 0, from: CREEK_BRIDGE.to, to: 790, halfRoad: 7, walk: 4, lanes: [1.8, 5.0], median: 0, gap: 60, lampEvery: 34 },
   { id: 'ozumba', name: 'Ozumba Mbadiwe Avenue', axis: 'x', fixed: 316, from: -108, to: 1040, halfRoad: 9, walk: 4, lanes: [2.7, 6.4], median: 0.9, gap: 70, lampEvery: 36 },
-  { id: 'akin-adesola', name: 'Akin Adesola Street', axis: 'z', fixed: 260, from: 316, to: 640, halfRoad: 8, walk: 3.4, lanes: [2.6, 5.9], median: 0.8, gap: 120, lampEvery: 36 },
+  { id: 'akin-adesola', name: 'Akin Adesola Street', axis: 'z', fixed: 260, from: CREEK_BRIDGE.to, to: 640, halfRoad: 8, walk: 3.4, lanes: [2.6, 5.9], median: 0.8, gap: 120, lampEvery: 36 },
   { id: 'adeola-odeku', name: 'Adeola Odeku Street', axis: 'x', fixed: 470, from: 0, to: 560, ...STREET, gap: 90 },
   { id: 'adetokunbo', name: 'Adetokunbo Ademola Street', axis: 'x', fixed: 640, from: 0, to: 760, halfRoad: 7.2, walk: 3.4, lanes: [1.9, 5.3], median: 0, gap: 110, lampEvery: 36 },
   { id: 'ajose', name: 'Ajose Adeogun Street', axis: 'z', fixed: 560, from: 316, to: 640, ...STREET, gap: 130 },
@@ -72,15 +74,4 @@ export function southShops(x: number, z: number): 'shops' | 'quiet' | null {
 }
 
 /** The street a spot is on or beside, if any */
-export function southStreet(x: number, z: number, reach = 14): GridRoad | null {
-  let best: GridRoad | null = null;
-  let bestAway = Infinity;
-  for (const road of SOUTH_ROADS) {
-    const along = road.axis === 'z' ? z : x;
-    const across = Math.abs((road.axis === 'z' ? x : z) - road.fixed) - road.halfRoad - road.walk;
-    if (along < road.from - 4 || along > road.to + 4 || across > reach || across >= bestAway) continue;
-    best = road;
-    bestAway = across;
-  }
-  return best;
-}
+export const southStreet = (x: number, z: number, reach = 14): GridRoad | null => streetNear(SOUTH_ROADS, x, z, reach);

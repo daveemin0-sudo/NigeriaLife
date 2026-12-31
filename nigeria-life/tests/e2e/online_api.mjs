@@ -448,7 +448,7 @@ export async function run(_browser, check) {
       return { paid, gained: (paid.wallet?.cash ?? 0) - before };
     };
     // 3, 4, 5. The three minigames, entry grade.
-    const cchub = await gradeShift('Wale', 'cchub-yaba', -10, -25, 'lagos', 6_800);
+    const cchub = await gradeShift('Wale', 'cchub-yaba', -13.6, -3580, 'lagos', 6_800);
     const away = await onSpot('Tobi', 80, 80);
     await call('/work/hire', { employer: 'cchub-yaba' }, away.guest.token);
     const notAtHub = await call('/work/start', { employer: 'cchub-yaba' }, away.guest.token);
@@ -633,7 +633,7 @@ export async function run(_browser, check) {
       { wrongStop, fares, tooQuick, busCash });
 
     // Work done in poor shape (the game owns up to it): the server docks a fifth
-    const tired = await gradeShiftPoor('Yinka', 'cchub-yaba', -10, -25, 'lagos', 6_800);
+    const tired = await gradeShiftPoor('Yinka', 'cchub-yaba', -13.6, -3580, 'lagos', 6_800);
     check('online: a shift the game says was worked starving or worn out is docked a fifth by the server (CcHUB ₦16,000 becomes ₦12,800)',
       tired.paid.ok && tired.paid.pay === 12_800 && tired.paid.docked === true && tired.gained === 12_800, tired);
 

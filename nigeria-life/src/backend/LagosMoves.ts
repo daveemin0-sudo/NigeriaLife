@@ -10,8 +10,13 @@
  * the same side. The island's streets stay where they were.
  * Layout 3 (27 Dec 2026): Victoria Island lies over a bridge from the south end of Broad Street. Eight
  * places of it left the expressway for its streets, and Quilox left Broad Street for Ozumba Mbadiwe.
+ * Layout 4 (27 Dec 2026): Ikoyi lies east of the island, and Banana Island off its north shore. Three places
+ * left the expressway for Ikoyi's streets; Banana Island Road, its plots and what is built on them went whole.
+ * Layout 5 (27 Dec 2026): the road to Epe runs east from Victoria Island. Eight places of Lekki left the expressway for it.
+ * Layout 6 (28 Dec 2026): the mainland in its real order. Oshodi, then the airport with the private airfield across the road,
+ * then Ikeja; Ladipo in Mushin; the stadium, the university, the CcHub and the motor park left the island for Surulere, Yaba and Jibowu.
  */
-export const LAGOS_LAYOUT = 3;
+export const LAGOS_LAYOUT = 6;
 
 export interface Spot { x: number; z: number; yaw: number }
 
@@ -65,6 +70,17 @@ const TO_VICTORIA_ISLAND: Array<[number, number, number, number, number, number,
   [1, -980, 28, 22, -58, 427.6, 's'], // Visa desk
 ];
 
+/** Layout 3's places that went to Ikoyi, in the same way */
+const TO_IKOYI: typeof TO_VICTORIA_ISLAND = [
+  [1, -3680, 30, 22, 190, -72.6, 'n'], // EFCC
+  [1, -720, 34, 26, 449, -51.4, 's'], // i-Fitness
+  [1, -880, 32, 24, 215, -207.6, 'n'], // Passport office
+];
+/** Banana Island Road with the plots down both sides, as it was off Martins Street, and how far it went */
+const BANANA_ROAD = { minX: 84, maxX: 155, minZ: -48, maxZ: 13, x: 404, z: -796 };
+/** The estate behind it was drawn afresh: whoever was in it stands on the causeway to the island now, one behind the other */
+const OLD_ESTATE = { minX: 155, maxX: 320, minZ: -152, maxZ: 152 };
+
 /** Turned a quarter about the vertical, as three.js turns things: x, z and a heading */
 function turned(x: number, z: number, yaw: number, by: number): Spot {
   const [c, s] = [Math.round(Math.cos(by)), Math.round(Math.sin(by))];
@@ -78,7 +94,12 @@ function toLayout3(spot: Spot): Spot {
     const at = turned(x - 24, z - 103, yaw, -Math.PI / 2);
     return { x: 648 + at.x, z: 340.4 + at.z, yaw: at.yaw };
   }
-  for (const [side, at, length, depth, toX, toZ, out] of TO_VICTORIA_ISLAND) {
+  return toPlaces(spot, TO_VICTORIA_ISLAND);
+}
+
+function toPlaces(spot: Spot, places: typeof TO_VICTORIA_ISLAND): Spot {
+  const { x, z, yaw } = spot;
+  for (const [side, at, length, depth, toX, toZ, out] of places) {
     const back = x * side - FRONT;
     const along = Math.abs(z - at);
     // On its ground, or at its door on the pavement
@@ -89,10 +110,91 @@ function toLayout3(spot: Spot): Spot {
   return spot;
 }
 
+/** The pitches of shops registered in four areas, which stood on Lagos Island and east of it before the areas were built */
+const PITCHES: Array<[number, number, number, number]> = [[180, -220, 19, -7035], [48, 42, 606, 297], [72, 8, 306.5, -78], [96, 64, 502, -571.5]];
+
+/** What stands on one of Banana Island's plots, where the plot is now (what is there already stays) */
+export function carryBananaPlot<T extends { x: number; z: number }>(at: T): T {
+  const B = BANANA_ROAD;
+  return at.x >= B.minX && at.x <= B.maxX && at.z >= B.minZ && at.z <= B.maxZ ? { ...at, x: at.x + B.x, z: at.z + B.z } : at;
+}
+
+function toLayout4(spot: Spot): Spot {
+  const pitch = PITCHES.find(([x, z]) => x === spot.x && z === spot.z);
+  if (pitch) return { x: pitch[2], z: pitch[3], yaw: spot.yaw };
+  const E = OLD_ESTATE;
+  if (spot.x > E.minX && spot.x < E.maxX && spot.z > E.minZ && spot.z < E.maxZ) return { x: 522.2, z: -712 + spot.z * 0.35, yaw: spot.yaw };
+  const moved = carryBananaPlot(spot);
+  return moved === spot ? toPlaces(spot, TO_IKOYI) : moved;
+}
+
+/** Layout 4's places that went to Lekki, in the same way */
+const TO_LEKKI: typeof TO_VICTORIA_ISLAND = [
+  [-1, -1235, 120, 110, 4635, 632, 's'], // Elegushi Beach
+  [-1, -3150, 56, 32, 1560, 331, 's'], // The Palms
+  [-1, -2950, 170, 110, 2710, 301, 'n'], // Lekki Phase 1's estate
+  [1, -3185, 150, 100, 6950, 301, 'n'], // Chevron
+  [1, -3050, 70, 70, 6960, 331, 's'], // Lekki Conservation Centre
+  [1, -3892, 140, 80, 8480, 301, 'n'], // Chrisland School
+  [-1, -3240, 110, 80, 11330, 301, 'n'], // Greensprings School
+  [1, -3500, 120, 120, 28330, 331, 's'], // Dangote Refinery
+];
+/** The pitches of shops registered in Ajah and Lekki, which stood east of the island before there was a road to either */
+const LEKKI_PITCHES: typeof PITCHES = [[210, 30, 10480, 333], [150, 70, 2480, 299]];
+
+function toLayout5(spot: Spot): Spot {
+  const pitch = LEKKI_PITCHES.find(([x, z]) => x === spot.x && z === spot.z);
+  return pitch ? { x: pitch[2], z: pitch[3], yaw: spot.yaw } : toPlaces(spot, TO_LEKKI);
+}
+
+/** Layout 5's places up the mainland's road that changed their metre, each on its own side: side, metre, length, depth, the new metre */
+const UP_THE_ROAD: Array<[number, number, number, number, number]> = [
+  [-1, 3520, 70, 50, 5770], // Police command
+  [-1, 3860, 90, 80, 5625], // Ikeja golf club
+  [1, 3990, 40, 32, 6300], // Government house
+  [-1, 2750, 50, 36, 6420], // New Afrika Shrine
+  [1, 3800, 30, 22, 6450], // Radio house
+  [1, 4320, 100, 72, 5905], // Computer Village
+  [-1, 4440, 100, 80, 6158], // Ikeja City Mall
+  [1, 4560, 30, 24, 5978], // Allen lounge
+  [1, 5000, 100, 60, 5790], // LASUTH
+  [-1, 5350, 100, 72, 4350], // Ladipo
+  [-1, 6160, 28, 22, 4975], // Port Health
+];
+/** And the ground moved whole with what is on it: the box it took, and how far it went */
+const MAINLAND_MOVED: Array<{ minX: number; maxX: number; minZ: number; maxZ: number; x: number; z: number }> = [
+  // The airport; the private airfield; Allen Avenue; Obafemi Awolowo Way; the stadium
+  { minX: -200, maxX: -12.4, minZ: -6345, maxZ: -6178, x: 0, z: 1177 },
+  { minX: 12.4, maxX: 155, minZ: -2950, maxZ: -2710, x: 0, z: -2385 },
+  { minX: 15, maxX: 250, minZ: -4650, maxZ: -4590, x: 0, z: -1430 },
+  { minX: -250, maxX: -15, minZ: -5680, maxZ: -5620, x: 0, z: -595 },
+  { minX: -103, maxX: -40, minZ: -8, maxZ: 38, x: 8, z: -3768 },
+];
+const TO_SURULERE: typeof TO_VICTORIA_ISLAND = [[-1, -425, 32, 26, -60, -3712, 's']]; // Amala Shitta
+
+function toLayout6(spot: Spot): Spot {
+  const { x, z, yaw } = spot;
+  if (x === -36 && z === -70) return { x: 19, z: -3400, yaw }; // The pitch of a shop registered in Yaba
+  for (const g of MAINLAND_MOVED) if (x >= g.minX && x <= g.maxX && z >= g.minZ && z <= g.maxZ) return { x: x + g.x, z: z + g.z, yaw };
+  // The motor park, turned from facing south to facing west
+  if (x > 77.5 && x < 107.5 && z > -101.5 && z < -68) return { x: 20 + (-69.6 - z), z: -3805 + (x - 92.5), yaw: Math.atan2(-Math.cos(yaw), Math.sin(yaw)) };
+  // In the CcHub or behind the university's gate, where new buildings stand now: before their doors
+  if (x > -40 && x < -14 && z > -46 && z < -16.5) return z > -31 ? { x: -13.6, z: -3580, yaw } : { x: 16.6, z: -3385, yaw };
+  for (const [side, at, length, depth, to] of UP_THE_ROAD) {
+    const back = x * side - FRONT;
+    const along = Math.abs(z + at);
+    if ((back > 0 && back <= depth + 4 && along <= length / 2) || (back > -2.6 && back <= 0 && along < 7)) return { x, z: z + at - to, yaw };
+  }
+  return toPlaces(spot, TO_SURULERE);
+}
+
 /** A spot in Lagos saved under layout `from`, where it is in the Lagos of now */
 export function carryLagosSpot(spot: Spot, from: number): Spot {
   let at = spot;
   if (from < 2) at = toLayout2(at);
   if (from < 3) at = toLayout3(at);
+  if (from < 4) at = toLayout4(at);
+  if (from < 5) at = toLayout5(at);
+  if (from < 6) at = toLayout6(at);
   return at;
 }

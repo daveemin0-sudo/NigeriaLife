@@ -197,9 +197,15 @@ flat varying float vLayer;${SKY_PARS}`)
   float lit = step(0.52, fract(sin(dot(floor(vec3(vStreetAt.x * 0.2, vStreetAt.y * 0.33, vStreetAt.z * 0.4)), vec3(12.99, 78.23, 37.72))) * 43758.5));
   totalEmissiveRadiance += lit * uNight * (photo.rgb * 2.2 + 0.1) * vec3(1.0, 0.72, 0.4);
 }
-// The shops are lit inside, and their light falls out on the pavement
+// Offices and flats behind a wall of glass: a room here, a floor there
+if (uNight > 0.0 && abs(vLayer - ${GLASS_WALL}.0) < 0.5) {
+  vec2 room = floor(vPhoto * vec2(5.3, 5.0)) + floor(vStreetAt.xz * 0.03) * 7.0;
+  float who = fract(sin(dot(room, vec2(12.9898, 78.233))) * 43758.5453);
+  totalEmissiveRadiance += step(who, 0.3) * uNight * mix(vec3(1.0, 0.76, 0.46), vec3(0.85, 0.93, 1.0), step(0.17, who)) * smoothstep(0.02, 0.16, photo.g) * 0.62;
+}
+// The shops are lit inside, and their light falls out on the pavement (what was laid as unlit has no lamp in it)
 if (uNight > 0.0 && vStreetAt.y < 3.5) {
-  float inside = smoothstep(0.62, 0.36, vShade) * step(11.5, abs(vStreetAt.x)) * step(0.2, vStreetAt.y);
+  float inside = smoothstep(0.62, 0.36, vShade) * step(11.5, abs(vStreetAt.x)) * step(0.2, vStreetAt.y) * step(fract(vLayer + 0.1), 0.2);
   // (Broad Street's shops stand nearer than the long road's do)
   float far = step(165.0, abs(vStreetAt.z)) * 2.7;
   float spill = smoothstep(8.4 + far, 12.8 + far, abs(vStreetAt.x)) * step(abs(vStreetAt.x), 14.2 + far * 2.2) * (0.45 + 0.55 * sin(vStreetAt.z * 0.7 + sign(vStreetAt.x) * 1.4) * sin(vStreetAt.z * 0.23 + 0.6));
@@ -209,11 +215,14 @@ if (uNight > 0.0 && vStreetAt.y < 3.5) {
 diffuseColor.rgb = photo.rgb * mix(vec3(1.0), vPaint, photo.a);
 vec3 skin = texture(uSurface, vec3(vPhoto, vLayer)).rgb;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = skin.b;')
+      // The moon is no lamp: planks and leaves do not shine back at it like metal
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nif (metalnessFactor < 0.5) reflectedLight.directSpecular *= 1.0 - uNight;`)
       // Panes of glass: mostly what they reflect
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor = 0.0;
 if (abs(vLayer - ${GLASS}.0) < 0.5) { metalnessFactor = 0.55; roughnessFactor = 0.12; diffuseColor.rgb = diffuseColor.rgb * 1.1 + 0.12; }
-if (abs(vLayer - ${GLASS_WALL}.0) < 0.5) { metalnessFactor = 0.8; roughnessFactor = 0.1; diffuseColor.rgb = diffuseColor.rgb * 2.2 + 0.1; }`)
-      .replace('#include <aomap_fragment>', SHADE);
+if (abs(vLayer - ${GLASS_WALL}.0) < 0.5) { metalnessFactor = 0.8; roughnessFactor = 0.1; diffuseColor.rgb = diffuseColor.rgb * vec3(2.4, 2.7, 2.9) + vec3(0.1, 0.135, 0.155); }`)
+      // (glass under a canopy still has the street and the sky in it)
+      .replace('#include <aomap_fragment>', SHADE.replace('dotNV, ambientOcclusion,', `dotNV, abs(vLayer - ${GLASS}.0) < 0.5 ? max(ambientOcclusion, 0.8) : ambientOcclusion,`));
     if (bumps) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
 {
@@ -223,7 +232,8 @@ if (abs(vLayer - ${GLASS_WALL}.0) < 0.5) { metalnessFactor = 0.8; roughnessFacto
   vec3 T = q1p * s0.x + q0p * s1.x, B = q1p * s0.y + q0p * s1.y;
   float d = max(dot(T, T), dot(B, B));
   float k = d == 0.0 ? 0.0 : inversesqrt(d);
-  vec2 b = skin.rg * 2.0 - 1.0;
+  // (panes of a glass wall are flat: with the photo's bumps the sky in them looked like dirt running down)
+  vec2 b = (skin.rg * 2.0 - 1.0) * (abs(vLayer - ${GLASS_WALL}.0) < 0.5 ? 0.0 : 1.0);
   normal = normalize((T * b.x + B * b.y) * k + normal * sqrt(max(0.04, 1.0 - dot(b, b))));
 }`);
     }

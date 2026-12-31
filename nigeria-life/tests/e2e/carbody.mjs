@@ -23,7 +23,7 @@ export async function run(browser, check) {
       g.enterVehicle(v);
       const V = v.constructor;
       // (on a flat empty field, wherever the city has put its kerbs and barriers)
-      const names = ['solids', 'kerbs', 'water'];
+      const names = ['solids', 'kerbs', 'water', 'onRoad'];
       const saved = names.map((n) => V[n]);
       names.forEach((n) => { V[n] = null; });
       V.ignoreBodies = true;

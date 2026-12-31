@@ -145,11 +145,8 @@ const reach = (page) => page.evaluate(() => {
   const park = g.world.motorParkOf(city);
   if (park) targets.push({ kind: 'motor park', name: 'the motor park gate', x: park.gate.x - park.leaves.x * 1.5, z: park.gate.z - park.leaves.z * 1.5 });
   if (city === 'lagos') {
-    const E = { minZ: -150, cols: 11, pitch: 20 };
-    g.world.estate.houses.forEach((h, n) => {
-      const lane = E.minZ + 4 + Math.floor(n / E.cols) * E.pitch;
-      targets.push({ kind: 'estate house', name: h.address, x: h.x - 1.5, z: lane + 2 });
-    });
+    // (on the close before its gate)
+    for (const h of g.world.estate.houses) targets.push({ kind: 'estate house', name: h.address, x: h.x + Math.sin(h.plot.yaw) * 2.6, z: h.z + Math.cos(h.plot.yaw) * 2.6 });
     targets.push({ kind: 'forecourt', name: 'NaijaPetro, Broad Street', x: -15, z: 78.2 });
     targets.push({ kind: 'forecourt', name: "God's Grace Auto Works", x: -15, z: 109 });
   }
@@ -166,26 +163,29 @@ export async function run(browser, check) {
   await page.evaluate(() => window.game.player.mesh.position.set(112, 0, -20));
   await atTheWheel(page);
 
-  // 1. The A16 report: Banana Island Road and Martins Street, both ways
+  // 1. The A16 report: the road at the end of Martins Street (Onikan Road now), both ways
   const out = await drive(page, [[112, 0], [112, -45], [112, -62], [92, -62]]);
   const back = await drive(page, [[92, -62.5], [108, -62], [112, -52], [112, 0]]);
-  check('access: from Banana Island Road a car drives out onto Martins Street, and back in (the pavement no longer stands across the mouth)',
+  check('access: from Onikan Road a car drives out onto Martins Street, and back in (the pavement no longer stands across the mouth)',
     out.through && back.through && out.framesOnPavement === 0 && back.framesOnPavement === 0, { out, back });
 
   // 2. Into Banana Island's estate and out again: the avenue, a close, a house's gate
-  const inEstate = await drive(page, [[112, -10], [112, 10], [140, 10], [166, 10], [166, -66], [230, -66], [233.3, -64.5]]);
-  const outEstate = await drive(page, [[233.3, -64.5], [230, -66], [166, -66], [166, 10], [140, 10], [112, 8], [112, -45], [112, -62], [92, -62]]);
-  check('access: a car drives from Banana Island Road along the estate avenue to a house in a close, and from there out to Martins Street',
+  const round = (deg) => [760 + Math.sin((deg * Math.PI) / 180) * 260, -760 - Math.cos((deg * Math.PI) / 180) * 260];
+  const avenue = [-67, -62, -56, -50, -44, -38, -33].map(round);
+  const [closeX, closeZ] = round(-31);
+  const inEstate = await drive(page, [[516, -560], [516, -646], [516, -760], [516, -844], ...avenue, [closeX, closeZ - 14], [closeX, closeZ - 45]]);
+  const outEstate = await drive(page, [[closeX, closeZ - 45], [closeX, closeZ - 14], ...avenue.slice().reverse(), [516, -844], [516, -760], [516, -646], [516, -575]]);
+  check('access: a car drives from Ikoyi in at the gate and along the curved avenue to a house in a close, and from there out again',
     inEstate.through && outEstate.through && inEstate.framesOnPavement === 0 && outEstate.framesOnPavement === 0, { inEstate, outEstate });
 
-  // 3. A house built at 1 Banana Island Road and at 2 Banana Island Road: out of the compound, through the gate, to Martins Street
+  // 3. A house built at 1 Banana Island Road and at 2 Banana Island Road: out of the compound, through the gate, to the gate
   const built = await page.evaluate(async () => {
     const g = window.game;
     const b = g.hud.backend;
     b.data.bank.balance = 20_000_000_000;
     b.saveData();
     const out = {};
-    for (const [plotId, x, z, turns] of [['lag-banana-w1', 92, -36, 3], ['lag-banana-e1', 137, -32, 1]]) {
+    for (const [plotId, x, z, turns] of [['lag-banana-w1', 496, -832, 3], ['lag-banana-e1', 541, -828, 1]]) {
       const buy = await g.land.buyFromState(plotId);
       let build = await g.land.startBuilding(plotId, 'duplex', x, z, turns);
       if (!build.ok && build.levy) { await g.land.payLevy?.(plotId); build = await g.land.startBuilding(plotId, 'duplex', x, z, turns); }
@@ -205,24 +205,24 @@ export async function run(browser, check) {
   const fromCompound = async (c, toward) => {
     if (!c?.bay) return null;
     const [gx, gz] = c.gate;
-    return drive(page, [c.bay, [gx - toward * 3, gz], [gx + toward * 3, gz], [112, gz], [112, -45], [112, -62], [92, -62]], 2.5);
+    return drive(page, [c.bay, [gx - toward * 3, gz], [gx + toward * 3, gz], [516, gz], [516, -760], [516, -646]], 2.5);
   };
   const w1 = await fromCompound(built.w1, 1);
   const e1 = await fromCompound(built.e1, -1);
-  check('access: from a house built at 1 Banana Island Road, and one across the road at No. 2, a car drives out of the yard, through the gate and across the pavement, to Martins Street',
+  check('access: from a house built at 1 Banana Island Road, and one across the road at No. 2, a car drives out of the yard, through its gate and across the pavement, to the gate of the island',
     !!w1?.through && !!e1?.through, { built, w1, e1 });
 
   // 4. The ways to the great places and the T-junctions of the quiet streets, at 14 km/h: a junction is road, not a driveway
   const routes = {
     'Wharf Road, from Broad Street to its gate': [[-3.5, 40], [-3.5, 48], [-20, 48], [-43, 48]],
-    'Stadium Road, from Broad Street to its gate': [[-3.5, 0], [-3.5, 5], [-20, 5], [-41, 5]],
-    'Airport Road, from Martins Street to its gate': [[-60, -61], [-80, -62], [-80, -88]],
+    'Breadfruit Street, from Broad Street to its end': [[-3.5, 0], [-3.5, 5], [-20, 5], [-60, 5], [-99, 5]],
+    'Davies Street, from Martins Street to its end': [[-60, -61], [-80, -62], [-80, -88]],
     'Odunlami Street, into Nnamdi Azikiwe Street': [[-46, -100], [-46, -124], [-30, -124]],
     'Kakawa Street, into Nnamdi Azikiwe Street': [[44, -100], [44, -124], [60, -124]],
   };
   const ways = {};
   for (const [name, route] of Object.entries(routes)) ways[name] = await drive(page, route);
-  check('access: the roads to the wharf, the stadium and the airport are driven in from the street they leave, and Odunlami and Kakawa Streets turn into Nnamdi Azikiwe Street',
+  check('access: Wharf Road, Breadfruit Street and Davies Street are driven in from the street they leave, and Odunlami and Kakawa Streets turn into Nnamdi Azikiwe Street',
     Object.values(ways).every((r) => r.through), ways);
 
   // 5. Forecourts and the motor park: in and back out
@@ -248,7 +248,7 @@ export async function run(browser, check) {
   }
   check('access: a car parked half up on the pavement is driven off it, back onto the road', offRuns.every((r) => r.run.through), { offKerb, offRuns });
 
-  // 7. The pavements beside those ways in still stop a car: Martins Street's either side of Banana Island Road's mouth, Banana Island Road's own
+  // 7. The pavements beside those ways in still stop a car: Martins Street's either side of Onikan Road's mouth, Onikan Road's own
   const besideMouth = await intoPavement(page, [100, -61], 0);
   const roadOwn = await intoPavement(page, [110.5, -20], -Math.PI / 2);
   const eastOwn = await intoPavement(page, [113.5, -30], Math.PI / 2);
@@ -262,7 +262,7 @@ export async function run(browser, check) {
     for (let t = 0; t < 3; t += 1 / 30) { v.currentSpeed = 2; v.mesh.rotation.y = 0; g.step(1 / 30); }
     return { from: z0, to: +v.mesh.position.z.toFixed(2) };
   });
-  check('access: the pavements beside a way in still stop a car (Martins Street beside the mouth of Banana Island Road, Banana Island Road\'s own pavements)',
+  check('access: the pavements beside a way in still stop a car (Martins Street beside the mouth of Onikan Road, Onikan Road\'s own pavements)',
     besideMouth.worstPointsOnPavement === 0 && roadOwn.worstPointsOnPavement === 0 && eastOwn.worstPointsOnPavement === 0 && creep.to <= creep.from + 0.05, { besideMouth, roadOwn, eastOwn, creep });
 
   // 8. Everywhere a car is meant to go, in every city: every road, every plot's gate, every estate house, the forecourts, the motor park

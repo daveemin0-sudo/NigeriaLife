@@ -235,6 +235,10 @@ export async function run(browser, check) {
     const crowd = g.world.cityPopulation;
     const A = g.modules.NpcWardrobeApi;
     crowd.constructor.weather = 'partly_cloudy';
+    // The near models wear their walker's own outfit (the same look the far figures are drawn in), before everybody is
+    // told to change at once below: somebody standing in front of the player keeps on what they had
+    const slots = (crowd.models.slots ?? []).filter((s) => s.id >= 0 && s.handle && s.holder.visible);
+    const matched = slots.filter((s) => crowd.wardrobe.entries.get(s.id)?.key === s.lookKey).length;
     const all = window.__dressAll({ hold: false }).sort((x, y) => x.d2 - y.d2);
     const near = all.slice(0, 100);
     const sigs = near.map(({ e }) => A.outfitSignature(e.outfit));
@@ -248,9 +252,6 @@ export async function run(browser, check) {
       dists[e.profile.homeDistrict] = (dists[e.profile.homeDistrict] ?? 0) + 1;
       genders[e.profile.gender] = (genders[e.profile.gender] ?? 0) + 1;
     }
-    // The near models wear their walker's own outfit (the same look the far figures are drawn in)
-    const slots = (crowd.models.slots ?? []).filter((s) => s.id >= 0 && s.handle && s.holder.visible);
-    const matched = slots.filter((s) => crowd.wardrobe.entries.get(s.id)?.key === s.lookKey).length;
     // Cost: each frame every person drawn asks what they wear (a number compared when nothing changed)
     const t0 = performance.now();
     let k = 0;

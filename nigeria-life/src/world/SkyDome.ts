@@ -46,7 +46,26 @@ const VERTEX = /* glsl */ `
   }
 `;
 
-const FRAGMENT = /* glsl */ `
+/** What the sky is now: shared with the water, which mirrors it */
+export const SKY = {
+  uTop: { value: new THREE.Color() },
+  uMid: { value: new THREE.Color() },
+  uHorizon: { value: new THREE.Color() },
+  uGlow: { value: new THREE.Color() },
+  uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+  uGrey: { value: 0 },
+  uNight: { value: 0 },
+  uDrift: { value: 0 },
+  uClouds: { value: null as THREE.Texture | null },
+  uPhoto: { value: null as THREE.Texture | null },
+  /** The same picture small, with its smaller copies: what a rough surface mirrors of it */
+  uSoft: { value: null as THREE.Texture | null },
+  uPhotoOn: { value: 0 },
+  uPhotoDay: { value: 0 },
+};
+
+/** The sky in a direction: `soft` is how blurred its picture is (a mip level of the small one; below 0 the picture itself), `sunny` how much of the light round the sun is in it, `stars` whether they are */
+export const SKY_GLSL = /* glsl */ `
   uniform vec3 uTop;
   uniform vec3 uMid;
   uniform vec3 uHorizon;
@@ -57,14 +76,13 @@ const FRAGMENT = /* glsl */ `
   uniform float uDrift;
   uniform sampler2D uClouds;
   uniform sampler2D uPhoto;
+  uniform sampler2D uSoft;
   uniform float uPhotoOn;
   uniform float uPhotoDay;
-  varying vec3 vDir;
 
-  float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+  float skyHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 
-  void main() {
-    vec3 dir = normalize(vDir);
+  vec3 skyAt(vec3 dir, float soft, float sunny, float stars) {
     float up = dir.y;
     // Ground haze below the horizon, then horizon, middle band and the top of the sky
     vec3 col = up < 0.0
@@ -73,11 +91,11 @@ const FRAGMENT = /* glsl */ `
 
     // The sun (or moon) and the light round it
     float sun = max(dot(dir, uSunDir), 0.0);
-    col += uGlow * (pow(sun, 8.0) * 0.28 + pow(sun, 220.0) * 0.9) * (1.0 - uGrey);
+    col += uGlow * (pow(sun, 8.0) * 0.28 + pow(sun, 220.0) * 0.9 * sunny) * (1.0 - uGrey);
 
     // Stars on a clear night
-    if (up > 0.05) {
-      float star = step(0.9975, hash(floor(dir * 420.0)));
+    if (stars > 0.0 && up > 0.05) {
+      float star = step(0.9975, skyHash(floor(dir * 420.0)));
       col += vec3(star) * uNight * (1.0 - uGrey) * smoothstep(0.05, 0.3, up) * 0.8;
     }
 
@@ -85,7 +103,7 @@ const FRAGMENT = /* glsl */ `
     if (up > 0.0 && uPhotoOn > 0.0) {
       // The sky as it was photographed: by day as it is, else its clouds in the colours of the hour
       vec2 at = vec2(fract(atan(dir.z, dir.x) / 6.2831853 + 0.5 + uDrift), asin(min(up, 1.0)) / 1.5707963);
-      vec4 seen = texture2D(uPhoto, at);
+      vec4 seen = soft < 0.0 ? texture2D(uPhoto, at) : textureLod(uSoft, at, soft);
       float cloud = clamp((seen.a - 0.157) * 1.186, 0.0, 1.0) * smoothstep(0.0, 0.06, up);
       float shape = dot(seen.rgb, vec3(0.3, 0.6, 0.1));
       vec3 cloudCol = mix(mix(uHorizon, uGlow, 0.45), uMid * 0.6, uNight * 0.85) * (0.45 + shape);
@@ -94,7 +112,7 @@ const FRAGMENT = /* glsl */ `
       float low = pow(1.0 - up, 5.0);
       vec3 day = mix(seen.rgb, vec3(dot(seen.rgb, vec3(0.3, 0.6, 0.1))), 0.22) * 1.12;
       day = mix(day, vec3(0.80, 0.83, 0.86), min(0.95, 0.12 + low * 0.95));
-      day += uGlow * pow(sun, 60.0) * 0.18 * (1.0 - uGrey);
+      day += uGlow * pow(sun, 60.0) * 0.18 * sunny * (1.0 - uGrey);
       col = mix(byHour, day, uPhotoDay);
     } else if (up > 0.0) {
       vec2 uv = vec2(atan(dir.z, dir.x) / 6.2831853 + 0.5 + uDrift, clamp(up / 0.6, 0.0, 1.0));
@@ -105,9 +123,15 @@ const FRAGMENT = /* glsl */ `
 
     // Overcast: the colour drains out of it
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col = mix(col, vec3(luma) * 0.92, uGrey);
+    return mix(col, vec3(luma) * 0.92, uGrey);
+  }
+`;
 
-    gl_FragColor = vec4(col, 1.0);
+const FRAGMENT = /* glsl */ `
+  varying vec3 vDir;
+  ${SKY_GLSL}
+  void main() {
+    gl_FragColor = vec4(skyAt(normalize(vDir), -1.0, 1.0, 1.0), 1.0);
     #include <colorspace_fragment>
   }
 `;
@@ -153,7 +177,7 @@ function cloudTexture(): THREE.CanvasTexture {
 export class SkyDome {
   public readonly mesh: THREE.Mesh;
   private material: THREE.ShaderMaterial;
-  private colours = { top: new THREE.Color(), mid: new THREE.Color(), horizon: new THREE.Color(), glow: new THREE.Color() };
+  private colours = { top: SKY.uTop.value, mid: SKY.uMid.value, horizon: SKY.uHorizon.value, glow: SKY.uGlow.value };
   private a = new THREE.Color();
   private b = new THREE.Color();
 
@@ -165,21 +189,9 @@ export class SkyDome {
       depthWrite: false,
       fog: false,
       toneMapped: false,
-      uniforms: {
-        uTop: { value: this.colours.top },
-        uMid: { value: this.colours.mid },
-        uHorizon: { value: this.colours.horizon },
-        uGlow: { value: this.colours.glow },
-        uSunDir: { value: new THREE.Vector3(0, 1, 0) },
-        uGrey: { value: 0 },
-        uNight: { value: 0 },
-        uDrift: { value: 0 },
-        uClouds: { value: cloudTexture() },
-        uPhoto: { value: null },
-        uPhotoOn: { value: 0 },
-        uPhotoDay: { value: 0 },
-      },
+      uniforms: SKY,
     });
+    SKY.uClouds.value = cloudTexture();
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), this.material);
     this.mesh.name = 'SkyDome';
     this.mesh.frustumCulled = false;
@@ -189,8 +201,19 @@ export class SkyDome {
 
   /** A photographed sky (its upper half; in its alpha, where there is cloud) in place of the drawn clouds */
   public usePhoto(t: THREE.Texture): void {
-    this.material.uniforms.uPhoto.value = t;
-    this.material.uniforms.uPhotoOn.value = 1;
+    SKY.uPhoto.value = t;
+    const small = document.createElement('canvas');
+    small.width = 512;
+    small.height = 128;
+    const g = small.getContext('2d')!;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(t.image as CanvasImageSource, 0, 0, small.width, small.height);
+    const soft = new THREE.CanvasTexture(small);
+    soft.colorSpace = THREE.SRGBColorSpace;
+    soft.wrapS = THREE.RepeatWrapping;
+    soft.flipY = t.flipY;
+    SKY.uSoft.value = soft;
+    SKY.uPhotoOn.value = 1;
   }
 
   /** The colour at the horizon now (linear), for whatever the dome does not cover. */
@@ -225,7 +248,7 @@ export class SkyDome {
       this.b.setStyle(k1[name]).convertLinearToSRGB();
       this.colours[name].copy(this.a).lerp(this.b, t).convertSRGBToLinear();
     }
-    const u = this.material.uniforms;
+    const u = SKY;
     u.uSunDir.value.copy(sunDir).normalize();
     u.uGrey.value = THREE.MathUtils.clamp(grey, 0, 0.85);
     // Stars come out after dusk and fade before dawn

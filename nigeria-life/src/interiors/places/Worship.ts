@@ -365,10 +365,11 @@ export class Figure {
     return this.route.length > 0;
   }
 
-  public pose(legs: PoseState['legs'], arms: ArmPose = 'rest'): void {
+  /** `height`: of what they sit or lie on, where it is not a chair's */
+  public pose(legs: PoseState['legs'], arms: ArmPose = 'rest', height?: number): void {
     if (this.walking) return;
     if (!this.actor.scripted) this.actor.setScripted(true);
-    this.actor.pose = { legs, arms };
+    this.actor.pose = { legs, arms, height };
   }
 
   public place(x: number, z: number, yaw?: number): void {

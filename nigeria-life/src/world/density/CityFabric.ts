@@ -3,6 +3,7 @@ import { MaterialLibrary } from '../../materials/MaterialLibrary';
 import { seededRandom } from '../../graphics/MeshBaker';
 import { MAIN_ROAD, MAIN_CORRIDOR_HALF, SIDE_STREETS, CROSS_STREET_Z, PARK_IN, addPavement, blocksCrossing, ZEBRA_STALL_CLEAR, type SideStreet } from './StreetLayout';
 import { EXPRESS } from '../expressway/layout';
+import BROAD_STREET from '../street/real/solid.json';
 import { StreetStalls, lagosStallSells, type StallSpot } from '../street/StreetStalls';
 
 // Occupancy bit flags
@@ -64,6 +65,8 @@ export interface Body {
   maxZ: number;
   height: number;
   front?: { dx: number; dz: number };
+  /** An office or a bank with its own name over the door: no shops hang their boards on it */
+  named?: boolean;
 }
 
 interface Archetype {
@@ -170,12 +173,14 @@ export class CityFabric {
     const wide = EXPRESS.half + EXPRESS.walk + 1;
     this.mark(-wide, wide, -WORLD_HALF, MAIN_ROAD.zMin - 2, NO_BUILD);
     this.mark(-wide, wide, MAIN_ROAD.zMax, WORLD_HALF, NO_BUILD);
+    // From here east are the rows of Obalende (ikoyi/Ikoyi)
+    this.mark(135.6, WORLD_HALF, -WORLD_HALF, WORLD_HALF, NO_BUILD);
 
     for (let i = 0; i < SIDE_STREETS.length; i++) this.layStreet(SIDE_STREETS[i], i);
     // Keep corridors ahead of all street ends and dead-ends clear so roads and walkways never terminate into building walls
     for (const st of SIDE_STREETS) {
       const r = st.halfRoad + st.walk;
-      if (st.id === 'banana') {
+      if (st.id === 'onikan') {
         this.mark(st.fixed - r - 2, st.fixed + r + 2, st.to, st.to + 16, NO_BUILD);
         this.mark(st.fixed - r - 2, st.fixed + r + 2, st.from - 10, st.from, NO_BUILD);
       } else if (st.id === 'back_west') {
@@ -188,15 +193,17 @@ export class CityFabric {
       } else if (st.id === 'cross') {
         this.mark(st.from - 14, st.from, st.fixed - r - 2, st.fixed + r + 2, NO_BUILD);
         this.mark(st.to, st.to + 14, st.fixed - r - 2, st.fixed + r + 2, NO_BUILD);
-      } else if (st.id === 'stadium' || st.id === 'wharf') {
+      } else if (st.id === 'breadfruit' || st.id === 'wharf') {
         this.mark(st.from - 12, st.from, st.fixed - r - 2, st.fixed + r + 2, NO_BUILD);
-      } else if (st.id === 'airport') {
+      } else if (st.id === 'davies') {
         this.mark(st.fixed - r - 2, st.fixed + r + 2, st.from - 12, st.from, NO_BUILD);
       }
     }
     this.paintJunction();
 
     this.plotStreetFrontages();
+    // Broad Street's own buildings reach a little behind the plots they stand on: nothing is squeezed in there
+    for (const [minX, maxX, minZ, maxZ, height] of BROAD_STREET as number[][]) if (height > 2) this.mark(minX, maxX, minZ, maxZ, LOT);
     this.plotInfill();
     for (const lot of this.lots) this.raiseBuilding(lot);
     this.buildingCount = this.lots.length;
@@ -520,7 +527,8 @@ export class CityFabric {
           if (this.occ[this.cell(z) * GRID + this.cell(x)] & ANY) continue;
           const w = minSize + this.rand() * spread;
           const d = minSize + this.rand() * spread;
-          this.tryPlace(x, x + w, z, z + d);
+          // (Obalende's houses stand from there on)
+          if (x + w < 135.5) this.tryPlace(x, x + w, z, z + d);
         }
       }
     }

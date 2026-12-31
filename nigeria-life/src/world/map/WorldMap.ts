@@ -1,3 +1,4 @@
+import { LEKKI } from '../lekki/LekkiLayout';
 import * as THREE from 'three';
 import { EXPRESS } from '../expressway/layout';
 import { WorldMapRenderer, type MapSelectionEvent } from './WorldMapRenderer';
@@ -28,7 +29,7 @@ export class WorldMap {
   private readonly maxZoom = 2.4;
   /** How far the map may be moved: up the expressway too when it is the real city */
   private bounds(): { minX: number; maxX: number; minZ: number; maxZ: number } {
-    if (this.renderer.realWorld && this.renderer.currentCityId === 'lagos') return { minX: -320, maxX: 1080, minZ: EXPRESS.ring.z - 60, maxZ: 900 };
+    if (this.renderer.realWorld && this.renderer.currentCityId === 'lagos') return { minX: -320, maxX: LEKKI.to, minZ: EXPRESS.ring.z - 60, maxZ: 1000 };
     // Abuja's grid of avenues, from Aso Rock to Constitution Avenue
     if (this.renderer.currentCityId === 'abuja') return { minX: -580, maxX: 580, minZ: -240, maxZ: 780 };
     // Port Harcourt, from Ikwerre Road to Trans-Amadi

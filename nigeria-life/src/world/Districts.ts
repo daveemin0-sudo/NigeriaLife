@@ -1,8 +1,10 @@
+import { CCHUB_AT, CCHUB_DOOR, UNILAG_AT, UNILAG_DOOR } from './mainland/MainlandLayout';
 import * as THREE from 'three';
+import { hoarding } from './expressway/Hoardings';
 import { EKO_TOWER } from './south/SouthLayout';
+import { AJAH_SITE } from './lekki/LekkiLayout';
 import type { InteractiveObject } from './World';
 import { createColorCanvasTexture } from '../utils/TextureUtils';
-import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { markStillGroup } from '../graphics/StillMatrices';
 import { dressBuilding } from './FacadeKit';
 import { Builder, signBoard } from './kit/ArchKit';
@@ -45,14 +47,11 @@ export class Districts {
     // 1. Build Victoria Island & Eko Atlantic Waterfront (South)
     this.buildVictoriaIsland();
 
-    // 2. Build Computer Village & Otigba Street (North)
-    this.buildComputerVillage();
+    // 2. The phone plaza by Nnamdi Azikiwe Street
+    this.buildPhonePlaza();
 
-    // 3. Build Amala Shitta & Abula Bukateria (Mainland)
-    this.buildAmalaShitta();
-
-    // 4. Build Lekki Phase 1 & Lekki-Ikoyi Link Bridge (East)
-    this.buildLekkiPhaseOne();
+    // 3. The buka across the road from it
+    this.buildIslandBuka();
 
     // 5. Build Yaba Tech Corridor & CcHub Innovation Hub (Central)
     this.buildYabaTechStrip();
@@ -72,11 +71,9 @@ export class Districts {
     this.buildGeneralHospital();
     this.buildPoliceStation();
 
-    // 10b. The gate of Banana Island
-    this.buildBananaIslandGate();
 
     // 11. District Connecting Roads & Billboards
-    this.buildDistrictRoadsAndBillboards();
+    this.buildDistrictBillboards();
 
     // Precompute bounding spheres for whole-group distance culling and mark static district groups still
     const box = new THREE.Box3();
@@ -141,7 +138,7 @@ export class Districts {
     const helipad = new THREE.Mesh(helipadGeo, helipadMat);
     helipad.position.y = 38.2;
     towerGroup.add(helipad);
-    dressBuilding(towerGroup, { style: 'office', facing: Math.PI / 2, floors: 11, accent: 0x38bdf8, trim: 0x64748b, curtainWall: 6, flatRoof: false, clear: [{ from: 0, to: 3.4, side: 'front', at: 0, half: 2 }] });
+    dressBuilding(towerGroup, { style: 'office', facing: Math.PI / 2, floors: 11, accent: 0x3f4b55, trim: 0xc3cbd0, curtainWall: 6, glass: 0xb08a80, flatRoof: false, clear: [{ from: 0, to: 3.4, side: 'front', at: 0, half: 2 }] });
 
     // Helipad "H" letter mark
     const hGeo = new THREE.PlaneGeometry(3.5, 3.5);
@@ -166,13 +163,13 @@ export class Districts {
   }
 
   // =========================================================================
-  // 2. COMPUTER VILLAGE & OTIGBA STREET (North: Z -60 to -140)
+  // 2. THE PHONE PLAZA ON NNAMDI AZIKIWE STREET (North: Z -60 to -140)
   // =========================================================================
-  private buildComputerVillage(): void {
+  private buildPhonePlaza(): void {
     const cvGroup = new THREE.Group();
     cvGroup.position.set(0, 0, -95);
 
-    // Otigba Electronics Plaza
+    // The plaza
     const plazaGroup = new THREE.Group();
     plazaGroup.position.set(22, 0, 0);
 
@@ -239,10 +236,10 @@ export class Districts {
 
     this.interactiveList.push({
       mesh: plazaGroup,
-      id: 'cv-plaza',
-      name: 'Otigba Tech Plaza & Computer Village Hub',
+      id: 'phone-plaza',
+      name: 'Azikiwe Phone Plaza',
       category: 'Electronics & Repairs',
-      description: 'Lagos largest ICT market. Smartphone repairs, high-capacity power banks, laptop parts, and hacker gear.',
+      description: 'Three floors of phones on Lagos Island: repairs, power banks, chargers and laptop parts.',
       interactionPoint: new THREE.Vector3(12, 0, -95),
     });
 
@@ -251,7 +248,7 @@ export class Districts {
       id: 'nepa-generator',
       name: 'Tiger "I Pass My Neighbor" Generator & Fuel Keg',
       category: 'Essential Power & Backup',
-      description: 'When NEPA strikes in Computer Village, pull the starter cord and pour ₦1,200 fuel to keep the hustle glowing!',
+      description: 'When NEPA takes light at the plaza, pull the starter cord and pour ₦1,200 fuel to keep the hustle glowing!',
       interactionPoint: new THREE.Vector3(12.5, 0, -105),
     });
 
@@ -259,9 +256,9 @@ export class Districts {
   }
 
   // =========================================================================
-  // 3. AMALA SHITTA & ABUJA BUGA BUKATERIA (Mainland: Z -85)
+  // 3. A BUKA ON LAGOS ISLAND (Z -85)
   // =========================================================================
-  private buildAmalaShitta(): void {
+  private buildIslandBuka(): void {
     const amalaGroup = new THREE.Group();
     amalaGroup.position.set(-24, 0, -85);
 
@@ -281,14 +278,14 @@ export class Districts {
     roof.rotation.y = Math.PI / 4;
     amalaGroup.add(roof);
 
-    // Amala Shitta signboard
+    // Signboard
     const signGeo = new THREE.BoxGeometry(9.5, 1.4, 0.3);
     const signMat = new THREE.MeshBasicMaterial({ color: 0x166534 });
     const sign = new THREE.Mesh(signGeo, signMat);
     sign.position.set(0, 4.4, 6.15);
     amalaGroup.add(sign);
     // Its name on the side the street sees
-    const nameBoard = signBoard(['AMALA SHITTA', 'Amala · Gbegiri · Ewedu · Goat meat'], 9.5, 1.4, '#166534', '#fef08a');
+    const nameBoard = signBoard(['IYA MORIA BUKA', 'Amala · Gbegiri · Ewedu · Goat meat'], 9.5, 1.4, '#166534', '#fef08a');
     nameBoard.position.set(7.12, 4.35, 0);
     nameBoard.rotation.y = Math.PI / 2;
     amalaGroup.add(nameBoard);
@@ -328,124 +325,12 @@ export class Districts {
 
     this.interactiveList.push({
       mesh: amalaGroup,
-      id: 'amala-shitta',
-      name: 'Amala Shitta & Abula Joint',
+      id: 'iya-moria-buka',
+      name: 'Iya Moria Buka',
       category: 'Authentic Nigerian Buka',
-      description: 'Legendary steaming hot Amala dudu, rich Gbegiri, fresh Ewedu, tender goat meat, and assorted beef (Orisirisi).',
+      description: 'Steaming hot Amala dudu, rich Gbegiri, fresh Ewedu, tender goat meat, and assorted beef (Orisirisi).',
       interactionPoint: new THREE.Vector3(-16, 0, -85),
     });
-  }
-
-  // =========================================================================
-  // 3. LEKKI PHASE 1 & LEKKI-IKOYI LINK BRIDGE (East: X +45 to +110)
-  // =========================================================================
-  private buildLekkiPhaseOne(): void {
-    const lekkiGroup = new THREE.Group();
-    // The bridge lands on the east side of Kakawa Street, not across it
-    lekkiGroup.position.set(68.6, 0, 0);
-
-    // Lekki-Ikoyi Link Bridge Iconic Suspension Pylon
-    const pylonGroup = new THREE.Group();
-    pylonGroup.position.set(0, 0, 0);
-
-    // Twin concrete A-frame pillars
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.3 });
-    const pylonLeft = new THREE.Mesh(new THREE.BoxGeometry(1.6, 28, 1.6), pillarMat);
-    pylonLeft.position.set(0, 14, -6.5);
-    pylonLeft.rotation.x = -0.06;
-    pylonGroup.add(pylonLeft);
-
-    const pylonRight = new THREE.Mesh(new THREE.BoxGeometry(1.6, 28, 1.6), pillarMat);
-    pylonRight.position.set(0, 14, 6.5);
-    pylonRight.rotation.x = 0.06;
-    pylonGroup.add(pylonRight);
-
-    // Cross beam joining the pylons near the apex
-    const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.6, 12.5), pillarMat);
-    crossBeam.position.set(0, 24, 0);
-    pylonGroup.add(crossBeam);
-
-    // Steel stay-cables stretching down to bridge deck
-    const cableMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
-    for (let z of [-18, -12, -6, 6, 12, 18]) {
-      const cablePoints = [
-        new THREE.Vector3(0, 24, 0),
-        new THREE.Vector3(0, 0.4, z * 1.5),
-      ];
-      const cableGeo = new THREE.BufferGeometry().setFromPoints(cablePoints);
-      const cable = new THREE.Line(cableGeo, cableMat);
-      pylonGroup.add(cable);
-    }
-
-    // Lekki Toll Plaza Canopy
-    const tollCanopyGeo = new THREE.BoxGeometry(6, 1.2, 14);
-    const tollCanopyMat = new THREE.MeshStandardMaterial({ color: 0x059669 });
-    const tollCanopy = new THREE.Mesh(tollCanopyGeo, tollCanopyMat);
-    tollCanopy.position.set(-18, 4.2, 0);
-    pylonGroup.add(tollCanopy);
-
-    // Toll booths with green LED clearance lights
-    for (let tz of [-4, 0, 4]) {
-      const boothGeo = new THREE.BoxGeometry(1.6, 2.4, 1.4);
-      const boothMat = new THREE.MeshStandardMaterial({ color: 0x334155 });
-      const booth = new THREE.Mesh(boothGeo, boothMat);
-      booth.position.set(-18, 1.2, tz);
-      pylonGroup.add(booth);
-
-      const lightGeo = new THREE.SphereGeometry(0.2, 12, 12);
-      const lightMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-      const light = new THREE.Mesh(lightGeo, lightMat);
-      light.position.set(-18, 2.6, tz);
-      pylonGroup.add(light);
-    }
-
-    lekkiGroup.add(pylonGroup);
-
-    this.interactiveList.push({
-      mesh: pylonGroup,
-      id: 'lekki-bridge',
-      name: 'Lekki-Ikoyi Cable-Stayed Link Bridge & Toll Plaza',
-      category: 'Infrastructure Landmark',
-      description: 'Iconic suspension bridge connecting Ikoyi to Admiralty Way, Lekki Phase 1. Scenic coastal expressway.',
-      interactionPoint: new THREE.Vector3(48.6, 0, 0),
-    });
-
-    // Nike Art Gallery & Luxury Studio (Admiralty Way)
-    const galleryGroup = new THREE.Group();
-    galleryGroup.position.set(22, 0, -18);
-
-    const galleryGeo = new THREE.BoxGeometry(14, 7, 14);
-    const galleryMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.6 });
-    const gallery = new THREE.Mesh(galleryGeo, galleryMat);
-    gallery.position.y = 3.5;
-    galleryGroup.add(gallery);
-
-    // Traditional Yoruba sculptured mosaic facade panels
-    const mosaicGeo = new THREE.BoxGeometry(14.2, 3.2, 0.3);
-    const mosaicMat = new THREE.MeshStandardMaterial({ color: 0xb45309 });
-    const mosaic = new THREE.Mesh(mosaicGeo, mosaicMat);
-    mosaic.position.set(0, 4.5, 7.15);
-    galleryGroup.add(mosaic);
-
-    // Bronze Sculpture in courtyard
-    const sculptureGeo = new THREE.CylinderGeometry(0.6, 0.9, 3.2, 8);
-    const sculptureMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.8, roughness: 0.2 });
-    const sculpture = new THREE.Mesh(sculptureGeo, sculptureMat);
-    sculpture.position.set(0, 1.6, 10.5);
-    galleryGroup.add(sculpture);
-
-    lekkiGroup.add(galleryGroup);
-
-    this.interactiveList.push({
-      mesh: galleryGroup,
-      id: 'nike-art-gallery',
-      name: 'Nike Art & Contemporary African Studio',
-      category: 'Arts & Culture',
-      description: 'Legendary 5-story cultural gallery showcasing handmade Adire batiks, beadwork, and bronze masterpieces.',
-      interactionPoint: new THREE.Vector3(75.6, 0, -8),
-    });
-
-    this.group.add(lekkiGroup);
   }
 
   // =========================================================================
@@ -454,7 +339,7 @@ export class Districts {
   private buildYabaTechStrip(): void {
     const yabaGroup = new THREE.Group();
     // Its front wall on the building line, clear of the pavement and of the university gate beside it
-    yabaGroup.position.set(-21.5, 0, -23.8);
+    yabaGroup.position.set(CCHUB_AT.x, 0, CCHUB_AT.z);
 
     // Modern 3-story CcHub Glass Incubator
     const hubGroup = new THREE.Group();
@@ -496,6 +381,11 @@ export class Districts {
       panel.rotation.x = 0.15;
       hubGroup.add(panel);
     }
+    // Its name over the door, on the side the road sees
+    const name = signBoard(['CcHUB', 'Co-Creation Hub · Yaba'], 6.4, 1.7, '#f97316', '#ffffff');
+    name.position.set(7.95, 5.75, 0);
+    name.rotation.y = Math.PI / 2;
+    hubGroup.add(name);
     dressBuilding(hubGroup, { style: 'office', facing: Math.PI / 2, floors: 3, accent: 0xf97316, trim: 0x475569, frontBays: 5, flatRoof: false });
 
     // Street developer hackathon workbench with outdoor chairs
@@ -524,7 +414,7 @@ export class Districts {
       name: 'Co-Creation Hub (CcHub) & Tech Incubator',
       category: 'Yaba Tech Corridor',
       description: 'The Silicon Valley of West Africa. Silicon Valley venture funds, hackathons, and high-paying remote tech engineering sprints.',
-      interactionPoint: new THREE.Vector3(-12.5, 0, -23.8),
+      interactionPoint: new THREE.Vector3(CCHUB_DOOR.x, 0, CCHUB_DOOR.z),
     });
 
     this.group.add(yabaGroup);
@@ -535,7 +425,9 @@ export class Districts {
   // =========================================================================
   private buildUnilagCampus(): void {
     const campusGroup = new THREE.Group();
-    campusGroup.position.set(-15, 0, -32);
+    campusGroup.position.set(UNILAG_AT.x, 0, UNILAG_AT.z);
+    // Its gate looks west, onto the road
+    campusGroup.rotation.y = -Math.PI / 2;
 
     // 1. Senate Monolith in Background
     const senateGeo = new THREE.BoxGeometry(16, 22, 10);
@@ -545,19 +437,41 @@ export class Districts {
       metalness: 0.25,
     });
     const senate = new THREE.Mesh(senateGeo, senateMat);
-    // Behind the gate, between the pavement buildings and Odunlami Street
-    senate.position.set(-17, 11, -8);
+    // Across the forecourt behind the gate
+    senate.position.set(0, 11, -30);
     senate.castShadow = true;
     campusGroup.add(senate);
+
+    // The drive from the gate, the space before the Senate building, and the lawns beside them
+    const grounds = new Builder();
+    grounds.ground(0x3f3f46, 7, 23, 0, 0.022, -7).ground(0xbdb5a8, 24, 7, 0, 0.021, -21.5);
+    for (const side of [-1, 1]) grounds.ground(0x6f8f45, 15, 17, side * 11.2, 0.018, -9.2).ground(0x6f8f45, 7, 24, side * 15.8, 0.018, -30);
+    [[-14, -8], [14, -8], [-15, -17], [15, -17]].forEach(([x, z], n) => plantPalm(grounds, x, z, n + 23));
+    campusGroup.add(grounds.build('campus grounds', { roughness: 0.95, scattered: true }));
+
+    // The campus fence: a low wall with green railings, from the gate round to the back of the grounds
+    const fence = new Builder();
+    const run = (x0: number, x1: number, z0: number, z1: number) => {
+      const [w, d] = [Math.max(0.24, x1 - x0), Math.max(0.24, z1 - z0)];
+      const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+      fence.box(0xe5dcc8, w, 0.8, d, x, 0, z).box(0x065f46, Math.max(0.06, w - 0.1), 0.07, Math.max(0.06, d - 0.1), x, 1.25, z).box(0x065f46, Math.max(0.06, w - 0.1), 0.07, Math.max(0.06, d - 0.1), x, 1.95, z);
+      const long = Math.max(x1 - x0, z1 - z0);
+      const n = Math.round(long / 0.6);
+      for (let i = 0; i <= n; i++) fence.box(0x065f46, 0.05, 1.3, 0.05, x0 + ((x1 - x0) * i) / n, 0.8, z0 + ((z1 - z0) * i) / n);
+    };
+    run(-19.3, -6.9, 0, 0);
+    run(6.9, 19.3, 0, 0);
+    for (const x of [-19.3, 19.3]) run(x, x, -42, 0);
+    campusGroup.add(fence.build('campus fence', { roughness: 0.8 }));
 
     // Senate Roof Gold Cap & Finial
     const cap = new THREE.Mesh(
       new THREE.BoxGeometry(16.5, 1.2, 10.5),
       new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.8, roughness: 0.2 })
     );
-    cap.position.set(-17, 22.6, -8);
+    cap.position.set(0, 22.6, -30);
     campusGroup.add(cap);
-    dressBuilding(campusGroup, { style: 'office', facing: Math.PI / 2, floors: 7, accent: 0xf59e0b, trim: 0xd1d5db, frontBays: 4, flatRoof: false });
+    dressBuilding(campusGroup, { style: 'office', facing: 0, floors: 7, accent: 0xf59e0b, trim: 0xd1d5db, frontBays: 4, flatRoof: false });
 
     // 2. Iconic Arched Campus Entrance Gate
     const gateGroup = new THREE.Group();
@@ -604,8 +518,8 @@ export class Districts {
       new THREE.BoxGeometry(2.4, 3.0, 2.4),
       new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
     );
-    // Inside the gate, off the public pavement
-    booth.position.set(-4.2, 1.5, 2.2);
+    // Behind the fence, beside the way in
+    booth.position.set(-8.2, 1.5, -1.6);
     gateGroup.add(booth);
 
     // Security Boom Barrier
@@ -613,7 +527,7 @@ export class Districts {
       new THREE.BoxGeometry(7.0, 0.15, 0.15),
       new THREE.MeshBasicMaterial({ color: 0xef4444 })
     );
-    barrier.position.set(-2.2, 1.0, 1.2);
+    barrier.position.set(-1.7, 1.0, -0.2);
     gateGroup.add(barrier);
 
     // Campus Boulevard Palm Trees
@@ -633,7 +547,7 @@ export class Districts {
       name: 'University of Lagos (UNILAG)',
       category: 'University & Research Hub',
       description: 'Premier Nigerian federal research university. Enter for faculty lectures, library research, course registration, and campus life.',
-      interactionPoint: new THREE.Vector3(-15, 0, -30),
+      interactionPoint: new THREE.Vector3(UNILAG_DOOR.x, 0, UNILAG_DOOR.z),
     });
 
     // Also register alias
@@ -643,7 +557,7 @@ export class Districts {
       name: 'University of Lagos (UNILAG)',
       category: 'University & Research Hub',
       description: 'Premier Nigerian federal research university. Enter for faculty lectures, library research, course registration, and campus life.',
-      interactionPoint: new THREE.Vector3(-15, 0, -30),
+      interactionPoint: new THREE.Vector3(UNILAG_DOOR.x, 0, UNILAG_DOOR.z),
     });
   }
 
@@ -652,7 +566,8 @@ export class Districts {
   // =========================================================================
   private buildAjahDevelopingEstate(): void {
     const ajahGroup = new THREE.Group();
-    ajahGroup.position.set(90, 0, 25);
+    // On the road into Ajah
+    ajahGroup.position.set(AJAH_SITE.x, 0, AJAH_SITE.z);
 
     const estateGroup = new THREE.Group();
 
@@ -707,7 +622,7 @@ export class Districts {
       name: 'Crown Luxury Estate Construction Site',
       category: 'Ajah Peninsula Developments',
       description: 'Fast-developing luxury duplexes on the Lekki-Epe expressway. Lucrative building artisan gigs and off-plan real estate investment.',
-      interactionPoint: new THREE.Vector3(90, 0, 20),
+      interactionPoint: new THREE.Vector3(AJAH_SITE.x, 0, AJAH_SITE.z - 13),
     });
 
     this.group.add(ajahGroup);
@@ -925,84 +840,16 @@ export class Districts {
   // =========================================================================
   // 12. CONNECTING ROADS & NAIJA LED BILLBOARDS
   // =========================================================================
-  /** The gate of Banana Island: two piers either side of the estate road and a beam over it, high enough for a lorry. */
-  private buildBananaIslandGate(): void {
-    const gate = new THREE.Group();
-    gate.name = 'Banana Island Gate';
-    gate.position.set(112, 0, -50);
-    const stone = new THREE.MeshStandardMaterial({ color: 0xe7e0cf, roughness: 0.8 });
-    for (const side of [-1, 1]) {
-      const pier = new THREE.Mesh(new THREE.BoxGeometry(1.2, 6.4, 1.2), stone);
-      pier.position.set(side * 7.4, 3.2, 0);
-      pier.castShadow = true;
-      gate.add(pier);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffe08a, emissiveIntensity: 0.6 }));
-      lamp.position.set(side * 7.4, 6.9, 0);
-      gate.add(lamp);
-    }
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(16, 1.3, 0.9), new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.6 }));
-    beam.position.set(0, 5.9, 0);
-    gate.add(beam);
-    const sign = this.createNamedSignMesh('BANANA ISLAND', 'PRIVATE ESTATE', '#14532d', '#fef9c3', 10, 1.1);
-    sign.position.set(0, 5.9, -0.47);
-    sign.rotation.y = Math.PI;
-    gate.add(sign);
-    this.group.add(gate);
+  private buildDistrictBillboards(): void {
+    // Hoardings by the road: one leg, the head out over the lanes
+    this.createHoarding(12, 50, { x: -1, z: 0 }, [8, 0]);
+    this.createHoarding(-12, -50, { x: 1, z: 0 }, [4, 2]);
+    this.createHoarding(36.2, 12, { x: 0, z: -1 }, [6, 7]);
   }
 
-  private buildDistrictRoadsAndBillboards(): void {
-    // East-West Arterial Road to Lekki (X: 10 to 80, Z: 0)
-    const lekkiRoadGeo = new THREE.PlaneGeometry(80, 12);
-    const asphaltMat = MaterialLibrary.getInstance().asphaltMaterial;
-    const lekkiRoad = new THREE.Mesh(lekkiRoadGeo, asphaltMat);
-    lekkiRoad.rotation.x = -Math.PI / 2;
-    lekkiRoad.position.set(48, 0.015, 0);
-    this.group.add(lekkiRoad);
-
-    // Giant Lagos LED Digital Billboards
-    this.createBillboard(new THREE.Vector3(12, 0, 50), 0, 'NIGERIALIFE AIR', 'Lagos · Abuja · Port Harcourt', 0x1e3a8a);
-    this.createBillboard(new THREE.Vector3(-12, 0, -50), Math.PI, 'GIANT CEMENT', 'Building the Giant of Africa', 0xb91c1c);
-    this.createBillboard(new THREE.Vector3(38, 0, 12), -Math.PI / 2, 'NAIJACOM 5G', 'Everywhere You Hustle', 0xfacc15);
-  }
-
-  private createBillboard(pos: THREE.Vector3, rotY: number, brand: string, tag: string, colorHex: number): void {
-    const bbGroup = new THREE.Group();
-    bbGroup.position.copy(pos);
-    bbGroup.rotation.y = rotY;
-
-    // Pillar
-    const poleGeo = new THREE.CylinderGeometry(0.4, 0.45, 9, 12);
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5 });
-    const pole = new THREE.Mesh(poleGeo, poleMat);
-    pole.position.y = 4.5;
-    bbGroup.add(pole);
-
-    // Board canvas texture
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 256;
-    const ctx = canvas.getContext('2d')!;
-
-    ctx.fillStyle = `#${colorHex.toString(16).padStart(6, '0')}`;
-    ctx.fillRect(0, 0, 512, 256);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 44px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(brand, 256, 110);
-
-    ctx.font = '24px sans-serif';
-    ctx.fillStyle = '#f1f5f9';
-    ctx.fillText(tag, 256, 170);
-
-    const texture = createColorCanvasTexture(canvas);
-    const boardGeo = new THREE.BoxGeometry(8, 4, 0.4);
-    const boardMat = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.3 });
-    const board = new THREE.Mesh(boardGeo, boardMat);
-    board.position.y = 10.5;
-    bbGroup.add(board);
-
-    this.group.add(bbGroup);
+  private createHoarding(x: number, z: number, out: { x: number; z: number }, ads: [number, number]): void {
+    const made = hoarding('flag', x, z, out, ads, `PERMIT LS-${2000 + ((Math.abs(x * 31 + z * 17)) % 900)}`);
+    this.group.add(...made.parts, ...made.faces.map((f) => f.mesh));
   }
 
   private createNamedSignMesh(

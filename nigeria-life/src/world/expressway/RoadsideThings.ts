@@ -82,7 +82,6 @@ function room(side: number, z: number, bays: ReadonlyArray<{ side: number; z: nu
   if (EXPRESS_BRIDGES.some((at) => z > at - 11 && z < at + 4)) return false;
   if (bays.some((bay) => bay.side === side && Math.abs(bay.z - z) < 9)) return false;
   if (board && board.side === side && Math.abs(board.z - z) < 10) return false;
-  if (Math.abs(z - EXPRESS.toll) < 14) return false;
   if (SIDE_ROADS.some((r) => r.side === side && Math.abs(r.z - z) < r.half + SIDE_WALK + 1)) return false;
   return !ROADSIDE.some((p) => !p.at && p.side === side && /^station-|terminal|mall|village|interchange|marina|beach|airfield/.test(p.id) && Math.abs(p.z - z) < p.length / 2);
 }

@@ -6,7 +6,7 @@ import * as THREE from 'three';
  */
 
 /** Which photo, and how many metres of ground it shows (tools/street/layers.mjs) */
-const PHOTOS = { pavers: [0, 1.7], asphalt: [1, 3], slabs: [2, 2.4], concrete: [3, 3], dirtyConcrete: [4, 2.6], chipped: [6, 4], laterite: [20, 3], earth: [21, 2.6], plain: [23, 1] } as const;
+const PHOTOS = { pavers: [0, 1.7], asphalt: [1, 3], slabs: [2, 2.4], concrete: [3, 3], dirtyConcrete: [4, 2.6], chipped: [6, 4], laterite: [20, 3], earth: [21, 2.6], plain: [23, 1], roof: [9, 2], rustRoof: [10, 2], metal: [13, 2], planks: [14, 1.6], grass: [24, 2.6], blocks: [25, 2.7] } as const;
 export type Photo = keyof typeof PHOTOS;
 export type Shade = (x: number, z: number, colour: THREE.Color) => void;
 
@@ -35,6 +35,9 @@ export const patches = (x: number, z: number): number => noise(x, z) * 0.55 + no
 
 const DUST = new THREE.Color(0.62, 0.52, 0.39);
 const c = new THREE.Color();
+const PIECE = new THREE.Vector3();
+const QU = new THREE.Vector3();
+const QV = new THREE.Vector3();
 
 /** Flat pieces gathered into one shape that `surfaceMaterial` can draw */
 export class Ground {
@@ -44,6 +47,13 @@ export class Ground {
   private readonly colour: number[] = [];
   private readonly layer: number[] = [];
   private readonly index: number[] = [];
+
+  private readonly unlit: boolean;
+
+  /** `unlit`: nobody has a lamp on in here, so after dark its dark corners stay dark (a shop's glow) */
+  constructor(unlit = false) {
+    this.unlit = unlit;
+  }
 
   public get triangles(): number {
     return this.index.length / 3;
@@ -97,13 +107,47 @@ export class Ground {
     this.index.push(base, base + 1, base + 3, base, base + 3, base + 2);
   }
 
+  /** A flat piece anywhere: one corner, and the two edges that leave it (it looks the way `u` turning to `v` points). `spin`: the photograph on its side */
+  public piece(photo: Photo, o: THREE.Vector3, u: THREE.Vector3, v: THREE.Vector3, tint: number, { open = 0.85, low = open, spin = false }: { open?: number; low?: number; spin?: boolean } = {}): void {
+    const n = PIECE.crossVectors(u, v).normalize();
+    const [lu, lv] = [u.length(), v.length()];
+    const base = this.layer.length;
+    c.setHex(tint);
+    // (the photograph starts somewhere else on every piece)
+    const [ju, jv] = [hash(o.x, o.z) * 7, hash(o.y, o.x) * 7];
+    for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      const [s, t] = [ju + a * lu, jv + b * lv];
+      this.corner(photo, o.x + u.x * a + v.x * b, o.y + u.y * a + v.y * b, o.z + u.z * a + v.z * b, n.x, n.y, n.z, spin ? t : s, spin ? s : t, b ? open : low);
+    }
+    this.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+
+  /** A piece by its corners, going round it the way it faces (left out, the fourth makes it a triangle); `spin` as for `piece` */
+  public quad(photo: Photo, a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, e: THREE.Vector3 | null, tint: number, { open = 0.85, low = open, spin = false }: { open?: number; low?: number; spin?: boolean } = {}): void {
+    const u = QU.subVectors(b, a);
+    const n = PIECE.crossVectors(u, QV.subVectors(e ?? d, a)).normalize();
+    u.normalize();
+    const v = QV.crossVectors(n, u);
+    const base = this.layer.length;
+    c.setHex(tint);
+    const [ju, jv] = [hash(a.x, a.z) * 7, hash(a.y, a.x) * 7];
+    [a, b, d, e].forEach((p, i) => {
+      if (!p) return;
+      const [s, t] = [ju + (p.x - a.x) * u.x + (p.y - a.y) * u.y + (p.z - a.z) * u.z, jv + (p.x - a.x) * v.x + (p.y - a.y) * v.y + (p.z - a.z) * v.z];
+      this.corner(photo, p.x, p.y, p.z, n.x, n.y, n.z, spin ? t : s, spin ? s : t, i > 1 ? open : low);
+    });
+    this.index.push(base, base + 1, base + 2);
+    if (e) this.index.push(base, base + 2, base + 3);
+  }
+
   private corner(photo: Photo, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, open: number): void {
     const [layer, size] = PHOTOS[photo];
     this.at.push(x, y, z);
     this.normal.push(nx * 127, ny * 127, nz * 127, 0);
     this.uv.push(u / size, v / size);
     this.colour.push(...[c.r, c.g, c.b].map((q) => 255 * Math.min(1, Math.sqrt(Math.max(0, q) / 2.5))), 255 * open);
-    this.layer.push(layer);
+    // (a quarter on top says so to the shader; the picture is found by the whole number)
+    this.layer.push(this.unlit ? layer + 0.25 : layer);
   }
 
   public shape(): THREE.BufferGeometry {

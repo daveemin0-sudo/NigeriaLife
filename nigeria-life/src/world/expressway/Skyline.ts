@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { assetUrl } from '../../assets/assetUrl';
 import { lightAtNight, softSpot } from '../street/NightGlow';
 import { seededRandom } from '../../graphics/MeshBaker';
+import { farLamps, openSea } from '../../graphics/Water';
+import { SKY } from '../SkyDome';
 import { EXPRESS } from './layout';
 
 /**
@@ -17,8 +19,6 @@ const BELOW = 0.05;
 /** How long the change from one to the other takes, metres of road either side of the water's edge */
 const FADE = 110;
 
-const MIST = new THREE.Color();
-
 export class Skyline {
   public readonly group = new THREE.Group();
   private readonly land: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -26,6 +26,10 @@ export class Skyline {
   private readonly haze: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
   private readonly lit: THREE.Points;
+  /** The street lamps along the far shore: the same that stand in the water as streaks */
+  private readonly lamps: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
+  /** How many of them are to the north: those there are where the open sea lies south */
+  private readonly north: number;
 
   constructor() {
     this.group.name = 'skyline';
@@ -47,7 +51,7 @@ export class Skyline {
       colour[i * 4 + 3] = row === 0 ? 0 : 1;
     }
     strip.setAttribute('color', new THREE.BufferAttribute(colour, 4));
-    this.haze = new THREE.Mesh(strip, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false }));
+    this.haze = new THREE.Mesh(strip, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false, toneMapped: false }));
     this.haze.renderOrder = -12;
     this.haze.name = 'skyline haze';
     for (const m of [this.haze, this.land, this.shore]) {
@@ -65,7 +69,11 @@ export class Skyline {
       this.group.add(m);
     }
     this.lit = this.windows(island);
-    this.group.add(this.lit);
+    const lamps = [...farLamps()].sort((a, b) => a.z - b.z);
+    this.north = lamps.filter((l) => l.z < -0.05).length;
+    this.lamps = this.round('far lamps', lamps.flatMap((l, i) => [l.x * RADIUS * 0.985, 0.9 + ((i * 7) % 5) * 0.4, l.z * RADIUS * 0.985]), new THREE.PointsMaterial({ size: 7.5, map: softSpot(), vertexColors: true, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    this.lamps.geometry.setAttribute('color', new THREE.Float32BufferAttribute(lamps.flatMap((l) => l.colour.clone().multiplyScalar(0.45 + 0.75 * l.bright).toArray()), 3));
+    this.group.add(this.lit, this.lamps);
   }
 
   private band(picture: THREE.Texture, v0: number, v1: number, turn: number): Skyline['land'] {
@@ -87,11 +95,18 @@ export class Skyline {
       const a = near ? island + (rand() - 0.5) * 1.75 : rand() * Math.PI * 2;
       at.push(Math.sin(a) * RADIUS * 0.99, 0.6 + (near ? rand() ** 1.7 * 17 : rand() ** 1.6 * 4.2), Math.cos(a) * RADIUS * 0.99);
     }
+    const look = new THREE.PointsMaterial({ color: 0xffcf8a, size: 1.5, map: softSpot(), transparent: true, opacity: 0, depthWrite: false, fog: false });
+    const points = this.round('skyline windows', at, look);
+    lightAtNight(points, look, 0.85);
+    return points;
+  }
+
+  /** Points on the horizon all round, that go where the camera goes */
+  private round(name: string, at: number[], look: THREE.PointsMaterial): THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial> {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-    const look = new THREE.PointsMaterial({ color: 0xffcf8a, size: 1.5, map: softSpot(), transparent: true, opacity: 0, depthWrite: false, fog: false });
     const points = new THREE.Points(g, look);
-    points.name = 'skyline windows';
+    points.name = name;
     points.frustumCulled = false;
     points.renderOrder = -10;
     points.onBeforeRender = (_r, _s, camera) => {
@@ -100,20 +115,28 @@ export class Skyline {
     };
     points.matrixAutoUpdate = false;
     points.matrixWorldAutoUpdate = false;
-    lightAtNight(points, look, 0.85);
     return points;
   }
 
+  /** The lamps come on with the night, as their streaks in the water do */
+  private lamplight(count: number): void {
+    const night = SKY.uNight.value;
+    this.lamps.visible = night > 0.01;
+    this.lamps.material.opacity = night;
+    this.lamps.geometry.setDrawRange(0, count);
+  }
+
   /** South of the island, by the creek and the ocean: only the haze where the water ends */
-  public overWater(haze: THREE.Color): void {
+  public overWater(water: THREE.Color): void {
     this.land.visible = this.shore.visible = this.lit.visible = false;
-    // The colour of the sky low over the sea: as light as the haze is, without the dust of the streets
-    const light = Math.max(haze.r, haze.g, haze.b);
-    this.haze.material.color.setRGB(light * 0.88, light * 0.93, light);
+    openSea.value = 1;
+    this.lamplight(this.north);
+    // The far water itself, on to the horizon
+    this.haze.material.color.copy(water);
   }
 
   /** Where the player is along the road, and what colour the haze and the daylight are now */
-  public update(z: number, haze: THREE.Color): void {
+  public update(z: number, haze: THREE.Color, water: THREE.Color): void {
     const { lagoonFrom: a, lagoonTo: b } = EXPRESS;
     const out = THREE.MathUtils.smoothstep(Math.min(z - Math.min(a, b), Math.max(a, b) - z), -FADE, FADE);
     this.land.material.opacity = 0.82 * (1 - out);
@@ -121,8 +144,10 @@ export class Skyline {
     this.land.visible = out < 0.99;
     this.shore.visible = out > 0.01;
     this.lit.visible = true;
-    // (over the water it is a blue-grey mist, as the far water is)
-    this.haze.material.color.copy(haze).multiply(MIST.setRGB(1 - 0.36 * out, 1 - 0.25 * out, 1 - 0.18 * out));
+    openSea.value = 0;
+    this.lamplight(Infinity);
+    // (over the lagoon it is the far water itself)
+    this.haze.material.color.copy(haze).lerp(water, out);
     // As light as the day is: the haze has the colour of it
     const light = THREE.MathUtils.clamp(Math.max(haze.r, haze.g, haze.b) * 1.15, 0.015, 1);
     for (const m of [this.land, this.shore]) m.material.color.setRGB(light, light, light).lerp(haze, 0.25);

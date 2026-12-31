@@ -17,7 +17,7 @@ export function shutterShop(F, u, v, w, h, wallO, { open = 0, tint = '#9fb0b8', 
 export function shopInside(F, u, v, w, h, d, goods = 'mixed') {
   if (making.far) { face(F, u, v, w, h, 0.02, { layer: 'plain', tint: '#3a362e', step: 99 }); return; }
   const D = 2.4, o = { layer: 'plaster', tint: '#8d8574', step: 9, k: 0.5 }; quad(at(F, u, v, -d - D), F.u.clone().multiplyScalar(w), F.v.clone().multiplyScalar(h), { ...o, k: 0.32, at: F.o });
-  quad(at(F, u, v, -d - D), F.n.clone().multiplyScalar(D), F.v.clone().multiplyScalar(h), { ...o, at: F.o }); quad(at(F, u + w, v, -d), F.n.clone().multiplyScalar(-D), F.v.clone().multiplyScalar(h), { ...o, at: F.o });
+  quad(at(F, u, v, -d), F.n.clone().multiplyScalar(-D), F.v.clone().multiplyScalar(h), { ...o, at: F.o }); quad(at(F, u + w, v, -d - D), F.n.clone().multiplyScalar(D), F.v.clone().multiplyScalar(h), { ...o, at: F.o });
   quad(at(F, u, v, -d), F.u.clone().multiplyScalar(w), F.n.clone().multiplyScalar(-D), { layer: 'tiles', tint: '#9c948a', k: 0.55, at: F.o }); quad(at(F, u, v + h, -d - D), F.u.clone().multiplyScalar(w), F.n.clone().multiplyScalar(D), { ...o, k: 0.3, at: F.o });
   const C = goods === 'cloth' ? ['#c0392b', '#e0a526', '#1f6f8b', '#7d3c98', '#d35400', '#1e8449', '#f0e2c0', '#283593'] : goods === 'phones' ? ['#dfe6ea', '#cfd8dc', '#263238', '#90a4ae'] : ['#c62828', '#f9a825', '#2e7d32', '#1565c0', '#eceff1', '#ef6c00', '#6d4c41', '#fdd835'];
   for (let r = 0; r < 4; r++) { const y = v + 0.35 + r * 0.52; if (y > v + h - 0.3) break; box(F, u + 0.1, u + w - 0.1, y - 0.04, y, -d - D + 0.05, -d - D + 0.42, { layer: 'planks', tint: '#7d6a50', k: 0.7, step: 9 }, 'ft');

@@ -34,7 +34,7 @@ export async function run(browser, check) {
   // ------------------------------------------------------------------ The way itself
   const found = await page.evaluate(() => {
     const g = window.game;
-    const ways = g.waysHere();
+    const ways = { route: (...a) => g.wayOn(...a) };
     const solids = g.solidsHere();
     /** Walks a way in half-metre steps and counts the steps that brush something solid */
     const brushes = (fromX, fromZ, way) => {
@@ -50,42 +50,44 @@ export async function run(browser, check) {
       return hits;
     };
     const timed = (a, b, c, d) => { const t = performance.now(); const way = ways.route(a, b, c, d); return { way, ms: performance.now() - t }; };
-    const stadium = timed(10, 0, -60, 20);
+    const stadium = timed(-13, -3700, -52, -3748);
     const quay = timed(10, 0, -60, 70);
     const across = timed(112, 0, -50, 48);
-    // The Lagos airport now stands in Ikeja: it is drawn round (-100, -125) and put down 27 east, 6,370 north
+    // The Lagos airport now stands past Oshodi: it is drawn round (-100, -125) and put down 27 east, 4,977 north (north is -z)
     const AX = 27;
-    const AZ = 6370;
-    const straight = Math.hypot(-60 - 10, 20 - 0);
+    const AZ = -4977;
+    const straight = Math.hypot(-52 + 13, -3748 + 3700);
     const end = (way) => way.points[way.points.length - 1];
     return {
-      stadium: { metres: +stadium.way.metres.toFixed(1), straight: +straight.toFixed(1), reaches: stadium.way.reaches, brushes: brushes(10, 0, stadium.way), byTheGate: stadium.way.points.some((p) => p.x < -42 && p.x > -54 && Math.abs(p.z - 5) < 4), ms: +stadium.ms.toFixed(1) },
+      stadium: { metres: +stadium.way.metres.toFixed(1), straight: +straight.toFixed(1), reaches: stadium.way.reaches, brushes: brushes(-13, -3700, stadium.way), byTheGate: stadium.way.points.some((p) => p.x < -34 && p.x > -46 && Math.abs(p.z + 3763) < 4), ms: +stadium.ms.toFixed(1) },
       quay: { reaches: quay.way.reaches, brushes: brushes(10, 0, quay.way), byTheGate: quay.way.points.some((p) => p.x < -42 && p.x > -50 && Math.abs(p.z - 48) < 4.5) },
       across: { reaches: across.way.reaches, brushes: brushes(112, 0, across.way), metres: +across.way.metres.toFixed(1), ms: +across.ms.toFixed(1) },
-      airside: { fence: solids.at(-135 + AX, -90.4 + AZ, 0.3), street: solids.at(-135 + AX, -84 + AZ, 0), apron: solids.at(-125 + AX, -110 + AZ, 0) },
+      airside: { fence: solids.at(-166 + AX, -117 + AZ, 0.3), street: solids.at(-135 + AX, -84 + AZ, 0), apron: solids.at(-125 + AX, -110 + AZ, 0) },
     };
   });
-  check('the way from Broad Street to a seat inside the stadium goes round its wall and in at Gate A: it reaches, it is longer than the crow flies, and no step of it touches a wall',
+  check('the way from Ikorodu Road to a seat inside the stadium in Surulere goes round its wall and in at Gate A: it reaches, it is longer than the crow flies, and no step of it touches a wall',
     found.stadium.reaches && found.stadium.byTheGate && found.stadium.brushes === 0 && found.stadium.metres > found.stadium.straight + 3, found.stadium);
   check('the way to the quay goes in at the port gate, and the way from Banana Island to the port crosses the whole city without touching a wall, found in well under a quarter of a second',
     found.quay.reaches && found.quay.byTheGate && found.quay.brushes === 0 && found.across.reaches && found.across.brushes === 0 && found.across.ms < 250, { quay: found.quay, across: found.across });
-  check('the airport in Ikeja is fenced off from the street: the fence is solid, the pavement in front of it is not', found.airside.fence && !found.airside.street, found.airside);
+  check('the airport is fenced off from the street: the fence is solid, the pavement in front of it is not', found.airside.fence && !found.airside.street, found.airside);
 
   // ------------------------------------------------------------------ Walking it
-  await put(page, 10, 0);
-  const toSeat = await follow(page, -60, 20);
+  await put(page, -13.4, -3745);
+  await advance(page, 1);
+  const toSeat = await follow(page, -62, -3750);
   const seat = toSeat[toSeat.length - 1];
-  check('sent from the east pavement to a spot inside the stadium, the player walks there by the gate, never inside a wall on the way',
-    Math.hypot(seat.x + 60, seat.z - 20) < 0.5 && toSeat.every((s) => !s.inside) && toSeat.some((s) => s.x < -42 && s.x > -54 && Math.abs(s.z - 5) < 4), { seat, steps: toSeat.length, inside: toSeat.filter((s) => s.inside).length, last: toSeat.slice(-4) });
+  check('sent from Ikorodu Road to a spot inside the stadium, the player walks there by the gate, never inside a wall on the way',
+    Math.hypot(seat.x + 62, seat.z + 3750) < 0.5 && toSeat.every((s) => !s.inside) && toSeat.some((s) => s.x < -34 && s.x > -46 && Math.abs(s.z + 3763) < 4), { seat, steps: toSeat.length, inside: toSeat.filter((s) => s.inside).length, last: toSeat.slice(-4) });
 
   // To (10, 106): clear of the decks (a spot under one is taken for the footbridge itself, walked to straight)
   await put(page, 10, -100);
   const along = await follow(page, 10, 106);
   const alongEnd = along[along.length - 1];
   const onPavement = along.filter((s) => s.on === 'pavement').length / along.length;
-  // Pavement sits at sidewalkTop (0.28); "street level" means not on the bridge (same as streets suite).
+  // Pavement sits at sidewalkTop (0.28); "street level" means not on the bridge (same as streets suite)
+  // (a raised shop floor beside it is 0.41; the footbridge starts above that)
   check('a long walk down Broad Street keeps to the pavement, steps into the road only where a side street crosses, and stays on the ground under the footbridge',
-    Math.hypot(alongEnd.x - 10, alongEnd.z - 106) < 0.5 && onPavement > 0.85 && along.every((s) => !s.inside && s.y < 0.35), { alongEnd, onPavement: +onPavement.toFixed(2), steps: along.length });
+    Math.hypot(alongEnd.x - 10, alongEnd.z - 106) < 0.5 && onPavement > 0.85 && along.every((s) => !s.inside && s.y < 0.6), { alongEnd, onPavement: +onPavement.toFixed(2), steps: along.length, off: along.filter((s) => s.inside || s.y >= 0.6).slice(0, 4) });
 
   await put(page, 8.5, -22);
   const atBank = await follow(page, 16, -22, 20);
@@ -176,7 +178,8 @@ export async function run(browser, check) {
   // ------------------------------------------------------------------ A district, and a place with no inside
   await page.click('#nav-btn-map');
   await wait(1800);
-  const outside = await at(page);
+  // (from inside the hospital they set off from its door)
+  const outside = inHospital ? { x: 8.8, z: 75 } : await at(page);
   await page.evaluate(() => [...document.querySelectorAll('.district-chip-btn')].find((b) => /Surulere/.test(b.textContent))?.click());
   await wait(500);
   await page.evaluate(() => document.getElementById('btn-card-travel-dest')?.click());

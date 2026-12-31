@@ -1,7 +1,10 @@
 // E2E test for Compound fencing, sliding security gate, driveway, flowers, and car brand badges.
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { open, newPlayer, closeDialogs, wait } from './lib.mjs';
 
-const ARTIFACT_DIR = 'C:/Users/User/.gemini/antigravity/brain/b9c44c55-f7bc-420a-8af0-4637d105c126';
+const ARTIFACT_DIR = process.env.SHOTS_DIR || mkdtempSync(join(tmpdir(), 'compound-'));
 
 const snap = async (page, name) => {
   await page.evaluate(() => {
@@ -26,7 +29,7 @@ export async function run(browser, check) {
     // Buy plot and start building a duplex residence on Banana Island
     const plotId = 'lag-banana-e1';
     const buy = await g.land.buyFromState(plotId);
-    const build = await g.land.startBuilding(plotId, 'duplex', 137, -32, 1);
+    const build = await g.land.startBuilding(plotId, 'duplex', 541, -828, 1);
 
     // Fast-forward building hours to 100% finished
     await g.registry.transact((state) => {

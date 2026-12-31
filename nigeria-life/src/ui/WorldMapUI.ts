@@ -1,3 +1,4 @@
+import { showWholeLagos } from './WholeLagos';
 import * as THREE from 'three';
 import type { DistrictData, MapLandmark, MapProperty } from '../world/data/WorldDataTypes';
 import { WorldDataManager } from '../world/data/WorldDataManager';
@@ -61,24 +62,45 @@ export class WorldMapUI {
   /** Brings a point of the map into the middle (set by the HUD) */
   public onFocusPoint?: (x: number, z: number) => void;
   /** Glides the map along the road to a point (set by the HUD) */
-  public onRailTo?: (z: number) => void;
+  public onRailTo?: (z: number, x: number) => void;
+  /** What the place at a point of Lagos is called (set by the HUD) */
+  public nameAt?: (x: number, z: number) => string;
+  private railAt: { at: { x: number; z: number }; player: { x: number; z: number } | null } = { at: { x: 0, z: 0 }, player: null };
   private railEl: HTMLDivElement | null = null;
   private railReach = { minZ: -7235, maxZ: 900 };
+  /** The rail is the road north, or once the map looks at Lekki the road east to the refinery */
+  private railEast = false;
+  private static readonly NORTH: Array<[string, number, number]> = [['Agege', -6700, 0], ['Ikeja', -6000, 0], ['Airport', -5085, 0], ['Oshodi', -4800, 0], ['Mushin', -4250, 0], ['Yaba', -3470, 0], ['Third Mainland', -1950, 0], ['Broad Street', 0, 0], ['Victoria Island', 470, 260], ['Lekki, Epe ›', 940, 2620]];
+  private static readonly EAST: Array<[string, number]> = [['‹ Victoria Island', 560], ['Lekki Phase 1', 2620], ['Ikate', 4200], ['Chevron', 6950], ['Ajah', 10560], ['Sangotedo', 13160], ['Awoyaya', 14660], ['Lakowe', 17000], ['Bogije', 18300], ['Eleko', 20500], ['Free Zone', 25700], ['Refinery', 28330]];
 
   /**
    * Down the side of Lagos's map: the road from Broad Street to Agege as a line with its stops,
    * tapped to glide there, or dragged along to run up and down the whole of it. Shown for the
    * real Lagos only; `z` is where the map is looking, `me` where the player is.
    */
-  public updateRail(show: boolean, z: number, me: number | null, reach: { minZ: number; maxZ: number }): void {
+  public updateRail(show: boolean, at: { x: number; z: number }, player: { x: number; z: number } | null, reach: { minZ: number; maxZ: number }): void {
+    const east = at.x > 1100;
+    if (this.railEl && east !== this.railEast) {
+      this.railEl.remove();
+      this.railEl = null;
+    }
+    this.railEast = east;
+    this.railAt = { at: { x: at.x, z: at.z }, player: player && { x: player.x, z: player.z } };
+    // (along the road: z up the one, x down the other)
+    const z = east ? at.x : at.z;
+    const me = !player ? null : east ? (player.x > 300 ? player.x : null) : player.x < 1100 ? player.z : null;
     if (!this.railEl) {
       const rail = document.createElement('div');
       rail.id = 'map-rail';
       rail.className = 'map-rail';
-      const stops: Array<[string, number]> = [['Agege', -6900], ['Airport', -6262], ['Oshodi', -4950], ['Ikeja', -4400], ['Mainland', -3300], ['Third Mainland', -1950], ['Broad Street', 0], ['Victoria Island', 470]];
-      rail.innerHTML = `<div class="map-rail-track"><div class="map-rail-view" id="map-rail-view"></div><div class="map-rail-me" id="map-rail-me" title="You"></div></div>${stops.map(([name, at]) => `<button type="button" class="map-rail-stop" data-z="${at}"><span class="map-rail-dot"></span><span class="map-rail-name">${name}</span></button>`).join('')}`;
+      const stops: Array<[string, number, string]> = east ? WorldMapUI.EAST.map(([name, x]) => [name, x, `${x},316`]) : WorldMapUI.NORTH.map(([name, down, x]) => [name, down, x === 2620 ? '2620,316' : `${x},${down}`]);
+      rail.innerHTML = `<button type="button" class="map-rail-head" id="map-rail-head"><b></b><span>All of Lagos ›</span></button><div class="map-rail-track"><div class="map-rail-view" id="map-rail-view"></div><div class="map-rail-me" id="map-rail-me" title="You"></div></div>${stops.map(([name, along, to]) => `<button type="button" class="map-rail-stop" data-z="${along}" data-to="${to}"><span class="map-rail-dot"></span><span class="map-rail-name">${name}</span></button>`).join('')}`;
       this.container.appendChild(rail);
       this.railEl = rail;
+      rail.querySelector('#map-rail-head')!.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showWholeLagos(this.container, this.railAt.at, this.railAt.player, (x, down) => this.onRailTo?.(down, x));
+      });
       const track = rail.querySelector('.map-rail-track') as HTMLElement;
       const zAt = (clientY: number) => {
         const box = track.getBoundingClientRect();
@@ -87,24 +109,31 @@ export class WorldMapUI {
       };
       rail.querySelectorAll<HTMLElement>('.map-rail-stop').forEach((stop) => stop.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.onRailTo?.(Number(stop.dataset.z));
+        const [x, down] = stop.dataset.to!.split(',').map(Number);
+        this.onRailTo?.(down, x);
       }));
       // Dragged along: the whole road under one thumb
       let scrubbing = false;
+      const slide = (y: number) => (east ? this.onRailTo?.(316, Math.max(1120, zAt(y))) : this.onRailTo?.(zAt(y), zAt(y) > 250 ? 260 : 0));
       rail.addEventListener('pointerdown', (e) => {
-        if ((e.target as HTMLElement).closest('.map-rail-stop')) return;
+        if ((e.target as HTMLElement).closest('.map-rail-stop, .map-rail-head')) return;
         scrubbing = true;
         rail.setPointerCapture(e.pointerId);
-        this.onRailTo?.(zAt(e.clientY));
+        slide(e.clientY);
         e.stopPropagation();
       });
-      rail.addEventListener('pointermove', (e) => { if (scrubbing) this.onRailTo?.(zAt(e.clientY)); });
+      rail.addEventListener('pointermove', (e) => { if (scrubbing) slide(e.clientY); });
       const stop = () => { scrubbing = false; };
       rail.addEventListener('pointerup', stop);
       rail.addEventListener('pointercancel', stop);
     }
     this.railEl.style.display = show ? '' : 'none';
     if (!show) return;
+    // What it is that the map is looking at: a stretch of it seldom has a name in view
+    const here = this.nameAt?.(at.x, at.z) ?? 'Lagos';
+    const head = this.railEl.querySelector('#map-rail-head b')!;
+    if (head.textContent !== here) head.textContent = here;
+    if (east) reach = { minZ: 300, maxZ: 28560 };
     this.railReach = reach;
     const span = reach.maxZ - reach.minZ;
     // The stops along the track where they are on the road
@@ -591,6 +620,8 @@ export class WorldMapUI {
     const data = WorldDataManager.getInstance();
 
     for (const d of data.getDistricts()) {
+      // (along the road to Epe each town has its own name on the ground)
+      if (d.id === 'lekki' || d.id === 'ajah') continue;
       const label = document.createElement('div');
       label.className = 'map-area-name';
       label.textContent = d.name;
@@ -836,7 +867,8 @@ export class WorldMapUI {
         const own = this.ownOption?.(canonicalDest) ?? null;
         const drive = this.driveOption?.(canonicalDest) ?? null;
         const listed = canonicalDest.transportAvailability.filter((t) => t.mode !== 'car');
-        const options = [...listed.filter((t) => t.mode === 'walk'), ...(drive ? [drive] : []), ...(own ? [own] : []), ...listed.filter((t) => t.mode !== 'walk')];
+        // (on foot only where there is a way on foot: nobody sets out across the lagoon)
+        const options = [...(way ? listed.filter((t) => t.mode === 'walk') : []), ...(drive ? [drive] : []), ...(own ? [own] : []), ...listed.filter((t) => t.mode !== 'walk')];
         actions.innerHTML = `
           <div class="sheet-label">What you can do here</div>
           <div class="sheet-chips">

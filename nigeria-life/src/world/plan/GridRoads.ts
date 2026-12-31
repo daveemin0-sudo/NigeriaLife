@@ -39,6 +39,13 @@ export interface GridRoad {
   gap?: number;
   /** Lamps every so many metres; 0 for none */
   lampEvery?: number;
+  /** Does it go on past its `from` and its `to`, drawn there as another road (one drawn in lengths)? Then its median and lines run right up to that end */
+  goesOn?: readonly [boolean, boolean];
+}
+
+/** How far short of the end of a stretch a line or a median stops: not at all where the road itself goes on there */
+export function stopShort(road: GridRoad, [a, b]: readonly [number, number], by: number): [number, number] {
+  return [road.goesOn?.[0] && a === Math.min(road.from, road.to) ? a : a + by, road.goesOn?.[1] && b === Math.max(road.from, road.to) ? b : b - by];
 }
 
 
@@ -103,6 +110,12 @@ export function strip(road: GridRoad, a: number, b: number, c: number, d: number
   return road.axis === 'z'
     ? { minX: road.fixed + lo, maxX: road.fixed + hi, minZ: Math.min(a, b), maxZ: Math.max(a, b) }
     : { minX: Math.min(a, b), maxX: Math.max(a, b), minZ: road.fixed + lo, maxZ: road.fixed + hi };
+}
+
+/** The raised middles of the avenues, open where another road crosses: nothing is driven over them */
+export function mediansOf(roads: readonly GridRoad[]): Array<ReturnType<typeof strip>> {
+  const junctions = junctionsOf(roads);
+  return roads.filter((r) => r.median > 0 && !r.drawn).flatMap((r) => between(r, junctions, 0).map(([a, b]) => strip(r, a + 2, b - 2, -r.median, r.median)));
 }
 
 /** The city plan's zones: a carriageway for each road, its pavements cut where other roads cross (`tees`: only on the side a road comes from) */

@@ -191,8 +191,11 @@ import { EXPRESS, ROADSIDE, SIDE_ROADS } from '../world/expressway/layout';
 import { carryLagosSpot } from '../backend/LagosMoves';
 import { parseSavedAccount } from '../backend/SaveSchema';
 import { placeMouth } from '../world/expressway/PlaceFrame';
-import { kerbsFrom, wayIn, type KerbSet } from '../world/plan/Kerbs';
-import { estateRoads } from '../world/BananaEstate';
+import { kerbsFrom, RectIndex, wayIn, type KerbSet } from '../world/plan/Kerbs';
+import { IKOYI_ROADS, estateRoads } from '../world/ikoyi/IkoyiLayout';
+import { SOUTH_ROADS } from '../world/south/SouthLayout';
+import { ABUJA_ROADS, mediansOf } from '../world/plan/GridRoads';
+import { LEKKI, LEKKI_ROADS, TOLL_X } from '../world/lekki/LekkiLayout';
 import { isRushHour } from '../world/StreetLife';
 import { ResidentialInterior } from '../interiors/templates/ResidentialInterior';
 import { standardOf } from '../housing/HomeStandard';
@@ -223,8 +226,8 @@ import { StandIns } from '../graphics/people/StandIns';
 /** How often the player's position, the time of day and their vitals are written to the save */
 const AUTOSAVE_SECONDS = 5;
 
-/** Where people live: no hawkers or conductors calling (Banana Island's estate off Martins Street) */
-const QUIET_ESTATES = [{ minX: 100, maxX: 330, minZ: -160, maxZ: 160 }];
+/** Where people live: no hawkers or conductors calling (the gardens of Ikoyi either side of Glover and MacPherson, and Banana Island) */
+const QUIET_ESTATES = [{ minX: 285, maxX: 680, minZ: -550, maxZ: -80 }, { minX: 285, maxX: 860, minZ: -44, maxZ: 160 }, { minX: 400, maxX: 1115, minZ: -1115, maxZ: -650 }];
 
 /** Broad Street's carriageway, away from the crossings at the Martins Street junction: not to be walked onto */
 const NO_CROSSING = [
@@ -651,13 +654,13 @@ export class Game {
     // 9. Travel Modal Inter-District Arrival Warp
     this.hud.travelModal.onTravelArrived = (destId: string) => {
       if (destId === 'dest_lekki') {
-        this.player.mesh.position.set(55, 0, 0);
+        this.player.mesh.position.set(2680, 0, 302.6);
       } else if (destId === 'dest_oshodi') {
-        this.player.mesh.position.set(12, 0, -85);
+        this.player.mesh.position.set(-13, 0, -4868);
       } else if (destId === 'dest_vi') {
-        this.player.mesh.position.set(0, 0, 85);
+        this.player.mesh.position.set(9, 0, 400);
       } else if (destId === 'dest_ikeja') {
-        this.player.mesh.position.set(0, 0, -25);
+        this.player.mesh.position.set(13, 0, -5440);
       }
     };
 
@@ -2597,7 +2600,7 @@ export class Game {
     this.world.cityPopulation.solids = () => this.solidsHere();
     // Broad Street patrol NPCs use the same Solids so they slide along walls and props
     this.world.npcs.solids = () => this.solidsHere();
-    this.player.wayfinder = (fromX, fromZ, toX, toZ) => this.waysHere()?.route(fromX, fromZ, toX, toZ) ?? null;
+    this.player.wayfinder = (fromX, fromZ, toX, toZ) => this.wayOn(fromX, fromZ, toX, toZ);
     this.player.footbridge = () => this.world.cityManager.currentCityId === 'lagos';
     this.player.pavements = () => this.world.cityManager.currentCityId === 'lagos' && !this.world.interiorManager.isPlayerInside() && !this.world.interiorManager.busy;
     // Cars and bikes stand on Lagos's pavements and forecourts too (the other cities' ground is level)
@@ -2808,6 +2811,7 @@ export class Game {
     DrivableVehicle.hootTraffic = (x, z, dirX, dirZ, range, halfWidth) =>
       (this.world.cityManager.currentCityId === 'lagos' ? this.world.trafficSpawner : this.world.cityManager.lifeHere()?.traffic)?.hoot(x, z, dirX, dirZ, range, halfWidth) ?? 0;
     const roadsByCity = new Map<string, ReturnType<typeof zonesFor>>();
+    const carriageways = new Map<string, RectIndex<ReturnType<typeof zonesFor>[number]>>();
     // The roads a car drives on: the city's streets, and in Lagos Banana Island's estate roads too
     DrivableVehicle.roads = () => {
       const city = this.world.cityManager.currentCityId;
@@ -2820,9 +2824,10 @@ export class Game {
     DrivableVehicle.onRoad = (x, z) => {
       const roads = DrivableVehicle.roads?.();
       if (!roads) return true;
-      for (const zone of roads) if (zone.kind === 'carriageway' && x >= zone.minX && x <= zone.maxX && z >= zone.minZ && z <= zone.maxZ) return true;
-      for (const mouth of this.kerbsHere()?.junctions ?? []) if (x >= mouth.minX && x <= mouth.maxX && z >= mouth.minZ && z <= mouth.maxZ) return true;
-      return false;
+      const city = this.world.cityManager.currentCityId;
+      let index = carriageways.get(city);
+      if (!index) carriageways.set(city, (index = new RectIndex(roads.filter((zone) => zone.kind === 'carriageway'))));
+      return index.has(x, z) || !!this.kerbsHere()?.inMouth(x, z);
     };
     // What players build on their plots is solid too: when that changes, the list is made again
     this.registry.subscribe((state) => {
@@ -4235,11 +4240,12 @@ export class Game {
     };
   }
   private lastDrivenZ: number | null = null;
+  private lastDrivenX = 0;
   private rushToldAt = -1;
 
   /**
-   * Driving on the expressway: the toll is paid passing the plaza (either way), and at rush hour
-   * the driver is told what they are in for.
+   * Driving: the toll is paid passing the gate to Lekki (either way), and at rush hour whoever goes
+   * up the expressway is told what they are in for.
    */
   private onTheExpressway(): void {
     const car = this.player.isDriving ? this.player.currentVehicle : null;
@@ -4248,10 +4254,13 @@ export class Game {
       return;
     }
     const z = car.mesh.position.z;
+    const x = car.mesh.position.x;
     const before = this.lastDrivenZ;
+    const beforeX = this.lastDrivenX;
     this.lastDrivenZ = z;
-    if (before === null || Math.abs(car.mesh.position.x) > EXPRESS.half + 2) return;
-    if ((before - EXPRESS.toll) * (z - EXPRESS.toll) < 0) {
+    this.lastDrivenX = x;
+    if (before === null) return;
+    if ((beforeX - TOLL_X) * (x - TOLL_X) < 0 && Math.abs(z - LEKKI.z) < LEKKI.half + 4) {
       const toll = Math.round(400 * Policies.toll());
       if (toll === 0) showGameToast('🛣️ No toll this week: the Senator made the roads toll-free.', 'info', 3200);
       else {
@@ -4259,6 +4268,7 @@ export class Game {
         showGameToast(paid.success ? `🛣️ Toll ₦${toll} paid by eTag. Safe journey!` : '🛣️ eTag empty: the toll could not be paid. Top up soon o.', paid.success ? 'info' : 'warning', 3200);
       }
     }
+    if (Math.abs(x) > EXPRESS.half + 2) return;
     // Entering the expressway at rush hour
     if (before > MAIN_ROAD.zMin && z <= MAIN_ROAD.zMin && isRushHour(this.world.skyEnvironment.currentHour) && this.world.skyEnvironment.day !== this.rushToldAt) {
       this.rushToldAt = this.world.skyEnvironment.day;
@@ -4307,19 +4317,48 @@ export class Game {
     const parked = cars.filter((car) => car.parked).map((car) => ({ ...car }));
     for (const group of this.world.vehicles.parkedVehicles) parked.push({ ...bodyOf(group, { x: 0, z: 0, yaw: 0, halfWidth: 0, halfLength: 0 }) });
     parked.push(...this.standingCars());
-    return parked.map((car, index) => {
-      const c = Math.abs(Math.cos(car.yaw));
-      const s = Math.abs(Math.sin(car.yaw));
-      const hx = car.halfWidth * c + car.halfLength * s;
-      const hz = car.halfWidth * s + car.halfLength * c;
-      return { owner: `Parked car #${index}`, structure: false, height: 1.5, minX: car.x - hx, maxX: car.x + hx, minZ: car.z - hz, maxZ: car.z + hz };
-    });
+    return parked.map((car, index) => ({ ...this.groundOfCar(car), owner: `Parked car #${index}` }));
+  }
+
+  /** The ground a car takes, as a rectangle */
+  private groundOfCar(car: CarBody): Obstruction {
+    const c = Math.abs(Math.cos(car.yaw));
+    const s = Math.abs(Math.sin(car.yaw));
+    const hx = car.halfWidth * c + car.halfLength * s;
+    const hz = car.halfWidth * s + car.halfLength * c;
+    return { owner: 'Parked car', structure: false, height: 1.5, minX: car.x - hx, maxX: car.x + hx, minZ: car.z - hz, maxZ: car.z + hz };
   }
 
   /** The way on foot from where the player stands to a point in the city they are in. */
   public wayTo(x: number, z: number): Way | null {
     const from = this.player.position;
-    return this.waysHere()?.route(from.x, from.z, x, z) ?? null;
+    return this.wayOn(from.x, from.z, x, z);
+  }
+
+  /** The ground about somebody walking in a part of Lagos away from Broad Street, and when it was looked over */
+  private waysAbout: { ways: Wayfinder; x: number; z: number; at: number; solids: number } | null = null;
+
+  /**
+   * A way on foot. The middle of Lagos is mapped once; everywhere else (Victoria Island, Ikoyi, Lekki, the
+   * mainland) the hundred metres round whoever is walking are looked over as they set off, and kept a moment.
+   */
+  public wayOn(fromX: number, fromZ: number, toX: number, toZ: number): Way | null {
+    const near = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) < 158;
+    if (this.world.cityManager.currentCityId !== 'lagos' || (near(fromX, fromZ) && near(toX, toZ))) return this.waysHere()?.route(fromX, fromZ, toX, toZ) ?? null;
+    const solids = this.solidsHere();
+    const REACH = 110;
+    if (!solids || Math.max(Math.abs(toX - fromX), Math.abs(toZ - fromZ)) > REACH - 6) return null;
+    let about = this.waysAbout;
+    const inIt = (x: number, z: number, edge: number) => about && Math.abs(x - about.x) < REACH - edge && Math.abs(z - about.z) < REACH - edge;
+    if (!about || !inIt(fromX, fromZ, 25) || !inIt(toX, toZ, 6) || solids.count !== about.solids || performance.now() - about.at > 8000) {
+      const ground = { minX: fromX - REACH, maxX: fromX + REACH, minZ: fromZ - REACH, maxZ: fromZ + REACH, cell: 0.5 };
+      const here = (r: { minX: number; maxX: number; minZ: number; maxZ: number }) => r.maxX > ground.minX && r.minX < ground.maxX && r.maxZ > ground.minZ && r.minZ < ground.maxZ;
+      const cars: CarBody[] = [];
+      this.world.trafficSpawner.cars(fromX, fromZ, REACH, cars);
+      const standing = [...cars.filter((car) => car.parked), ...this.standingCars()].map((car) => this.groundOfCar(car));
+      about = this.waysAbout = { ways: new Wayfinder(new Solids([...solids.all.filter(here).map((r) => ({ ...r, owner: '', structure: !!r.wall, height: r.wall ? 4 : 1.5 })), ...standing.filter(here)]), zonesFor('lagos').filter(here), NO_CROSSING, ground), x: fromX, z: fromZ, at: performance.now(), solids: solids.count };
+    }
+    return about.ways.route(fromX, fromZ, toX, toZ);
   }
 
   /**
@@ -4411,6 +4450,8 @@ export class Game {
       solids.add(expressway.slice(this.expresswaySolids));
       this.expresswaySolids = expressway.length;
     }
+    // The road to Epe comes and goes with the player
+    if (city === 'lagos') this.world.lekki.keep(solids);
     return solids;
   }
 
@@ -4420,6 +4461,7 @@ export class Game {
   private expresswayPavements = 0;
 
   private kerbsByCity = new Map<string, KerbSet>();
+  private lekkiKerbs = 0;
 
   /** The pavements a driven car may not go onto, where the player is (none indoors) */
   public kerbsHere(): KerbSet | null {
@@ -4428,7 +4470,13 @@ export class Game {
     let kerbs = this.kerbsByCity.get(city);
     // The expressway's pavements are laid as each stretch is built: made again when more have been
     if (kerbs && city === 'lagos' && this.world.expressway.pavements.length !== this.expresswayPavements) kerbs = undefined;
+    // The forecourts along the road to Epe come with its lengths: their ways in are opened as they do
+    if (kerbs && city === 'lagos' && this.world.lekki.version !== this.lekkiKerbs) {
+      this.lekkiKerbs = this.world.lekki.version;
+      kerbs.open(this.world.lekki.mouths());
+    }
     if (!kerbs) {
+      if (city === 'lagos') this.lekkiKerbs = this.world.lekki.version;
       if (city === 'lagos') this.expresswayPavements = this.world.expressway.pavements.length;
       this.kerbsByCity.set(city, (kerbs = this.kerbsIn(city)));
     }
@@ -4454,8 +4502,8 @@ export class Game {
       // (from its own street's kerb where it stands elsewhere, to 4 m in)
       for (const place of ROADSIDE) if (takesCars.test(place.id)) ways.push(place.at ? placeMouth(place) : across(place.side, place.z - place.length / 2, place.z + place.length / 2));
       for (const road of SIDE_ROADS) ways.push(across(road.side, road.z - road.half - 2, road.z + road.half + 2));
-      // The forecourts of Victoria Island's offices, and Quilox's car park
-      ways.push(...this.world.south.mouths());
+      // The forecourts of the offices in Victoria Island and Ikoyi, and Quilox's car park
+      ways.push(...this.world.south.mouths(), ...this.world.ikoyi.mouths(), ...this.world.lekki.mouths());
       // Broad Street: the NaijaPetro forecourt (its pad 18 m along the road) and God's Grace Auto Works
       ways.push(wayIn(-13.5, 78.2, 1, 0, 17), wayIn(-13.5, 109, 1, 0, 10));
     }
@@ -5060,12 +5108,14 @@ export class Game {
         // People on the pavement are not in its way
         for (const p of Bodies.peopleNear(x, z, range)) if (DrivableVehicle.onRoad?.(p.x, p.z) ?? true) out.push({ x: p.x, z: p.z, yaw: 0, halfWidth: p.r, halfLength: p.r });
       },
-      onRoad: (x, z) => DrivableVehicle.onRoad?.(x, z) ?? true,
+      onRoad: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && ![...this.medians().near({ minX: x, maxX: x, minZ: z, maxZ: z })].some((r) => x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ && z < r.maxZ),
       divided: () => (this.world.cityManager.currentCityId === 'lagos' ? { from: EXPRESS.from, to: EXPRESS.junction, half: EXPRESS.half, gaps: EXPRESS.uTurns, ring: { z: EXPRESS.ring.z, r: (EXPRESS.ring.island + EXPRESS.ring.road) / 2 } } : null),
       limitAt: (x, z) => {
         const point = this.world.cityManager.currentCityId === 'lagos' ? this.world.interactiveObjects.find((o) => o.id === 'street-checkpoint')?.interactionPoint : null;
         return point && Math.hypot(x - point.x, z - point.z) < 45 ? 8.5 : Infinity;
       },
+      // The road to Epe past the toll gate is as fast as its traffic
+      cruiseAt: (x, z) => (this.world.cityManager.currentCityId === 'lagos' && x > TOLL_X + 60 && Math.abs(z - LEKKI.z) < LEKKI.half ? 22 : 13.5),
       lightAhead: (x, z, yaw) => (this.world.cityManager.currentCityId === 'lagos' ? this.world.trafficSpawner : this.world.cityManager.lifeHere()?.traffic)?.lightAhead(x, z, yaw) ?? Infinity,
     };
   }
@@ -5091,6 +5141,13 @@ export class Game {
     showGameToast(`🚗 Auto drive to ${this.routeGuide.destination}. Touch the wheel or a pedal to take over.`, 'success', 4200);
   }
   private autoWanted = false;
+  private raised: { city: string; medians: RectIndex<ReturnType<typeof mediansOf>[number]> } | null = null;
+  /** The raised medians of the city's avenues: a car on auto drive keeps off them */
+  private medians(): RectIndex<ReturnType<typeof mediansOf>[number]> {
+    const city = this.world.cityManager.currentCityId;
+    if (this.raised?.city !== city) this.raised = { city, medians: new RectIndex([city === 'lagos' ? [...IKOYI_ROADS, ...SOUTH_ROADS] : city === 'abuja' ? ABUJA_ROADS : [], ...(city === 'lagos' ? LEKKI_ROADS : [])].flatMap(mediansOf)) };
+    return this.raised.medians;
+  }
 
   /** The soft dark patch on the road under the car being driven (see contactShadowTexture) */
   private carContact: THREE.Mesh | null = null;
@@ -5596,7 +5653,7 @@ export class Game {
       this.hud.worldMapUI.updatePins(this.world.worldMap.mapCamera);
       const map = this.world.worldMap;
       const lagosMap = map.showingRealWorld && map.renderer.currentCityId === 'lagos';
-      this.hud.worldMapUI.updateRail(lagosMap, map.view.z, lagosMap && this.world.cityManager.currentCityId === 'lagos' ? this.player.position.z : null, map.reach);
+      this.hud.worldMapUI.updateRail(lagosMap, map.focus, lagosMap && this.world.cityManager.currentCityId === 'lagos' ? this.player.position : null, map.reach);
     }
 
     // Ripples move on every water surface

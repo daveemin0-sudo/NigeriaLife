@@ -1,3 +1,6 @@
+import { strip } from '../plan/GridRoads';
+import type { Rect } from '../plan/CityPlan';
+import { LEKKI, LEKKI_AREAS, LEKKI_BEACH, LEKKI_LINK, LEKKI_NORTH, LEKKI_ROADS, NARROWS } from '../lekki/LekkiLayout';
 import * as THREE from 'three';
 import { WorldDataManager } from '../data/WorldDataManager';
 import { WorldMapPrefabs } from './WorldMapPrefabs';
@@ -661,16 +664,17 @@ export class WorldMapRenderer {
     const lagos = this.currentCityId === 'lagos';
     const round = this.currentCityId === 'abuja' ? 0x5c7a32 : this.currentCityId === 'port_harcourt' ? 0x2f6b4a : 0x0d8fd8;
     // Lagos: under the whole length of the road, from the ocean south of the island (+z) to the end past Agege, up north (-z)
-    const sea = new THREE.Mesh(lagos ? new THREE.PlaneGeometry(3200, 9200) : new THREE.PlaneGeometry(1600, 1600), new THREE.MeshBasicMaterial({ color: round }));
+    const sea = new THREE.Mesh(lagos ? new THREE.PlaneGeometry(32000, 9200) : new THREE.PlaneGeometry(1600, 1600), new THREE.MeshBasicMaterial({ color: round }));
     sea.rotation.x = -Math.PI / 2;
-    sea.position.set(0, -0.4, lagos ? -3500 : 0);
+    sea.position.set(lagos ? 14_000 : 0, -0.4, lagos ? -3500 : 0);
     this.cityContentGroup.add(sea);
     if (!lagos) return;
     // The open sea is deeper blue than the lagoon
-    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(3200, 780), new THREE.MeshBasicMaterial({ color: 0x0757a8 }));
+    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(32000, 780), new THREE.MeshBasicMaterial({ color: 0x0757a8 }));
     ocean.rotation.x = -Math.PI / 2;
-    ocean.position.set(0, -0.35, 1112);
+    ocean.position.set(14_000, -0.35, 1112);
     this.cityContentGroup.add(ocean);
+    this.chartLekki();
     // Names on the water and the land, big enough to read from high up
     this.addWaterLabel('ATLANTIC OCEAN', 640, 0.5, 860, 330, 82, '#e0f2fe');
     this.addWaterLabel('FIVE COWRIES CREEK', 330, 0.5, 224, 260, 48, '#e0f2fe');
@@ -678,10 +682,42 @@ export class WorldMapRenderer {
     this.addWaterLabel('LAGOS LAGOON', 320, 0.5, -1950, 300, 75, '#e0f2fe');
     this.addWaterLabel('LAGOS LAGOON', -320, 0.5, -1650, 300, 75, '#e0f2fe');
     this.addWaterLabel('THIRD MAINLAND BRIDGE', -150, 0.5, -2250, 230, 40, '#fef9c3');
-    this.addWaterLabel('BANANA ISLAND', 240, 8, -40, 150, 34, '#fefce8');
-    for (const [name, z] of [['LAGOS ISLAND', -190], ['IKOYI', -1050], ['YABA · MAINLAND', -3350], ['MUSHIN', -4150], ['IKEJA', -4500], ['OSHODI', -4950], ['AIRPORT', -6260], ['AGEGE', -6800]] as Array<[string, number]>) {
+    this.addWaterLabel('BANANA ISLAND', 770, 16, -1015, 230, 44, '#fefce8');
+    for (const [street, x, z] of [['AWOLOWO ROAD', 190, -62], ['BOURDILLON ROAD', 570, -62], ['ALFRED REWANE ROAD', 262, -400], ['GERRARD ROAD', 560, -300], ['OSBORNE ROAD', 640, -560], ['OZUMBA MBADIWE AVENUE', 480, 316], ['ADEOLA ODEKU STREET', 130, 470], ['ADETOKUNBO ADEMOLA STREET', 380, 640], ['AKIN ADESOLA STREET', 262, 555], ['EKO BOULEVARD', 250, 790]] as Array<[string, number, number]>) {
+      this.addWaterLabel(street, x, 12, z, Math.max(52, street.length * 3.75), 13, '#fef9c3');
+    }
+    this.addWaterLabel('IKOYI', 560, 14, -180, 170, 46, '#fefce8');
+    this.addWaterLabel('FALOMO BRIDGE', 380, 0.5, 200, 130, 24, '#fef9c3');
+    for (const [name, z] of [['LAGOS ISLAND', -190], ['YABA', -3440], ['JIBOWU', -3820], ['MUSHIN', -4320], ['OSHODI', -4800], ['AIRPORT', -5180], ['IKEJA', -5950], ['AGEGE', -6800]] as Array<[string, number]>) {
       this.addWaterLabel(name, 175, 0.5, z, 170, 34, '#fefce8');
     }
+    this.addWaterLabel('SURULERE', -190, 14, -3680, 150, 30, '#fefce8');
+  }
+
+  /** The road to Epe as a chart draws it, under the real one (which is there only near where the map is looking): land, sand, streets and names */
+  private chartLekki(): void {
+    const flat = (colour: number, y: number, rects: Rect[]) => {
+      const at: number[] = [];
+      for (const r of rects) at.push(r.minX, y, r.minZ, r.minX, y, r.maxZ, r.maxX, y, r.maxZ, r.minX, y, r.minZ, r.maxX, y, r.maxZ, r.maxX, y, r.minZ);
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)), new THREE.MeshBasicMaterial({ color: colour }));
+      this.cityContentGroup.add(mesh);
+    };
+    flat(0x8a9a5b, -0.3, [{ minX: 1080, maxX: NARROWS.to, minZ: NARROWS.north, maxZ: LEKKI_BEACH.from }, { minX: NARROWS.to, maxX: LEKKI.to + 300, minZ: LEKKI_NORTH, maxZ: LEKKI_BEACH.from }]);
+    flat(0xe3d3a4, -0.29, [{ minX: 1080, maxX: LEKKI.to + 300, minZ: LEKKI_BEACH.from, maxZ: LEKKI_BEACH.surf }]);
+    flat(0x3f444c, -0.2, [...LEKKI_ROADS.flat(), LEKKI_LINK].map((r) => strip(r, r.from, r.to, -r.halfRoad, r.halfRoad)));
+    this.addWaterLabel('LEKKI-IKOYI LINK BRIDGE', 1235, 0.5, 40, 260, 34, '#fef9c3');
+    this.addWaterLabel('TOLL GATE', 1352, 14, 250, 110, 24, '#fef9c3');
+    for (let x = 3400; x < LEKKI.to; x += 5200) {
+      this.addWaterLabel('LAGOS LAGOON', x, 0.5, LEKKI_NORTH - 170, 300, 75, '#e0f2fe');
+      this.addWaterLabel('ATLANTIC OCEAN', x, 0.5, 880, 330, 82, '#e0f2fe');
+    }
+    for (const a of LEKKI_AREAS.slice(1)) {
+      const next = LEKKI_AREAS[LEKKI_AREAS.indexOf(a) + 1]?.from ?? LEKKI.to;
+      for (let x = a.from + Math.min(320, (next - a.from) / 2); x < next - 60; x += 640) this.addWaterLabel(a.name.toUpperCase(), x, 16, 236, Math.max(120, a.name.length * 12), 29, '#fefce8');
+      // The expressway's own name, again and again: it is 27 km long
+      this.addWaterLabel('LEKKI-EPE EXPRESSWAY', a.from + 200, 12, LEKKI.z, 100, 13, '#fef9c3');
+    }
+    for (const r of LEKKI_ROADS.flat()) if (r.axis === 'z' || r.id.startsWith('admiralty-way')) this.addWaterLabel(r.name.toUpperCase(), r.axis === 'z' ? r.fixed : (r.from + r.to) / 2, 12, r.axis === 'x' ? r.fixed : Math.abs(r.from - LEKKI.z) > Math.abs(r.to - LEKKI.z) ? (r.from + LEKKI.z) / 2 : (r.to + LEKKI.z) / 2, Math.max(52, r.name.length * 3.75), 13, '#fef9c3');
   }
 
   private buildLagosRoadsAndBridges(): void {
@@ -1120,7 +1156,12 @@ export class WorldMapRenderer {
     ctx.shadowOffsetX = 2;
     ctx.shadowOffsetY = 2;
 
-    ctx.fillText(text, 256, 64);
+    // (edged in dark, so that it reads on pale ground too)
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = 'rgba(15, 25, 20, 0.85)';
+    ctx.strokeText(text, 256, 64, 500);
+    ctx.fillText(text, 256, 64, 500);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.minFilter = THREE.LinearFilter;

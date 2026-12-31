@@ -13,9 +13,10 @@ export interface BoardFace {
   z: number;
   /** Turned to the traffic (a) or the face behind (b) */
   face: 'a' | 'b';
-  mesh: THREE.Mesh;
+  /** Null until its stretch of road is built (far ones come a moment after the start) */
+  mesh: THREE.Mesh | null;
   /** The advert it carries when nobody has rented it */
-  base: THREE.Texture;
+  base: THREE.Texture | null;
   /** What it shows when nobody has rented it, in words */
   house: string;
 }
@@ -29,6 +30,8 @@ export interface Advert {
 }
 
 const faces = new Map<string, BoardFace>();
+/** The rented adverts by board, for those not built yet */
+const wanted = new Map<string, Advert>();
 const painted = new Map<string, { key: string; texture: THREE.CanvasTexture }>();
 
 function draw(ad: Advert): THREE.CanvasTexture {
@@ -74,7 +77,10 @@ function shade(hex: string, by: number): string {
 
 export const Billboards = {
   register(face: BoardFace): void {
+    if (!face.mesh && faces.get(face.id)?.mesh) return;
     faces.set(face.id, face);
+    const ad = wanted.get(face.id);
+    if (face.mesh && ad) this.paint(face.id, ad);
   },
 
   /** From the island out */
@@ -89,7 +95,9 @@ export const Billboards = {
   /** Puts an advert on a board, or the house advert back when `ad` is null */
   paint(id: string, ad: Advert | null): void {
     const face = faces.get(id);
-    if (!face) return;
+    if (ad) wanted.set(id, ad);
+    else wanted.delete(id);
+    if (!face?.mesh) return;
     const material = face.mesh.material as THREE.MeshBasicMaterial;
     const was = painted.get(id);
     if (!ad) {

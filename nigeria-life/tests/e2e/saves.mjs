@@ -99,7 +99,7 @@ export async function run(browser, check) {
     if (saved && saved.world && Math.abs(saved.world.x - 31) < 0.5) break;
     await wait(500);
   }
-  check('the autosave writes a versioned save holding the world state', saved && saved.version === 7 && saved.world && Math.abs(saved.world.x - 31) < 0.5 && Math.abs(saved.world.z + 22) < 0.5, saved);
+  check('the autosave writes a versioned save holding the world state', saved && saved.version === 10 && saved.world && Math.abs(saved.world.x - 31) < 0.5 && Math.abs(saved.world.z + 22) < 0.5, saved);
   await reload(page);
   const after = await page.evaluate(() => { const g = window.game; const d = g.hud.backend.getData(); return { x: g.player.position.x, z: g.player.position.z, rot: g.player.mesh.rotation.y, hour: g.world.skyEnvironment.currentHour, hunger: d.stats.hunger, energy: d.stats.energy }; });
   check('reload restores position and facing', Math.abs(after.x - 31) < 1 && Math.abs(after.z + 22) < 1 && Math.abs(after.rot - 1.25) < 0.1, after);
@@ -140,6 +140,8 @@ export async function run(browser, check) {
   const fares = () => page.evaluate(() => window.game.hud.backend.getData().transactionHistory.filter((t) => t.type === 'TRAVEL_COST').reduce((sum, t) => sum + t.amount, 0));
   // Fares are earnable (Lagos to Port Harcourt is ₦85,000): the player is given the money for it
   await page.evaluate(() => window.game.hud.backend.performGig(10_000_000, 0, 'test: travelling money'));
+  // (and the passport every flight asks for)
+  await page.evaluate(() => { const b = window.game.hud.backend; b.data.inventory.push({ id: 'ng_passport', name: 'Nigerian passport', type: 'document', quantity: 1 }); b.saveData(); });
   const beforeFlight = await fares();
   await page.evaluate(() => window.game.hud.interstateModal.open('lagos'));
   await wait(500);
