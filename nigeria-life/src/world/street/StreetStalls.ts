@@ -98,8 +98,8 @@ export function suyaStand(got: Map<string, THREE.BufferGeometry>, canopy = 0x9c3
     glow: mergeGeometries([piece('coals'), piece('flame', x + LANTERN, 1.72, z)]),
   };
 }
-/** Where Mallam Bisi's stand is on Broad Street, by the kerb beside the footbridge stairs: people pass between them */
-export const SUYA_STAND = { x: -8.42, z: 16.5 };
+/** Where Mallam Bisi's stand is on Broad Street, by the kerb beside the footbridge stairs, two metres left between them for people to pass */
+export const SUYA_STAND = { x: -8.05, z: 16.5 };
 const CLOTHS = [0x3f6fae, 0x9c3a3a, 0x3f7d58, 0xb98a3a, 0xd9d3c4, 0x6b4a7d];
 /** What is laid out at the stalls that sell goods, one after another */
 const LAID = ['provisions', 'fruit', 'phones', 'fruit', 'clothes', 'provisions'];
