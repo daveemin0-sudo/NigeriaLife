@@ -14,6 +14,8 @@ export interface TopMenuHooks {
   openFleet(): void;
   openApp(app: string): void;
   openMap(): void;
+  /** The list of places to be shown the way to */
+  goTo(): void;
   cashMachine(): void;
   musicPlaying(): boolean;
   /** Lagos State House, and who governs now */
@@ -93,6 +95,7 @@ export class TopMenu {
         ${need('social', '💬', 'Social', '#ec4899')}${need('hygiene', '🫧', 'Hygiene', '#14b8a6')}${need('bladder', '🚽', 'Bladder', '#8b5cf6')}${need('health', '❤️', 'Health', '#ef4444')}
       </div>
       ${row('wallet', '👛', naira(total), `Cash ${naira(data.walletCash)} · Bank ${naira(data.bank.balance)}`, '<b class="tm-plus">+</b>')}
+      ${row('goto', '🧭', 'Where to?', 'Home, places you have been, or any other: the way is shown')}
       ${row('today', '🔥', "Today's hustle", this.hooks.today?.() ?? 'Three hustles, your streak, the ladder and the album')}
       ${row('quests', '🎯', 'Story missions', 'The story across the three cities')}
       ${row('music', '🎵', 'Music', this.hooks.musicPlaying() ? 'Playing now' : 'Afrobeats, Amapiano and your own songs')}
@@ -130,6 +133,7 @@ export class TopMenu {
     else if (act === 'fleet') this.hooks.openFleet();
     else if (act === 'state') this.hooks.openStateHouse();
     else if (act === 'map') this.hooks.openMap();
+    else if (act === 'goto') this.hooks.goTo();
     else if (act.startsWith('app:')) this.hooks.openApp(act.slice(4));
   }
 }

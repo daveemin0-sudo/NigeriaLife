@@ -157,6 +157,8 @@ import { RideService } from '../phone/services/RideService';
 import { myProfile } from '../social/Profile';
 import { profileKey } from '../backend/Profile';
 import { MiniMap } from '../ui/MiniMap';
+import { GoToSheet, PlacesBeen, type GoToPlace } from '../ui/GoToSheet';
+import { streetName } from '../world/Streets';
 import { Shifts } from '../jobs/HandWork';
 import { CareerShift } from '../jobs/CareerShift';
 import { uniformFor } from '../jobs/Uniforms';
@@ -176,6 +178,8 @@ import { MARINA } from '../world/expressway/Roadside';
 import { FurnitureThumbs } from '../ui/FurnitureThumbs';
 import { DriveControls } from '../ui/DriveControls';
 import { StreetAmbience } from '../audio/StreetAmbience';
+import { gestureToward } from '../interactions/Social';
+import { StreetTalk } from '../social/street/StreetTalk';
 import { CROSS_STREET_Z, MAIN_CORRIDOR_HALF, MAIN_ROAD, groundAt, onWater } from '../world/density/StreetLayout';
 import { loadPerson, loadSelf } from '../graphics/people/real/RealPerson';
 import { applyStreetLook, garmentMaterialsKept, loadSkinnedCharacter, playerGarments } from '../graphics/people/SkinnedCharacter';
@@ -213,7 +217,8 @@ import { OnlineAccount } from '../online/OnlineAccount';
 import { CloudSyncService } from '../backend/CloudSyncService';
 import { Qualifications } from '../life/Qualifications';
 import { Wayfinder, type Way } from '../world/plan/Wayfinder';
-import { AutoDrive } from '../world/AutoDrive';
+import { AutoDrive, type Divided } from '../world/AutoDrive';
+import { LAGOS_AREAS, PLACE_DOORS } from '../world/LagosAreas';
 import { TrafficSpawner, contactShadowGeometry, contactShadowMaterial } from '../world/traffic/TrafficSpawner';
 import { DrivableVehicle } from '../world/DrivableVehicle';
 import { TyreMarks } from '../world/vehicles/TyreMarks';
@@ -950,6 +955,50 @@ export class Game {
       enter: (object) => this.hud.enterPlaceHere(object),
     });
     this.input.enterHere = enterHere;
+
+    // 9d-3. A word with whoever is walking past
+    this.cameraManager.leaves = (x, z) => this.world.realStreet.greens.some((t) => Math.abs(t.x - x) < 2.4 && Math.abs(t.z - z) < 2.4);
+    this.world.streetAnimals.onFlush = (birds) => SoundEngine.getInstance().playFlutter(birds);
+    this.streetTalk = this.input.streetTalk = new StreetTalk({
+      crowd: this.world.cityPopulation,
+      camera: this.cameraManager.camera,
+      free: () => {
+        const actor = this.player.actor;
+        return !this.player.isDriving && !actor.hold && !(actor.sequence && !actor.sequence.interruptible) && this.hud.currentNavMode !== 'map' && !this.world.interiorManager.isPlayerInside()
+          && this.world.cityManager.currentCityId === 'lagos' && this.whereabouts() !== 'transit' && !UIStateManager.getInstance().isAnyModalOpen();
+      },
+      taken: () => !!this.player.actor.sequence || Talk.cardOn() !== null,
+      player: () => ({ x: this.player.position.x, y: this.player.position.y, z: this.player.position.z, yaw: this.player.mesh.rotation.y, moving: this.player.isMoving }),
+      face: (x, z, begin) => {
+        const at = this.player.position, turn = Math.atan2(x - at.x, z - at.z) - this.player.mesh.rotation.y;
+        this.player.mesh.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.2;
+        if (begin) this.cameraManager.lookPast(at, x, z);
+      },
+      walkTo: (x, z, then) => {
+        if (this.player.actor.scripted && InteractionDirector.get().interrupt(this.player.actor) === 'locked') return;
+        this.player.setDestination(new THREE.Vector3(x, 0, z), then);
+      },
+      closer: (on) => this.cameraManager.talkView(on),
+      greetWith: (x, z) => void gestureToward('greet', this.player.actor, new THREE.Vector3(x, 0, z)),
+      pat: (owner) => {
+        // Down to a dog or a cat on the ground, which comes up to the hand; a hand out to a cat in somebody's arms
+        const animals = this.world.streetAnimals, at = animals.petOf(owner) ?? this.world.cityPopulation.whereIs(owner);
+        if (!at) return;
+        const low = !!animals.petOf(owner);
+        animals.come(owner, 4.5);
+        InteractionDirector.get().perform({ id: 'pat', actor: this.player.actor, target: new THREE.Vector3(at.x, 0, at.z), animation: low ? { legs: 'kneel', arms: 'reach' } : { arms: 'reach' }, seconds: low ? 3.4 : 1.8 });
+      },
+      notice: (owner, seconds) => this.world.streetAnimals.notice(owner, seconds),
+      say: (text, woman, id) => StreetAmbience.get().tell(text, woman, id),
+      hush: () => StreetAmbience.get().hush(),
+      company: (by) => BackendService.getInstance().modifyNeed('social', by),
+      raining: () => this.world.weather.curRainIntensity > 0.15,
+      places: () => this.world.interactiveObjects,
+      number: (id, text) => {
+        BackendService.getInstance().addMessage(id, { from: 'them', text, at: this.world.skyEnvironment.getFormattedTimeString() }, true);
+        showGameToast('📱 Number saved in your Contacts.', 'success', 2600);
+      },
+    });
     this.input.onEnterFromCar = (ground) => {
       this.exitVehicle();
       ground.go();
@@ -960,6 +1009,11 @@ export class Game {
     this.hud.onEnterInterior = (buildingId: string, comeOutAt?: THREE.Vector3) => {
       PerfReadout.get().recordTap(buildingId, 'enter-interior', buildingId);
       const target = this.world.interiorManager.getInteriorByBuildingId(buildingId);
+      // A place gone into is one to come back to: it goes in the "Where to?" list
+      if (target && !buildingId.startsWith('residence')) {
+        const place = this.placesToGo().find((p) => p.id === buildingId || p.name === target.name);
+        if (place) PlacesBeen.add(this.world.cityManager.currentCityId, place);
+      }
       // "Enter" on a home's card on the map names the home: that one is gone into, and is home from now on
       if (buildingId.startsWith('residence:')) {
         const propId = buildingId.slice('residence:'.length);
@@ -1114,11 +1168,11 @@ export class Game {
       },
       speed: () => this.player.currentVehicle?.currentSpeed ?? 0,
       fuel: () => this.player.currentVehicle?.fuel ?? 0,
-      name: () => this.player.currentVehicle?.name ?? '',
       honk: () => this.hud.onHonkVehicle?.(),
       getOut: () => this.hud.onExitVehicle?.(),
       refuel: () => this.hud.onRefuelVehicle?.(),
       music: () => SoundEngine.getInstance().toggleRadio(),
+      goTo: () => this.goTo.open(),
       auto: () => this.toggleAuto(),
       autoOn: () => !!DrivableVehicle.auto,
       musicOn: () => SoundEngine.getInstance().isRadioActive(),
@@ -1131,6 +1185,9 @@ export class Game {
       drive.show(mode === 'driving');
       this.miniMap.show(mode === 'driving');
     });
+    this.driveControls = drive;
+    this.miniMap.onTap = () => this.goTo.open();
+    this.hud.streetAt = () => this.streetHere;
 
     // 10. Multiplayer & Street Chat. On a game server the player has an account there first: the
     // server holds their money from now on, and the city's players are reached through it
@@ -2670,7 +2727,11 @@ export class Game {
         const v = this.player.isDriving ? this.player.currentVehicle : null;
         return v ? { x: v.mesh.position.x, z: v.mesh.position.z, yaw: v.mesh.rotation.y } : null;
       },
-      canStand: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && !(this.solidsHere()?.at(x, z, 1.1) ?? false),
+      canDrive: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && !(this.solidsHere()?.at(x, z, 1.1) ?? false) && !this.onMedian(x, z),
+      roads: () => DrivableVehicle.roads?.() ?? null,
+      divided: () => this.barrier(),
+      night: () => DrivableVehicle.night(),
+      hospitals: () => this.world.interactiveObjects.filter((o) => /^(hospital|healthcare)/i.test(o.category)).map((o) => ({ name: o.name, x: o.interactionPoint.x, z: o.interactionPoint.z })),
       ground: (x, z) => DrivableVehicle.ground?.(x, z, 0) ?? 0,
       toast: (text, kind, ms) => showGameToast(text, kind, ms),
       ask: (o) => this.hud.showDialogueModal({ speakerName: o.who, speakerRole: o.role, speakerAvatar: o.avatar, dialogueText: o.text, choices: o.choices, scene: true, soundType: 'medical' }),
@@ -2747,6 +2808,7 @@ export class Game {
       openFleet: () => fleetSheet.open('mine'),
       openApp: (app) => this.hud.phoneModal.openApp(app),
       openMap: () => document.getElementById('nav-btn-map')?.click(),
+      goTo: () => this.goTo.open(),
       cashMachine: () => this.hud.goToCashMachine(),
       musicPlaying: () => SoundEngine.getInstance().isRadioActive(),
       openStateHouse: () => this.stateHouse.open('view'),
@@ -2902,6 +2964,8 @@ export class Game {
     this.hud.onJourney = (dest, transport, arrived) => this.rides.journey(dest, transport, arrived);
     // Driving yourself: the way along the streets drawn on the road
     this.scene.add(this.routeGuide.group);
+    this.routeGuide.divided = () => this.dividedRoad();
+    this.routeGuide.onFoot = () => !this.player.isDriving;
     this.routeGuide.onArrived = (name) => showGameToast(`🏁 You have arrived at ${name}.`, 'success', 4200);
     // Street racing on the long roads (the Racing app): raced in the player's own car
     Racing.get().hooks = {
@@ -2927,7 +2991,7 @@ export class Game {
     this.hud.worldMapUI.driveOption = () => (this.player.isDriving || this.ownedVehicles.ownCar()
       ? { mode: 'drive', label: 'Drive yourself', icon: '🧭', fare: 0, travelTimeSec: 60, description: 'You at the wheel; arrows on the road show the way' }
       : null);
-    this.hud.onDriveTo = (name, at) => this.driveTo(name, at);
+    this.hud.onDriveTo = (name, at) => !this.onATrip() && this.driveTo(name, at);
     this.routeGuide.onCancelled = () => {
       DrivableVehicle.auto = null;
       this.rideHail.guideCancelled();
@@ -3003,6 +3067,15 @@ export class Game {
         showGameToast(`${names} already ${carried.stayed.length === 1 ? 'has' : 'have'} an owner on this server, so ${carried.stayed.length === 1 ? 'it stays' : 'they stay'} in this browser.`, 'warning', 6400);
       }
     });
+  }
+
+  /** On the raised middle of an avenue there, where no ambulance drives */
+  private onMedian(x: number, z: number): boolean {
+    return [...this.medians().near({ minX: x, maxX: x, minZ: z, maxZ: z })].some((r) => x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ && z < r.maxZ);
+  }
+  /** The long road and the gaps in its barrier, for an ambulance to turn through */
+  private barrier() {
+    return this.world.cityManager.currentCityId === 'lagos' ? { from: EXPRESS.from, to: EXPRESS.junction, half: EXPRESS.half, gaps: EXPRESS.uTurns, ring: { z: EXPRESS.ring.z, r: (EXPRESS.ring.island + EXPRESS.ring.road) / 2 } } : null;
   }
 
   /** What stands on the ground in a city: the full survey for Lagos, the landmarks for the others. */
@@ -3815,6 +3888,8 @@ export class Game {
   }
 
   private ambienceClock: number | undefined;
+  /** Talking to people in the street */
+  public streetTalk: StreetTalk | null = null;
   public fleetSheet!: FleetSheet;
   public profileSheet!: ProfileSheet;
   public stateHouse!: StateHouseSheet;
@@ -4820,6 +4895,8 @@ export class Game {
     if (this.world.cityManager.currentCityId === cityId) return;
     // A vehicle stays in the city it was left in: nobody arrives by air or coach still at its wheel
     if (this.player.isDriving) this.exitVehicle();
+    // The way to a place in the city left behind is no use in this one
+    this.routeGuide.stop();
 
     this.world.cityManager.switchCity(cityId, this.player, (newObjs) => {
       this.world.interactiveObjects = newObjs;
@@ -5125,7 +5202,7 @@ export class Game {
         for (const p of Bodies.peopleNear(x, z, range)) if (DrivableVehicle.onRoad?.(p.x, p.z) ?? true) out.push({ x: p.x, z: p.z, yaw: 0, halfWidth: p.r, halfLength: p.r });
       },
       onRoad: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && ![...this.medians().near({ minX: x, maxX: x, minZ: z, maxZ: z })].some((r) => x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ && z < r.maxZ),
-      divided: () => (this.world.cityManager.currentCityId === 'lagos' ? { from: EXPRESS.from, to: EXPRESS.junction, half: EXPRESS.half, gaps: EXPRESS.uTurns, ring: { z: EXPRESS.ring.z, r: (EXPRESS.ring.island + EXPRESS.ring.road) / 2 } } : null),
+      divided: () => this.dividedRoad(),
       limitAt: (x, z) => {
         const point = this.world.cityManager.currentCityId === 'lagos' ? this.world.interactiveObjects.find((o) => o.id === 'street-checkpoint')?.interactionPoint : null;
         return point && Math.hypot(x - point.x, z - point.z) < 45 ? 8.5 : Infinity;
@@ -5138,6 +5215,80 @@ export class Game {
     DrivableVehicle.auto = auto;
     showGameToast(`🚗 Auto drive to ${this.routeGuide.destination}. Touch the wheel or a pedal to take over.`, 'success', 4200);
   }
+  /** The long road with a barrier down its middle: where it runs and where a car may turn back */
+  private dividedRoad(): Divided | null {
+    return this.world.cityManager.currentCityId === 'lagos' ? { from: EXPRESS.from, to: EXPRESS.junction, half: EXPRESS.half, gaps: EXPRESS.uTurns, ring: { z: EXPRESS.ring.z, r: (EXPRESS.ring.island + EXPRESS.ring.road) / 2 } } : null;
+  }
+
+  // ------------------------------------------------------------------ Which street, and where to?
+  private driveControls: DriveControls | null = null;
+  /** The street the player is on, '' off the streets; looked up four times a second */
+  private streetHere = '';
+  private streetClock = 0;
+
+  private tellStreet(delta: number): void {
+    this.streetClock -= delta;
+    if (this.streetClock > 0) return;
+    this.streetClock = 0.25;
+    const car = this.player.isDriving ? this.player.currentVehicle : null;
+    const at = car?.mesh.position ?? this.player.position;
+    const name = streetName(DrivableVehicle.roads?.() ?? [], at.x, at.z, car ? car.mesh.rotation.y : null, car ? 12 : 20, this.world.cityManager.currentCityId);
+    const area = this.world.getDistrictAtPosition(at as THREE.Vector3);
+    this.streetHere = name || area.sub;
+    // ("Ikorodu Road, Ikeja" under "Ikorodu Road" says it twice)
+    const where = area.name === this.streetHere ? area.sub : area.name.replace(`${this.streetHere}, `, '');
+    // On the way somewhere, how far is left stands in place of the area
+    if (car) this.driveControls?.onStreet(this.streetHere, this.routeGuide.active ? this.routeGuide.trip : where);
+    else this.hud.updateLocation(this.streetHere, where);
+  }
+
+  /** "Where to?": one tap from the wheel or the menu */
+  private readonly goTo = new GoToSheet({
+    city: () => this.world.cityManager.currentCityId,
+    at: () => this.player.currentVehicle?.mesh.position ?? this.player.position,
+    home: () => {
+      const front = this.world.interiorManager.homeFront?.()?.outside;
+      return front ? { id: 'home', name: 'Home', icon: '🏠', x: front.x, z: front.z } : null;
+    },
+    places: () => this.placesToGo(),
+    street: (x, z) => streetName(DrivableVehicle.roads?.() ?? [], x, z, null, 40, this.world.cityManager.currentCityId),
+    go: (place) => this.showTheWay(place),
+    going: () => this.routeGuide.destination,
+    stop: () => { this.routeGuide.stop(); this.routeGuide.onCancelled?.(); },
+    openMap: () => document.getElementById('nav-btn-map')?.click(),
+  });
+
+  private placesToGo(): GoToPlace[] {
+    const city = this.world.cityManager.currentCityId;
+    const out: GoToPlace[] = city === 'lagos' ? LAGOS_AREAS.map((a) => ({ ...a })) : [];
+    const seen = new Set(out.map((p) => p.name));
+    const add = (p: GoToPlace) => { if (!seen.has(p.name)) { seen.add(p.name); out.push(p); } };
+    const things = this.world.interactiveObjects;
+    for (const d of DestinationRegistry.getInstance().getAllForCity(city)) {
+      // Where it really stands on the street, as the door the player would walk up to
+      const door = things.find((o) => o.id === d.id)?.interactionPoint ?? d.streetPosition;
+      add({ id: d.id, name: d.name, icon: d.mapIcon || '📍', x: door.x, z: door.z });
+    }
+    if (city === 'lagos') for (const o of things) if (o.interactionPoint && PLACE_DOORS.test(o.id)) add({ id: o.id, name: o.name, icon: '📍', x: o.interactionPoint.x, z: o.interactionPoint.z });
+    return out;
+  }
+
+  /** With an Eko Rides passenger the directions are to where the passenger is going, and stay so */
+  private onATrip(): boolean {
+    if (!['pickup', 'boarding', 'riding'].includes(this.rideHail.where)) return false;
+    showGameToast(`Finish the trip with ${this.rideHail.current?.who ?? 'your passenger'} first.`, 'info', 3200);
+    return true;
+  }
+
+  /** The way to a place from where the player is: at the wheel by car, else on foot along the same streets */
+  private showTheWay(place: GoToPlace): void {
+    if (this.onATrip()) return;
+    const at = new THREE.Vector3(place.x, 0, place.z);
+    const ok = this.player.isDriving ? this.driveTo(place.name, at) : this.routeGuide.start(() => DrivableVehicle.roads?.() ?? null, this.player.position, at, place.name);
+    if (!ok && !this.player.isDriving) showGameToast(`No way to ${place.name} by road from here.`, 'warning', 3200);
+    if (ok && place.id !== 'home') PlacesBeen.add(this.world.cityManager.currentCityId, place);
+  }
+
   private autoWanted = false;
   private raised: { city: string; medians: RectIndex<ReturnType<typeof mediansOf>[number]> } | null = null;
   /** The raised medians of the city's avenues: a car on auto drive keeps off them */
@@ -5225,6 +5376,8 @@ export class Game {
       this.player.isDriving = false;
       this.player.currentVehicle = null;
       this.hud.hideDrivingHUD();
+      // The seller at the window goes with the car
+      LagosStreetLifeSystem.getInstance().updateTrafficHawker(0, 0, false);
       UIStateManager.getInstance().setMode('street');
     }
   }
@@ -5499,7 +5652,8 @@ export class Game {
       this.routeGuide.showAuto(this.player.isDriving, !!DrivableVehicle.auto, DrivableVehicle.auto?.why ?? '');
       const outside = !this.world.interiorManager.isPlayerInside() && this.whereabouts() !== 'transit';
       this.routeGuide.group.visible = outside;
-      if (outside) this.routeGuide.update(delta, this.player.isDriving && this.player.currentVehicle ? this.player.currentVehicle.mesh.position : this.player.position);
+      const at = this.player.isDriving ? this.player.currentVehicle : null;
+      if (outside) this.routeGuide.update(delta, at?.mesh.position ?? this.player.position, at ? at.mesh.rotation.y : null);
     }
 
     // Update World (Vehicles, Traffic, NPCs, Weather, Districts) with keys & player position
@@ -5542,6 +5696,9 @@ export class Game {
     const driven = this.player.isDriving ? this.player.currentVehicle : null;
     if (driven) avoid.push({ x: driven.mesh.position.x, z: driven.mesh.position.z, r: 2.4 });
     else if (!this.world.interiorManager.isPlayerInside()) avoid.push({ x: this.player.position.x, z: this.player.position.z, r: 0.35 });
+    // And round whoever the player has stopped
+    const held = this.streetTalk?.talkingAt();
+    if (held) avoid.push({ x: held.x, z: held.z, r: 0.3 });
     const cityNow = this.world.cityManager.currentCityId;
     const books = BackendService.getInstance().getData().businesses;
     const stamp = `${cityNow}:${books.filter((b) => b.owned && b.id.startsWith('reg_')).map((b) => b.id).join(',')}`;
@@ -5558,6 +5715,7 @@ export class Game {
       this.viewPicker.update();
     }
     this.world.agamas.update(delta, this.player.position);
+    this.streetTalk?.update(delta);
     if (!this.world.interiorManager.isPlayerInside()) this.world.lagoon.update(delta, this.player.position);
     this.world.expressway.redLine.update(delta, this.player.position, !this.world.interiorManager.isPlayerInside() && this.world.cityManager.currentCityId === 'lagos');
     this.lifeTimer -= delta;
@@ -5599,8 +5757,7 @@ export class Game {
 
     // Dynamic District Location Tracker in HUD (only when outdoors in street mode)
     if (!this.world.interiorManager.isPlayerInside() && !this.flightExperience.isActive && !this.roadRideExperience.isActive) {
-      const district = this.world.getDistrictAtPosition(this.player.position);
-      this.hud.updateLocation(district.name, district.sub);
+      this.tellStreet(delta);
     }
 
     // The contact shadow under the car the player is driving (traffic's are drawn by the traffic)
@@ -5622,7 +5779,7 @@ export class Game {
       const v = this.player.currentVehicle;
       // The minimap round the car, the way ahead on it when the arrows are showing it
       const car = this.player.currentVehicle;
-      if (car) this.miniMap.update(car.mesh.position.x, car.mesh.position.z, car.mesh.rotation.y, DrivableVehicle.roads?.() ?? [], Racing.get().lineAhead() ?? this.routeGuide.way);
+      if (car) this.miniMap.update(car.mesh.position.x, car.mesh.position.z, car.mesh.rotation.y, DrivableVehicle.roads?.() ?? [], Racing.get().lineAhead() ?? this.routeGuide.shown, this.routeGuide.turnAt);
       this.hud.updateDrivingHUD(
         v.currentSpeed,
         v.fuel,

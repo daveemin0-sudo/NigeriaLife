@@ -14,6 +14,8 @@ import './ui/kit/kit.css';
 import './ui/theme/luxe.css';
 // Phones: after everything else, so the phone layout is what a phone shows
 import './ui/theme/phone.css';
+// The view kept clear: everything on the glass at its edges, small and see-through
+import './ui/theme/clearview.css';
 import { Game } from './game/Game';
 import { isFreshLife } from './ui/FirstSteps';
 import { installStillMatrices } from './graphics/StillMatrices';

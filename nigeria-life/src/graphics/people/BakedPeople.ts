@@ -15,10 +15,10 @@ import { crowdMaterial } from './real/PeopleMaterial';
  * in the same clothes is drawn in one go, and so is everyone with the same face: in full close to the
  * camera, and in about a thousand triangles further off, with the same picture on both.
  */
-export type BakedMode = 'walk' | 'idle' | 'talk' | 'dance' | 'sit' | 'down' | 'kneel';
+export type BakedMode = 'walk' | 'idle' | 'talk' | 'dance' | 'sit' | 'down' | 'kneel' | 'lead' | 'lead_idle' | 'carry' | 'carry_idle';
 
 /** The movements each action is taken from: people doing the same thing are not doing it alike */
-const MOVES: Record<BakedMode, string[]> = { walk: ['walk', 'walk', 'walk2'], idle: ['idle', 'idle', 'idle3', 'idle2', 'phone', 'text'], talk: ['talk', 'talk2', 'listen', 'talk3', 'laugh'], dance: ['dance', 'dance2'], sit: ['sit', 'sit', 'sit_talk'], down: ['fall'], kneel: ['kneel'] };
+const MOVES: Record<BakedMode, string[]> = { walk: ['walk', 'walk', 'walk2'], idle: ['idle', 'idle', 'idle3', 'idle2', 'phone', 'text'], talk: ['talk', 'talk2', 'listen', 'talk3', 'laugh'], dance: ['dance', 'dance2'], sit: ['sit', 'sit', 'sit_talk'], down: ['fall'], kneel: ['kneel'], lead: ['lead'], lead_idle: ['lead_idle'], carry: ['carry'], carry_idle: ['carry_idle'] };
 const COLOURS = ['P_SKIN', 'P_TOP', 'P_BOTTOM', 'P_SECOND', 'P_THIRD'] as const;
 
 interface Batch {
@@ -32,6 +32,8 @@ interface Batch {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+const HAND = new THREE.Vector3();
+const M4 = new THREE.Matrix4();
 
 export class BakedPeople {
   /** Within this many metres of the camera people are drawn in full (set by the graphics setting) */
@@ -87,6 +89,24 @@ export class BakedPeople {
     for (const b of this.batches.values()) b.count = 0;
     this.drawn = 0;
     this.group.worldToLocal(this.at.copy(BakedPeople.eye));
+  }
+
+  /**
+   * Where someone's right hand is, for what they hold in it: written into `out`, measured from between their
+   * feet as they face (drawn by the same numbers as `draw`, so the hand and what is in it never part).
+   */
+  public static handOf(id: number, female: boolean, scale: number, mode: BakedMode, cycle: number, to: THREE.Vector3): boolean {
+    const gender: Gender = female ? 'female' : 'male';
+    const moves = PeopleLibrary.movesOf(gender);
+    const name = MOVES[mode][0], clip = moves?.baked.get(name);
+    if (!moves || !clip) return false;
+    const [row, next, mix] = moment(clip, mode, name, gender, cycle, id);
+    const j = moves.joints.indexOf('hand_r'), rest = HAND.setFromMatrixPosition(M4.copy(moves.inverses[j]).invert());
+    const at = (r: number, k: number) => { const e = (r * moves.joints.length + j) * 12 + k * 4, d = moves.data; return d[e] * rest.x + d[e + 1] * rest.y + d[e + 2] * rest.z + d[e + 3]; };
+    const [width] = buildOf(id), size = scale * SIZE[gender];
+    const x = at(row, 0) * (1 - mix) + at(next, 0) * mix, y = at(row, 1) * (1 - mix) + at(next, 1) * mix, z = at(row, 2) * (1 - mix) + at(next, 2) * mix;
+    to.set(x * size * width, y * size, z * size * width);
+    return true;
   }
 
   /**
@@ -319,7 +339,7 @@ function moment(clip: Clip, mode: BakedMode, name: string, gender: Gender, cycle
     return out;
   }
   // A walk by the way made (so feet stay where they are put); the rest by the clock, each in their own time
-  if (mode === 'walk') turn = (cycle * 1.2) / STRIDE[gender][name];
+  if (mode === 'walk' || mode === 'lead' || mode === 'carry') turn = (cycle * 1.2) / (STRIDE[gender][name] ?? STRIDE[gender].walk);
   else turn = (performance.now() / 1000 / clip.seconds) * (0.92 + rollOf(id, 12) * 0.16) + rollOf(id, 13);
   turn -= Math.floor(turn);
   const f = turn * clip.frames;

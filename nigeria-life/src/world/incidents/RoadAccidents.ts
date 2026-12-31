@@ -1,30 +1,26 @@
 import * as THREE from 'three';
-import { Bodies, type BodySource, type CarBody } from '../Bodies';
+import { Bodies, touchesCar, type BodySource, type CarBody } from '../Bodies';
 import type { CityPopulation } from '../population/CityPopulation';
-import { convoyCar, lightBar, type ConvoyCar } from '../convoy/Convoys';
-import { ambulanceMarks, dressRealCar } from '../vehicles/RealCars';
-import { Builder } from '../kit/ArchKit';
-import { applyStreetLook, type SkinnedAnimState, type SkinnedCharacterHandle, type StreetLook } from '../../graphics/people/SkinnedCharacter';
-import { loadPerson } from '../../graphics/people/real/RealPerson';
+import { newCrew, Rescue, type Crew } from './Rescue';
+import type { RoadHooks } from './RescueWay';
 
 /**
  * Someone knocked down by the player's car, and what follows in the street. They are thrown and
  * fall; the people near run over and stand round them, shouting. A light knock and they get up and
  * tell the driver off. A bad one and they stay down: the player is asked to call the ambulance
- * (and pay for their treatment) or drive off. The ambulance comes the way the player came, sirens
- * going, a police van behind it; the paramedics roll out a stretcher, see to them, lift them onto
- * it and into the back, and it drives off. Driving off from someone left lying there is a hit and
+ * (and pay for their treatment) or drive off. The ambulance comes along the road, sirens going, a
+ * police van behind it, and takes them to the nearest hospital (see Rescue). Driving off from someone left lying there is a hit and
  * run: the crowd shouts after the car, witnesses give the plate, and the police fine the driver.
  */
 
-export interface AccidentHooks {
+export interface AccidentHooks extends RoadHooks {
   /** The street crowd where the player is (null indoors or where there is none) */
   crowd(): CityPopulation | null;
   player(): THREE.Vector3;
+  /** After dark? */
+  night(): boolean;
   /** The vehicle the player is driving, if they are */
   driving(): { x: number; z: number; yaw: number } | null;
-  /** Can a vehicle stand here (on a road, nothing solid)? */
-  canStand(x: number, z: number): boolean;
   /** How high the ground is here */
   ground(x: number, z: number): number;
   toast(text: string, kind: 'info' | 'warning' | 'error' | 'success', ms: number): void;
@@ -56,12 +52,6 @@ const LINES = {
 
 const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
 
-/** What a paramedic wears: a white polo, green trousers, black boots */
-const MEDIC_LOOKS: StreetLook[] = [
-  { gender: 'male', skinTone: '#4a2c1d', outfit: 'polo', outfitColor: 0xf1f5f9, bottom: 'chinos', trousersColor: 0x14532d, shoes: 'boots', shoeColor: 0x111111 },
-  { gender: 'female', skinTone: '#6b4226', outfit: 'polo', outfitColor: 0xf1f5f9, bottom: 'chinos', trousersColor: 0x14532d, shoes: 'boots', shoeColor: 0x111111 },
-];
-
 /** The hospital bill for someone brought in after a bad knock, and the fine for driving off */
 export const ACCIDENT_BILL = 65_000;
 export const HIT_AND_RUN_FINE = 150_000;
@@ -71,61 +61,6 @@ const SETTLE_LIGHT = 5_000;
 interface Bubble {
   sprite: THREE.Sprite;
   left: number;
-}
-
-interface Medic {
-  holder: THREE.Group;
-  handle: SkinnedCharacterHandle | null;
-}
-
-/** An ambulance's crew and what they bring: made once and sent out again for the next call */
-interface Crew {
-  ambulance: ConvoyCar;
-  police: ConvoyCar;
-  stretcher: THREE.Group;
-  medics: Medic[];
-}
-
-/** An ambulance (and for a bad knock a patrol van behind it), come the way the player came */
-interface Responders {
-  ambulance: ConvoyCar;
-  police: ConvoyCar | null;
-  crew: Crew;
-  /** The way in, the point it stops at last */
-  path: Array<{ x: number; z: number }>;
-  /** Metres along the way in (each point's distance from the start), and how far it has come */
-  marks: number[];
-  along: number;
-  speed: number;
-  stage: 'coming' | 'stopped' | 'leaving' | 'gone';
-  /** Seconds in this stage */
-  t: number;
-  /** Which way it faces where it stops, and the way out after (straight on) */
-  yaw: number;
-  out: number;
-  medics: Medic[];
-  stretcher: THREE.Group;
-  /** Where the stretcher is, and where it stands beside them */
-  sx: number;
-  sz: number;
-  besideX: number;
-  besideZ: number;
-  /** The way the body lies, from the feet (along it to the head) */
-  hx: number;
-  hz: number;
-  /** Their side of the body (from the body out to where the stretcher is) */
-  px: number;
-  pz: number;
-  /** The middle of the body as it lies, and half its length */
-  midX: number;
-  midZ: number;
-  half: number;
-  groundY: number;
-  loaded: boolean;
-  /** How many of the paramedics' lines have been said */
-  said: number;
-  /** The police van: how far behind the ambulance it keeps, and how long it stays after */
-  policeBack: number;
 }
 
 interface Incident {
@@ -147,9 +82,11 @@ interface Incident {
   /** Seconds to the next shout */
   shout: number;
   gathered: boolean;
+  /** Seconds to when they next look where they are standing */
+  look: number;
   /** The way the player came, oldest first (for the ambulance) */
   trail: Array<{ x: number; z: number }>;
-  help: Responders | null;
+  help: Rescue | null;
   over: boolean;
   /** For tests: what happened */
   log: string[];
@@ -165,9 +102,13 @@ export class RoadAccidents {
   private trail: Array<{ x: number; z: number }> = [];
   private bubbles: Bubble[] = [];
   private wail = 0;
+  /** Seconds till people at a hospital's door are next asked to make way */
+  private makeWay = 0;
   private readonly source: BodySource;
   /** Crews back from a call, ready for the next */
   private readonly crews: Crew[] = [];
+  /** Every ambulance that is out: on its way to someone, with them, or off to the hospital */
+  public readonly calls: Rescue[] = [];
 
   constructor(hooks: AccidentHooks) {
     this.hooks = hooks;
@@ -175,15 +116,10 @@ export class RoadAccidents {
     // The ambulance and the van are solid where they stand: nobody drives or walks through them
     this.source = {
       cars: (x, z, range, out) => {
-        for (const inc of this.incidents) {
-          const help = inc.help;
-          if (!help || help.stage === 'gone') continue;
-          for (const car of [help.ambulance, help.police]) {
-            if (!car || !car.group.visible) continue;
-            const p = car.group.position;
-            if (Math.abs(p.x - x) > range + 4 || Math.abs(p.z - z) > range + 4) continue;
-            out.push({ x: p.x, z: p.z, yaw: car.group.rotation.y, halfWidth: 1.0, halfLength: car.length / 2, parked: help.stage === 'stopped' });
-          }
+        for (const help of this.calls) {
+          if (help === this.unseen) continue;
+          const p = help.ambulance.group.position;
+          if (Math.abs(p.x - x) < range + 24 && Math.abs(p.z - z) < range + 24) help.cars(out);
         }
       },
     };
@@ -201,9 +137,10 @@ export class RoadAccidents {
     const who = crowd.knockDown(box, speed, y);
     if (!who) return false;
     this.hooks.thud();
+    this.mine = { halfWidth: box.halfWidth, halfLength: box.halfLength };
     const inc: Incident = {
       crowd, id: who.id, bad: who.bad, x: who.x, z: who.z, yaw: box.yaw, box: { ...box }, t: 0, asked: false,
-      settled: false, called: false, byPlayer: false, fled: false, shout: 0.5, gathered: false,
+      settled: false, called: false, byPlayer: false, fled: false, shout: 0.5, gathered: false, look: 0.4,
       trail: this.trail.slice(), help: null, over: false, log: [who.bad ? 'bad' : 'light'],
     };
     this.incidents.push(inc);
@@ -218,17 +155,14 @@ export class RoadAccidents {
     this.sirens = [];
     for (const inc of this.incidents) this.step(inc, delta);
     for (let i = this.incidents.length - 1; i >= 0; i--) if (this.incidents[i].over) this.incidents.splice(i, 1);
+    this.runCalls(delta);
     // The sirens, as loud as the nearest ambulance on the move is near
     this.wail -= delta;
     if (this.wail <= 0) {
       this.wail = 1.2;
       const p = this.hooks.player();
       let near = Infinity;
-      for (const inc of this.incidents) {
-        const help = inc.help;
-        if (!help || (help.stage !== 'coming' && help.stage !== 'leaving')) continue;
-        near = Math.min(near, help.ambulance.group.position.distanceTo(p));
-      }
+      for (const help of this.calls) if (help.wailing) near = Math.min(near, help.ambulance.group.position.distanceTo(p));
       if (near < 160) this.hooks.siren(1 - near / 160);
     }
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
@@ -281,6 +215,15 @@ export class RoadAccidents {
       crowd.gatherRound(inc.id, inc.bad ? 8 : 5, inc.box);
     }
 
+    // Nobody stands where a vehicle is, nor in the way of the ambulance and its crew
+    inc.look -= delta;
+    if (inc.gathered && inc.look <= 0) {
+      inc.look = 0.7;
+      const help = inc.help?.near ? inc.help : null;
+      const cars = Bodies.carsNear(inc.x, inc.z, 14).map((c) => ({ ...c }));
+      crowd.standBack(inc.id, (x, z) => !cars.some((c) => touchesCar(x, z, 0.45, c)) && (help?.leaves(x, z) ?? true), !!help);
+    }
+
     // The driver is asked what they will do, once, while they are still there
     if (!inc.asked && inc.t > 1.1 && far < 45) {
       inc.asked = true;
@@ -305,8 +248,6 @@ export class RoadAccidents {
       this.shoutAbout(inc, who?.state ?? null);
     }
 
-    if (inc.help) this.respond(inc, delta);
-
     // A light knock: up, words with the driver, away; the people round go back to what they were doing
     if (!inc.bad) {
       if (who?.state === 'standing' || !who) {
@@ -314,7 +255,7 @@ export class RoadAccidents {
         if (!who && inc.t > 4) this.finish(inc, false);
       }
       if (inc.t > 90) this.finish(inc, true);
-    } else if (inc.help?.stage === 'gone' || inc.t > 300) this.finish(inc, true);
+    } else if (inc.help ? inc.help.stage === 'gone' || inc.help.loaded : inc.t > 300) this.finish(inc, true);
   }
 
   private ask(inc: Incident): void {
@@ -477,377 +418,122 @@ export class RoadAccidents {
   // The ambulance
   // ---------------------------------------------------------------------------
 
-  /** Sends the ambulance (and the police behind it) the way the player came */
+  /** Sends an ambulance (and for a bad knock the police behind it) along the road to them */
   private dispatch(inc: Incident): void {
     if (inc.help) return;
     const line = inc.crowd.bodyLine(inc.id);
     if (!line) return;
-    const crew = this.crews.pop() ?? this.newCrew();
-    const { ambulance, police, stretcher } = crew;
-    const fx = Math.sin(inc.yaw);
-    const fz = Math.cos(inc.yaw);
-    // Across the car's line, the victim's side of it
-    const px = fz;
-    const pz = -fx;
-    const box = inc.box;
-    const victimAcross = (line.x - box.x) * px + (line.z - box.z) * pz;
-    const side = Math.sign(victimAcross) || 1;
-    const victimAlong = (line.x - box.x) * fx + (line.z - box.z) * fz;
-    const half = ambulance.length / 2;
-    // Stopped just past them with its back doors near their head, on their far side from the car, else the near side
-    const along = victimAlong + Math.max(0, line.hx * fx + line.hz * fz) * line.length * 0.5 + 1.2 + half;
-    const lanes = [victimAcross + side * 2.4, victimAcross + side * 3.2, -side * (box.halfWidth + 2.6)];
-    let lane = lanes[0];
-    for (const l of lanes) {
-      let ok = true;
-      for (let back = 0; back <= 16 && ok; back += 4) {
-        const x = box.x + fx * (along - back) + px * l;
-        const z = box.z + fz * (along - back) + pz * l;
-        if (!this.hooks.canStand(x, z)) ok = false;
-      }
-      if (ok) {
-        lane = l;
-        break;
-      }
-    }
-    const stop = { x: box.x + fx * along + px * lane, z: box.z + fz * along + pz * lane };
-    // The way in: the player's own way here, the last stretch eased over into the lane, then on to the stop
-    const path = this.wayIn(inc, stop, fx, fz, px * lane, pz * lane);
-    const marks = [0];
-    for (let i = 1; i < path.length; i++) marks.push(marks[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z));
-    // The stretcher stands beside the body, on the ambulance's side
-    const towards = Math.sign((stop.x - line.x) * px + (stop.z - line.z) * pz) || side;
-    const groundY = this.hooks.ground(line.x, line.z);
-    stretcher.visible = false;
-    for (const m of crew.medics) m.holder.visible = false;
-    const help: Responders = {
-      crew, ambulance, police: inc.bad ? police : null, path, marks, along: 0, speed: 11, stage: 'coming', t: 0,
-      yaw: inc.yaw, out: 0, medics: crew.medics, stretcher,
-      sx: 0, sz: 0,
-      besideX: line.x + px * towards * 0.95,
-      besideZ: line.z + pz * towards * 0.95,
-      hx: line.hx, hz: line.hz, px: px * towards, pz: pz * towards, midX: line.x, midZ: line.z, half: line.length / 2, groundY,
-      loaded: false, said: 0, policeBack: 12,
-    };
-    this.group.add(ambulance.group, stretcher);
-    if (help.police) this.group.add(help.police.group);
-    for (const m of crew.medics) this.group.add(m.holder);
+    // (it looks about for a place to stop before there is a `help` to leave out)
+    let itself: Rescue | null = null;
+    const help = new Rescue(this.crewFor(), {
+      ...this.hooks,
+      bodies: (x, z, range, out) => this.inTheWay(x, z, range, out, itself),
+      say: (x, z) => this.bubble(x, z, pick(LINES.medic), 2.2),
+    }, { crowd: inc.crowd, id: inc.id, lying: { x: line.x, z: line.z, hx: line.hx, hz: line.hz, half: line.length / 2 }, box: inc.box, yaw: inc.yaw, bad: inc.bad, came: inc.trail });
+    itself = help;
+    help.onHere = () => inc.log.push('ambulance here');
+    help.onLoaded = () => this.takenIn(inc, help);
+    this.group.add(...help.objects);
+    this.calls.push(help);
     inc.help = help;
     inc.log.push('ambulance coming');
-    this.place(help);
   }
 
-  /** A new crew: the LASAMBUS van, the patrol van, the stretcher, and the two paramedics (loaded while it is on its way) */
-  private newCrew(): Crew {
-    const medics = MEDIC_LOOKS.map((look) => {
-      const holder = new THREE.Group();
-      holder.visible = false;
-      holder.name = 'paramedic';
-      const medic: Medic = { holder, handle: null };
-      void loadPerson(look.gender).then((handle) => {
-        if (!handle) return;
-        applyStreetLook(handle.root, look);
-        handle.root.traverse((o) => {
-          const mesh = o as THREE.Mesh;
-          if (mesh.isMesh) mesh.castShadow = true;
-        });
-        holder.add(handle.root);
-        medic.handle = handle;
-      });
-      return medic;
-    });
-    return { ambulance: ambulanceVan(), police: convoyCar('patrol'), stretcher: buildStretcher(), medics };
+  /** What an ambulance has to go round or wait for: vehicles, people in the road, the player */
+  private inTheWay(x: number, z: number, range: number, out: CarBody[], but: Rescue | null): void {
+    this.unseen = but;
+    for (const c of Bodies.carsNear(x, z, range)) out.push({ ...c });
+    this.unseen = null;
+    for (const p of Bodies.peopleNear(x, z, range)) if (this.hooks.canDrive(p.x, p.z)) out.push({ x: p.x, z: p.z, yaw: 0, halfWidth: p.r, halfLength: p.r });
+    const me = this.hooks.player();
+    // (the player's own car, which is not among the others while they are in it)
+    const car = this.hooks.driving();
+    if (car) out.push({ x: car.x, z: car.z, yaw: car.yaw, ...this.mine });
+    else if (Math.abs(me.x - x) < range && Math.abs(me.z - z) < range) out.push({ x: me.x, z: me.z, yaw: 0, halfWidth: 0.35, halfLength: 0.35 });
+  }
+  private unseen: Rescue | null = null;
+  /** The size of the player's car, as it was when it last hit someone */
+  private mine = { halfWidth: 0.95, halfLength: 2.3 };
+
+  /** A crew that is back, or one that has done and is out of the player's sight, or a new one */
+  private crewFor(): Crew {
+    const me = this.hooks.player();
+    const idle = this.calls.find((c) => c.delivered && c.ambulance.group.position.distanceTo(me) > 70);
+    if (idle) this.standDown(idle);
+    return this.crews.pop() ?? newCrew();
+  }
+
+  /** The ambulances that are out, each on with what it is doing; off the street once they are far from the player */
+  private runCalls(delta: number): void {
+    const me = this.hooks.player();
+    for (const help of [...this.calls]) {
+      help.update(delta);
+      const p = help.ambulance.group.position;
+      const far = Math.hypot(p.x - me.x, p.z - me.z);
+      if (help.stage === 'gone' || (help.loaded && far > (help.delivered ? 110 : 260))) {
+        this.standDown(help);
+        continue;
+      }
+      // The traffic stops for it as for anyone in the road
+      const crowd = this.hooks.crowd();
+      if (crowd) help.guard(crowd.onRoad);
+      // At the hospital's door, those on the pavement step out of the way of the stretcher
+      const way = help.wayToDoor;
+      this.makeWay -= delta;
+      if (crowd && way && this.makeWay <= 0) {
+        this.makeWay = 0.5;
+        crowd.scatter(way.x, way.z, way.dx, way.dz, way.far, 0.4);
+      }
+      for (const car of [help.wailing && help.ambulance.group, help.chasing && help.police?.group]) {
+        if (!car) continue;
+        const cos = Math.cos(car.rotation.y);
+        if (Math.abs(cos) > 0.7) this.sirens.push({ x: car.position.x, z: car.position.z, dir: cos > 0 ? 1 : -1 });
+      }
+    }
   }
 
   /** Off the street, and back in the yard for the next call */
-  private standDown(help: Responders): void {
-    const crew = help.crew;
-    this.group.remove(crew.ambulance.group, crew.police.group, crew.stretcher);
-    for (const m of crew.medics) {
-      this.group.remove(m.holder);
-      m.holder.visible = false;
-    }
-    if (!this.crews.includes(crew)) this.crews.push(crew);
+  private standDown(help: Rescue): void {
+    help.end();
+    this.group.remove(...help.objects);
+    const at = this.calls.indexOf(help);
+    if (at >= 0) this.calls.splice(at, 1);
+    if (!this.crews.includes(help.crew)) this.crews.push(help.crew);
   }
 
-  /** The ambulance's way in: back along the player's own way by up to 110 m, the last stretch over in its lane */
-  private wayIn(inc: Incident, stop: { x: number; z: number }, fx: number, fz: number, ox: number, oz: number): Array<{ x: number; z: number }> {
-    const trail = inc.trail;
-    const points: Array<{ x: number; z: number }> = [];
-    let run = 0;
-    for (let i = trail.length - 1; i >= 0; i--) {
-      const p = trail[i];
-      if (i < trail.length - 1) run += Math.hypot(trail[i + 1].x - p.x, trail[i + 1].z - p.z);
-      points.unshift(p);
-      if (run > 110) break;
-    }
-    // Too little of the way known: straight back along the car's line
-    if (run < 30) {
-      points.length = 0;
-      for (let back = 90; back >= 0; back -= 10) points.push({ x: inc.box.x - fx * back, z: inc.box.z - fz * back });
-    }
-    // Eased over into its lane over the last 30 m
-    const out: Array<{ x: number; z: number }> = [];
-    let left = 0;
-    for (let i = points.length - 1; i >= 0; i--) {
-      if (i < points.length - 1) left += Math.hypot(points[i + 1].x - points[i].x, points[i + 1].z - points[i].z);
-      const k = THREE.MathUtils.clamp(1 - (left - 4) / 30, 0, 1);
-      out.unshift({ x: points[i].x + ox * k, z: points[i].z + oz * k });
-    }
-    out.push(stop);
-    return out;
-  }
-
-  /** Where the ambulance (and the van behind it) are: along the way in, then straight on out the way it faces */
-  private place(help: Responders): void {
-    const fx = Math.sin(help.yaw);
-    const fz = Math.cos(help.yaw);
-    const at = (d: number) => {
-      const marks = help.marks;
-      const total = marks[marks.length - 1];
-      if (d > total) {
-        const end = help.path[help.path.length - 1];
-        return { x: end.x + fx * (d - total), z: end.z + fz * (d - total), yaw: help.yaw };
-      }
-      const s = THREE.MathUtils.clamp(d, 0, total);
-      let i = 1;
-      while (i < marks.length - 1 && marks[i] < s) i++;
-      const a = help.path[i - 1];
-      const b = help.path[i];
-      const seg = marks[i] - marks[i - 1] || 1;
-      const u = (s - marks[i - 1]) / seg;
-      return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, yaw: Math.atan2(b.x - a.x, b.z - a.z) };
-    };
-    const total = help.marks[help.marks.length - 1];
-    const leaving = help.stage === 'leaving' || help.stage === 'gone';
-    const ahead = leaving ? total + help.out : help.along;
-    const lead = at(ahead);
-    const set = (car: ConvoyCar, x: number, z: number, yaw: number) => {
-      car.group.position.set(x, this.hooks.ground(x, z), z);
-      car.group.rotation.y = yaw;
-    };
-    set(help.ambulance, lead.x, lead.z, help.stage === 'stopped' ? help.yaw : lead.yaw);
-    if (help.police) {
-      const back = at(ahead - help.policeBack);
-      set(help.police, back.x, back.z, help.stage === 'stopped' ? help.yaw : back.yaw);
-    }
-  }
-
-  /** The ambulance coming, the paramedics at work, the ambulance going */
-  private respond(inc: Incident, delta: number): void {
-    const help = inc.help!;
-    help.t += delta;
-    const total = help.marks[help.marks.length - 1];
-    if (help.stage === 'coming') {
-      const left = total - help.along;
-      // Slowing in the last stretch, to stop at the spot
-      const want = Math.min(12, Math.sqrt(2 * 3.2 * Math.max(0, left)) + 0.6);
-      help.speed += THREE.MathUtils.clamp(want - help.speed, -6 * delta, 4 * delta);
-      help.along = Math.min(total, help.along + help.speed * delta);
-      const cos = Math.cos(help.ambulance.group.rotation.y);
-      if (Math.abs(cos) > 0.7) this.sirens.push({ x: help.ambulance.group.position.x, z: help.ambulance.group.position.z, dir: cos > 0 ? 1 : -1 });
-      if (help.along >= total - 0.05) {
-        help.stage = 'stopped';
-        help.t = 0;
-        inc.log.push('ambulance here');
-        const door = this.rearDoor(help);
-        help.sx = door.x;
-        help.sz = door.z;
-      }
-      this.place(help);
-      return;
-    }
-    if (help.stage === 'stopped') {
-      this.work(inc, help, delta);
-      this.place(help);
-      return;
-    }
-    if (help.stage === 'leaving') {
-      help.speed = Math.min(14, help.speed + 3.5 * delta);
-      help.out += help.speed * delta;
-      this.place(help);
-      const cos = Math.cos(help.yaw);
-      if (Math.abs(cos) > 0.7) this.sirens.push({ x: help.ambulance.group.position.x, z: help.ambulance.group.position.z, dir: cos > 0 ? 1 : -1 });
-      if (help.out > 140) {
-        help.stage = 'gone';
-        this.standDown(help);
-      }
-    }
-  }
-
-  /** Where the back doors are (the stretcher comes out and goes in there) */
-  private rearDoor(help: Responders): { x: number; z: number } {
-    const p = help.ambulance.group.position;
-    const back = help.ambulance.length / 2 + 0.7;
-    return { x: p.x - Math.sin(help.yaw) * back, z: p.z - Math.cos(help.yaw) * back };
-  }
-
-  /**
-   * The paramedics' work, by the clock: the stretcher out and over to them (3 s), down beside them
-   * seeing to them (3.5 s), lifted onto it (1.2 s), wheeled to the back doors (3 s), in and away.
-   */
-  private work(inc: Incident, help: Responders, delta: number): void {
-    const t = help.t;
-    const door = this.rearDoor(help);
-    const OUT = 3;
-    const SEE = OUT + 3.5;
-    const LIFT = SEE + 1.2;
-    const BACK = LIFT + 3;
-    const crowd = inc.crowd;
-    help.stretcher.visible = !help.loaded;
-    // The stretcher: from the doors to beside them, then back with them on it
-    let sx = help.besideX;
-    let sz = help.besideZ;
-    if (t < OUT) {
-      const u = smooth(t / OUT);
-      sx = door.x + (help.besideX - door.x) * u;
-      sz = door.z + (help.besideZ - door.z) * u;
-    } else if (t >= LIFT) {
-      const u = smooth(Math.min(1, (t - LIFT) / (BACK - LIFT)));
-      sx = help.besideX + (door.x - help.besideX) * u;
-      sz = help.besideZ + (door.z - help.besideZ) * u;
-    }
-    const moving = t < OUT || (t >= LIFT && t < BACK);
-    const dx = sx - help.sx;
-    const dz = sz - help.sz;
-    help.sx = sx;
-    help.sz = sz;
-    help.stretcher.position.set(sx, help.groundY, sz);
-    // Along the body's line, so it lies on it the way they lie
-    help.stretcher.rotation.y = Math.atan2(help.hx, help.hz);
-
-    // On it: lifted from the road at its side, then carried with it
-    if (t >= SEE) {
-      const u = smooth(Math.min(1, (t - SEE) / (LIFT - SEE)));
-      const x = help.midX + (sx - help.midX) * u;
-      const z = help.midZ + (sz - help.midZ) * u;
-      crowd.carry(inc.id, { x, z, y: help.groundY + 0.02 + u * 0.8 });
-    }
-
-    // The two paramedics: one pushing the stretcher, one beside; down on one knee at the body
-    const [a, b] = help.medics;
-    const show = (m: Medic | undefined, x: number, z: number, yaw: number, clip: SkinnedAnimState) => {
-      if (!m) return;
-      m.holder.visible = !help.loaded && !!m.handle;
-      m.holder.position.set(x, this.hooks.ground(x, z), z);
-      m.holder.rotation.y = yaw;
-      m.handle?.play(clip, 0.25);
-      m.handle?.update(delta);
-    };
-    const heading = Math.hypot(dx, dz) > 1e-4 ? Math.atan2(dx, dz) : null;
-    const midX = help.midX;
-    const midZ = help.midZ;
-    if (t < OUT || (t >= LIFT && t < BACK)) {
-      const yaw = heading ?? 0;
-      const fx = Math.sin(yaw);
-      const fz = Math.cos(yaw);
-      // Pushing from behind it, the other walking at the front corner
-      show(a, sx - fx * 1.3, sz - fz * 1.3, yaw, moving ? 'push' : 'idle');
-      show(b, sx + fx * 1.2 + fz * 0.55, sz + fz * 1.2 - fx * 0.55, yaw, moving ? 'walk' : 'idle');
-    } else if (t < SEE) {
-      // Down beside them: one at the head, one on the far side from the stretcher
-      const headX = midX + help.hx * (help.half + 0.55);
-      const headZ = midZ + help.hz * (help.half + 0.55);
-      show(a, headX, headZ, Math.atan2(midX - headX, midZ - headZ), 'kneel');
-      const farX = midX - help.px * 0.7;
-      const farZ = midZ - help.pz * 0.7;
-      show(b, farX, farZ, Math.atan2(midX - farX, midZ - farZ), 'kneel');
-      if (help.said === 0 || (help.said === 1 && t > OUT + 1.8)) {
-        help.said += 1;
-        this.bubble(help.said === 1 ? headX : farX, help.said === 1 ? headZ : farZ, pick(LINES.medic), 2.2);
-      }
-    } else if (t < LIFT) {
-      // Standing at either end, lifting
-      show(a, sx + help.hx * 1.3, sz + help.hz * 1.3, Math.atan2(-help.hx, -help.hz), 'pickup');
-      show(b, sx - help.hx * 1.3, sz - help.hz * 1.3, Math.atan2(help.hx, help.hz), 'pickup');
-    }
-
-    if (t >= BACK && !help.loaded) {
-      // In through the back doors, and away
-      help.loaded = true;
-      crowd.takeAway(inc.id);
-      crowd.disperse(inc.id);
-      for (const m of help.medics) m.holder.visible = false;
-      help.stretcher.visible = false;
-      inc.log.push('taken away');
-      const near = Math.hypot(this.hooks.player().x - inc.x, this.hooks.player().z - inc.z) < 120;
-      if (inc.byPlayer) {
-        const paid = this.hooks.pay(ACCIDENT_BILL, 'Hospital bill for the person you knocked down', 'MEDICAL_BILL');
-        inc.log.push(paid ? 'bill paid' : 'bill owed');
-        this.hooks.toast(paid
-          ? `🚑 LASAMBUS has taken them to the General Hospital. They will live. You paid their bill: ₦${ACCIDENT_BILL.toLocaleString()}.`
-          : '🚑 LASAMBUS has taken them to the General Hospital. They will live. Their bill is on your name until you pay it.', paid ? 'success' : 'warning', 6500);
-        if (near && help.police) this.bubble(help.police.group.position.x, help.police.group.position.z, '"You do well say you stay. Drive with sense."', 3.2, 2.8);
-      } else if (near) this.hooks.toast('🚑 The ambulance has taken them to the General Hospital.', 'info', 4500);
-    }
-    if (help.loaded && t >= BACK + 1.2) {
-      help.stage = 'leaving';
-      help.t = 0;
-      help.speed = 0;
-      help.out = 0;
-    }
+  /** Aboard, the doors shut: the bill, and the people round go on their way */
+  private takenIn(inc: Incident, help: Rescue): void {
+    inc.crowd.disperse(inc.id);
+    inc.log.push('taken away');
+    const where = help.hospital?.name ?? 'the General Hospital';
+    const near = Math.hypot(this.hooks.player().x - inc.x, this.hooks.player().z - inc.z) < 120;
+    if (inc.byPlayer) {
+      const paid = this.hooks.pay(ACCIDENT_BILL, 'Hospital bill for the person you knocked down', 'MEDICAL_BILL');
+      inc.log.push(paid ? 'bill paid' : 'bill owed');
+      this.hooks.toast(paid
+        ? `🚑 LASAMBUS is taking them to ${where}. They will live. You paid their bill: ₦${ACCIDENT_BILL.toLocaleString()}.`
+        : `🚑 LASAMBUS is taking them to ${where}. They will live. Their bill is on your name until you pay it.`, paid ? 'success' : 'warning', 6500);
+      if (near && help.police) this.bubble(help.police.group.position.x, help.police.group.position.z, '"You do well say you stay. Drive with sense."', 3.2, 2.8);
+    } else if (near) this.hooks.toast(`🚑 The ambulance is taking them to ${where}.`, 'info', 4500);
   }
 
   /** Over: anyone still lying is taken away off stage, the people go back, the vehicles go */
   private finish(inc: Incident, quietly: boolean): void {
     if (inc.over) return;
     inc.over = true;
-    const who = inc.crowd.casualty(inc.id);
-    if (who && who.state !== 'gone' && quietly) inc.crowd.takeAway(inc.id, 120);
-    inc.crowd.disperse(inc.id);
     const help = inc.help;
+    // (aboard an ambulance they are its business until they are at the hospital)
+    if (!help?.loaded) {
+      const who = inc.crowd.casualty(inc.id);
+      if (help) this.standDown(help);
+      if (who && who.state !== 'gone' && quietly) inc.crowd.takeAway(inc.id, 120);
+    }
+    inc.crowd.disperse(inc.id);
     // Called for, and taken while the player was away: the bill is theirs all the same
     if (inc.bad && inc.byPlayer && !help?.loaded) {
       const paid = this.hooks.pay(ACCIDENT_BILL, 'Hospital bill for the person you knocked down', 'MEDICAL_BILL');
       inc.log.push(paid ? 'bill paid' : 'bill owed');
       this.hooks.toast(`🚑 LASAMBUS took the person you knocked down to the General Hospital.${paid ? ` Their bill, ₦${ACCIDENT_BILL.toLocaleString()}, has been paid from your account.` : ''}`, 'info', 5000);
     }
-    if (help && help.stage !== 'gone') {
-      help.stage = 'gone';
-      this.standDown(help);
-    }
   }
-}
-
-const smooth = (u: number) => u * u * (3 - 2 * u);
-
-/**
- * The LASAMBUS van (the white van with its green and yellow bands and LASAMBUS 112 on its sides), its
- * red and blue lamps flashing; the convoy's white ambulance stands in for it until the van has loaded.
- */
-function ambulanceVan(): ConvoyCar {
-  const group = new THREE.Group();
-  group.name = 'LASAMBUS van';
-  const stand = convoyCar('ambulance');
-  group.add(stand.group);
-  const car: ConvoyCar = { kind: 'ambulance', group, length: Math.max(stand.length, 5.2) };
-  void dressRealCar(group, [stand.group], 'van', 0xf8fafc).then((real) => {
-    if (!real) return;
-    group.add(ambulanceMarks());
-    // Over the van's own lamps, flashing with the convoys' (src/world/convoy/Convoys.ts)
-    lightBar(group, 2.2, 0.55, 1.24);
-  });
-  return car;
-}
-
-/** A paramedics' stretcher: a padded top on a folding frame, on four castors; its length along z */
-function buildStretcher(): THREE.Group {
-  const b = new Builder();
-  const top = 0.74;
-  // The frame and the legs
-  b.box(0x9ca3af, 0.6, 0.05, 1.95, 0, top - 0.06, 0);
-  for (const [x, z] of [[-0.25, -0.8], [0.25, -0.8], [-0.25, 0.8], [0.25, 0.8]] as const) {
-    b.box(0x6b7280, 0.04, top - 0.12, 0.04, x, 0.08, z);
-    b.box(0x111827, 0.06, 0.08, 0.08, x, 0, z);
-  }
-  // The mattress, and the straps across it
-  b.box(0xf8fafc, 0.56, 0.08, 1.85, 0, top - 0.01, 0);
-  b.box(0xf97316, 0.58, 0.02, 0.06, 0, top + 0.07, -0.35);
-  b.box(0xf97316, 0.58, 0.02, 0.06, 0, top + 0.07, 0.45);
-  // The rails along the sides and the head raised a little
-  b.box(0x9ca3af, 0.03, 0.12, 1.6, -0.31, top + 0.04, 0);
-  b.box(0x9ca3af, 0.03, 0.12, 1.6, 0.31, top + 0.04, 0);
-  const group = b.build('stretcher');
-  group.name = 'stretcher';
-  return group;
 }
