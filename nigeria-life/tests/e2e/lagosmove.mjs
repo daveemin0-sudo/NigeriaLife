@@ -33,7 +33,7 @@ export async function run(browser, check) {
       const p = g.player.mesh;
       return { x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2), yaw: +p.rotation.y.toFixed(3), inside: g.solidsHere().at(p.position.x, p.position.z, 0.3), cash: g.hud.backend.getData().walletCash, version: g.hud.backend.getData().schemaVersion, old: localStorage.getItem(`${key}__backup_old_lagos`) };
     }, SAVE_KEY);
-    landed.push({ area: s.area, at, to: s.to, ok: Math.hypot(at.x - s.to.x, at.z - s.to.z) < 1 && turn(at.yaw, s.to.yaw) < 0.05 && !at.inside && at.cash === 4321 && at.version === 10 && at.old === text && !log.errors.length, errors: log.errors.slice(0, 2) });
+    landed.push({ area: s.area, at, to: s.to, ok: Math.hypot(at.x - s.to.x, at.z - s.to.z) < 1 && turn(at.yaw, s.to.yaw) < 0.05 && !at.inside && at.cash === 4321 && at.version === 11 && at.old === text && !log.errors.length, errors: log.errors.slice(0, 2) });
     // The last of them: closed and opened again, it is moved once only
     if (s === STOOD[STOOD.length - 1]) {
       await advance(page, 1);
@@ -118,5 +118,14 @@ export async function run(browser, check) {
   check('new Lagos: a save made before the mainland was put in order opens at Ladipo, the mall, Allen Avenue, the stadium, the motor park and Amala Shitta where they are now, never in a wall',
     north.ladipo.join() === '-13.5,-4350,0' && north.mall.join() === '-13.5,-6158,0' && north.allen.join() === '60,-6043,0' && north.stadium.join() === '-36,-3763,0' && north.park.slice(0, 2).join() === '22.4,-3805' && Math.hypot(north.amala[0] + 60, north.amala[1] + 3713.5) < 0.3
       && north.road.join() === '5,-5000,0' && north.since.join() === '13.5,-4350,0' && !north.shut.length, north);
+  const port = await page.evaluate(() => {
+    const { parseSavedAccount } = window.game.modules.saves;
+    const saved = JSON.parse(localStorage.getItem('nigeria_life_account_data_v1'));
+    const from = (v, x, z, yaw = 0) => { const w = parseSavedAccount(JSON.stringify({ ...saved, schemaVersion: v, worldState: { cityId: 'lagos', x, z, rotationY: yaw } })).account.worldState; return [+w.x.toFixed(1), +w.z.toFixed(1), +w.rotationY.toFixed(2)]; };
+    const out = { inside: from(10, -50, 48, Math.PI / 2), before: from(10, -40, 48), since: from(11, -50, 48) };
+    return { ...out, shut: ['inside', 'before'].filter((k) => window.game.solidsHere().at(out[k][0], out[k][1], 0.3)) };
+  });
+  check('new Lagos: a save made in the port before it moved over the harbour opens inside its gate at Apapa; one made in the street before it stays there',
+    port.inside.join() === '-484,130.5,-1.57' && port.before.join() === '-40,48,0' && port.since.join() === '-50,48,0' && !port.shut.length, port);
   await ctx.close();
 }

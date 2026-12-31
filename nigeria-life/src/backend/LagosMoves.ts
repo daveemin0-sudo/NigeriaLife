@@ -15,8 +15,9 @@
  * Layout 5 (27 Dec 2026): the road to Epe runs east from Victoria Island. Eight places of Lekki left the expressway for it.
  * Layout 6 (28 Dec 2026): the mainland in its real order. Oshodi, then the airport with the private airfield across the road,
  * then Ikeja; Ladipo in Mushin; the stadium, the university, the CcHub and the motor park left the island for Surulere, Yaba and Jibowu.
+ * Layout 7 (31 Dec 2026): Eko Bridge crosses the harbour. The port left the island for Apapa, turned round to face it.
  */
-export const LAGOS_LAYOUT = 6;
+export const LAGOS_LAYOUT = 7;
 
 export interface Spot { x: number; z: number; yaw: number }
 
@@ -188,6 +189,12 @@ function toLayout6(spot: Spot): Spot {
   return toPlaces(spot, TO_SURULERE);
 }
 
+/** Inside the port's gate, which faced east on the island and faces west at Apapa */
+function toLayout7({ x, z, yaw }: Spot): Spot {
+  if (x < -131 || x > -44.6 || z < 38 || z > 114) return { x, z, yaw };
+  return { x: -534 - x, z: 178.5 - z, yaw: Math.atan2(-Math.sin(yaw), -Math.cos(yaw)) };
+}
+
 /** A spot in Lagos saved under layout `from`, where it is in the Lagos of now */
 export function carryLagosSpot(spot: Spot, from: number): Spot {
   let at = spot;
@@ -196,5 +203,6 @@ export function carryLagosSpot(spot: Spot, from: number): Spot {
   if (from < 4) at = toLayout4(at);
   if (from < 5) at = toLayout5(at);
   if (from < 6) at = toLayout6(at);
+  if (from < 7) at = toLayout7(at);
   return at;
 }
