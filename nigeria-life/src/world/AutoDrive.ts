@@ -127,6 +127,11 @@ export class AutoDrive {
     this.hooks = hooks;
   }
 
+  /** The line it drives, in its own lane, round the corners and back through the barrier (for whoever else is to drive it) */
+  public get track(): readonly THREE.Vector3[] {
+    return this.line;
+  }
+
   /** Drives this way: the corners along the middle of the roads, the last of them the place's door */
   public take(way: readonly THREE.Vector3[], pos?: THREE.Vector3): void {
     if (this.from === way) return;

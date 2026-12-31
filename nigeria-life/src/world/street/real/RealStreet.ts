@@ -165,6 +165,9 @@ export class RealStreet {
     this.ready = true;
   }
 
+  /** Where the city's trees stand (butterflies keep near them) */
+  public readonly greens: THREE.Vector3[] = [];
+
   /** The rest of Lagos in the same look: its other buildings and streets, once Broad Street itself is up */
   public async openCity(fabric: CityFabric, more: { bodies: Body[]; trees: Grown[]; houses: VillaSpot[]; shops: (x: number, z: number) => 'shops' | 'quiet' | null; smart: (x: number, z: number) => number }, trees: THREE.Object3D[], detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): Promise<THREE.Object3D> {
     const city = new THREE.Group();
@@ -182,6 +185,7 @@ export class RealStreet {
     }
     const grown = trees.flatMap((o) => (o.userData.trees as TreeAt[]).map((t) => ({ ...t, at: o.localToWorld(new THREE.Vector3(t.x, 0, t.z)) }))).filter((t) => !covers(t.at.x, t.at.z));
     await this.blocks.load(`${BASE}blocks.glb`, { pics: this.pics!, signs: this.signs!, leaves: this.leaves! }, [...fabric.bodies.filter((b) => !covers((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2)), ...more.bodies.filter((b) => !goingUp.has(b))], [...grown, ...more.trees], more.houses, more.smart);
+    this.greens.push(...grown.map((t) => t.at), ...more.trees.map((t) => t.at));
     this.blocks.reach = detail === 'full' ? 85 : 42;
     this.blocks.hang(fabric.boards);
     // Along the long road every shop has its board

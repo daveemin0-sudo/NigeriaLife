@@ -1238,6 +1238,8 @@ export class TrafficSpawner {
       const [lead, tail] = at < 0 ? [next.cars[next.cars.length - 1], undefined] : [next.cars[at - 1], next.cars[at]];
       if ((lead && !clear(lead)) || (tail && !clear(tail))) continue;
       if (this.leaving.some((l) => l.lane === next && !clear(l.car))) continue;
+      // Nor in beside, or right in front of, whoever is stood in that lane (an ambulance at a door, somebody in the road)
+      if (this.walkers.some((p) => Math.abs((long ? p.x : p.z) - next.fixed) < 1.75 && Math.abs((long ? p.z : p.x) * lane.dir - car.u - car.v) < car.length / 2 + 3 + car.v)) continue;
       if (playerPos && Math.abs((long ? playerPos.x : playerPos.z) - next.fixed) < this.playerHalfWidth + this.batches[car.kind].width / 2 + 0.9) {
         const ahead = (long ? playerPos.z : playerPos.x) * lane.dir - car.u;
         const theirs = (long ? this.playerVZ : this.playerVX) * lane.dir;
@@ -1247,7 +1249,8 @@ export class TrafficSpawner {
       lane.cars.splice(lane.cars.indexOf(car), 1);
       if (at < 0) next.cars.push(car);
       else next.cars.splice(at, 0, car);
-      car.off = lane.fixed - next.fixed;
+      // (from where it is, pulled over for a siren or not)
+      car.off = lane.fixed + (long ? (car.asideDir ?? -lane.dir) * (car.aside ?? 0) : 0) - next.fixed;
       car.aside = 0;
       car.settle = 5 + this.rand() * 9;
       this.leaving.push({ car, lane });
@@ -1623,12 +1626,12 @@ export class TrafficSpawner {
       let leaderRear = Infinity;
       let leaderSlow = false;
       // Those on foot in this lane, as places along it
-      // (pairs: place along the lane, distance from its middle)
+      // (pairs: place along the lane, how far to the side of its middle)
       ahead.length = 0;
       for (let w = 0; w < walkers.length; w++) {
         const person = walkers[w];
-        const off = Math.abs((lane.axis === 'z' ? person.x : person.z) - lane.fixed);
-        if (off < 1.75) ahead.push((lane.axis === 'z' ? person.z : person.x) * lane.dir, off);
+        const off = (lane.axis === 'z' ? person.x : person.z) - lane.fixed;
+        if (Math.abs(off) < 1.75) ahead.push((lane.axis === 'z' ? person.z : person.x) * lane.dir, off);
       }
 
       const yields = TrafficSpawner.playerYields?.() ?? false;
@@ -1703,14 +1706,27 @@ export class TrafficSpawner {
           const short = lane.lets.u - car.u - car.length / 2;
           if (short > 0.5 + (car.v * car.v) / 13 && short < 40) limit = Math.min(limit, lane.lets.u - 0.8 - car.length / 2);
         }
+        // Pulled over for a siren, it is this far from the middle of its lane; and there is something beside it there
+        // (the ambulance it made way for, people in the road): it stays over, and may drive on past them
+        const shifted = lane.axis === 'z' ? (car.asideDir ?? -lane.dir) * (car.aside ?? 0) : 0;
+        let beside = false;
         // Someone crossing ahead: pull up short of them, and move off when they are over
         for (let w = 0; w < ahead.length; w += 2) {
+          // (pulled over, its way on is clear of them)
+          if (Math.abs(shifted) > 0.3 && Math.abs(ahead[w + 1] - shifted) > this.batches[car.kind].width / 2 + 0.4) {
+            if (car.u + car.length / 2 > ahead[w] - 3 && car.u - car.length / 2 - 0.3 < ahead[w]) beside = true;
+            continue;
+          }
           if (car.u + car.length / 2 > ahead[w] + 0.3) {
             // Already alongside them: if they are in its path it does not move another inch. (Narrower
             // than the margin a walker keeps from a vehicle's side, so the two never wait for each other.)
-            if (car.u - car.length / 2 - 0.3 < ahead[w] && ahead[w + 1] < this.batches[car.kind].width / 2 + 0.25) {
-              limit = Math.min(limit, car.u);
-              held += 1;
+            const reach = this.batches[car.kind].width / 2 + 0.25;
+            if (car.u - car.length / 2 - 0.3 < ahead[w]) {
+              if (Math.abs(ahead[w + 1] - shifted) < reach) {
+                limit = Math.min(limit, car.u);
+                held += 1;
+              }
+              if (Math.abs(shifted) > 0.3) beside = true;
             }
             continue;
           }
@@ -1794,7 +1810,7 @@ export class TrafficSpawner {
             }
           }
         }
-        const over = yielding ? this.roomAside(lane, car) : 0;
+        const over = yielding ? this.roomAside(lane, car) : beside ? car.aside ?? 0 : 0;
         if (yielding) target = Math.min(target, cruise * 0.3);
         // Hooted at from behind, with nowhere to go: on with it, if the road ahead is free
         let hooted = false;

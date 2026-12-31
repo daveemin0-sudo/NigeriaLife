@@ -11,3 +11,13 @@ Provenance not stated by the author (licence stated, how it was made is not): La
 
 The keke and the okada are made for the game: `tools/vehicles/keke.mjs`, `tools/vehicles/okada.mjs`. The tool also
 makes light `.far.glb` models for traffic and car parks, which need a cleaner reduction before use.
+
+## The ambulance and its stretcher (December 2026)
+
+`tools/vehicles/ambulance.mjs` makes `ambulance.glb` and `stretcher.glb`. Both sources are CC BY 4.0 and
+were taken from public GitHub copies that carry the Sketchfab licence record beside the model:
+
+- "russian ambulance" by REM_Yankee, https://sketchfab.com/3d-models/russian-ambulance-3f2709a3d0be486fb809289122786090
+  (copy: ClydeMondero/grab-rescue). Changed: LASAMBUS colours and markings, back doors hung on hinges, a fitted inside, fewer triangles.
+- "Hospital Stretcher Trolley" by UsmanAzhar2256, https://sketchfab.com/3d-models/hospital-stretcher-trolley-edfeb93b201b4c8da2c7a4fb5dea090c
+  (copy: simnova/OpenClinXR). Changed: legs that fold, wheels on their own, fewer triangles.

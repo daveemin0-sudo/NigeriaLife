@@ -443,6 +443,44 @@ export class GameCamera {
     this.yawGoal = Math.atan2(from.x - x, from.z - z);
   }
 
+  /** The same, but from over their shoulder (whichever is nearer to where the view is now), so their own back does not hide who they are facing */
+  public lookPast(from: { x: number; z: number }, x: number, z: number): void {
+    const straight = Math.atan2(from.x - x, from.z - z), far = Math.min(this.targetDistance, 4.4);
+    const turn = (yaw: number) => Math.abs(Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)));
+    const eye = new THREE.Vector3(from.x, this.currentLookAt.y, from.z), dir = new THREE.Vector3();
+    // The least turn of the view that has room for the camera: no wall, no bridge and no parked bus behind the player
+    const sides = [0.62, 0.95, 1.3, 1.7, 2.1].flatMap((a) => [straight + a, straight - a]).sort((a, b) => turn(a) - turn(b));
+    this.yawGoal = sides.find((yaw) => {
+      dir.set(Math.sin(yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(yaw) * Math.cos(this.pitch));
+      if (this.blocked && this.clearOf(eye, dir, far) < far - 0.8) return false;
+      const at = eye.clone().addScaledVector(dir, far);
+      if (this.leaves?.(at.x, at.z)) return false;
+      if (this.collisionObjects.length === 0) return true;
+      const clear = (to: THREE.Vector3) => {
+        const way = to.clone().sub(at), long = way.length();
+        this.collisionRaycaster.set(at, way.normalize());
+        this.collisionRaycaster.far = long;
+        return this.collisionRaycaster.intersectObjects(this.collisionObjects, true).length === 0;
+      };
+      // Both of them in plain sight
+      return clear(eye) && clear(new THREE.Vector3(x, eye.y, z));
+    }) ?? sides[0];
+  }
+
+  /** Nearer while the player talks with someone in the street, and back to where it was after (unless they have zoomed) */
+  public talkView(on: boolean): void {
+    if (on && this.beforeTalk === null) {
+      this.beforeTalk = this.targetDistance;
+      this.targetDistance = Math.min(this.targetDistance, 4.4);
+    } else if (!on && this.beforeTalk !== null) {
+      if (Math.abs(this.targetDistance - Math.min(this.beforeTalk, 4.4)) < 0.01) this.targetDistance = this.beforeTalk;
+      this.beforeTalk = null;
+    }
+  }
+  private beforeTalk: number | null = null;
+  /** The crown of a tree here? (set by the game) */
+  public leaves: ((x: number, z: number) => boolean) | null = null;
+
   public rotate(deltaYaw: number, deltaPitch: number = 0): void {
     this.yawGoal = null;
     if ((this.mode === 'interior' && this.interiorEye) || this.isStreetEye()) {

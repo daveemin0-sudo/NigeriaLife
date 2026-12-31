@@ -1,23 +1,26 @@
 import { LagosStreetLifeSystem } from '../world/LagosStreetLifeSystem';
 
 /**
- * Driving with fingers: steering on the left (a slider: a finger a little off the middle steers a
- * little, at either end fully; let go and the wheel comes back), the pedals on the right (hold GAS
- * to go, BRAKE to slow, stop, and then reverse), a horn and a Get out button above them, and the
- * speed in the middle. Shown on touch screens while driving, in place of the stick.
+ * Driving with fingers: a round steering wheel on the left (a thumb slid a little off its middle
+ * steers a little, at its rim fully; the wheel turns with the thumb, and let go it comes back), two
+ * round pedals on the right (hold GAS to go, BRAKE to slow, stop, and then reverse), drift, horn and
+ * Get out above them. Along the top, one line: the street the car is on, and small round buttons.
+ * A seller at the window is one line of plain words. Shown on touch screens while driving, in place
+ * of the stick; everything is see-through or at the edge, so the road is not covered.
  */
 export interface DriveHooks {
   keys: Record<string, boolean>;
-  /** A finger on the steering slider: -1 full left to +1 full right; null when it is let go */
+  /** A finger on the steering wheel: -1 full left to +1 full right; null when it is let go */
   steer(amount: number | null): void;
   speed(): number;
   fuel(): number;
   honk(): void;
   getOut(): void;
   refuel(): void;
-  name(): string;
   /** The car stereo: starts or stops the music; says whether it is on */
   music(): boolean;
+  /** The list of places to be shown the way to */
+  goTo(): void;
   /** The car drives itself to a place */
   auto(): void;
   autoOn(): boolean;
@@ -31,9 +34,11 @@ export class DriveControls {
   private readonly hooks: DriveHooks;
   private frame = 0;
   private held = new Map<number, string>();
-  /** The finger on the steering slider, or -1 */
+  /** The finger on the steering wheel, or -1 */
   private steerFinger = -1;
   private steerOff: () => void = () => undefined;
+  private readonly seller: HTMLElement;
+  private readonly street: HTMLElement;
 
   constructor(hooks: DriveHooks) {
     this.hooks = hooks;
@@ -41,23 +46,20 @@ export class DriveControls {
     this.el.id = 'drive-controls';
     this.el.className = 'drive-controls';
     this.el.innerHTML = `
-      <div class="drive-top"><span class="drive-name" data-name></span><span class="drive-fuel" data-fuel></span><button class="drive-chip" data-auto aria-label="The car drives itself">🚗 Auto</button><button class="drive-chip" data-music aria-label="Car stereo">🎵</button><button class="drive-chip" data-view aria-label="Camera view">👁 View</button><button class="drive-chip" data-refuel>⛽ Refuel</button></div>
-      <div class="drive-hawker" data-hawker hidden>
-        <span class="drive-hawker-label">🥤 Chidi at your window</span>
-        <button type="button" class="drive-hawker-btn" data-water>💧 Water ₦100</button>
-        <button type="button" class="drive-hawker-btn" data-gala>🌭 Gala ₦250</button>
+      <div class="drive-street" data-street><b></b><em></em></div>
+      <div class="drive-top"><button class="drive-chip" data-goto aria-label="Go to a place">🧭</button><button class="drive-chip" data-auto aria-label="The car drives itself">🚗</button><button class="drive-chip" data-refuel aria-label="Refuel"><i data-fuel></i></button><button class="drive-chip" data-music aria-label="Car stereo">♫</button><button class="drive-chip" data-view aria-label="Camera view">👁</button></div>
+      <div class="drive-seller" data-seller hidden>
+        <span data-said></span><button type="button" data-water>pure water ₦100</button><button type="button" data-gala>gala ₦250</button><button type="button" data-no aria-label="No, thank you">✕</button>
       </div>
-      <div class="drive-steer" aria-label="Steering">
-        <button class="drive-arrow" data-side="left" aria-label="Steer left">◀</button>
-        <span class="drive-steer-knob" aria-hidden="true"></span>
-        <button class="drive-arrow" data-side="right" aria-label="Steer right">▶</button>
+      <div class="drive-steer" aria-label="Steering wheel">
+        <svg class="drive-wheel" viewBox="0 0 100 100" aria-hidden="true"><circle class="dw-rim" cx="50" cy="50" r="42"/><path class="dw-spokes" d="M10 47h24M66 47h24M50 66v24"/><circle class="dw-hub" cx="50" cy="50" r="16"/><path class="dw-top" d="M42 8.8a42 42 0 0 1 16 0"/></svg>
       </div>
       <div class="drive-speed"><b data-speed>0</b><span>km/h</span></div>
       <div class="drive-right">
         <div class="drive-row">
           <button class="drive-drift" data-key="drift" aria-label="Drift: the handbrake, with the power on">DRIFT</button>
           <button class="drive-horn" data-horn aria-label="Horn">HORN</button>
-          <button class="drive-out" data-out>🚪 Get out</button>
+          <button class="drive-out" data-out aria-label="Get out of the car">GET<br>OUT</button>
         </div>
         <div class="drive-row">
           <button class="drive-pedal drive-brake" data-key="s" aria-label="Brake">BRAKE</button>
@@ -65,6 +67,8 @@ export class DriveControls {
         </div>
       </div>`;
     document.body.appendChild(this.el);
+    this.seller = this.el.querySelector('[data-seller]')!;
+    this.street = this.el.querySelector('[data-street]')!;
 
     // Held buttons press their key for as long as a finger is on them
     const press = (event: PointerEvent) => {
@@ -86,10 +90,9 @@ export class DriveControls {
         this.el.querySelector(`[data-key="${key}"]`)?.classList.remove('is-down');
       }
     };
-    // The steering slider: the wheel goes where the finger is across the pad
+    // The steering wheel: it goes where the thumb is across it, and turns with it
     const pad = this.el.querySelector<HTMLElement>('.drive-steer')!;
-    const knob = pad.querySelector<HTMLElement>('.drive-steer-knob')!;
-    const arrows = { left: pad.querySelector<HTMLElement>('[data-side="left"]')!, right: pad.querySelector<HTMLElement>('[data-side="right"]')! };
+    const wheel = pad.querySelector<SVGElement>('.drive-wheel')!;
     const steerTo = (event: PointerEvent) => {
       const box = pad.getBoundingClientRect();
       const half = box.width / 2;
@@ -98,17 +101,15 @@ export class DriveControls {
       if (Math.abs(amount) < 0.08) amount = 0;
       // Finer round the middle, where lane changes are made; the ends are still full lock
       this.hooks.steer(Math.sign(amount) * Math.pow(Math.abs(amount), 1.5));
-      knob.style.transform = `translateX(${Math.round(amount * (half - 28))}px)`;
-      arrows.left.classList.toggle('is-down', amount < 0);
-      arrows.right.classList.toggle('is-down', amount > 0);
+      wheel.style.transform = `rotate(${Math.round(amount * 100)}deg)`;
+      pad.classList.add('is-down');
     };
     const steerOff = (event?: PointerEvent) => {
       if (event && event.pointerId !== this.steerFinger) return;
       this.steerFinger = -1;
       this.hooks.steer(null);
-      knob.style.transform = '';
-      arrows.left.classList.remove('is-down');
-      arrows.right.classList.remove('is-down');
+      wheel.style.transform = '';
+      pad.classList.remove('is-down');
     };
     this.steerOff = () => steerOff();
     pad.addEventListener('pointerdown', (event) => {
@@ -137,13 +138,25 @@ export class DriveControls {
       else if ('auto' in target.dataset) this.hooks.auto();
       else if ('refuel' in target.dataset) this.hooks.refuel();
       else if ('view' in target.dataset) this.hooks.view();
+      else if ('goto' in target.dataset) this.hooks.goTo();
       else if ('water' in target.dataset) LagosStreetLifeSystem.getInstance().buyFromWindowHawker('water');
       else if ('gala' in target.dataset) LagosStreetLifeSystem.getInstance().buyFromWindowHawker('gala');
+      else if ('no' in target.dataset) LagosStreetLifeSystem.getInstance().waveOffWindowHawker();
       else if ('music' in target.dataset) {
         const on = this.hooks.music();
         target.classList.toggle('is-on', on);
       }
     });
+  }
+
+  /** The street the car is on, and the area it is in */
+  public onStreet(name: string, area: string): void {
+    const el = this.street;
+    if (el.dataset.name === name && el.dataset.area === area) return;
+    el.dataset.name = name;
+    el.dataset.area = area;
+    el.querySelector('b')!.textContent = name;
+    el.querySelector('em')!.textContent = area;
   }
 
   /** Shown while driving (the style sheet shows it on touch screens only) */
@@ -155,26 +168,30 @@ export class DriveControls {
       for (const key of new Set(this.held.values())) this.hooks.keys[key] = false;
       this.held.clear();
       this.el.querySelectorAll('.is-down').forEach((b) => b.classList.remove('is-down'));
-      const hawker = this.el.querySelector<HTMLElement>('[data-hawker]');
-      if (hawker) hawker.hidden = true;
+      this.seller.hidden = true;
       return;
     }
-    const name = this.el.querySelector('[data-name]')!;
-    name.textContent = this.hooks.name();
     const speed = this.el.querySelector('[data-speed]')!;
     const fuel = this.el.querySelector('[data-fuel]')!;
-    const hawker = this.el.querySelector<HTMLElement>('[data-hawker]');
-    this.el.querySelector('[data-auto]')?.classList.toggle('is-on', this.hooks.autoOn());
-    this.el.querySelector('[data-music]')?.classList.toggle('is-on', this.hooks.musicOn());
+    const auto = this.el.querySelector('[data-auto]')!;
+        this.el.querySelector('[data-music]')?.classList.toggle('is-on', this.hooks.musicOn());
+    const seller = this.seller;
+    const words = seller.querySelector('[data-said]')!;
+    let shown = '';
+    const put = (el: Element, text: string) => { if (el.textContent !== text) el.textContent = text; };
     const tick = () => {
-      speed.textContent = String(Math.round(Math.abs(this.hooks.speed()) * 3.6));
-      fuel.textContent = `⛽ ${Math.round(this.hooks.fuel())}%`;
-      const atWindow = LagosStreetLifeSystem.getInstance().isHawkerAtWindow;
-      if (hawker && hawker.hidden === atWindow) {
-        hawker.hidden = !atWindow;
-        // On a narrow phone the buttons above wrap onto more rows: the strip goes under the last of them
-        const top = this.el.querySelector('.drive-top');
-        if (atWindow && top) hawker.style.setProperty('top', `${Math.round(top.getBoundingClientRect().bottom - this.el.getBoundingClientRect().top + 6)}px`, 'important');
+      put(speed, String(Math.round(Math.abs(this.hooks.speed()) * 3.6)));
+      const left = Math.round(this.hooks.fuel());
+      put(fuel, `⛽${left}%`);
+      fuel.classList.toggle('is-low', left < 20);
+      auto.classList.toggle('is-on', this.hooks.autoOn());
+      const line = LagosStreetLifeSystem.getInstance().windowLine;
+      const now = line ? `${line.selling ? 1 : 0}${line.text}` : '';
+      if (now !== shown) {
+        shown = now;
+        seller.hidden = !line;
+        seller.classList.toggle('is-told', !!line && !line.selling);
+        if (line) words.textContent = line.text;
       }
       this.frame = requestAnimationFrame(tick);
     };

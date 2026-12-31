@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AutoDrive, type AutoHooks } from '../world/AutoDrive';
 import type { CarBody } from '../world/Bodies';
-import { driveRoute } from '../world/RouteGuide';
+import { driveRoute } from '../world/Streets';
 import { handlingOf, nextSpeed, turnWheelTo, wheelAngle, yawRate, type HandlingKind } from '../world/VehicleHandling';
 
 /**

@@ -223,6 +223,31 @@ export class SoundEngine {
   // =========================================================================
   private lastFootstepTime: number = 0;
 
+  /** Wings: a few birds going up at once, quick soft beats that thin out as they get away */
+  public playFlutter(birds = 3): void {
+    const ctx = this.ensureContext();
+    if (!ctx || this.isMuted || !this.masterGain) return;
+    const now = ctx.currentTime, long = 0.9;
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * long), ctx.sampleRate), data = buffer.getChannelData(0);
+    for (let b = 0; b < Math.min(4, birds); b++) {
+      const rate = 9 + Math.random() * 4, at = Math.random() * 0.12;
+      for (let i = 0; i < data.length; i++) {
+        const t = i / ctx.sampleRate - at;
+        if (t > 0) data[i] += (Math.random() * 2 - 1) * Math.max(0, Math.sin(t * rate * Math.PI * 2)) ** 3 * Math.exp(-t * 3.6) * 0.5;
+      }
+    }
+    const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    source.buffer = buffer;
+    filter.type = 'bandpass';
+    filter.frequency.value = 900;
+    filter.Q.value = 0.7;
+    gain.gain.value = 0.16;
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    source.start(now);
+  }
+
   public playFootstep(isSprinting: boolean = false): void {
     const ctx = this.ensureContext();
     if (!ctx || this.isMuted || !this.masterGain) return;

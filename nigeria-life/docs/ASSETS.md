@@ -22,6 +22,7 @@ nigeria-life/
 | Asset Name | Target Path | Source / Creator | License | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | **Broad Street and the rest of Lagos** | `public/models/street/*` | Poly Haven and ambientCG photographs and scans; buildings built by `tools/street` | CC0 1.0 Universal | Every file and where it came from: `tools/street/sources.tsv`; names in `public/models/street/CREDITS.txt` |
+| **Animals of the street** | `public/models/animals/*` | jackysywk (Barry the dog), Quaternius (farm dog), maxliebscher (cat, birds), xr843 (butterflies, dragonfly), made over by `tools/animals` | CC BY 4.0 (Barry), CC0, MIT | Names and notices in `public/models/animals/CREDITS.txt` must stay; sources in `tools/animals/sources.tsv` |
 | **People** | `public/models/people/*` | Microsoft Rocketbox avatars, made over by `tools/people` | MIT | Notice in `public/models/people/LICENSE.txt` must stay |
 | **Okada and keke riders and passengers (traffic)** | `public/models/vehicles/riders.far.glb` | Rocketbox people sat on the okada and in the keke, by `tools/vehicles/rider` | MIT | One light shape each |
 | **Human Male (player)** | `public/models/characters/human_male.glb` | Quaternius Characters_Matt | CC0 1.0 Universal | Idle / Walk / Run — see `docs/CHARACTER-PIPELINE.md` |

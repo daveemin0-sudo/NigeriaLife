@@ -290,6 +290,7 @@ export function buildRideCar(specId: string, paint: number | undefined, taxi: bo
   buildCarCabin(b, s, {
     floorY, seatY, driverX, dashBack, hipZ, rearHipZ, cabinFront, cabinBack, trim, fabric,
     insert: taxi ? 0x5d5247 : tall ? 0x4b3527 : 0x24262b,
+    old: taxi,
     lining: taxi ? 0xb7b0a4 : 0xc4beb2,
   });
   const cabin = b.build('cabin', { roughness: 0.7 });
