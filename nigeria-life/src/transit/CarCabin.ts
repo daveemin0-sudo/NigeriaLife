@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Builder } from '../world/kit/ArchKit';
 import type { CarSpec } from '../world/vehicles/CarBodyKit';
 
@@ -40,17 +41,18 @@ function smooth(points: ReadonlyArray<readonly [number, number]>): THREE.Shape {
 /** An outline drawn from the side (z along, y up), carried across the car's width, its edges softened */
 function across(points: ReadonlyArray<readonly [number, number]>, width: number, soft = 0.014): THREE.BufferGeometry {
   const depth = Math.max(0.002, width - soft * 2);
-  const geo = new THREE.ExtrudeGeometry(smooth(points), { depth, bevelEnabled: soft > 0, bevelThickness: soft, bevelSize: soft, bevelOffset: -soft, bevelSegments: 2, curveSegments: 4 });
+  const geo = new THREE.ExtrudeGeometry(smooth(points), { depth, bevelEnabled: soft > 0, bevelThickness: soft, bevelSize: soft, bevelOffset: -soft, bevelSegments: soft > 0.02 ? 4 : 2, curveSegments: 6 });
   geo.translate(0, 0, -depth / 2);
   geo.rotateY(-Math.PI / 2);
-  return geo;
+  // Rounded, not cut in flats: only a real edge shows as one
+  return toCreasedNormals(geo, 0.75);
 }
 
 /** An outline drawn from the front (x across, y up), carried along the car */
 function along(points: ReadonlyArray<readonly [number, number]>, length: number): THREE.BufferGeometry {
   const geo = new THREE.ExtrudeGeometry(smooth(points), { depth: length, bevelEnabled: false, curveSegments: 5 });
   geo.translate(0, 0, -length / 2);
-  return geo;
+  return toCreasedNormals(geo, 0.75);
 }
 
 /** A disc facing the back of the car, at this point */
@@ -176,8 +178,8 @@ export function buildCarCabin(b: Builder, s: CarSpec, a: CabinLayout): void {
     b.shape(insert, across([[z - 0.188, seatY + 0.03], [z - 0.178, seatY + 0.05], [z - 0.238, seatY + 0.52], [z - 0.25, seatY + 0.52]], panel, 0.004), x, 0, 0);
     for (const dx of [-panel / 2, panel / 2]) b.box(0xb9b0a0, 0.004, 0.5, 0.004, x + dx, seatY + 0.04, z - 0.222, { pitch: -0.13 });
     for (const hx of heads) {
-      for (const dx of [-0.055, 0.055]) b.cylinder(CHROME, 0.007, 0.09, hx + dx, seatY + 0.6, z - 0.335, { sides: 8 });
-      b.shape(fabric, across([[z - 0.285, seatY + 0.68], [z - 0.28, seatY + 0.8], [z - 0.32, seatY + 0.86], [z - 0.39, seatY + 0.83], [z - 0.395, seatY + 0.68]], 0.215, 0.026), hx, 0, 0);
+      for (const dx of [-0.055, 0.055]) b.cylinder(0x7d8088, 0.007, 0.09, hx + dx, seatY + 0.6, z - 0.335, { sides: 8 });
+      b.shape(fabric, across([[z - 0.285, seatY + 0.68], [z - 0.28, seatY + 0.8], [z - 0.32, seatY + 0.86], [z - 0.39, seatY + 0.83], [z - 0.395, seatY + 0.68]], 0.235, 0.045), hx, 0, 0);
     }
   };
   seat(driverX, hipZ, 0.52, [driverX]);
