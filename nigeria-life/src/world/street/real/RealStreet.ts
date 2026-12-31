@@ -8,7 +8,7 @@ import { nextFrame, sheetMaterial, streetPictures, surfaceMaterial } from './Str
 import { siteLook } from './BuildingWork';
 import { buildSites, unfinished } from './Sites';
 import { StreetSun, streetSunIn } from './StreetSun';
-import { RealBlocks, type Grown } from './RealBlocks';
+import { RealBlocks, type Grown, type Paint, type Passing } from './RealBlocks';
 import { openLongRoad, uproot } from './LongRoad';
 import { openQuarter } from './RealQuarter';
 import type { VillaSpot } from '../../quarters/Villas';
@@ -268,6 +268,20 @@ export class RealStreet {
   }
   private photographs: THREE.Material | null = null;
   /** Over the creek: the ground of Victoria Island, and the real buildings in the plain ones' place */
+  /** A stretch of the road to Epe the player is coming to: its buildings and trees, then its ground. Undone with `closeStretch` */
+  public async openStretch(quarter: Quarter, seed: number, paint?: Paint): Promise<Passing | null> {
+    const it = this.blocks.raise(quarter.bodies(), quarter.villas(), [...quarter.trees().map(({ tree, at }) => ({ ...tree, at })), ...uproot(quarter.group)], seed, paint);
+    if (it) {
+      quarter.housesStand();
+      await openQuarter(quarter, this.pics!);
+    }
+    return it;
+  }
+
+  public closeStretch(it: Passing): void {
+    this.blocks.clear(it);
+  }
+
   public async openQuarter(quarter: Quarter): Promise<void> {
     this.blocks.plant(uproot(quarter.group));
     quarter.housesStand();

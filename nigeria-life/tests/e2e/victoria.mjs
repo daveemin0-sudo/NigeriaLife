@@ -63,7 +63,7 @@ export async function run(browser, check) {
   // ------------------------------------------------------------------ The traffic goes round
   const flow = await trafficGoesRound(page, { x: 281, z: 456 }, { x: 281, z: 520, r: 330 });
   check('Victoria Island: its traffic goes round the streets for two and a half minutes: every car still there, none jumping from place to place or driving into another, on the street or at a corner, and it is moving',
-    flow.lanes === 32 && flow.before > 60 && flow.after === flow.before && flow.jump < 12 && flow.turned > 0 && flow.through === 0 && flow.overlaps === 0 && flow.each > 300, flow);
+    flow.lanes === 32 && flow.before > 60 && flow.after === flow.before && flow.jump < 4 && flow.turned > 0 && flow.through === 0 && flow.overlaps === 0 && flow.each > 300, flow);
 
   // ------------------------------------------------------------------ Driving there
   const trip0 = await page.evaluate(() => {

@@ -43,7 +43,7 @@ export const EXPRESS_BRIDGES: number[] = (() => {
   // Every 400 m up the road, from the island out
   for (let z = -400; z > EXPRESS.from; z -= 400) {
     const water = z > EXPRESS.lagoonFrom - 20 && z < EXPRESS.lagoonTo + 20;
-    if (z < EXPRESS.to - 100 && Math.abs(z - EXPRESS.toll) > 60 && !water) out.push(z);
+    if (z < EXPRESS.to - 100 && !water) out.push(z);
   }
   return out;
 })();
@@ -97,13 +97,21 @@ export const MAIN_ROAD = {
  * filling station forecourts and other pads (Broad Street's own pavements are known from MAIN_ROAD).
  * [minX, maxX, minZ, maxZ, top]
  */
-const PAVEMENTS: Array<[number, number, number, number, number]> = [];
+type Raised = readonly [number, number, number, number, number];
+/** By the squares of the ground they lie in: Lagos is 35 km long, and this is asked for everybody on foot */
+const PAVEMENTS = new Map<string, Raised[]>();
+const RAISED_CELL = 160;
 export function addPavement(minX: number, maxX: number, minZ: number, maxZ: number, top: number = MAIN_ROAD.sidewalkTop): void {
-  PAVEMENTS.push([minX, maxX, minZ, maxZ, top]);
+  const it: Raised = [minX, maxX, minZ, maxZ, top];
+  for (let i = Math.floor(minX / RAISED_CELL); i <= Math.floor(maxX / RAISED_CELL); i++) for (let k = Math.floor(minZ / RAISED_CELL); k <= Math.floor(maxZ / RAISED_CELL); k++) {
+    const list = PAVEMENTS.get(`${i},${k}`);
+    if (list) list.push(it);
+    else PAVEMENTS.set(`${i},${k}`, [it]);
+  }
 }
 /** The one shop front on Broad Street with a raised floor out over the pavement: [minX, maxX, minZ, maxZ, top] */
 const RAISED_FRONT = [8.85, 10.6, -28, -16, 0.42] as const;
-PAVEMENTS.push([...RAISED_FRONT]);
+addPavement(...RAISED_FRONT);
 /** What someone on Broad Street's pavement stands on: the pavement, or that raised floor */
 export function frontAt(x: number, z: number): number {
   return x >= RAISED_FRONT[0] && x <= RAISED_FRONT[1] && z >= RAISED_FRONT[2] && z <= RAISED_FRONT[3] ? RAISED_FRONT[4] : 0;
@@ -117,7 +125,7 @@ export function groundAt(x: number, z: number): number {
   let top = 0;
   const ax = Math.abs(x);
   if (ax >= MAIN_ROAD.halfRoad && ax <= MAIN_ROAD.halfRoad + MAIN_ROAD.walk && z >= MAIN_ROAD.zMin && z <= MAIN_ROAD.zMax && !isInJunctionGap(z)) top = MAIN_ROAD.sidewalkTop;
-  for (const [a, b, c, d, t] of PAVEMENTS) if (t > top && x >= a && x <= b && z >= c && z <= d) top = t;
+  for (const [a, b, c, d, t] of PAVEMENTS.get(`${Math.floor(x / RAISED_CELL)},${Math.floor(z / RAISED_CELL)}`) ?? []) if (t > top && x >= a && x <= b && z >= c && z <= d) top = t;
   return top;
 }
 /**

@@ -50,7 +50,28 @@ export async function run(browser, check) {
     return { z: +v.mesh.position.z.toFixed(1), x: +v.mesh.position.x.toFixed(2), paid: money0 - (after.walletCash + after.bank.balance), overWater: v.mesh.position.z < -1300 };
   });
   check('expressway: a car driven from before the toll goes on up the expressway and out over the lagoon, keeping its lane', drive.z < -1300 && Math.abs(drive.x - 4.9) < 1.5, drive);
-  check('expressway: passing the toll plaza pays ₦400, once', drive.paid === 400, drive);
+  check('expressway: there is no toll to pay on the way north', drive.paid === 0, drive);
+
+  // The toll is on the way to Lekki: through one of its lanes, between the islands
+  const toll = await page.evaluate(async () => {
+    const g = window.game;
+    const v = g.player.currentVehicle;
+    const purse = () => { const d = g.hud.backend.getData(); return d.walletCash + d.bank.balance; };
+    g.player.mesh.position.set(1250, 0, 322.4);
+    v.mesh.position.set(1250, 0, 322.4);
+    v.mesh.rotation.y = Math.PI / 2;
+    v.velocityDirection.set(1, 0);
+    v.currentSpeed = 0;
+    await g.advance(3);
+    v.mesh.position.set(1290, 0, 322.4);
+    v.mesh.rotation.y = Math.PI / 2;
+    const money0 = purse();
+    g.input.keys.w = true;
+    for (let i = 0; i < 80 && v.mesh.position.x < 1480; i++) await g.advance(0.25);
+    g.input.keys.w = false;
+    return { x: +v.mesh.position.x.toFixed(1), z: +v.mesh.position.z.toFixed(2), paid: money0 - purse() };
+  });
+  check('expressway: passing the toll gate to Lekki, by one of its lanes, pays ₦400, once', toll.x > 1400 && toll.paid === 400, toll);
 
   // Out of the car on the shoulder: no walking across
   const walk = await page.evaluate(async () => {
@@ -137,10 +158,10 @@ export async function run(browser, check) {
       const mapAway = d.mapPosition ? Math.hypot(d.mapPosition.x - d.streetPosition.x, d.mapPosition.z - d.streetPosition.z) : 0;
       if (!booked.ok || away > 4 || mapAway > 4) bad.push({ id, name: d.name, booked: booked.ok, away: +away.toFixed(1), mapAway: +mapAway.toFixed(1), streetZ: Math.round(d.streetPosition.z) });
     }
-    // Dangote must land in Lekki Free Zone (3,500 m up the expressway), never Apapa (~z 58 / map -65,70)
+    // Dangote must land at the far end of the road to Epe, never Apapa (~z 58 / map -65,70)
     const ref = registry.getById('dest_lagos_refinery');
     const apapa = registry.getById('dest_lagos_apapa_fuel_depot');
-    const dangoteOk = !!ref && /dangote/i.test(ref.name) && /lekki/i.test(ref.districtName || '') && ref.streetPosition.z < -3000
+    const dangoteOk = !!ref && /dangote/i.test(ref.name) && /lekki/i.test(ref.districtName || '') && ref.streetPosition.x > 27900
       && !!apapa && /apapa/i.test(apapa.name) && Math.abs(apapa.streetPosition.z) < 200;
     return { bad, dangoteOk, refName: ref?.name, refZ: ref ? Math.round(ref.streetPosition.z) : null, apapaName: apapa?.name };
   });
@@ -183,8 +204,8 @@ export async function run(browser, check) {
   const onMap = await page.evaluate(async () => {
     const g = window.game;
     const pins = [...document.querySelectorAll('.map-pin-road')].map((p) => p.dataset.place);
-    g.world.worldMap.focusOn?.(0, -3500);
-    g.world.worldMap.frame(-80, 80, -3560, -3440, 0);
+    g.world.worldMap.focusOn?.(28330, 330);
+    g.world.worldMap.frame(28250, 28410, 270, 390, 0);
     for (let i = 0; i < 4; i++) await new Promise((r) => requestAnimationFrame(r));
     const refinery = document.querySelector('.map-pin[data-place="roadside-dangote-refinery"]');
     return { pins: pins.length, refineryShown: !!refinery && refinery.style.display !== 'none', focus: Math.round(g.world.worldMap.focusZ) };
@@ -200,7 +221,7 @@ export async function run(browser, check) {
     const away = Math.hypot(g.player.position.x - door.interactionPoint.x, g.player.position.z - door.interactionPoint.z);
     return away < 2 ? { away: +away.toFixed(1), shown: g.player.mesh.visible } : null;
   }, 30);
-  check('expressway: the map pins every place along the road, goes up the road to show them, and a cab from a pin sets the player down at its door',
+  check('expressway: the map pins every place along the road, goes along the road to show them (the refinery, at its far end), and a cab from a pin sets the player down at its door',
     onMap.pins >= 40 && onMap.refineryShown && offered.some((t) => /cab/i.test(t)) && !!arrived && arrived.shown, { onMap, offered, arrived });
 
   check('expressway: no errors in the page', log.errors.length === 0, log.errors.slice(0, 5));
