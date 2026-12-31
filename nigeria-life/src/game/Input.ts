@@ -11,6 +11,7 @@ import { NetworkManager } from '../multiplayer/NetworkManager';
 import { InteractionDirector } from '../interactions/InteractionDirector';
 import { Sequence, steps } from '../interactions/Sequence';
 import { PointerScope } from './PointerScope';
+import type { StreetTalk } from '../social/street/StreetTalk';
 
 export class InputManager {
   private camera: THREE.Camera;
@@ -46,6 +47,8 @@ export class InputManager {
   private pendingInteraction: InteractiveObject | null = null;
   /** The places that can be gone into from where the player is, and by touching their buildings (set by the game) */
   public enterHere: EnterHere | null = null;
+  /** Passers-by who can be greeted, tapped, and are being talked to (set by the game) */
+  public streetTalk: StreetTalk | null = null;
   private lastLoggedTargetId: string | null = null;
 
   public keys: Record<string, boolean> = {};
@@ -508,6 +511,12 @@ export class InputManager {
 
     // Walking through a doorway cannot be interrupted
     if (actor.sequence && !actor.sequence.interruptible) return;
+
+    // Someone walking past: called to, and talked with
+    if (!isInside && !actor.hold && this.streetTalk?.tapped(clientX, clientY)) {
+      this.pendingInteraction = null;
+      return;
+    }
 
     // 1. Raycast walkable terrain / interior floor FIRST
     const floorMesh = isInside
@@ -1001,6 +1010,13 @@ export class InputManager {
       return;
     }
 
+    // In the middle of a talk in the street: what can be said back has the button's place
+    if (this.streetTalk?.talking) {
+      this.hud.setEnterHere(null);
+      if (this.hud.currentInteractionTarget) this.hud.setProximityTarget(null);
+      return;
+    }
+
     // No prompt while walking through a doorway or sitting at a table
     const actor = this.player.actor;
     if ((actor.sequence && !actor.sequence.interruptible) || actor.hold) {
@@ -1078,15 +1094,18 @@ export class InputManager {
     const standing = !driving || Math.abs(this.player.currentVehicle?.currentSpeed ?? 0) < 1.2;
     const ground = !isInside && standing ? this.enterHere?.at(this.player.position.x, this.player.position.z) ?? null : null;
     const sameDoor = !!ground && !!nearestCandidate && (ground.object === nearestCandidate || (ground.home && /^(plot_|villa-compound|palm-view)/.test(nearestCandidate.id)));
+    // Someone beside the player: the second button when a door or a thing has the first
+    const passer = isInside || driving ? null : this.streetTalk?.target() ?? null;
+    const hello = passer && { label: passer.label, home: false, icon: '💬', run: passer.run! };
     if (ground && !driving && (!nearestCandidate || sameDoor)) {
-      this.hud.setEnterHere(null);
+      this.hud.setEnterHere(hello);
       this.hud.setProximityTarget({
         id: ground.object?.id ?? ground.id, name: ground.name, category: ground.object?.category ?? 'Home', label: ground.label, action: 'enter-interior',
         distance: nearestCandidate ? minDistance : 0, interactionPoint: ground.door, interactiveObject: ground.object ?? nearestCandidate!, type: 'building', run: () => this.goInto(ground),
       });
       return;
     }
-    this.hud.setEnterHere(ground ? { label: ground.label, home: ground.home, run: () => (driving ? this.onEnterFromCar?.(ground) : this.goInto(ground)) } : null);
+    this.hud.setEnterHere(ground ? { label: ground.label, home: ground.home, run: () => (driving ? this.onEnterFromCar?.(ground) : this.goInto(ground)) } : nearestCandidate ? hello : null);
 
     if (nearestCandidate) {
       const target = this.createInteractionTarget(nearestCandidate, minDistance);
@@ -1099,6 +1118,8 @@ export class InputManager {
         console.log(`[Interaction] distance: ${target.distance.toFixed(1)}`);
         console.log(`[Interaction] prompt: ${target.label}`);
       }
+    } else if (passer) {
+      this.hud.setProximityTarget(passer);
     } else {
       if (this.hud.currentInteractionTarget) {
         this.hud.setProximityTarget(null);

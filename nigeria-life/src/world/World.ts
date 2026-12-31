@@ -21,6 +21,8 @@ import { LagosStreetLifeSystem } from './LagosStreetLifeSystem';
 import { CityDensityManager } from './density/CityDensityManager';
 import { TrafficSpawner } from './traffic/TrafficSpawner';
 import { CityPopulation } from './population/CityPopulation';
+import { StreetAnimals } from './animals/StreetAnimals';
+import { BakedPeople } from '../graphics/people/BakedPeople';
 import { Expressway } from './expressway/Expressway';
 import { South } from './south/South';
 import type { Quarter } from './quarters/Quarter';
@@ -28,7 +30,7 @@ import { CREEK_BRIDGE, SOUTH_LAND, inTheSouth, southShops, southStreet, southWal
 import { EXPRESS, SIDE_ROADS, metresUp } from './expressway/layout';
 import { sideParking } from './expressway/SideStreets';
 import { skyOnWater } from '../graphics/Water';
-import { MAIN_CORRIDOR_HALF, MAIN_ROAD } from './density/StreetLayout';
+import { MAIN_CORRIDOR_HALF, MAIN_ROAD, groundAt, onWater } from './density/StreetLayout';
 import { WorldMap } from './map/WorldMap';
 import { castPeopleFrom } from '../graphics/PersonShadow';
 import { shareAbroad } from './StreetLife';
@@ -49,7 +51,7 @@ import { wireMoneyRun } from '../games/MoneyRun';
 import { lagosZones, obstructionsUnder, obstructionsOf, validatePlan, type Obstruction, type PlanInput, type Violation } from './plan/CityPlan';
 import { DestinationRegistry } from '../destinations/DestinationRegistry';
 import { LAGOS_PLOTS } from '../realestate/PlotCatalogue';
-import type { DrivableVehicle } from './DrivableVehicle';
+import { DrivableVehicle } from './DrivableVehicle';
 import { abujaWhere } from '../cities/AbujaDistricts';
 import { phWhere } from '../cities/PortHarcourtDistricts';
 
@@ -112,6 +114,7 @@ export class World {
   /** Over the bridge at the other end of Broad Street: Victoria Island and Eko Atlantic */
   public south!: South;
   public agamas!: Agamas;
+  public streetAnimals!: StreetAnimals;
   public lagoon!: Lagoon;
   public cityPopulation: CityPopulation;
   public worldMap: WorldMap;
@@ -214,6 +217,14 @@ export class World {
     // 6d. Instanced street crowd (walkers, bus-stop queues, stall traders)
     this.cityPopulation = new CityPopulation([...this.cityDensity.fabric.walkRuns, ...southWalks(), ...ikoyiWalks()], this.cityDensity.fabric.stallSpots);
     this.scene.add(this.cityPopulation.group);
+    // Dogs and cats out with their people, and the birds and butterflies
+    this.cityPopulation.withPets = true;
+    this.streetAnimals = new StreetAnimals({
+      height: groundAt,
+      solid: (x, z, r) => this.cityPopulation.solids?.()?.at(x, z, r) ?? false,
+      at: (x, z) => ((DrivableVehicle.onRoad?.(x, z) ?? true) || onWater(x, z) || (this.cityPopulation.solids?.()?.at(x, z, 0.4) ?? true) ? null : groundAt(x, z)),
+    });
+    this.scene.add(this.streetAnimals.group);
     // Shoppers on Broad Street: the doors they can actually walk into
     const shopDoors = ['mama-put', 'barber-shop', 'supermarket', 'victory-phones']
       .map((id) => this.buildings.interactiveList.find((o) => o.id === id))
@@ -359,6 +370,7 @@ export class World {
       this.trafficSpawner.group,
       this.npcs.group,
       this.cityPopulation.group,
+      this.streetAnimals.group,
       this.districts.group,
       this.landmarks.group,
       this.atmosphere.group,
@@ -368,7 +380,7 @@ export class World {
     ]);
     // Rooms are behind doors in every city: they are not part of Lagos, and are not put away with it
     this.cityManager.rooms = this.interiorManager.group;
-    for (const life of [this.vehicles.group, this.trafficSpawner.group, this.npcs.group, this.cityPopulation.group, this.atmosphere.group]) this.cityManager.lagosLife.add(life);
+    for (const life of [this.vehicles.group, this.trafficSpawner.group, this.npcs.group, this.cityPopulation.group, this.streetAnimals.group, this.atmosphere.group]) this.cityManager.lagosLife.add(life);
 
     // Layer separation: Tag street objects to STREET layer
     const streetObjects = [
@@ -458,7 +470,8 @@ export class World {
   public realStreet: RealStreet;
   /** Fetches the real Broad Street and puts it in. Whatever goes wrong, the drawn one is still there */
   public openRealStreet(detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): void {
-    this.wantsStreet = () => void this.fetchRealStreet(detail, compile);
+    // (the animals come once the street is up: nothing waits for them)
+    this.wantsStreet = () => void this.fetchRealStreet(detail, compile).finally(() => this.streetAnimals.open(compile));
   }
   /** Set until it has been asked for: somebody who starts in Abuja does not pay for it */
   private wantsStreet: (() => void) | null = null;
@@ -851,6 +864,13 @@ export class World {
 
     // Update high-density proximity population
     this.cityPopulation.update(delta, playerPos, frustum);
+    if (playerPos && frustum && this.cityPopulation.group.visible) {
+      this.streetAnimals.lookAt(playerPos);
+      this.streetAnimals.update(delta, this.cityPopulation, {
+        player: playerPos, driving: !!player?.isDriving, hour: this.skyEnvironment.currentHour, raining: this.weather.curRainIntensity > 0.15,
+        frustum, camera: BakedPeople.eye, leafy: playerPos.x > 120 || playerPos.z > 150, greens: this.realStreet.greens,
+      });
+    }
 
     // Update building animations (e.g. compound gate)
     this.buildings.update(delta);

@@ -1560,9 +1560,9 @@ export class HUD {
   private enterHereLabel = '';
 
   /** The second button: into the place the player is at, while the first is for something else close by (or they are at the wheel) */
-  public setEnterHere(to: { label: string; home: boolean; run: () => void } | null): void {
+  public setEnterHere(to: { label: string; home: boolean; icon?: string; run: () => void } | null): void {
     this.enterHereRun = to?.run ?? null;
-    const label = to ? `${to.label.startsWith('🔒') ? '' : to.home ? '🏠 ' : '🚪 '}${to.label}` : '';
+    const label = to ? `${to.icon ? `${to.icon} ` : to.label.startsWith('🔒') ? '' : to.home ? '🏠 ' : '🚪 '}${to.label}` : '';
     if (label === this.enterHereLabel) return;
     this.enterHereLabel = label;
     const el = document.getElementById('hud-enter-here');

@@ -41,6 +41,17 @@ export interface Moves {
 export const FAR_JOINTS = 20;
 /** What the crowd is posed from, and how finely (frames a second) */
 const CROWD: Record<string, number> = { idle: 6, idle2: 8, idle3: 8, walk: 15, walk2: 15, run: 15, talk: 10, talk2: 10, talk3: 10, listen: 6, laugh: 10, phone: 6, text: 5, dance: 12, dance2: 12, sit: 5, sit_talk: 8, kneel: 4, clap: 12, bag: 5, fall: 6 };
+/**
+ * Movements made from the recorded ones by putting the hands somewhere: a lead held in one hand, a cat held to
+ * the chest in both arms. Where each hand goes is in metres from between the feet, x to their left, z in front.
+ */
+type At = [number, number, number];
+const HANDS: Record<string, { from: string; right: At; left?: At; /** Which way the fingers of each hand lie */ along?: { right: At; left: At } }> = {
+  lead: { from: 'walk', right: [-0.27, 0.93, 0.24] },
+  lead_idle: { from: 'idle', right: [-0.27, 0.95, 0.2] },
+  carry: { from: 'walk', right: [0.07, 1.035, 0.2], left: [0.1, 1.2, 0.285], along: { right: [0.95, 0.12, 0.05], left: [-0.88, -0.12, -0.42] } },
+  carry_idle: { from: 'idle', right: [0.07, 1.035, 0.2], left: [0.1, 1.2, 0.285], along: { right: [0.95, 0.12, 0.05], left: [-0.88, -0.12, -0.42] } },
+};
 /** Metres made in one stride of each walk (measured from the recordings) */
 export const STRIDE: Record<Gender, Record<string, number>> = {
   male: { walk: 1.638, walk2: 1.386, run: 2.593, sprint: 3.585 },
@@ -196,14 +207,54 @@ function bakeMoves(scene: THREE.Group, clips: THREE.AnimationClip[]): Moves {
     baked.set(clip.name, { row: rows, frames, rate: frames / clip.duration, seconds: clip.duration });
     rows += frames;
   }
+  for (const [name, h] of Object.entries(HANDS)) {
+    const own = baked.get(h.from);
+    if (!own) continue;
+    baked.set(name, { ...own, row: rows });
+    rows += own.frames;
+  }
   const width = count * 3;
   const data = new Float32Array(width * rows * 4);
   const rest = order.map((o) => ({ p: o.position.clone(), q: o.quaternion.clone() }));
   const world = order.map(() => new THREE.Matrix4());
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
-  for (const clip of clips) {
-    const at = baked.get(clip.name);
+  const jobs = [...clips.map((clip) => ({ clip, as: clip.name })), ...Object.entries(HANDS).flatMap(([as, h]) => { const clip = clips.find((c) => c.name === h.from); return clip ? [{ clip, as }] : []; })];
+  const arms = (['r', 'l'] as const).map((s) => {
+    const upper = names.indexOf(`upperarm_${s}`), lower = names.indexOf(`lowerarm_${s}`), hand = names.indexOf(`hand_${s}`);
+    const under = (root: number) => names.map((_, j) => j).filter((j) => { for (let k = j; k >= 0; k = parent[k]) if (k === root) return true; return false; });
+    return { upper, lower, hand, palm: names.indexOf(`middle_01_${s}`), all: under(upper), fore: under(lower), fingers: under(hand) };
+  });
+  const S = new THREE.Vector3(), E = new THREE.Vector3(), H = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3(), P = new THREE.Vector3(), q2 = new THREE.Quaternion(), about = new THREE.Matrix4();
+  /** Turns the joints in `list` about `at` so that `from` points as `to` does */
+  const swing = (list: number[], at: THREE.Vector3, from: THREE.Vector3, to: THREE.Vector3) => {
+    q2.setFromUnitVectors(from.normalize(), to.normalize());
+    about.makeRotationFromQuaternion(q2);
+    about.setPosition(P.copy(at).sub(from.copy(at).applyQuaternion(q2)));
+    for (const j of list) world[j].premultiply(about);
+  };
+  /** Puts a hand at a place by bending that arm: the elbow goes down and out */
+  const reach = (arm: (typeof arms)[number], to: At, out: number, fingers?: At) => {
+    S.setFromMatrixPosition(world[arm.upper]);
+    E.setFromMatrixPosition(world[arm.lower]);
+    H.setFromMatrixPosition(world[arm.hand]);
+    const l1 = S.distanceTo(E), l2 = E.distanceTo(H);
+    T.set(...to).sub(S);
+    const d = Math.min(T.length(), (l1 + l2) * 0.995);
+    T.normalize();
+    const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+    N.set(out * 0.6, -1, -0.25);
+    N.addScaledVector(T, -N.dot(T)).normalize();
+    const elbow = new THREE.Vector3().copy(S).addScaledVector(T, along).addScaledVector(N, Math.sqrt(Math.max(0, l1 * l1 - along * along)));
+    const goal = new THREE.Vector3().copy(S).addScaledVector(T, d);
+    swing(arm.all, S, E.clone().sub(S), elbow.clone().sub(S));
+    H.setFromMatrixPosition(world[arm.hand]);
+    swing(arm.fore, elbow, H.clone().sub(elbow), goal.clone().sub(elbow));
+    if (fingers) swing(arm.fingers, goal, T.setFromMatrixPosition(world[arm.palm]).clone().sub(goal), new THREE.Vector3(...fingers));
+  };
+  for (const { clip, as } of jobs) {
+    const at = baked.get(as);
     if (!at) continue;
+    const hands = HANDS[as];
     const turn: Array<THREE.Interpolant | null> = new Array(count).fill(null);
     let move: THREE.Interpolant | null = null;
     for (const track of clip.tracks) {
@@ -226,6 +277,15 @@ function bakeMoves(scene: THREE.Group, clips: THREE.AnimationClip[]): Moves {
         }
         world[j].compose(p, q, one);
         if (parent[j] >= 0) world[j].premultiply(world[parent[j]]);
+      }
+      if (hands) {
+        // The hands go with the chest, so that they are not held stock still as the rest of them walks
+        const sway = world[names.indexOf('spine_03')].elements;
+        const go = (h: At): At => [h[0] + sway[12] * 0.8, h[1] + (sway[13] - 1.2) * 0.4, h[2] + sway[14] * 0.8];
+        reach(arms[0], go(hands.right), -1, hands.along?.right);
+        if (hands.left) reach(arms[1], go(hands.left), 1, hands.along?.left);
+      }
+      for (let j = 0; j < count; j++) {
         m.multiplyMatrices(world[j], inverses[j]);
         const e = m.elements;
         let k = ((at.row + f) * width + j * 3) * 4;
