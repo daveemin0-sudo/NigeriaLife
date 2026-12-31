@@ -82,6 +82,8 @@ const EKO_LINE = ['eko-bridge', 'ijora-causeway'];
 const JOIN = EKO_ROAD.fixed;
 /** Where Awolowo Road's lanes start, a few metres on from the end of Martins Street's */
 const FROM_MARTINS = 132;
+/** And Eko Bridge's, off its west end */
+const TO_EKO = -126;
 
 export const QUARTER_LANES: QuarterLane[] = [
   // (and on past the toll gate, the whole road to Epe)
@@ -120,13 +122,16 @@ export const QUARTER_LANES: QuarterLane[] = [
   lane('j2', 'alexander', 2.2, -550, -310, 'j3', 130),
   lane('j3', 'gerrard', 2.2, 690, 271, 'j4', 130),
   lane('j4', 'rewane', 2.6, -312, -550, 'j1', 130),
-  // Over Eko Bridge and up the avenue to Surulere, and back; and down the avenue's inner lanes to Apapa, tankers and all
-  lane('ek-w', EKO_LINE, 5.6, -150, WEST.x + 15, 'av-n2', 62, true),
-  lane('av-n2', AVENUE, 6.4, JOIN - 15, WEST.north + 152, 'av-s2', 44, true, true),
-  lane('av-s2', AVENUE, 6.4, WEST.north + 152, JOIN - 7, 'ek-e', 44, true, true),
-  lane('ek-e', EKO_LINE, 5.6, WEST.x + 9, -150, 'ek-w', 62, true),
-  lane('av-n1', AVENUE, 2.7, WEST.south - 26, WEST.north + 152, 'av-s1', 52, true, true),
-  lane('av-s1', AVENUE, 2.7, WEST.north + 152, WEST.south - 26, 'av-n1', 52, true, true),
+  // Out of Martins Street over Eko Bridge and up the avenue to Surulere, and back (so no buses or lorries on these);
+  // the inner lanes of the bridge as far as Ijora; and down the avenue's inner lanes to Apapa, tankers and all
+  { ...lane('ek-w', EKO_LINE, 5.6, TO_EKO, WEST.x + 15, 'av-n2', 62), keke: true },
+  { ...lane('av-n2', AVENUE, 6.4, JOIN - 15, WEST.north + 152, 'av-s1', 62, false, true), keke: true },
+  { ...lane('av-s1', AVENUE, 2.7, WEST.north + 152, JOIN - 7, 'ek-e', 120, false, true), keke: true },
+  { ...lane('ek-e', EKO_LINE, 5.6, WEST.x + 9, TO_EKO, 'martins-e', 62), keke: true },
+  { ...lane('ek-w1', EKO_LINE, 2.2, TO_EKO, -578, 'ek-e1', 48), keke: true },
+  { ...lane('ek-e1', EKO_LINE, 2.2, -578, TO_EKO, 'martins-e', 48), keke: true },
+  lane('av-n1', AVENUE, 2.7, WEST.south - 14, WEST.north + 128, 'av-s2', 52, true, true),
+  lane('av-s2', AVENUE, 6.4, WEST.north + 128, WEST.south - 14, 'av-n1', 105, true, true),
 ];
 
 /** The posts of the lights */

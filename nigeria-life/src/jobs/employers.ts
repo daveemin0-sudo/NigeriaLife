@@ -37,7 +37,7 @@ export const EMPLOYERS: Employer[] = [
   {
     id: 'apapa-port',
     name: 'Apapa Port',
-    place: 'the loading bay inside Gate 1, off Wharf Road',
+    place: 'the loading bay inside Gate 1, on Creek Road',
     trade: 'Dock work',
     task: 'Load a lorry: three crates from the pallet',
     energy: 30,

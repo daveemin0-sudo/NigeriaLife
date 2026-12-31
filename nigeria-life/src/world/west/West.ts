@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Builder, signBoard } from '../kit/ArchKit';
 import { waterMaterial, waterSheet } from '../../graphics/Water';
+import { seededRandom } from '../../graphics/MeshBaker';
 import { openGround } from '../../materials/OpenGround';
 import { markStillGroup } from '../../graphics/StillMatrices';
 import { addPavement, addWater, addWayOverWater } from '../density/StreetLayout';
@@ -14,7 +15,7 @@ import { InLengths } from '../quarters/InLengths';
 import { growTown, streetGround, trimLanes, type StreetLook, type Town } from '../quarters/Grow';
 import { SOUTH_WATER } from '../south/SouthLayout';
 import {
-  EKO_BRIDGE, EKO_ROAD, FUEL_DEPOT, THEATRE, WEST, WEST_AREAS, WEST_ASHORE, WEST_LAND, WEST_LENGTH, WEST_LENGTHS, WEST_ROADS, WEST_SITES,
+  APAPA_PORT, EKO_BRIDGE, EKO_ROAD, FUEL_DEPOT, THEATRE, WEST, WEST_AREAS, WEST_ASHORE, WEST_LAND, WEST_LENGTH, WEST_LENGTHS, WEST_ROADS, WEST_SITES,
   isWestMain, westArea, westLengthOf, westMid,
 } from './WestLayout';
 
@@ -100,6 +101,18 @@ export class WestLength extends Quarter {
     // North of the lagoon it goes on to Ikorodu Road's own streets
     if (z0 < WEST_ASHORE) sheet(WEST_LAND.shore, -150, z0, Math.min(z1, WEST_ASHORE), 'town');
     this.solid('Open country', WEST_LAND.minX - 1, WEST_LAND.minX, z0, z1, 1);
+    if (this.i > 0) return;
+    // Where the houses of Surulere end: a wall, and open country beyond it
+    sheet(WEST_LAND.minX - 320, -150, z0 - 320, z0, 'lawn');
+    const [from, to] = [WEST_LAND.minX, -150];
+    for (let x = from; x < to; x += 80) {
+      const wide = Math.min(80, to - x);
+      const b = new Builder();
+      b.box(0xc9bfae, wide, 2.2, 0.25, x + wide / 2, 0, z0 + 0.6, { solid: false }).box(0x9a958a, wide, 0.12, 0.36, x + wide / 2, 2.2, z0 + 0.6, { solid: false });
+      for (let u = x + 2; u < x + wide; u += 4) b.box(0xb5ab99, 0.36, 2.3, 0.38, u, 0, z0 + 0.6, { solid: false });
+      this.put(x + wide / 2, z0, b.build('end wall'));
+    }
+    this.solid('Wall', from, to, z0 + 0.4, z0 + 0.8, 2.3, true);
   }
 
   /** The names of the places over the avenue for whoever comes from either side, and the ends of the streets */
@@ -116,7 +129,7 @@ export class WestLength extends Quarter {
     });
     const roads = this.roads.filter((r) => !isWestMain(r));
     for (const road of roads) for (const [k, at] of [road.from, road.to].entries()) {
-      if (road.goesOn?.[k] || road.id === 'ijora-causeway' || (road.id === 'creek' && k === 1)) continue;
+      if (road.goesOn?.[k] || road.id === 'ijora-causeway' || road.id === 'theatre-drive' || (road.id === 'creek' && k === 1)) continue;
       const [x, z] = road.axis === 'z' ? [road.fixed, at] : [at, road.fixed];
       const met = this.roads.some((o) => o !== road && o.axis !== road.axis && Math.abs((o.axis === 'z' ? x : z) - o.fixed) < o.halfRoad + o.walk && (o.axis === 'z' ? z : x) > Math.min(o.from, o.to) - 9 && (o.axis === 'z' ? z : x) < Math.max(o.from, o.to) + 9);
       if (!met) this.closeOff(road, at + (k ? 0.6 : -0.6));
@@ -145,8 +158,23 @@ function gantry(q: Quarter, z: number, dir: 1 | -1, lines: string[], solid: (r: 
   solid({ minX: post - 0.2, maxX: post + 0.2, minZ: z - 0.2, maxZ: z + 0.2 });
   const board = signBoard(lines, 7.8, 2, '#166534');
   board.position.set(WEST.x - dir * 4.8, 6.2, z - dir * 0.2);
+  b.box(0x4b5563, 7.8, 2, 0.08, WEST.x - dir * 4.8, 5.2, z - dir * 0.13, { solid: false });
   board.rotation.y = dir > 0 ? Math.PI : 0;
   q.put(WEST.x, z, b.build('sign gantry'), board);
+}
+
+/** The green along the island's side of the harbour, between the last houses and the rail: north and south of the bridge */
+const GREEN: Array<[number, number]> = [[-1285, EKO_BRIDGE.z - 14], [EKO_BRIDGE.z + 14, 157]];
+function watersideTrees(): Town['trees'] {
+  const rand = seededRandom(1331);
+  const trees: Town['trees'] = [];
+  const x = EKO_BRIDGE.shoreEast;
+  for (const [z0, z1] of GREEN) {
+    // Palms along the walk by the rail, and shade nearer the houses
+    for (let z = z0 + 4; z < z1 - 3; z += 13 + rand() * 4) trees.push({ tree: { kind: 'palm', x: 0, z: 0, size: 0.85 + rand() * 0.3 }, at: new THREE.Vector3(x + 7.6, 0, z) });
+    for (let z = z0 + 9; z < z1 - 6; z += 17 + rand() * 12) trees.push({ tree: { kind: 'almond', x: 0, z: 0, size: 0.8 + rand() * 0.45 }, at: new THREE.Vector3(x + 14 + rand() * 5, 0, z) });
+  }
+  return trees;
 }
 
 /** Eko Bridge, the National Theatre, and the shores of the harbour: there from the start */
@@ -154,11 +182,12 @@ export class WestGate extends Quarter {
   public readonly interactive: InteractiveObject[] = [];
 
   constructor() {
-    super('Eko Bridge', [EKO_ROAD], { bodies: [], trees: [], yards: [], paved: [], mouths: [], lanes: [] });
+    super('Eko Bridge', [EKO_ROAD], { bodies: [], trees: watersideTrees(), yards: [], paved: [], mouths: [], lanes: [] });
     this.bridge();
     this.theatre();
     this.depot();
     this.shores();
+    this.waterside();
     markStillGroup(this.group);
   }
 
@@ -222,6 +251,7 @@ export class WestGate extends Quarter {
       this.solid('Sign gantry', x - 0.2, x + 0.2, post - 0.2, post + 0.2, 7.6, false, true);
       const board = signBoard(lines, 7.6, 2, '#166534');
       board.position.set(x - dir * 0.2, 6.2, L.z + dir * 4.4);
+      g.box(0x4b5563, 0.08, 2, 7.6, x - dir * 0.13, 5.2, L.z + dir * 4.4, { solid: false });
       board.rotation.y = (-dir * Math.PI) / 2;
       this.put(x, L.z, g.build('sign gantry'), board);
     }
@@ -241,6 +271,18 @@ export class WestGate extends Quarter {
     const { x: X, z: Z, r: R } = THEATRE;
     const b = new Builder();
     b.cylinder(0xb7ae9f, R + 13, 0.03, X, 0, Z, { sides: 48, solid: false });
+    // The forecourt out to the avenue, either side of the drive: grass, a low hedge, the flags
+    const west = WEST.x + WEST.half + WEST.walk;
+    const [f0, f1] = [west + 1, X - R - 14];
+    for (const s of [-1, 1]) {
+      b.ground(0x6f8f45, f1 - f0, 20, (f0 + f1) / 2, 0.02, Z + s * 19.5).box(0x3f6b2f, f1 - f0, 0.7, 0.6, (f0 + f1) / 2, 0, Z + s * 9.4, { solid: false });
+      this.solid('Hedge', f0, f1, Z + s * 9.4 - 0.3, Z + s * 9.4 + 0.3, 0.7);
+      for (let k = 0; k < 4; k++) {
+        const x = f0 + 5 + k * 8;
+        b.cylinder(0xd1d5db, 0.07, 9, x, 0, Z + s * 12, { sides: 8, solid: false }).box(k % 2 ? 0xffffff : 0x15803d, 1.7, 1.1, 0.04, x + 0.9, 7.8, Z + s * 12, { solid: false });
+        this.solid('Flag pole', x - 0.1, x + 0.1, Z + s * 12 - 0.1, Z + s * 12 + 0.1, 9, false, true);
+      }
+    }
     b.cylinder(0x9a958a, R + 2, 1.2, X, 0, Z, { sides: 48, solid: false });
     b.cylinder(0x2b3a47, R - 2.4, 13, X, 1.2, Z, { sides: 48, solid: false });
     // The roof's edge rises to the front (west, to the avenue) and the back, and dips at the sides
@@ -345,6 +387,27 @@ export class WestGate extends Quarter {
     this.put(mx, mz, b.build('fuel depot'), sign);
   }
 
+  /** Grass, a paved walk by the rail and benches to look at the ships from, on the island's side */
+  private waterside(): void {
+    const x = EKO_BRIDGE.shoreEast;
+    for (const [from, to] of GREEN) for (let z = from; z < to; z += 90) {
+      const [a, c] = [z, Math.min(to, z + 90)];
+      const lawn = new THREE.Mesh(new THREE.PlaneGeometry(19, c - a, 1, 6).rotateX(-Math.PI / 2), openGround('lawn'));
+      lawn.position.set(x + 15.5, 0.012, (a + c) / 2);
+      lawn.name = 'waterside green';
+      lawn.receiveShadow = true;
+      lawn.userData.surface = true;
+      const b = new Builder();
+      b.ground(0xb9b1a3, 5.8, c - a, x + 3.1, 0.02, (a + c) / 2).ground(0xe5e0d5, 0.2, c - a, x + 6.1, 0.024, (a + c) / 2);
+      for (let u = a + 8; u < c - 2; u += 26) {
+        b.box(0x7c4a21, 0.5, 0.08, 1.8, x + 5.2, 0.44, u, { solid: false }).box(0x7c4a21, 0.08, 0.5, 1.8, x + 5.46, 0.5, u, { solid: false });
+        for (const s of [-0.7, 0.7]) b.box(0x4b5563, 0.44, 0.44, 0.08, x + 5.2, 0, u + s, { solid: false });
+        this.solid('Bench', x + 4.9, x + 5.5, u - 0.9, u + 0.9, 0.9);
+      }
+      this.put(x + 12, (a + c) / 2, lawn, b.build('waterside walk'));
+    }
+  }
+
   /** The harbour between the island and Apapa, the lagoon on from it, and the quays along both */
   private shores(): void {
     const y = SOUTH_WATER.y;
@@ -363,7 +426,7 @@ export class WestGate extends Quarter {
     };
     const W = WEST_LAND.shore;
     const level = -1150;
-    const port = WEST_SITES[1];
+    const port = WEST_SITES.find((r) => r.minX < APAPA_PORT.x && r.maxX > APAPA_PORT.x)!;
     quay(W, WEST_ASHORE, EXPRESS.lagoonTo, 4.6, 'Lagoon shore');
     quay(W, EXPRESS.lagoonTo, L.z - gap, 4.6, 'Harbour shore');
     quay(W, L.z + gap, port.minZ + 2, 3, 'Harbour shore');
@@ -371,6 +434,13 @@ export class WestGate extends Quarter {
     // The island's side of it
     quay(L.shoreEast, EXPRESS.lagoonTo, L.z - gap, 4.6, 'Lagos Island waterside');
     quay(L.shoreEast, L.z + gap, SOUTH_WATER.minZ, 3, 'Lagos Island waterside');
+    // The north end of the lagoon, on to Third Mainland Bridge's own shore
+    const n = new Builder();
+    n.box(0x9a958a, -150 - W, 4.6, 1, (W - 150) / 2, -4.58, WEST_ASHORE, { solid: false });
+    for (const h of [0.5, 0.92]) n.box(0xe5e7eb, -150 - W, 0.06, 0.06, (W - 150) / 2, h, WEST_ASHORE, { solid: false });
+    for (let x = W; x < -150; x += 4) n.box(0xe5e7eb, 0.09, 1, 0.09, x, 0, WEST_ASHORE, { solid: false });
+    this.put((W - 150) / 2, WEST_ASHORE, n.build('quay'));
+    this.solid('Lagoon shore', W, -150, WEST_ASHORE - 0.5, WEST_ASHORE + 0.5, 1);
     // The southern end of Apapa, on the way out to the sea
     const b = new Builder();
     b.box(0x9a958a, W - WEST_LAND.minX + 320, 3, 1, (W + WEST_LAND.minX - 320) / 2, -2.98, WEST_LAND.south, { solid: false });

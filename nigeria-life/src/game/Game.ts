@@ -918,12 +918,19 @@ export class Game {
 
     // 9d. Street Distance Radar Fast Navigation
     // A place pressed on the bar of nearby places is walked to, not jumped to
-    this.hud.onWalkToPlace = (place) => this.input.approachAndInteract(place);
+    const tooFar = (x: number, z: number): boolean => {
+      const away = Math.hypot(x - this.player.position.x, z - this.player.position.z);
+      if (away < 40 || this.world.cityManager.currentCityId !== 'lagos' || this.wayOn(this.player.position.x, this.player.position.z, x, z)) return false;
+      showGameToast('🛺 That is too far to walk from here. Take a ride from your phone or drive there.', 'info', 3600);
+      return true;
+    };
+    this.hud.onWalkToPlace = (place) => { if (!tooFar(place.interactionPoint.x, place.interactionPoint.z)) this.input.approachAndInteract(place); };
     // Going somewhere on foot from the map is a walk by the streets, not a jump
     this.hud.onWalkTo = (point, then) => {
       // Waving back at someone, or anything else that can be broken off, gives way to the walk
       const actor = this.player.actor;
       if (actor.scripted && InteractionDirector.get().interrupt(actor) === 'locked') return;
+      if (tooFar(point.x, point.z)) return;
       this.player.setDestination(new THREE.Vector3(point.x, 0, point.z), then);
     };
     this.hud.wayTo = (x, z) => this.wayTo(x, z);
@@ -3310,17 +3317,18 @@ export class Game {
         const at = o.interactionPoint;
         const far = Math.hypot(at.x - this.player.position.x, at.z - this.player.position.z);
         if (far < 220 || this.whereabouts() !== 'street') return this.input.approachAndInteract(o);
-        // Across the harbour: the foreman's keke fetches hands from Broad Street, and takes nothing for it
-        const gate = new THREE.Vector3(APAPA_GATE.x - 3, 0, APAPA_GATE.z);
-        const destination = { name: 'Apapa Port', streetPosition: gate, city: 'lagos' } as unknown as DestinationDefinition;
+        // Across the harbour: the foreman's keke fetches hands from Broad Street, and takes nothing for it; it takes them back to town as well
+        const port = id === GUIDE_TARGETS.port || id === GUIDE_TARGETS.portBay;
+        const gate = port ? new THREE.Vector3(APAPA_GATE.x - 3, 0, APAPA_GATE.z) : new THREE.Vector3(at.x, 0, at.z);
+        const destination = { name: port ? 'Apapa Port' : o.name, streetPosition: gate, city: 'lagos' } as unknown as DestinationDefinition;
         const keke = { mode: 'keke', label: 'Port keke', icon: '🛺', fare: 0, travelTimeSec: 60, description: '' } as TransportOption;
         this.rides.journey(destination, keke, () => {
           this.player.stopMoving();
           this.player.mesh.position.set(gate.x, 0, gate.z);
           this.player.position.copy(this.player.mesh.position);
-          this.player.mesh.rotation.y = Math.PI / 2;
+          if (port) this.player.mesh.rotation.y = Math.PI / 2;
           this.cameraManager.snapToPlayer(this.player, 'street');
-          showGameToast('🛺 At the port gate. Foreman Sunday is inside, by the loading bay.', 'success', 3600);
+          showGameToast(port ? '🛺 At the port gate. Foreman Sunday is inside, by the loading bay.' : `🛺 You are there: ${o.name}.`, 'success', 3600);
         });
       },
       mark: (id) => {

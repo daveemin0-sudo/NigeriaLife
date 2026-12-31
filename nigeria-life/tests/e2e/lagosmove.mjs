@@ -77,7 +77,7 @@ export async function run(browser, check) {
   const lie = await page.evaluate(() => {
     const g = window.game;
     const at = (id) => g.rides.destinations().find((d) => d.id === id || new RegExp(id, 'i').test(d.name))?.streetPosition ?? null;
-    const lanes = g.world.trafficSpawner.lanes.filter((l) => l.axis === 'z' && Math.min(l.uMin, -l.uMax) < -1000);
+    const lanes = g.world.trafficSpawner.lanes.filter((l) => l.axis === 'z' && Math.abs(l.fixed) < 20 && Math.min(l.uMin, -l.uMax) < -1000);
     return { airport: at('murtala|mmia|airport'), north: lanes.filter((l) => l.dir === -1).every((l) => l.fixed > 0), south: lanes.filter((l) => l.dir === 1).every((l) => l.fixed < 0), lanes: lanes.length };
   });
   check('new Lagos: the road runs north (the airport up at the -z end), and traffic keeps right on it',

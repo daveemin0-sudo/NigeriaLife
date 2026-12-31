@@ -31,7 +31,7 @@ export async function run(browser, check) {
     return { shut: shut.slice(0, 6), top: g.modules.groundAt(-300, -52.7), wet, dry: g.modules.onWater?.(-300, -62), names: [name(-300, -62), name(-560, -62), name(-100, -62)].map((n) => n.name) };
   });
   check('Eko Bridge: open from Martins Street over the harbour to Ijora, on the road and both pavements, water either side of it, and the game says so',
-    !bridge.shut.length && bridge.top > 0.2 && bridge.names[0] === 'Eko Bridge' && bridge.names[1] === 'Apapa' && bridge.names[2] === 'Lagos Island' && bridge.wet.every((w) => w !== false) && bridge.dry !== true, bridge);
+    !bridge.shut.length && bridge.top > 0.2 && bridge.names[0] === 'Eko Bridge' && bridge.names[1] === 'Ijora' && bridge.names[2] === 'Lagos Island' && bridge.wet.every((w) => w !== false) && bridge.dry !== true, bridge);
 
   // ------------------------------------------------------------------ Up the avenue
   const seen = [];
@@ -124,6 +124,26 @@ export async function run(browser, check) {
     return { lengths: window.game.world.west.lengths.length, shapes: held.length, left: held.filter(([g, gone]) => !gone && !used.has(g)).length };
   });
   check('the west: gone to Victoria Island, all of it is put away, and what it held of the graphics memory', away.lengths === 0 && away.shapes > 20 && away.left === 0, away);
+  // The guide's ride goes to the one it is for, a walk too far is refused with a word, and the west ends at a wall
+  await go(-494, 130);
+  await page.evaluate(() => window.game.firstStepsHost().walkTo('suya-master'));
+  const suya = await page.evaluate(async () => {
+    const g = window.game;
+    const p = g.player.mesh.position;
+    for (let i = 0; i < 40 * 30 && Math.abs(p.x) > 60; i++) { g.advance(1 / 30); if (i % 10 === 0) await new Promise((r) => setTimeout(r, 4)); }
+    return Math.abs(p.x) < 60 ? [Math.round(p.x), Math.round(p.z)] : null;
+  });
+  check('from the port, the guide to the suya man takes the player back to Broad Street', !!suya, suya);
+  await go(10, 0);
+  const far = await page.evaluate(() => { const g = window.game; g.hud.onWalkTo({ x: -491, z: 130 }); g.advance(0.1); return { moving: g.player.isMoving, said: document.body.textContent.includes('too far to walk') }; });
+  check('a walk from the island to Apapa is refused, and the player told why', !far.moving && far.said, far);
+  await go(-608, -3800);
+  const end = await page.evaluate(() => {
+    const g = window.game;
+    const wall = g.world.west.lengths.flatMap((l) => l.obstructions).filter((o) => o.owner === 'Wall' && o.minZ > -3858 && o.maxZ < -3855);
+    return { from: Math.min(...wall.map((o) => o.minX)), to: Math.max(...wall.map((o) => o.maxX)) };
+  });
+  check('the west ends in the north at a wall from side to side', end.from <= -980 && end.to >= -150, end);
   check('the west: no errors', log.errors.length === 0, log.errors.slice(0, 3));
   await ctx.close();
 }

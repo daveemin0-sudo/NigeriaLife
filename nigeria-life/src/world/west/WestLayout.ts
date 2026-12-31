@@ -33,7 +33,7 @@ export const WEST_AREAS: Array<{ id: string; name: string; to: number; built: nu
   { id: 'iponri', name: 'Iponri', to: -2060, built: 0.75 },
   { id: 'costain', name: 'Costain', to: -1400, built: 0.7 },
   { id: 'iganmu', name: 'Iganmu', to: -770, built: 0.55 },
-  { id: 'ijora', name: 'Ijora', to: -150, built: 0.65 },
+  { id: 'ijora', name: 'Ijora', to: -20, built: 0.65 },
   { id: 'apapa', name: 'Apapa', to: WEST.south, built: 0.75 },
 ];
 export const westArea = (z: number): (typeof WEST_AREAS)[number] => WEST_AREAS.find((a) => z < a.to) ?? WEST_AREAS[WEST_AREAS.length - 1];
@@ -53,11 +53,14 @@ const BESIDE: Array<[string, string, number, number, number]> = [
 ];
 
 /** What the main road is called: the avenue down to Ijora, and Wharf Road on to the port */
-const mainName = (z: number): string => (z < -200 ? 'Funsho Williams Avenue' : 'Wharf Road');
+const mainName = (z: number): string => (z < -20 ? 'Funsho Williams Avenue' : 'Wharf Road');
 export const isWestMain = (r: GridRoad): boolean => r.id.startsWith('west-main-');
 
 /** Where it comes from Ikorodu Road: the end of the stretch that is drawn with that road (SIDE_ROADS) */
 export const SURULERE_JOIN = { x: -245, z: -3720 };
+
+/** The National Arts Theatre at Iganmu, east of the avenue: its middle and the ground it takes */
+export const THEATRE = { x: -532, z: westMid(9) - 72, r: 30 };
 
 export const WEST_ROADS: GridRoad[][] = Array.from({ length: WEST_LENGTHS }, (_, i) => {
   const [a, b] = [WEST.north + i * WEST_LENGTH, WEST.north + (i + 1) * WEST_LENGTH];
@@ -71,6 +74,8 @@ export const WEST_ROADS: GridRoad[][] = Array.from({ length: WEST_LENGTHS }, (_,
   if (i === 0) out.push({ ...STREET, id: 'western-avenue-west', name: 'Funsho Williams Avenue', axis: 'x', fixed: SURULERE_JOIN.z, from: WEST.x, to: SURULERE_JOIN.x, halfRoad: 5, goesOn: [false, true] });
   // Where the bridge comes ashore, as wide as it is
   if (i === westLengthOf(EKO_BRIDGE.z)) out.push({ ...STREET, id: 'ijora-causeway', name: 'Ijora Causeway', axis: 'x', fixed: EKO_BRIDGE.z, from: WEST.x, to: EKO_BRIDGE.from, halfRoad: EKO_BRIDGE.half, walk: EKO_BRIDGE.walk, lanes: [2.2, 5.6], goesOn: [false, true] });
+  // From the avenue to the steps of the Arts Theatre
+  if (i === 9) out.push({ ...STREET, id: 'theatre-drive', name: 'Theatre Avenue', axis: 'x', fixed: THEATRE.z, from: WEST.x, to: THEATRE.x - THEATRE.r - 14, halfRoad: 5 });
   for (const [at, id, name, west, east] of SIDE) if (at === i) out.push({ ...STREET, id, name, axis: 'x', fixed: westMid(i), from: west || WEST.x, to: east || WEST.x });
   for (const [id, name, x, from, to] of BESIDE) {
     const [z0, z1] = [westMid(from), to >= WEST_LENGTHS ? WEST.south - 40 : westMid(to)];
@@ -85,8 +90,6 @@ export const WEST_WALKS: Array<WalkRun & { every: number }> = [[{ ...EKO_ROAD, d
   ...gridWalkRuns(roads, 16, (r) => !isWestMain(r), true), ...gridWalkRuns(roads, 30, isWestMain, true),
 ].map((r) => ({ ...r, every: r.every ?? 30 })));
 
-/** The National Arts Theatre at Iganmu, east of the avenue: its middle and the ground it takes */
-export const THEATRE = { x: -532, z: westMid(9) - 72, r: 30 };
 /** Apapa Port on the harbour, turned to it: its middle, its gate on Creek Road */
 export const APAPA_PORT = { x: WEST_LAND.shore - 16.5, z: westMid(14) - 28 };
 export const APAPA_GATE = { x: APAPA_PORT.x - 42.5, z: APAPA_PORT.z + 28 };
@@ -95,8 +98,12 @@ export const FUEL_DEPOT = { minX: -842, maxX: -768, minZ: 158, maxZ: 226, gate: 
 /** Ground kept clear of ordinary building */
 export const WEST_SITES = [
   { minX: THEATRE.x - 44, maxX: THEATRE.x + 44, minZ: THEATRE.z - 44, maxZ: THEATRE.z + 44 },
+  // (and nothing between it and the avenue: it is seen from there)
+  { minX: WEST.x + WEST.half + WEST.walk, maxX: THEATRE.x - 43, minZ: THEATRE.z - 30, maxZ: THEATRE.z + 30 },
   { minX: APAPA_PORT.x - 44, maxX: WEST_LAND.shore + 1, minZ: APAPA_PORT.z - 38, maxZ: APAPA_PORT.z + 38 },
   { minX: FUEL_DEPOT.minX, maxX: FUEL_DEPOT.maxX, minZ: FUEL_DEPOT.minZ, maxZ: FUEL_DEPOT.maxZ },
+  // (where the bridge comes down)
+  { minX: EKO_BRIDGE.from - 2, maxX: WEST_LAND.shore + 1, minZ: EKO_BRIDGE.z - 13, maxZ: EKO_BRIDGE.z + 13 },
 ];
 
 /** Is this spot in the west, or on the bridge to it? */

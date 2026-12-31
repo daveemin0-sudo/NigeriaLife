@@ -104,6 +104,7 @@ const LANDMARK_STREET_SPOTS: Record<string, string> = {
   jibowu_motor_park: 'jibowu-park-tickets',
   quilox_vi: 'quilox-club',
   national_stadium: 'surulere-stadium',
+  national_theatre: 'dest_lagos_national_theatre',
   apapa_port: 'apapa-port',
   nike_art_gallery: 'nike-art-gallery',
   computer_village: 'computer-village',

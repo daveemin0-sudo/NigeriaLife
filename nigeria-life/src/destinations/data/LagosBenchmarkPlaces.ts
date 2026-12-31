@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { DestinationDefinition, TransportOption } from '../DestinationTypes';
 import { PLACE_HOURS } from '../Hours';
-import { FUEL_DEPOT } from '../../world/west/WestLayout';
+import { FUEL_DEPOT, THEATRE } from '../../world/west/WestLayout';
 
 export type DestinationRegistration = Omit<DestinationDefinition, 'openingHours'>;
 
@@ -61,6 +61,34 @@ export function getLagosBenchmarkDestinations(defaultTransports: TransportOption
       destinationDescription:
         'Coastal petroleum depot at Apapa feeding fuel supplies across Lagos. Separate from Dangote Refinery in Lekki Free Zone.',
       services: ['Tanker Fuel Loading', 'Bulk Petroleum Offtake', 'Industrial Lubricants Supply'],
+      transportAvailability: defaultTransports,
+      npcPopulation: [],
+      activities: [],
+      isEnterable: false,
+    },
+    {
+      id: 'dest_lagos_national_theatre',
+      aliases: ['national_theatre', 'national_arts_theatre', 'national-theatre'],
+      name: 'National Arts Theatre',
+      category: 'Civic',
+      city: 'lagos',
+      district: 'surulere',
+      districtName: 'Theatre Avenue, Iganmu',
+      mapPosition: new THREE.Vector3(THEATRE.x, 0, THEATRE.z),
+      mapVisualType: 'culture',
+      mapIcon: '🎭',
+      exteriorType: 'theatre',
+      streetPosition: new THREE.Vector3(THEATRE.x - THEATRE.r - 10, 0, THEATRE.z),
+      entrance: {
+        position: new THREE.Vector3(THEATRE.x - THEATRE.r - 9, 0, THEATRE.z),
+        promptLabel: 'The steps of the National Arts Theatre',
+        triggerRadius: 6.5,
+      },
+      interiorId: '',
+      hours: { opens: 9, closes: 21 },
+      shortDescription: 'The great round hall at Iganmu, its roof shaped like a military cap.',
+      destinationDescription: 'Built for FESTAC in 1977, the home of plays, dance and film in Lagos.',
+      services: ['Plays and dance', 'Film', 'Art shows'],
       transportAvailability: defaultTransports,
       npcPopulation: [],
       activities: [],

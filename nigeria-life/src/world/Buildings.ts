@@ -1388,7 +1388,7 @@ export class Buildings {
       // Each on a stretch of Broad Street frontage of its own, clear of the landmarks either side
       { x: -19, z: -100, floors: 3, plaster: 'cream' as const, accent: 0xb45309, bays: 4, name: 'Palm View Flats' },
       { x: 19, z: -74.5, floors: 4, plaster: 'ochre' as const, accent: 0x7c2d12, bays: 3, name: 'Heritage Heights' },
-      // Set back off Wharf Road, which runs to the port gate where this block used to stand
+      // Set back off Apongbon Street
       { x: -35.5, z: 36, floors: 3, plaster: 'stone' as const, accent: 0x0f766e, bays: 5, name: 'Tejuosho Mansions' },
     ];
 

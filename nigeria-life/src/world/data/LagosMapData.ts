@@ -448,6 +448,20 @@ export const LAGOS_LANDMARKS: MapLandmark[] = [
     ],
   },
   {
+    id: 'national_theatre',
+    name: 'National Arts Theatre',
+    districtId: 'surulere',
+    type: 'landmark',
+    position: new THREE.Vector3(-532, 0, -1316.5),
+    icon: '🎭',
+    title: 'National Arts Theatre, Iganmu',
+    subtitle: 'The great round hall by the avenue',
+    description: 'Built for FESTAC in 1977, its roof shaped like a military cap. The home of plays, dance and film in Lagos.',
+    actions: [
+      { label: '🎭 See What Is On', actionType: 'inspect' },
+    ],
+  },
+  {
     id: 'national_stadium',
     name: 'National Stadium Surulere',
     districtId: 'surulere',
@@ -1180,9 +1194,9 @@ export const LAGOS_MAP_DATA: CityMapData = {
     {
       id: 'eko_bridge',
       name: 'Eko Bridge (Mainland to Island)',
-      start: new THREE.Vector3(-30, 0.4, 15),
-      end: new THREE.Vector3(-10, 0.4, 0),
-      width: 4.2,
+      start: new THREE.Vector3(-454, 0.4, -62),
+      end: new THREE.Vector3(-116, 0.4, -62),
+      width: 21,
     },
   ],
 };

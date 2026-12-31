@@ -453,7 +453,7 @@ export class DestinationRegistry {
       category: 'Seaport',
       city: 'lagos',
       district: 'port_apapa',
-      districtName: 'Wharf Road, Apapa',
+      districtName: 'Creek Road, Apapa',
       mapPosition: new THREE.Vector3(APAPA_PORT.x, 0, APAPA_PORT.z),
       mapVisualType: 'port',
       mapIcon: '⚓',
