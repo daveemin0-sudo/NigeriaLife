@@ -212,7 +212,7 @@ function makeBlanket(): THREE.Mesh {
     const u = p.getX(i) * 2;
     const v = p.getY(i) + 0.5;
     // Over the feet, the knees, up to the waist; hanging a little at the edges, creased
-    const body = 0.262 + 0.03 * Math.exp(-(((v - 0.05) / 0.09) ** 2)) + 0.02 * Math.exp(-(((v - 0.98) / 0.3) ** 2));
+    const body = 0.262 + 0.03 * Math.exp(-(((v - 0.05) / 0.09) ** 2)) + 0.02 * Math.exp(-(((v - 0.98) / 0.3) ** 2)) + 0.045 * Math.exp(-(((v - 0.6) / 0.24) ** 2));
     const over = Math.sqrt(Math.max(0, 1 - Math.min(1, Math.abs(u) * 1.02) ** 2.6));
     const crease = 0.008 * Math.sin(v * 31 + u * 4) + 0.007 * Math.sin(u * 13 + v * 9);
     p.setXYZ(i, u * 0.335, body * over + crease * over - (Math.abs(u) > 0.93 ? 0.05 : 0), v * LENGTH);
@@ -234,6 +234,7 @@ const goal = new THREE.Vector3();
 const palm = new THREE.Vector3();
 const elbowsOut = new THREE.Vector3();
 const was = new THREE.Quaternion();
+const turned = new THREE.Quaternion();
 
 /** The two arms of one of the lifelike people, sent to where the hands are wanted, over whatever the body is doing */
 export class Arms {
@@ -251,8 +252,34 @@ export class Arms {
     }
   }
 
+  private bent: { spine: THREE.Object3D; rest: THREE.Quaternion; by: number } | null = null;
+  /** Bent forward from the waist as far as the hands need, where the arms alone do not get there (eased: `delta`) */
+  public bend(points: readonly THREE.Vector3[], weight: number, yaw: number, delta: number): void {
+    const spine = this.bent?.spine ?? this.root.getObjectByName('spine_01');
+    const [a, b] = this.arms;
+    if (!spine?.parent || !a || !b) return;
+    this.bent ??= { spine, rest: new THREE.Quaternion(), by: 0 };
+    this.root.updateWorldMatrix(true, true);
+    const arm = a.upper.getWorldPosition(palm).distanceTo(a.lower.getWorldPosition(goal)) + goal.distanceTo(a.end.getWorldPosition(elbowsOut));
+    palm.add(b.upper.getWorldPosition(goal)).multiplyScalar(0.5);
+    goal.copy(points[0]).add(points[1]).multiplyScalar(0.5);
+    const before = (goal.x - palm.x) * Math.sin(yaw) + (goal.z - palm.z) * Math.cos(yaw);
+    const need = before > 0 ? THREE.MathUtils.clamp((goal.distanceTo(palm) - arm - 0.03) * 2.4, 0, 0.36) * weight : 0;
+    this.bent.by += THREE.MathUtils.clamp(need - this.bent.by, -1.2 * delta, 1.2 * delta);
+    if (this.bent.by < 0.005) return;
+    this.bent.rest.copy(spine.quaternion);
+    this.leaning = true;
+    // (about the line through the hips, in the bone's own terms)
+    spine.parent.getWorldQuaternion(was);
+    turned.setFromAxisAngle(goal.set(Math.cos(yaw), 0, -Math.sin(yaw)), this.bent.by);
+    spine.quaternion.premultiply(was).premultiply(turned).premultiply(was.invert());
+  }
+  private leaning = false;
+
   /** Before the body's own movement is worked out: the arms as it left them */
   public restore(): void {
+    if (this.leaning && this.bent) this.bent.spine.quaternion.copy(this.bent.rest);
+    this.leaning = false;
     if (!this.raised) return;
     this.raised = false;
     for (const a of this.arms) {
@@ -372,6 +399,7 @@ export class Medic {
     if (this.clip === 'walk') handle.pace?.(Math.max(0.4, this.pace));
     handle.update(delta);
     this.grasp += THREE.MathUtils.clamp(this.hold - this.grasp, -3.5 * delta, 3.5 * delta);
+    if (shown) this.arms?.bend(this.hands, smooth(this.grasp), this.holder.rotation.y, delta);
     if (shown) this.arms?.reach(this.hands, smooth(this.grasp), this.holder.rotation.y);
     this.hold = 0;
   }

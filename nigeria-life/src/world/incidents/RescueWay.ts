@@ -328,9 +328,12 @@ export class RescueDriver {
   private held = 0;
   /** What holds it up is a vehicle (as it was last looked at), not somebody on foot */
   private stuck = false;
+  private still = false;
   private met: CarBody | null = null;
   private hold = Infinity;
-  /** How long it waits for that one to move */
+  /** All the time it has stood waiting on the way */
+  private waited = 0;
+  /** How long it waits for that one to move (less, the longer it has been held up already) */
   public patience = 7;
   private readonly cars: CarBody[] = [];
   private readonly about: CarBody[] = [];
@@ -410,6 +413,7 @@ export class RescueDriver {
       const s = this.gone + d;
       const near = THREE.MathUtils.clamp((this.total - s) / 14, 0, 1);
       const p = this.along(Math.min(s + VAN_NOSE, this.total), off * near);
+      if (road && off && near > 0 && !this.hooks.canDrive(p.x + p.dz * Math.sign(off) * 0.2, p.z - p.dx * Math.sign(off) * 0.2)) return 0;
       if (road && Math.abs(off) > 0.8 && near > 0 && !this.hooks.canDrive(p.x + p.dz * Math.sign(off) * 0.9, p.z - p.dx * Math.sign(off) * 0.9)) return 0;
       for (const c of this.cars) {
         const r = d < 1 ? 0.96 : room;
@@ -448,6 +452,8 @@ export class RescueDriver {
       this.bodies(here.x, here.z, reach + 8, this.cars);
       let best = -Infinity;
       let car: CarBody | null = null;
+      const line = this.along(this.gone);
+      const sideOf = (b: CarBody | null) => (b ? (b.x - line.x) * line.dz - (b.z - line.z) * line.dx : this.off);
       // (where there is no better way, squeezing by with a hand's breadth)
       for (const room of [1.14, 1.04]) if (room > 1.1 || (this.free < reach * 0.8 && !this.turning)) {
         const sides = this.turning ? [0] : SIDES;
@@ -461,7 +467,7 @@ export class RescueDriver {
         for (const [i, c] of sides.entries()) {
           const free = this.frees[i];
           // (what is right beside it is not to be gone through to the other side of it)
-          if (sides.some((o, k) => this.frees[k] < 1 && k !== i && (o - this.off) * (c - this.off) > 0 && Math.abs(o - this.off) < Math.abs(c - this.off) && Math.abs(o - this.off) > 0.2)) continue;
+          if (sides.some((o, k) => this.frees[k] < 1 && k !== i && (o - this.off) * (c - this.off) > 0 && Math.abs(o - this.off) < Math.abs(c - this.off) && Math.abs(o - this.off) > 0.2 && (sideOf(by[k]) - this.off) * (c - this.off) > 0)) continue;
           const score = free - Math.abs(c) * 0.9 - Math.abs(c - this.want) * 0.7 - (room > 1.1 ? 0 : 1);
           if (score > best) {
             best = score;
@@ -473,6 +479,8 @@ export class RescueDriver {
       }
       const by = car as CarBody | null;
       this.stuck = !!by && by.halfWidth > 0.5 && this.free < reach;
+      // (a parked car, or the player's, will not be moving)
+      this.still = !!by && !by.shoved;
       // Somebody across its way who is coming the other way, or from the side: it keeps out of their lane till they have gone by
       this.hold = Infinity;
       if (by && this.stuck && !by.parked && Math.cos(by.yaw - this.yaw) < 0.5) for (let d = 0; d < this.free && this.hold === Infinity; d += 0.75) {
@@ -488,14 +496,15 @@ export class RescueDriver {
     // (its nose goes over a little before the rest of it, as the wheel is turned)
     const nose = THREE.MathUtils.clamp(target - this.off, -0.5, 0.5) * Math.min(1, this.speed / 5);
     this.lead += THREE.MathUtils.clamp(nose - this.lead, -1.1 * delta, 1.1 * delta);
-    if (this.free < reach) limit = Math.min(limit, this.free === BESIDE ? 1.4 : Math.sqrt(2 * 4 * Math.max(0, this.free - 3)));
+    if (this.free < reach) limit = Math.min(limit, this.free === BESIDE ? 2.2 : Math.sqrt(2 * 4 * Math.max(0, this.free - 3)));
     // (already in it: on, if it can)
     if (this.hold > 0.7 && this.hold < reach) limit = Math.min(limit, Math.sqrt(2 * 4 * (this.hold - 0.7)));
     if (this.close < 7.5) limit = Math.min(limit, Math.max(1.4, Math.sqrt(2 * 4 * Math.max(0, this.close - 1.5))));
     // Hemmed in for some time: it edges through, siren going, and they give way
     this.held = this.speed < 0.6 ? this.held + delta : Math.max(0, this.held - delta * 0.6);
+    if (this.speed < 0.6) this.waited += delta;
     if (left <= this.slack && this.held > 1.2 && this.speed < 0.3) this.short = true;
-    else if (this.held > (this.stuck ? this.patience : 2.5)) limit = Math.max(limit, Math.min(top, 1.6));
+    else if (this.held > (this.stuck && !this.still ? Math.max(1.5, this.patience - this.waited * 0.35) : 2.5)) limit = Math.max(limit, Math.min(top, 1.6));
     this.speed += THREE.MathUtils.clamp(limit - this.speed, -7 * delta, 3.4 * delta);
     this.speed = Math.max(0, this.speed);
     const step = Math.min(left, this.speed * delta);

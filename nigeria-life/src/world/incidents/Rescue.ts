@@ -17,10 +17,10 @@ import { approach, Follower, roadAt, type Leg, RescueDriver, wayIn, wayOut, type
  * Each step goes on when it is done (everyone where they should be), not by a clock.
  */
 
-/** What a paramedic wears: a white polo, green trousers, black boots */
+/** What a paramedic wears: the green of the service from collar to ankle, black boots */
 const LOOKS: StreetLook[] = [
-  { gender: 'male', skinTone: '#4a2c1d', outfit: 'polo', outfitColor: 0xf1f5f9, bottom: 'chinos', trousersColor: 0x14532d, shoes: 'boots', shoeColor: 0x111111 },
-  { gender: 'female', skinTone: '#6b4226', outfit: 'polo', outfitColor: 0xf1f5f9, bottom: 'chinos', trousersColor: 0x14532d, shoes: 'boots', shoeColor: 0x111111 },
+  { gender: 'male', skinTone: '#4a2c1d', outfit: 'traffic_warden', outfitColor: 0x219653, bottom: 'chinos', trousersColor: 0x14532d, shoes: 'boots', shoeColor: 0x111111 },
+  { gender: 'female', skinTone: '#6b4226', outfit: 'corporate_shirt', outfitColor: 0x219653, bottom: 'chinos', trousersColor: 0x14532d, shoes: 'boots', shoeColor: 0x111111 },
 ];
 
 /** An ambulance's crew and what they bring: made once and sent out again for the next call */
@@ -63,6 +63,9 @@ const BEHIND = -4.4;
 const STOWED = -0.8;
 /** Its legs out by this much, its deck is just above someone lying beside it */
 const LOW = 0.36;
+/** Where whoever has hold of it stands: at the head end, and behind the push bar */
+const HEAD = 1.27;
+const BAR = 1.33;
 /** How far to the side of them it stands */
 const BESIDE = 0.8;
 /** How far behind the ambulance the police keep */
@@ -99,6 +102,8 @@ export class Rescue {
   private sz = 0;
   private syaw = 0;
   private su = 1;
+  /** The height of what it stands on */
+  private ground: number | null = null;
   /** Where a move of it began */
   private from = { x: 0, z: 0, yaw: 0, u: 1 };
   /** From the body across to the side the stretcher is on */
@@ -217,6 +222,14 @@ export class Rescue {
     if (this.stage === 'stopped') out.push({ x: this.lying.x, z: this.lying.z });
   }
 
+  /** At the hospital, the way across to its door that people are to leave open: from there, that way, so far */
+  public get wayToDoor(): { x: number; z: number; dx: number; dz: number; far: number } | null {
+    const h = this.hospital;
+    if (this.stage !== 'arrived' || this.delivered || !h) return null;
+    const from = this.step === 'ward' ? { x: this.sx, z: this.sz } : this.ambulance.at(0, BEHIND);
+    return { ...from, dx: h.x - from.x, dz: h.z - from.z, far: Math.hypot(h.x - from.x, h.z - from.z) + 2 };
+  }
+
   /** Is its siren going? */
   public get wailing(): boolean {
     return (this.stage === 'coming' || this.stage === 'leaving') && this.driver.speed > 0.5;
@@ -287,7 +300,7 @@ export class Rescue {
   private legs: Array<Spot[] | Leg> = [];
   private at(way: Spot[] | Leg): RescueDriver {
     const driver = new RescueDriver(way, this.hooks, this.hooks.bodies, 0, 10);
-    driver.patience = 15;
+    driver.patience = 25;
     return driver;
   }
 
@@ -362,7 +375,13 @@ export class Rescue {
 
   private setStretcher(delta: number, inside: number | null = null): void {
     const { stretcher } = this.crew;
-    const y = inside === null ? this.eased(this.sx, this.sz, 0.9) : this.ambulance.group.position.y;
+    let y = this.ambulance.group.position.y;
+    if (inside === null) {
+      // (over a kerb it comes at sideways, too, it goes up smoothly)
+      y = this.eased(this.sx, this.sz, 0.9);
+      if (this.ground !== null) y = this.ground + THREE.MathUtils.clamp(y - this.ground, -0.7 * delta, 0.7 * delta);
+    }
+    this.ground = y;
     stretcher.group.visible = true;
     stretcher.place(this.sx, y, this.sz, this.syaw, this.su, inside === null ? undefined : (z) => inside + z - VAN.sill);
     if (this.carried) this.lay(delta);
@@ -423,7 +442,7 @@ export class Rescue {
     if (end === 'bar') m.grip(stretcher.at(0.24, 0.12, -0.96, this.a), stretcher.at(-0.24, 0.12, -0.96, this.b));
     // (walking ahead of it, the bar held behind them)
     else if (end === 'behind') m.grip(stretcher.at(-0.2, 0.12, -0.96, this.a), stretcher.at(0.2, 0.12, -0.96, this.b));
-    else m.grip(stretcher.at(-0.24, -0.03, 0.98, this.a), stretcher.at(0.24, -0.03, 0.98, this.b));
+    else m.grip(stretcher.at(-0.24, 0, 0.98, this.a), stretcher.at(0.24, 0, 0.98, this.b));
   }
 
   /** Someone at one end of the stretcher, going with it (`along` the stretcher from its middle, `facing` relative to it) */
@@ -565,8 +584,8 @@ export class Rescue {
         this.su = LOW + (1 - LOW) * smooth(between(0.3, 1.4, s));
         this.setStretcher(delta);
         const clip: SkinnedAnimState = s < 0.35 ? 'kneel' : 'idle';
-        this.with(bisi, 1.42, Math.PI, 0);
-        this.with(ada, -1.42, 0, 0);
+        this.with(bisi, HEAD, Math.PI, 0);
+        this.with(ada, -BAR, 0, 0);
         for (const m of [ada, bisi]) if (clip === 'kneel') m.stand(m.x, m.holder.position.y, m.z, m.holder.rotation.y, clip);
         this.holdOn(ada, 'bar');
         this.holdOn(bisi, 'head');
@@ -595,7 +614,7 @@ export class Rescue {
       case 'back': {
         const c = Math.cos(this.syaw), n = Math.sin(this.syaw);
         const aboard = this.climbIn(bisi, delta);
-        const bar = { x: this.sx - n * 1.5, z: this.sz - c * 1.5 };
+        const bar = { x: this.sx - n * BAR, z: this.sz - c * BAR };
         if (!this.pushing) {
           this.setStretcher(delta);
           this.pushing = (ada.walk(bar.x, ground(bar), bar.z, this.syaw, 'idle', delta, [{ x: this.sx, z: this.sz, r: 0.62 }]) || s > 4) && (aboard || s > 7);
@@ -604,7 +623,7 @@ export class Rescue {
         }
         this.move({ ...behind, yaw: van }, 1.15, delta);
         this.setStretcher(delta);
-        this.with(ada, -1.5, 0, this.rate);
+        this.with(ada, -BAR - 0.08, 0, this.rate);
         this.holdOn(ada, 'bar');
         if (this.moved >= 1) {
           this.pushing = false;
@@ -678,10 +697,10 @@ export class Rescue {
         if (s < 1.4) this.inVan(bisi, 0, -2.55 - 1.2 * smooth(between(0, 1, s)), Math.PI, 1.1);
         else {
           const c = Math.cos(this.syaw), n = Math.sin(this.syaw);
-          const p = { x: this.sx + n * 1.45, z: this.sz + c * 1.45 };
+          const p = { x: this.sx + n * HEAD, z: this.sz + c * HEAD };
           bisi.walk(p.x, ground(p), p.z, this.syaw + Math.PI, 'idle', delta * 1.15);
           if (Math.hypot(bisi.x - p.x, bisi.z - p.z) < 0.35) {
-            this.with(bisi, 1.45, Math.PI, this.rate);
+            this.with(bisi, HEAD + 0.08, Math.PI, this.rate);
             this.holdOn(bisi, 'head');
           }
         }
@@ -714,7 +733,8 @@ export class Rescue {
     const { from } = this;
     const far = Math.hypot(to.x - from.x, to.z - from.z);
     const turn = Math.abs(Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw)));
-    const time = Math.max(0.6, (far / speed) * 1.35, turn * 1.1);
+    // (a longer way is taken at a brisker walk)
+    const time = Math.max(0.6, (far / (speed * THREE.MathUtils.clamp(1 + (far - 2.5) * 0.09, 1, 1.5))) * 1.35, turn * 1.1);
     const u = smooth(between(0, time, this.s));
     this.rate = (far * Math.max(0, u - smooth(between(0, time, this.s - delta)))) / Math.max(delta, 1e-3) + (turn * 1.1) / time * (u > 0.02 && u < 0.98 ? 0.6 : 0);
     this.sx = from.x + (to.x - from.x) * u;

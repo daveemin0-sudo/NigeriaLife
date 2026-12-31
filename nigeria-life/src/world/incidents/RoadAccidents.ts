@@ -102,6 +102,8 @@ export class RoadAccidents {
   private trail: Array<{ x: number; z: number }> = [];
   private bubbles: Bubble[] = [];
   private wail = 0;
+  /** Seconds till people at a hospital's door are next asked to make way */
+  private makeWay = 0;
   private readonly source: BodySource;
   /** Crews back from a call, ready for the next */
   private readonly crews: Crew[] = [];
@@ -475,6 +477,13 @@ export class RoadAccidents {
       // The traffic stops for it as for anyone in the road
       const crowd = this.hooks.crowd();
       if (crowd) help.guard(crowd.onRoad);
+      // At the hospital's door, those on the pavement step out of the way of the stretcher
+      const way = help.wayToDoor;
+      this.makeWay -= delta;
+      if (crowd && way && this.makeWay <= 0) {
+        this.makeWay = 0.5;
+        crowd.scatter(way.x, way.z, way.dx, way.dz, way.far, 0.4);
+      }
       for (const car of [help.wailing && help.ambulance.group, help.chasing && help.police?.group]) {
         if (!car) continue;
         const cos = Math.cos(car.rotation.y);
