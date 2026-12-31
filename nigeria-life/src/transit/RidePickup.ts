@@ -55,6 +55,8 @@ export class RidePickup {
     this.door = 0;
     this.group.add(vehicle.body);
     vehicle.body.visible = true;
+    // Whoever rode in it last is not still sat in it: the seat fills again as the ride starts
+    vehicle.passenger.visible = false;
     this.setDoor(0);
     this.place(0);
     return this.eta;

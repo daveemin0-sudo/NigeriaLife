@@ -6,6 +6,7 @@ import { BananaIsland } from './ikoyi/Banana';
 import { Ikoyi, ikoyiParking } from './ikoyi/Ikoyi';
 import { FALOMO_BRIDGE, IKOYI_ROADS, estateRoads, ikoyiShops, ikoyiWalks, inIkoyi, streetNear } from './ikoyi/IkoyiLayout';
 import * as THREE from 'three';
+import { SUYA_STAND } from './street/StreetStalls';
 import { Agamas } from '../life/Agamas';
 import { Lagoon } from './expressway/Lagoon';
 import { Roads } from './Roads';
@@ -577,6 +578,8 @@ export class World {
     this.cityDensity.fabric.stallBoxes.forEach((stall, index) => {
       out.push({ owner: `Roadside stall #${index}`, structure: false, height: 1.1, ...stall });
     });
+    // The suya drum and its board by the kerb, turned along the road
+    out.push({ owner: 'Suya grill', structure: false, height: 1, minX: SUYA_STAND.x - 0.34, maxX: SUYA_STAND.x + 0.3, minZ: SUYA_STAND.z - 0.6, maxZ: SUYA_STAND.z + 1.1 });
     // The stadium, the port and the airport say for themselves what they put on the ground
     out.push(...this.landmarks.obstructions());
     out.push(...this.expressway.obstructions);

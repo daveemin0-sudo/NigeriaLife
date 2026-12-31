@@ -11,6 +11,7 @@ import type { CharacterConfig } from '../player/CharacterCustomization';
 import { Builder } from '../world/kit/ArchKit';
 import { showGameToast } from '../ui/GameToast';
 import { SoundEngine } from '../audio/SoundEngine';
+import { RENDER_LAYERS } from '../interiors/InteriorTypes';
 
 export class RoadRideExperience {
   public group: THREE.Group;
@@ -586,6 +587,9 @@ export class RoadRideExperience {
     this.currentRide = ride;
     this.real = along;
     this.fill.visible = !along;
+    // The street's traffic, people and stalls are on a layer of their own: without it the ride goes through an empty city
+    if (along) this.rideCamera.layers.enable(RENDER_LAYERS.STREET);
+    else this.rideCamera.layers.disable(RENDER_LAYERS.STREET);
     this.vehicleGroup.position.set(0, 0, 0);
     this.vehicleGroup.rotation.set(0, 0, 0);
     this.endedBy = 'arrived';
@@ -657,8 +661,7 @@ export class RoadRideExperience {
     const sound = SoundEngine.getInstance();
     this.startedMusic = (kind === 'taxi' || kind === 'car') && !sound.isRadioActive() && sound.toggleRadio();
     seatPassenger(vehicle, this.passengerLook?.() ?? null, kind === 'okada' ? 'bike' : kind === 'keke' ? 'bench' : 'car');
-    if (kind === 'taxi' || kind === 'car') this.passengerModel.seat(vehicle, this.passengerConfig?.() ?? null);
-    else this.passengerModel.clear();
+    this.passengerModel.seat(vehicle, this.passengerConfig?.() ?? null);
     if (!this.real) this.street!.setLane(vehicle.lane === 'kerb' ? LANES.kerb : LANES.inner);
     // Go-slow or not, it pulls away from a stop
     this.speed = 0;

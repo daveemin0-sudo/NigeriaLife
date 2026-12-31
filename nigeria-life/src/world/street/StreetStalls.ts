@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { AssetManager } from '../../assets/AssetManager';
 import { assetUrl } from '../../assets/assetUrl';
 import { FireAndSmoke } from './FireAndSmoke';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * The roadside stalls of a city, drawn as a few instanced meshes and opened up and packed away one
@@ -75,6 +76,30 @@ export const stallLook = new THREE.MeshStandardMaterial({ vertexColors: true, ro
 export const coalLook = new THREE.MeshBasicMaterial({ vertexColors: true });
 /** What the pavement stands above the road */
 const GROUND = 0.25;
+/** Where the suya man's umbrella stands: at the end of the drum away from his board, a little to his side of it */
+const besideTheDrum = (x: number, z: number, yaw: number): [number, number] => [x - Math.cos(yaw) * 0.74 - Math.sin(yaw) * 0.2, z + Math.sin(yaw) * 0.74 - Math.cos(yaw) * 0.2];
+/** How far in from the pole his lantern hangs, over the meat */
+const LANTERN = 0.4;
+
+/**
+ * One suya stand by itself, facing +z where it stands (the big street's own, which is always at work): the drum, the
+ * board, the umbrella and the lantern's frame in one piece, and the coals and the flame, which light themselves, in another.
+ */
+export function suyaStand(got: Map<string, THREE.BufferGeometry>, canopy = 0x9c3a1c): { things: THREE.BufferGeometry; glow: THREE.BufferGeometry } {
+  const piece = (name: string, x = 0, y = 0, z = 0, tint = 0xffffff) => {
+    const g = got.get(name)!.clone().translate(x, y, z);
+    const [c, t] = [g.getAttribute('color'), new THREE.Color(tint)];
+    for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * t.r, c.getY(i) * t.g, c.getZ(i) * t.b);
+    return g;
+  };
+  const [x, z] = besideTheDrum(0, 0, 0);
+  return {
+    things: mergeGeometries([piece('suya'), piece('pole', x, 0, z), piece('umbrella', x, 0, z, canopy), piece('ribs', x, 0, z), piece('lantern', x + LANTERN, 1.72, z)]),
+    glow: mergeGeometries([piece('coals'), piece('flame', x + LANTERN, 1.72, z)]),
+  };
+}
+/** Where Mallam Bisi's stand is on Broad Street, by the kerb beside the footbridge stairs: people pass between them */
+export const SUYA_STAND = { x: -8.42, z: 16.5 };
 const CLOTHS = [0x3f6fae, 0x9c3a3a, 0x3f7d58, 0xb98a3a, 0xd9d3c4, 0x6b4a7d];
 /** What is laid out at the stalls that sell goods, one after another */
 const LAID = ['provisions', 'fruit', 'phones', 'fruit', 'clothes', 'provisions'];
@@ -186,16 +211,18 @@ export class StreetStalls {
       const wide = narrow ? 0.8 : 1;
       const put = (piece: string, when: 'open' | 'shut' | 'both' = 'open', tint?: number, turn = yaw, y = GROUND, deep = wide, glow = false) => uses.push({ i, piece, when, tint, glow, at: this.mat(x, y, z, 1, 1, deep, turn) });
       const canopy = st.spot.canopy ?? (sells === 'suya' ? 0x9c3a1c : CANOPIES[i % CANOPIES.length]);
-      put('pole', 'both', undefined, 0, GROUND, 1);
-      put('umbrella', 'open', canopy, st.spot.spin ?? i * 1.3, GROUND, 1);
-      put('ribs', 'open', undefined, st.spot.spin ?? i * 1.3, GROUND, 1);
-      put('furled', 'shut', canopy, 0, GROUND, 1);
+      // (a suya man plants his by the end of the drum: through the middle, as at a table, it would stand in the fire)
+      const [px, pz] = sells === 'suya' ? besideTheDrum(x, z, yaw) : [x, z];
+      const plant = (piece: string, when: 'open' | 'shut' | 'both', tint: number | undefined, turn: number) => uses.push({ i, piece, when, tint, at: this.mat(px, GROUND, pz, 1, 1, 1, turn) });
+      plant('pole', 'both', undefined, 0);
+      plant('umbrella', 'open', canopy, st.spot.spin ?? i * 1.3);
+      plant('ribs', 'open', undefined, st.spot.spin ?? i * 1.3);
+      plant('furled', 'shut', canopy, 0);
       put('tarp', 'shut', [0x2450a0, 0x2f6b4a, 0x8a8578][i % 3]);
       if (sells === 'suya') {
         put('suya');
         put('coals', 'open', undefined, yaw, GROUND, wide, true);
-        const [side, front] = [0.42, -0.1];
-        const at = [x + Math.cos(yaw) * side + Math.sin(yaw) * front, z - Math.sin(yaw) * side + Math.cos(yaw) * front];
+        const at = [px + Math.cos(yaw) * LANTERN, pz - Math.sin(yaw) * LANTERN];
         for (const piece of ['lantern', 'flame']) uses.push({ i, piece, when: 'open', glow: piece === 'flame', at: this.mat(at[0], GROUND + 1.72, at[1], 1, 1, 1, yaw) });
         st.shown = { open: [], shut: [], fire: fires.length };
         fires.push({ x, y: GROUND + 0.84, z, long: 0.9, yaw, smoke: 1 });

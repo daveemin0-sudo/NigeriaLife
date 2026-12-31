@@ -7,6 +7,8 @@ import { flattenFoot, reachTwoBone, type TwoBone } from './RideDriver';
 
 /** From the ankle bone to the sole that rests on the mat (body/shoe mesh hangs below the bone) */
 const SOLE = 0.18;
+/** The same with the foot flat on a peg or a deck that is seen */
+const ANKLE = 0.1;
 const SCALE = 0.9;
 
 const s = new THREE.Vector3();
@@ -17,9 +19,9 @@ const poleWorld = new THREE.Vector3();
 const parent = new THREE.Quaternion();
 
 /**
- * The player in the back of a taxi or their own car: the real character model in their own clothes,
- * seated with bent knees and hands in the lap. Until it has loaded, the vehicle's still figure stays
- * in the seat. One model serves every car ride; keke and okada keep their baked passengers.
+ * The player in the back of a taxi or their own car, on a keke's bench or behind an okada's rider: the real
+ * character model in their own clothes, seated with bent knees, hands in the lap or holding on at the rider's
+ * waist. Until it has loaded, the vehicle's still figure stays in the seat. One model serves every ride.
  */
 export class RidePassenger {
   private handle: SkinnedCharacterHandle | null = null;
@@ -36,11 +38,11 @@ export class RidePassenger {
     this.holder.name = 'ride passenger';
   }
 
-  /** Sits the player's look in this car; no-op when there is no cabin (keke / okada) */
+  /** Sits the player's look in this vehicle */
   public seat(ride: RideVehicle, config: CharacterConfig | null): void {
     this.ride = ride;
     this.config = config;
-    if (!config || !ride.cabin) {
+    if (!config || !(ride.cabin || ride.back)) {
       this.detach();
       return;
     }
@@ -101,7 +103,7 @@ export class RidePassenger {
 
   private attach(): void {
     const { handle, ride, config } = this;
-    if (!handle || !ride || !config || !ride.cabin) return;
+    if (!handle || !ride || !config || !(ride.cabin || ride.back)) return;
     this.detach();
     this.attached = ride;
     handle.applyAppearance(config);
@@ -113,6 +115,7 @@ export class RidePassenger {
     this.holder.visible = true;
     this.holder.scale.setScalar(SCALE);
     this.holder.position.set(0, 0, 0);
+    this.holder.rotation.x = ride.back?.lean ?? 0;
     handle.play('sit', 0);
     handle.update(0.25);
     ride.body.updateMatrixWorld(true);
@@ -145,7 +148,7 @@ export class RidePassenger {
   /** Each frame: sit clip, then legs in the footwell and hands on the thighs. False if not seated. */
   public pose(delta: number): boolean {
     const { handle, attached: ride } = this;
-    if (!handle || !ride || ride !== this.ride || !ride.cabin) return false;
+    if (!handle || !ride || ride !== this.ride || !(ride.cabin || ride.back)) return false;
     handle.update(delta);
     for (const leg of this.legs) {
       leg.upper.quaternion.copy(leg.upperRest);
@@ -158,9 +161,34 @@ export class RidePassenger {
       arm.end.quaternion.copy(arm.endRest);
     }
     ride.body.updateMatrixWorld(true);
-    this.poseLegs(ride);
-    this.poseHands(ride);
+    if (ride.back) this.poseBack(ride, ride.back);
+    else {
+      this.poseLegs(ride);
+      this.poseHands(ride);
+    }
     return true;
+  }
+
+  /** On a bench or a pillion: soles on the floor or the pegs, hands on the thighs or holding on to the rider */
+  private poseBack(ride: RideVehicle, back: NonNullable<RideVehicle['back']>): void {
+    ride.body.getWorldQuaternion(parent);
+    const x = ride.passenger.position.x;
+    for (const leg of this.legs) {
+      ride.body.localToWorld(footTarget.set(x + leg.side * back.feet.x, back.feet.y + ANKLE, back.feet.z));
+      // (knees out round the seat of a bike, up and forward on a bench)
+      poleWorld.set(leg.side * (back.hands ? 0.6 : 0.15), 0.8, 1).applyQuaternion(parent);
+      reachTwoBone(leg, footTarget, poleWorld, 0);
+      flattenFoot(leg.end, ride.body);
+    }
+    if (!back.hands) {
+      this.poseHands(ride);
+      return;
+    }
+    for (const arm of this.arms) {
+      ride.body.localToWorld(t.set(x + arm.side * back.hands.x, back.hands.y, back.hands.z));
+      poleWorld.set(arm.side * 0.7, -1, -0.2).applyQuaternion(parent);
+      reachTwoBone(arm, t, poleWorld, 0.07 * this.holder.scale.x);
+    }
   }
 
   private poseLegs(ride: RideVehicle): void {

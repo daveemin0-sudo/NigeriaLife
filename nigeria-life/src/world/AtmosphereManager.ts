@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { coalLook, stallLook, stallShapes } from './street/StreetStalls';
+import { SUYA_STAND, coalLook, stallLook, stallShapes, suyaStand } from './street/StreetStalls';
 import { FireAndSmoke } from './street/FireAndSmoke';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
@@ -223,7 +223,9 @@ export class AtmosphereManager {
     // B. Mama Put Outdoor Suya Charcoal Barbecue Drum Grill
     const suyaGroup = new THREE.Group();
     suyaGroup.name = 'suya grill';
-    suyaGroup.position.set(-8.8, 0.28, 16.5);
+    // Along the kerb, facing the people who walk by, its man (NPCs.ts) behind it with his back to the road
+    suyaGroup.position.set(SUYA_STAND.x, 0.28, SUYA_STAND.z);
+    suyaGroup.rotation.y = -Math.PI / 2;
 
     // Half oil-drum barbecue grill (black scorched steel)
     const drumGeo = new THREE.CylinderGeometry(0.42, 0.42, 1.1, 16, 1, false, 0, Math.PI);
@@ -278,7 +280,8 @@ export class AtmosphereManager {
     void stallShapes().then((got) => {
       if (!got) return;
       suyaGroup.clear();
-      const [drum, coals] = [new THREE.Mesh(got.get('suya')!, stallLook), new THREE.Mesh(got.get('coals')!, coalLook)];
+      const stand = suyaStand(got);
+      const [drum, coals] = [new THREE.Mesh(stand.things, stallLook), new THREE.Mesh(stand.glow, coalLook)];
       const fire = new FireAndSmoke([{ x: 0, y: 0.84, z: 0, long: 0.9, yaw: 0, smoke: 1 }]);
       for (const m of [drum, coals, fire]) m.userData.surface = true;
       suyaGroup.add(drum, coals, fire);
@@ -295,12 +298,9 @@ export class AtmosphereManager {
     this.smokeLifetimes = new Float32Array(this.smokeCount * 2); // [currentAge, maxAge]
 
     // Generator exhaust point: (8.78, 0.70, 24.22)
-    // Suya grill point: (-8.8, 1.10, 16.5)
     for (let i = 0; i < this.smokeCount; i++) {
-      const isGenerator = true; // (the grill has its own smoke: FireAndSmoke)
-      const originX = isGenerator ? 8.78 : -8.8;
-      const originY = isGenerator ? 0.70 : 1.12;
-      const originZ = isGenerator ? 24.22 : 16.5;
+      // (the grill has its own smoke: FireAndSmoke)
+      const [originX, originY, originZ] = [8.78, 0.7, 24.22];
 
       this.smokePositions[i * 3] = originX + (Math.random() - 0.5) * 0.15;
       this.smokePositions[i * 3 + 1] = originY + Math.random() * 0.8;
@@ -390,10 +390,8 @@ export class AtmosphereManager {
     const sVel = this.smokeVelocities;
 
     for (let i = 0; i < this.smokeCount; i++) {
-      const isGenerator = true; // (the grill has its own smoke: FireAndSmoke)
-      const originX = isGenerator ? 8.78 : -8.8;
-      const originY = isGenerator ? 0.70 : 1.12;
-      const originZ = isGenerator ? 24.22 : 16.5;
+      // (the grill has its own smoke: FireAndSmoke)
+      const [originX, originY, originZ] = [8.78, 0.7, 24.22];
 
       this.smokeLifetimes[i * 2] += delta;
 

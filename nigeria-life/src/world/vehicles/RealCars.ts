@@ -142,6 +142,115 @@ export function danfoBands(): THREE.Group {
 }
 const DANFO_FLANK = 0.976;
 
+/** How far out a body comes at a spot on its side (side 1: +x), or null where there is only a wheel's opening or air */
+type Flank = (y: number, z: number, side: 1 | -1) => number | null;
+
+/** Measured off the shapes themselves: every triangle `each` hands over, in the car's own space */
+function flankOf(each: (visit: (ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number) => void) => void): Flank {
+  // Only the triangles by the height of the doors matter: kept once, asked many times
+  const near: number[][] = [];
+  each((...t) => {
+    if (Math.max(t[1], t[4], t[7]) > 0.5 && Math.min(t[1], t[4], t[7]) < 1) near.push(t);
+  });
+  return (y, z, side) => {
+    let best = -Infinity;
+    for (const [ax, ay, az, bx, by, bz, cx, cy, cz] of near) {
+      const d = (bz - cz) * (ay - cy) + (cy - by) * (az - cz);
+      if (Math.abs(d) < 1e-9) continue;
+      const u = ((bz - cz) * (y - cy) + (cy - by) * (z - cz)) / d;
+      const v = ((cz - az) * (y - cy) + (ay - cy) * (z - cz)) / d;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      best = Math.max(best, (u * ax + v * bx + (1 - u - v) * cx) * side);
+    }
+    return best > 0.55 ? best * side : null;
+  };
+}
+
+/** The black bands down both sides of a Lagos taxi and the lit box on its roof, laid on the car it is given */
+export function taxiMarks(specId: string, flank?: Flank): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'taxi marks';
+  const f = lightModel(specId);
+  const on = flank ?? (f && flankOf((visit) => {
+    for (const g of [f.paint, f.rest]) {
+      if (!g) continue;
+      const [p, list] = [g.getAttribute('position'), g.index!];
+      for (let i = 0; i < list.count; i += 3) {
+        const [a, b, c] = [list.getX(i), list.getX(i + 1), list.getX(i + 2)];
+        visit(p.getX(a), p.getY(a), p.getZ(a), p.getX(b), p.getY(b), p.getZ(b), p.getX(c), p.getY(c), p.getZ(c));
+      }
+    }
+  }));
+  const at: number[] = [];
+  if (on && f) {
+    const STEP = 0.16;
+    for (const side of [1, -1] as const) for (const low of TAXI_BANDS) {
+      // (the body swells and tapers along the doors, so each short piece is laid on it where it is)
+      for (let z = f.box.min.z + 0.3; z < f.box.max.z - 0.42; z += STEP) {
+        const [a, b, c, d] = [on(low, z, side), on(low, z + STEP, side), on(low + 0.062, z + STEP, side), on(low + 0.062, z, side)];
+        if (a === null || b === null || c === null || d === null || Math.max(a, b, c, d) - Math.min(a, b, c, d) > 0.07) continue;
+        const o = side * 0.006;
+        const quad = [[a + o, low, z], [b + o, low, z + STEP], [c + o, low + 0.062, z + STEP], [d + o, low + 0.062, z]];
+        for (const k of side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) at.push(...quad[k]);
+      }
+    }
+  }
+  if (at.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    g.computeVertexNormals();
+    group.add(new THREE.Mesh(g, taxiBlack));
+  }
+  // The box: wider at its foot, on a black tray, TAXI on both its faces
+  const box = new THREE.CylinderGeometry(0.72, 1, 1, 4, 1).rotateY(Math.PI / 4).scale(0.5 / Math.SQRT1_2 / 2, 0.15, 0.17 / Math.SQRT1_2 / 2);
+  const sign = new THREE.Mesh(box, taxiLit);
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.025, 0.2), taxiBlack);
+  sign.position.set(0, farHeight(specId) + 0.075, -0.1);
+  tray.position.set(0, farHeight(specId) - 0.008, -0.1);
+  group.add(sign, tray);
+  // (each stroke: middle, size, turn; the foot of the box is wider than its top, so the faces lean back)
+  const strokes: number[][] = [[-0.15, 0.03, 0.07, 0.016], [-0.15, -0.005, 0.018, 0.075], [-0.068, 0, 0.016, 0.08, -0.32], [-0.032, 0, 0.016, 0.08, 0.32], [-0.05, -0.015, 0.035, 0.012], [0.055, 0, 0.016, 0.086, 0.62], [0.055, 0, 0.016, 0.086, -0.62], [0.14, 0, 0.018, 0.076]];
+  for (const face of [0, Math.PI]) {
+    const words = new THREE.Group();
+    for (const [x, y, w, h, turn = 0] of strokes) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), taxiBlack);
+      m.position.set(x, y, 0);
+      m.rotation.z = -turn;
+      words.add(m);
+    }
+    const lean = new THREE.Group();
+    lean.rotation.x = -0.16;
+    lean.position.z = 0.0765;
+    lean.add(words);
+    const turned = new THREE.Group();
+    turned.position.copy(sign.position);
+    turned.rotation.y = face;
+    turned.add(lean);
+    group.add(turned);
+  }
+  return group;
+}
+/** The foot of each band, over the ground */
+const TAXI_BANDS = [0.66, 0.76];
+const taxiBlack = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.5 });
+const taxiLit = new THREE.MeshStandardMaterial({ color: 0xf5e9b8, emissive: 0xffe08a, emissiveIntensity: 0.45, roughness: 0.5 });
+
+/** The same bands, laid on the full model instead of the light one */
+export function taxiMarksOn(specId: string, body: THREE.Object3D): THREE.Group {
+  body.updateWorldMatrix(true, true);
+  const into = new THREE.Matrix4().copy(body.matrixWorld).invert();
+  return taxiMarks(specId, flankOf((visit) => body.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || o.name === 'car shadow') return;
+    const [m, p, list] = [new THREE.Matrix4().multiplyMatrices(into, mesh.matrixWorld), mesh.geometry.getAttribute('position'), mesh.geometry.index];
+    const v = Array.from({ length: p.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m));
+    for (let i = 0; i < (list?.count ?? p.count); i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => v[list ? list.getX(i + k) : i + k]);
+      visit(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    }
+  })));
+}
+
 /** What keke men have written across the back of the hood */
 const SAYINGS = ['NO FOOD FOR LAZY MAN', 'GOD\'S TIME IS THE BEST', 'WHO KNOWS TOMORROW?', 'SLOW BUT SURE', 'MAMA\'S PRAYER', 'E GO BETTER', 'PATIENCE PAYS', 'NO CONDITION IS PERMANENT'];
 let sayings: THREE.CanvasTexture | null = null;

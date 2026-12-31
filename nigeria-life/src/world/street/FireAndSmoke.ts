@@ -52,6 +52,8 @@ const vertex = /* glsl */ `
     }
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     if (kind.y < 2.5) mv.xy += position.xy * size;
+    // (the glow is held a little toward whoever looks, so that it lies on the meat and the rim of the drum too)
+    if (kind.y > 1.5 && kind.y < 2.5) mv.z += 0.34;
     at = position.xy;
     isSmoke = kind.y;
     if (kind.z <= 0.0) mv.xyz = vec3(0.0, 0.0, 10.0);

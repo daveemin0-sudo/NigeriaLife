@@ -5169,7 +5169,7 @@ export class Game {
 
   private placeCarContact(): void {
     const car = this.player.isDriving ? this.player.currentVehicle : null;
-    if (!car || /okada|keke|bicycle/.test(String(car.type))) {
+    if (!car || /bicycle/.test(String(car.type))) {
       if (this.carContact) this.carContact.visible = false;
       return;
     }
