@@ -688,9 +688,10 @@ export class WorldMapRenderer {
     }
     this.addWaterLabel('IKOYI', 560, 14, -180, 170, 46, '#fefce8');
     this.addWaterLabel('FALOMO BRIDGE', 380, 0.5, 200, 130, 24, '#fef9c3');
-    for (const [name, z] of [['LAGOS ISLAND', -190], ['YABA · MAINLAND', -3350], ['MUSHIN', -4150], ['IKEJA', -4500], ['OSHODI', -4950], ['AIRPORT', -6260], ['AGEGE', -6800]] as Array<[string, number]>) {
+    for (const [name, z] of [['LAGOS ISLAND', -190], ['YABA', -3440], ['JIBOWU', -3820], ['MUSHIN', -4320], ['OSHODI', -4800], ['AIRPORT', -5180], ['IKEJA', -5950], ['AGEGE', -6800]] as Array<[string, number]>) {
       this.addWaterLabel(name, 175, 0.5, z, 170, 34, '#fefce8');
     }
+    this.addWaterLabel('SURULERE', -190, 14, -3680, 150, 30, '#fefce8');
   }
 
   /** The road to Epe as a chart draws it, under the real one (which is there only near where the map is looking): land, sand, streets and names */

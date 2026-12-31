@@ -11,6 +11,8 @@ const crawl = (page, start, yaw, seconds = 4, speed = 2.5) => page.evaluate((sta
   v.mesh.position.set(start.x, 0, start.z);
   v.mesh.rotation.y = yaw;
   v.currentSpeed = 0;
+  // (it sets off the way it faces, whatever way it was going before)
+  v.velocityDirection.set(Math.sin(yaw), Math.cos(yaw));
   const kerbs = g.kerbsHere();
   let worst = 0;
   let frames = 0;
@@ -135,7 +137,7 @@ export async function run(browser, check) {
   const startAt = { x: park.gate.x + park.leaves.x * 7, z: park.gate.z + park.leaves.z * 7 };
   const intoPark = await crawl(page, startAt, Math.atan2(-park.leaves.x, -park.leaves.z), 6);
   const inBy = -((intoPark.end.x - park.gate.x) * park.leaves.x + (intoPark.end.z - park.gate.z) * park.leaves.z);
-  check('kerbs: and through the gate of Jibowu motor park from Martins Street', inBy > 3, { park, startAt, intoPark, inBy: +inBy.toFixed(2) });
+  check('kerbs: and through the gate of Jibowu motor park from Ikorodu Road', inBy > 3, { park, startAt, intoPark, inBy: +inBy.toFixed(2) });
 
   // 6. Already on the pavement (an old save, a car set down there): it drives off toward the road, never further on
   const back = await crawl(page, { x: 10, z: -95 }, -Math.PI / 2, 3);
