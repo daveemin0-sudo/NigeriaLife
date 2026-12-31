@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { waterMaterial } from '../../graphics/Water';
+import { sheetShape, waterMaterial } from '../../graphics/Water';
 import { addPavement, addWater, addWayOverWater } from '../density/StreetLayout';
 import { RedLine, STATIONS, VIADUCT } from './RedLine';
 import { Builder } from '../kit/ArchKit';
@@ -746,10 +746,10 @@ export class Expressway {
     b.cylinder(0xb7b1a4, 0.3, deck - 0.75, 0, 0.16, z, { sides: 14 }).box(0xb7b1a4, 1.2, 0.4, 1.8, 0, deck - 0.85, z, { solid: false });
   }
 
+  /** The water under the bridge. Its shores, and all that is on it, are Lagoon.ts's */
   private buildLagoon(): void {
-    this.rand = seededRandom(4411);
     const water = new THREE.Mesh(
-      new THREE.PlaneGeometry(1600, EXPRESS.lagoonTo - EXPRESS.lagoonFrom + 60),
+      sheetShape(1600, EXPRESS.lagoonTo - EXPRESS.lagoonFrom + 60),
       // Real water: ripples drifting over it, the sky on it (Water.ts), as murky green as the lagoon is
       waterMaterial(0x46574a),
     );
@@ -765,18 +765,6 @@ export class Expressway {
     this.water = water;
     this.group.add(water);
     markStillGroup(water);
-    // The shore on each side, with a few fishing canoes
-    const b = new Builder();
-    for (const z of [EXPRESS.lagoonFrom, EXPRESS.lagoonTo]) b.box(0xc2a878, 520, 3.12, 20, 0, -3.2, z + (z === EXPRESS.lagoonFrom ? -10 : 10));
-    for (let i = 0; i < 14; i++) {
-      const x = (this.rand() < 0.5 ? -1 : 1) * (40 + this.rand() * 300);
-      const z = EXPRESS.lagoonFrom + 80 + this.rand() * (EXPRESS.lagoonTo - EXPRESS.lagoonFrom - 160);
-      b.box(0x78350f, 1.2, 0.5, 6, x, -3.2, z, { yaw: this.rand() * Math.PI });
-    }
-    // Seen from either end of the bridge
-    const shores = b.build('lagoon shores');
-    this.add(Math.floor((EXPRESS.lagoonTo - 100) / CHUNK) * CHUNK, shores);
-    this.add(Math.floor((EXPRESS.lagoonFrom + 100) / CHUNK) * CHUNK, shores.clone());
   }
 
   private buildToll(): void {

@@ -36,6 +36,44 @@ export function skyOnWater(): THREE.Color {
   return low;
 }
 
+/** 1 while the player is where the open sea lies to the south-west: no shore there, so no lamps on it */
+export const openSea = { value: 0 };
+
+/** The lamps along the far shore, all round: how many places there are for one, and which have one */
+const LAMPS = 216;
+export interface FarLamp {
+  /** Which way it is from whoever looks */
+  x: number;
+  z: number;
+  bright: number;
+  colour: THREE.Color;
+}
+let lampRow: { texture: THREE.DataTexture; lamps: FarLamp[] } | null = null;
+/**
+ * Where they are, for whoever draws the lamps themselves, and as a picture one dot high for the water, which has each
+ * lamp's streak under it: how bright (r), how far off the middle of its place (g), how low (b), how white (a).
+ */
+function shoreLamps(): { texture: THREE.DataTexture; lamps: FarLamp[] } {
+  if (lampRow) return lampRow;
+  let seed = 4177;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const data = new Uint8Array(LAMPS * 4);
+  const lamps: FarLamp[] = [];
+  for (let i = 0; i < LAMPS; i++) {
+    const [is, bright, off, low, white] = [rand() < 0.4, 0.22 + 0.78 * rand(), rand(), rand(), rand() < 0.35 ? 1 : 0];
+    if (!is) continue;
+    data.set([bright, off, low, white].map((v) => Math.round(v * 255)), i * 4);
+    // (the water's places are counted by the way from the lamp to the eye)
+    const way = ((i + 0.5 + (off - 0.5) * 0.5) / LAMPS) * Math.PI * 2;
+    lamps.push({ x: -Math.cos(way), z: -Math.sin(way), bright, colour: white ? new THREE.Color(0.9, 0.95, 1) : new THREE.Color(1, 0.62, 0.26) });
+  }
+  const texture = new THREE.DataTexture(data, LAMPS, 1, THREE.RGBAFormat);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.needsUpdate = true;
+  return (lampRow = { texture, lamps });
+}
+export const farLamps = (): readonly FarLamp[] => shoreLamps().lamps;
+
 let waves: THREE.Texture | null = null;
 const materials = new Map<string, THREE.ShaderMaterial>();
 
@@ -128,6 +166,8 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 uFar;
   uniform float uLight;
   uniform sampler2D uWaves;
+  uniform sampler2D uLamps;
+  uniform float uOpenSea;
   #include <fog_pars_fragment>
   ${SKY_GLSL}
 
@@ -184,15 +224,15 @@ const FRAGMENT = /* glsl */ `
     // After dark: the lamps and windows along the far shore, each a long broken streak toward whoever looks
     if (uNight > 0.01) {
       vec2 way = normalize(V.xz);
-      float turn = atan(way.y, way.x) * 34.0;
-      float cell = floor(turn);
-      float lamp = skyHash(vec3(cell, 3.0, 7.0));
-      float across = abs(fract(turn) - 0.5 - (skyHash(vec3(cell, 9.0, 1.0)) - 0.5) * 0.5 + dot(lean, vec2(-way.y, way.x)) * 1.1);
+      float turn = atan(way.y, way.x) * ${(LAMPS / (Math.PI * 2)).toFixed(5)};
+      vec4 lamp = texture2D(uLamps, vec2((floor(turn) + 0.5) / ${LAMPS}.0, 0.5));
+      float across = abs(fract(turn) - 0.5 - (lamp.g - 0.5) * 0.5 + dot(lean, vec2(-way.y, way.x)) * 1.1);
       float tilt = V.y * 0.5 + dot(lean, way);
       // (the lower lamps reach less far out toward you)
-      float reach = 5.0 + 16.0 * fract(lamp * 91.0);
+      float reach = 5.0 + 16.0 * lamp.b;
       float streak = exp(-tilt * tilt / (2.0 * (rough + 0.004)) - V.y * reach) * smoothstep(0.2, 0.0, across);
-      col += uNight * mirror * streak * (1.0 - smoothstep(690.0, 740.0, vAt.z)) * step(0.62, lamp) * mix(vec3(1.0, 0.62, 0.26), vec3(0.9, 0.95, 1.0), step(0.86, lamp)) * (0.25 + 0.9 * fract(lamp * 37.0));
+      float shore = (1.0 - smoothstep(690.0, 740.0, vAt.z)) * (1.0 - uOpenSea * smoothstep(0.05, -0.1, way.y) * smoothstep(-0.05, 0.1, way.x));
+      col += uNight * mirror * streak * shore * lamp.r * 1.15 * mix(vec3(1.0, 0.62, 0.26), vec3(0.9, 0.95, 1.0), lamp.a);
     }
 
     // Far out it runs into the haze at the horizon
@@ -222,6 +262,8 @@ export function waterMaterial(colour = 0x1f6f8b, options: { opacity?: number } =
       uFar: far,
       uLight: light,
       uWaves: { value: waveTexture() },
+      uLamps: { value: shoreLamps().texture },
+      uOpenSea: openSea,
     },
     fog: true,
     transparent: (options.opacity ?? 1) < 1,
@@ -258,7 +300,9 @@ const MIRROR_VERTEX = /* glsl */ `
     // It is seen in the surface, not under it: as near as the water it shows on
     vec3 on = cameraPosition + (position - cameraPosition) * clamp((cameraPosition.y - uLevel) / max(cameraPosition.y - position.y, 0.01), 0.0, 1.0);
     vec4 there = projectionMatrix * viewMatrix * vec4(on, 1.0);
-    gl_Position.z = (there.z / max(there.w, 0.001) - 0.00004) * gl_Position.w;
+    // (a corner behind the camera too, or whatever passes beside it is lost: its w is below nought)
+    float w = abs(there.w) < 0.001 ? 0.001 : there.w;
+    gl_Position.z = (there.z / w - 0.00004) * gl_Position.w;
   }
 `;
 
@@ -286,7 +330,7 @@ const MIRROR_FRAGMENT = /* glsl */ `
     float deep = uLevel - vIn.y;
     float whole = 1.0 - smoothstep(0.015, 0.05 + 0.10 / (1.0 + deep * 0.5), abs(tilt + 0.02));
     float mirror = 0.25 + 0.6 * pow(1.0 - max(V.y, 0.0), 3.0);
-    float seen = mirror * (0.3 + 0.7 * whole) * exp(-deep * 0.16) * (1.0 - smoothstep(110.0, 230.0, off));
+    float seen = mirror * (0.3 + 0.7 * whole) * exp(-deep * 0.16) * (1.0 - smoothstep(70.0, 190.0, off));
     // Its edges waver with the waves
     float shift = dot(lean, vec2(-V.z, V.x)) * (4.0 + deep * 2.0);
     seen *= smoothstep(-0.1, 0.45, vSide.x + shift) * smoothstep(-0.1, 0.45, vSide.y - shift);
@@ -305,15 +349,20 @@ export function mirroredIn(level: number, blocks: readonly Mirrored[]): THREE.Me
   for (const b of blocks) {
     const [top, foot] = [level - (b.low - level), level - (b.high - level)];
     c.set(b.colour);
-    const face = (corners: number[][], shade: number) => {
-      const n = at.length / 3;
-      const wide = Math.hypot(corners[1][0] - corners[0][0], corners[1][2] - corners[0][2]);
-      for (const [i, p] of corners.entries()) {
-        at.push(p[0], p[1], p[2]);
-        side.push(i === 1 || i === 2 ? wide : 0, i === 1 || i === 2 ? 0 : wide);
-        tint.push(c.r * shade, c.g * shade, c.b * shade);
+    const face = ([a, b1, b2, e]: number[][], shade: number) => {
+      const wide = Math.hypot(b1[0] - a[0], b1[2] - a[2]);
+      // (a bridge over a kilometre long in lengths, as the water under it is: see sheetShape)
+      const lengths = Math.ceil(wide / 60);
+      for (let i = 0; i <= lengths; i++) {
+        const t = i / lengths;
+        const n = at.length / 3;
+        for (const [p, q] of [[a, b1], [e, b2]]) {
+          at.push(...p.map((v, k) => v + (q[k] - v) * t));
+          side.push(wide * t, wide * (1 - t));
+          tint.push(c.r * shade, c.g * shade, c.b * shade);
+        }
+        if (i < lengths) index.push(n, n + 2, n + 3, n, n + 3, n + 1);
       }
-      index.push(n, n + 1, n + 2, n, n + 2, n + 3);
     };
     const { minX: x0, maxX: x1, minZ: z0, maxZ: z1 } = b;
     face([[x0, foot, z1], [x1, foot, z1], [x1, top, z1], [x0, top, z1]], 0.8);
@@ -452,9 +501,18 @@ export function tickWater(delta: number): void {
   time.value = (time.value + delta) % 36000;
 }
 
+/**
+ * The shape of a sheet of water, w by d, lying in x and y. In squares of some eighty metres: over one vast pair of
+ * triangles the chip works out depth and place too coarsely, and from some spots the water covered what floats on it
+ * and the houses mirrored in it.
+ */
+export function sheetShape(w: number, d: number): THREE.PlaneGeometry {
+  return new THREE.PlaneGeometry(w, d, Math.ceil(w / 80), Math.ceil(d / 80));
+}
+
 /** A flat sheet of water, w by d, its middle at (x, y, z) */
 export function waterSheet(w: number, d: number, x: number, y: number, z: number, colour?: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), waterMaterial(colour));
+  const mesh = new THREE.Mesh(sheetShape(w, d), waterMaterial(colour));
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(x, y, z);
   mesh.name = 'water';

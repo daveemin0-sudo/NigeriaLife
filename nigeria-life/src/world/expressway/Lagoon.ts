@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, signBoard } from '../kit/ArchKit';
 import type { HumanConfig } from '../../graphics/HumanMeshBuilder';
 import { Sequence, steps, type Step } from '../../interactions/Sequence';
@@ -7,9 +8,9 @@ import { Figure } from '../../interiors/places/Worship';
 import type { InteractiveObject } from '../World';
 import { mirroredIn } from '../../graphics/Water';
 import { EXPRESS } from './layout';
-import { CHURCH, buildVillage, canoeHull, type Village } from './Makoko';
+import { BENCH, CHURCH, buildVillage, canoeHull, type Village } from './Makoko';
 import { lampHalos } from '../street/NightGlow';
-import { Flight, Smoke, egret, ferry, hyacinth, logRaft, reeds, sandBoat, speedboat } from './LagoonLife';
+import { Flight, Smoke, atStakes, bank, egret, ferry, hyacinth, logRaft, reeds, sandBoat, speedboat } from './LagoonLife';
 
 /**
  * The lagoon under the bridge, alive: fishing canoes paddled about, the yellow ferries going to
@@ -24,11 +25,20 @@ const WATER = -3.2;
 const SHORE = -2600;
 /** Which way z runs going out from the shore there */
 const OUT = 1;
+/** Where the ground of the island's side ends */
+const ISLAND = -1320;
 const JETTY = { pavement: [-16, -2612] as [number, number], sand: [-40, -2606] as [number, number], end: [-40, -2590] as [number, number], canoe: [-40, -2585.5] as [number, number] };
 const FARE = 3000;
 const FISH_PRICE = 4000;
 /** The canoe's way through Makoko and back, with the floating market on it */
 const RIDE: Array<[number, number]> = [[-40, -2585.5], [-46, -2570], [-60, -2558], [-120, -2558], [-185, -2558], [-212, -2548], [-214, -2526], [-195, -2514], [-140, -2514], [-110, -2514], [-60, -2514], [-44, -2522], [-41, -2545], [-40, -2570], [-40, -2585.5]];
+/** The seat across a canoe, over its own water line, for whoever sits on it */
+const THWART = 0.3;
+/** Canoes left at their stakes, clear of the boats' ways: the island's half of the lagoon, then the mainland's */
+const STAKED: Array<Array<[number, number, number]>> = [
+  [[-140, -1420, 0.4], [150, -1395, 1.2], [-175, -1560, 2.5], [330, -1440, 0.2], [125, -1870, 1.9]],
+  [[-130, -2235, 2.2], [145, -2080, 0.7], [-115, -2010, 1.1], [48, -2520, 1.4], [150, -2540, 2.9]],
+];
 /** The floating market, moored along the southern channel */
 const MARKET = new THREE.Vector3(-125, 0, -2514);
 
@@ -183,7 +193,7 @@ export class Lagoon {
     if (!paddled) return { group };
     const skins = ['#5e3a22', '#4a2e1c', '#3f2718'];
     const paddler = new Figure(group, `lagoon-paddler-${this.people.length}`, 'Fisherman', { gender: 'male', username: '', outfit: 'casual_tee', outfitColor: [0x9a3412, 0xe5e7eb, 0x1d4ed8, 0xca8a04][this.people.length % 4], trousersColor: 0x1f2937, hairstyle: this.people.length % 3 ? 'short_crop' : 'fila', skinTone: skins[this.people.length % 3] }, [0, -length / 2 + 1.05], 0, 0.02);
-    paddler.pose('sit', 'drum');
+    paddler.pose('sit', 'drum', THWART);
     this.people.push(paddler);
     // The paddle: a pole with a flat blade, dipped on one side
     const b = new Builder();
@@ -316,6 +326,16 @@ export class Lagoon {
       this.photographed.push(m);
       this.group.add(m);
     }
+    // The banks: earth down to the water where the island's ground ends, sand on the mainland; each drawn in one with
+    // the canoes left on its half of the lagoon
+    const banks = [bank(-260, 260, ISLAND, -OUT as 1 | -1, WATER, 0, 0xc98f6a), bank(-260, 260, SHORE, OUT, WATER, 20)];
+    for (const [i, shape] of banks.entries()) {
+      const m = new THREE.Mesh(mergeGeometries([shape, atStakes(STAKED[i], WATER)], false)!, this.look);
+      m.name = ['real island bank', 'real mainland bank'][i];
+      m.userData.surface = true;
+      this.photographed.push(m);
+      this.group.add(m);
+    }
     const shore = new THREE.Mesh(reeds([[18, 130], [-34, -20], [-62, -44], [-210, -70]], SHORE, OUT, WATER), this.look);
     shore.name = 'real reeds';
     shore.userData.surface = true;
@@ -339,7 +359,7 @@ export class Lagoon {
 
   /** Makoko itself (see Makoko.ts), its people, and the market moored along its southern channel */
   private buildMakoko(): void {
-    const village = buildVillage({ water: WATER, shore: SHORE, out: OUT });
+    const village = buildVillage({ water: WATER, shore: SHORE, out: OUT, jetty: { x: JETTY.end[0], to: (JETTY.end[1] - SHORE) * OUT + 2 } });
     const makoko = new THREE.Group();
     makoko.name = 'Makoko';
     for (const shape of village.shape) {
@@ -361,7 +381,7 @@ export class Lagoon {
     // The village and the bridge upside down in the water: the houses, the shade under them, and the long deck
     this.group.add(mirroredIn(WATER, [
       ...village.homes.map((h) => ({ minX: h.minX, maxX: h.maxX, minZ: h.minZ, maxZ: h.maxZ, low: h.floor, high: h.ridge, colour: h.colour })),
-      { minX: -(EXPRESS.half + EXPRESS.walk), maxX: EXPRESS.half + EXPRESS.walk, minZ: EXPRESS.lagoonFrom, maxZ: EXPRESS.lagoonTo, low: -1.1, high: 1, colour: 0x9a968c },
+      { minX: -(EXPRESS.half + 1.2), maxX: EXPRESS.half + 1.2, minZ: EXPRESS.lagoonFrom, maxZ: EXPRESS.lagoonTo, low: -1.4, high: 0.95, colour: 0x9a968c },
     ]));
     this.settle(village);
     // Canoes tied up by the houses, one shape for each owner's paint
@@ -388,7 +408,7 @@ export class Lagoon {
     ];
     for (let i = 0; i < 5; i++) {
       const c = this.canoe(i, 4.9, false);
-      c.group.position.set(MARKET.x - 9 + i * 4.6, WATER, MARKET.z + OUT * -3.7 + (i % 2) * 0.35);
+      c.group.position.set(MARKET.x - 10.6 + i * 5.3, WATER, MARKET.z + OUT * -3.7 + (i % 2) * 0.35);
       c.group.rotation.y = Math.PI / 2 + 0.1 * (i - 2);
       const goods = new Builder();
       goods.cylinder([0xb9bdc0, 0x2563eb, 0xc7372f][i % 3], 0.33, 0.16, 0, 0.1, 0.75, { sides: 16, solid: false });
@@ -400,7 +420,7 @@ export class Lagoon {
       const [look, name] = traders[i];
       const f = new Figure(c.group, `makoko-${name}`, name, look, [0, -1.55], 0, 0.02);
       f.root.name = i === 2 ? 'fish seller' : `trader ${name}`;
-      f.pose('sit', i % 2 ? 'rest' : 'talk');
+      f.pose('sit', i % 2 ? 'rest' : 'talk', THWART);
       this.people.push(f);
     }
   }
@@ -419,7 +439,7 @@ export class Lagoon {
     const spots = village.spots.filter((_, i) => i % Math.max(1, Math.floor(village.spots.length / 44)) === 0).slice(0, 44);
     spots.forEach((at, i) => {
       const f = new Figure(this.group, `makoko-porch-${i}`, names[i % names.length], someone(i), [at.x, at.z], at.yaw, at.y);
-      f.pose(at.sit ? 'sit' : 'stand', (['rest', 'talk', 'rest', 'carry', 'reach'] as const)[i % 5]);
+      f.pose(at.sit ? 'sit' : 'stand', (['rest', 'talk', 'rest', 'carry', 'reach'] as const)[i % 5], at.sit ? BENCH : undefined);
       this.people.push(f);
     });
     for (let i = 0; i < 15; i++) {
@@ -444,15 +464,9 @@ export class Lagoon {
   }
 
   private buildJetty(): void {
-    const b = new Builder();
     const [x, z] = JETTY.end;
-    // Planks out over the water from the sand, on posts
-    b.box(0x6b4f2a, 2.2, 0.15, 18, x, -0.15, z - OUT * 7);
-    for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) b.cylinder(0x3f2a1d, 0.1, 3.2, x + sx * 1.0, WATER - 0.2, z + OUT * (1 - i * 4), { sides: 6 });
-    b.box(0x1c1917, 0.08, 1.0, 0.08, x - 1.05, 0, z - OUT * 2).box(0x1c1917, 0.08, 1.0, 0.08, x - 1.05, 0, z + OUT * 1.5);
-    this.group.add(b.build('Makoko jetty'));
     const sign = signBoard(['🛶 CANOE TO MAKOKO', `Floating market · ₦${FARE.toLocaleString()}`], 2.6, 0.8, '#7c2d12', '#fde68a');
-    sign.position.set(x - 1.1, 1.5, z - OUT * 6);
+    sign.position.set(x - 0.97, 1.5, z - OUT * 6);
     sign.rotation.y = Math.PI / 2;
     this.group.add(sign);
     // The canoe that takes passengers, moored at the end, and its boatman
@@ -462,7 +476,7 @@ export class Lagoon {
     this.ferryCanoe.position.set(JETTY.canoe[0], WATER, JETTY.canoe[1]);
     this.group.add(this.ferryCanoe);
     this.boatman = new Figure(this.ferryCanoe, 'makoko-boatman', 'Baba Sunday', { gender: 'male', username: '', outfit: 'casual_tee', outfitColor: 0x166534, trousersColor: 0x1f2937, hairstyle: 'fila', skinTone: '#4a2e1c' }, [0, -2.05], 0, 0.02);
-    this.boatman.pose('sit', 'rest');
+    this.boatman.pose('sit', 'rest', THWART);
   }
 
   // --- The ride ---------------------------------------------------------------------------------
@@ -505,14 +519,14 @@ export class Lagoon {
         this.riding = true;
         const t0 = curve.getTangentAt(0.02);
         host.look(Math.atan2(t0.x, t0.z) + Math.PI, 0.62, 12);
-        boatman.pose('sit', 'drum');
+        boatman.pose('sit', 'drum', THWART);
         boatman.say('Hold the sides o! We dey go Makoko.', 3);
       },
       tick: (delta) => {
         // At the floating market the canoe waits while the player is asked about fish
         if (!asked && u >= marketU) {
           asked = true;
-          boatman.pose('sit', 'rest');
+          boatman.pose('sit', 'rest', THWART);
           boatman.say('Mama Ronke get fresh fish today!', 3);
           host.ask({
             who: 'Mama Ronke', role: 'Fish seller, Makoko floating market',
@@ -528,7 +542,7 @@ export class Lagoon {
           this.place(canoe, curve, u, actor, seat);
           return false;
         }
-        if (asked && waited < 99) boatman.pose('sit', 'drum');
+        if (asked && waited < 99) boatman.pose('sit', 'drum', THWART);
         u = Math.min(1, u + (speed * delta) / length);
         this.place(canoe, curve, u, actor, seat);
         return u >= 1;
@@ -552,12 +566,12 @@ export class Lagoon {
         },
       }]),
       steps.call('into the canoe', () => {
-        actor.pose = { legs: 'sit', arms: 'rest' };
+        actor.pose = { legs: 'sit', arms: 'rest', height: THWART };
         this.place(canoe, curve, 0, actor, seat);
       }),
       paddle,
       steps.call('back at the jetty', () => {
-        boatman.pose('sit', 'rest');
+        boatman.pose('sit', 'rest', THWART);
         actor.pose = { legs: 'stand', arms: 'rest' };
         actor.root.position.y = 0;
         actor.setWorldPosition(JETTY.end[0], JETTY.end[1]);
@@ -577,7 +591,7 @@ export class Lagoon {
       if (reason !== 'done') actor.setWorldPosition(JETTY.end[0], JETTY.end[1]);
       canoe.position.set(JETTY.canoe[0], WATER, JETTY.canoe[1]);
       canoe.rotation.set(0, 0, 0);
-      boatman.pose('sit', 'rest');
+      boatman.pose('sit', 'rest', THWART);
     });
     host.director.run(show);
   }
@@ -591,7 +605,7 @@ export class Lagoon {
     canoe.rotation.set(0, yaw, Math.sin(this.time * 1.2) * 0.03);
     seat.set(Math.sin(yaw) * 0.6, 0, Math.cos(yaw) * 0.6).add(canoe.position);
     actor.setWorldPosition(seat.x, seat.z);
-    actor.root.position.y = WATER + 0.25;
+    actor.root.position.y = WATER + 0.02;
     actor.yaw = yaw;
   }
 

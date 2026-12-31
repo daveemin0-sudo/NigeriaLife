@@ -48,6 +48,13 @@ export class Ground {
   private readonly layer: number[] = [];
   private readonly index: number[] = [];
 
+  private readonly unlit: boolean;
+
+  /** `unlit`: nobody has a lamp on in here, so after dark its dark corners stay dark (a shop's glow) */
+  constructor(unlit = false) {
+    this.unlit = unlit;
+  }
+
   public get triangles(): number {
     return this.index.length / 3;
   }
@@ -139,7 +146,8 @@ export class Ground {
     this.normal.push(nx * 127, ny * 127, nz * 127, 0);
     this.uv.push(u / size, v / size);
     this.colour.push(...[c.r, c.g, c.b].map((q) => 255 * Math.min(1, Math.sqrt(Math.max(0, q) / 2.5))), 255 * open);
-    this.layer.push(layer);
+    // (a quarter on top says so to the shader; the picture is found by the whole number)
+    this.layer.push(this.unlit ? layer + 0.25 : layer);
   }
 
   public shape(): THREE.BufferGeometry {

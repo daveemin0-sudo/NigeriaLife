@@ -203,9 +203,9 @@ if (uNight > 0.0 && abs(vLayer - ${GLASS_WALL}.0) < 0.5) {
   float who = fract(sin(dot(room, vec2(12.9898, 78.233))) * 43758.5453);
   totalEmissiveRadiance += step(who, 0.3) * uNight * mix(vec3(1.0, 0.76, 0.46), vec3(0.85, 0.93, 1.0), step(0.17, who)) * smoothstep(0.02, 0.16, photo.g) * 0.62;
 }
-// The shops are lit inside, and their light falls out on the pavement
+// The shops are lit inside, and their light falls out on the pavement (what was laid as unlit has no lamp in it)
 if (uNight > 0.0 && vStreetAt.y < 3.5) {
-  float inside = smoothstep(0.62, 0.36, vShade) * step(11.5, abs(vStreetAt.x)) * step(0.2, vStreetAt.y);
+  float inside = smoothstep(0.62, 0.36, vShade) * step(11.5, abs(vStreetAt.x)) * step(0.2, vStreetAt.y) * step(fract(vLayer + 0.1), 0.2);
   // (Broad Street's shops stand nearer than the long road's do)
   float far = step(165.0, abs(vStreetAt.z)) * 2.7;
   float spill = smoothstep(8.4 + far, 12.8 + far, abs(vStreetAt.x)) * step(abs(vStreetAt.x), 14.2 + far * 2.2) * (0.45 + 0.55 * sin(vStreetAt.z * 0.7 + sign(vStreetAt.x) * 1.4) * sin(vStreetAt.z * 0.23 + 0.6));

@@ -69,7 +69,7 @@ function drum(g: Ground, x: number, z: number, tint = 0x2a5d8f): void {
 
 /** All of it, in stretches of 400 m so that only the sites near the player are drawn */
 export function buildSites(plots: ReadonlySet<Body>): THREE.BufferGeometry[] {
-  const plaza = new Ground();
+  const plaza = new Ground(true);
   // The plaza: three slabs up, walls on the first two, scaffolded to the street
   goingUp(plaza, { x0: PLAZA.x - 3.6, x1: PLAZA.x + 5.4, z0: PLAZA.z - 5.8, z1: PLAZA.z + 5.8, base: 0.16, floors: 5, floorHeight: 3.2, poured: 4, walled: 2, face: { dx: -1, dz: 0 }, seed: 11, scaffold: true, openFront: true });
   heap(plaza, 'dirtyConcrete', PLAZA.x - 6.2, PLAZA.z - 3.3, 1.75, 1.05, 0xe0bd86, 1);
@@ -95,7 +95,7 @@ export function buildSites(plots: ReadonlySet<Body>): THREE.BufferGeometry[] {
   const parts = new Map<number, Ground>();
   for (const b of plots) {
     const key = Math.floor(b.minZ / 400);
-    const g = parts.get(key) ?? new Ground();
+    const g = parts.get(key) ?? new Ground(true);
     parts.set(key, g);
     const side = b.minX > 0 ? -1 : 1;
     const seed = Math.round(Math.abs(b.minZ * 3 + b.minX));

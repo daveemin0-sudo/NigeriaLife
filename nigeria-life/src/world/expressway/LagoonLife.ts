@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { seededRandom } from '../../graphics/MeshBaker';
-import { Ground, type Photo } from '../street/real/RealGround';
+import { Ground, patches, type Photo } from '../street/real/RealGround';
+import { canoeHull } from './Makoko';
 
 /**
  * What is out on the lagoon besides Makoko: the passenger ferries and the small fast boats, the sand diggers under a
@@ -71,7 +73,7 @@ function hull(g: Ground, { length, beam, draught, side, rise, transom, paint, ph
       }
     }
     // The floor inside
-    g.quad(photo, V(-b.wide * 0.96, floor(b), b.z), V(-a.wide * 0.96, floor(a), a.z), V(a.wide * 0.96, floor(a), a.z), V(b.wide * 0.96, floor(b), b.z), photo === 'planks' ? 0x54483a : 0x8d9296, { open: 0.5 });
+    g.quad(photo, V(-a.wide * 0.96, floor(a), a.z), V(-b.wide * 0.96, floor(b), b.z), V(b.wide * 0.96, floor(b), b.z), V(a.wide * 0.96, floor(a), a.z), photo === 'planks' ? 0x54483a : 0x8d9296, { open: 0.5 });
   }
   if (transom) {
     const s = at(0);
@@ -148,7 +150,7 @@ export function ferry(length: number, trim: number, seed: number): THREE.BufferG
   for (let k = 0; k < 4; k++) {
     const [a, b] = [wz + 0.8 + ((length / 2 - 0.4 - wz - 0.8) * k) / 4, wz + 0.8 + ((length / 2 - 0.4 - wz - 0.8) * (k + 1)) / 4];
     const [p, q] = [lines(a), lines(b)];
-    g.quad('plain', V(-q.wide, q.high - 0.08, b), V(-p.wide, p.high - 0.08, a), V(p.wide, p.high - 0.08, a), V(q.wide, q.high - 0.08, b), 0xb9bdba);
+    g.quad('plain', V(-p.wide, p.high - 0.08, a), V(-q.wide, q.high - 0.08, b), V(q.wide, q.high - 0.08, b), V(p.wide, p.high - 0.08, a), 0xb9bdba);
   }
   for (const e of [-1, 1]) for (const z of [-length * 0.3, length * 0.02]) round(g, 'plain', V(e * (lines(z).wide + 0.02), 0.3, z - 0.12), V(e * (lines(z).wide + 0.02), 0.3, z + 0.12), 0.27, 0.27, 0x17181a, 9);
   outboard(g, -0.45, -length / 2);
@@ -208,14 +210,14 @@ export function logRaft(seed: number): THREE.BufferGeometry {
   const rand = seededRandom(seed);
   for (let row = 0; row < 3; row++) for (let i = 0; i < 9; i++) {
     const long = 6.6 + rand() * 1.3;
-    const x = (i - 4) * 0.74 + (rand() - 0.5) * 0.1;
+    const x = (i - 4) * 0.64 + (rand() - 0.5) * 0.06;
     const z = (row - 1) * 8.1 + (rand() - 0.5) * 0.5;
     const r = 0.27 + rand() * 0.12;
     const y = -0.12 + rand() * 0.08;
     round(g, 'planks', V(x, y, z + long / 2), V(x + (rand() - 0.5) * 0.2, y, z - long / 2), r, r * 0.86, [0x7a5f45, 0x6a5240, 0x8a6b4c, 0x5f4c3c][Math.floor(rand() * 4)], 7, true);
   }
   // Poles across that hold them, and the rope
-  for (const z of [-11, -8.2, -5.2, -2.9, 0, 2.9, 5.2, 8.2, 11]) round(g, 'planks', V(-3.4, 0.27, z), V(3.4, 0.27, z + (rand() - 0.5) * 0.3), 0.06, 0.06, 0x8d7354, 5);
+  for (const z of [-11, -8.2, -5.2, -2.9, 0, 2.9, 5.2, 8.2, 11]) round(g, 'planks', V(-3, 0.27, z), V(3, 0.27, z + (rand() - 0.5) * 0.3), 0.06, 0.06, 0x8d7354, 5);
   const y = 0.32;
   sheet(g, 'planks', V(-1.2, y, -2.6), V(2.4, 0, 0), V(0, 0, -2.6), 0x8d8172);
   for (const [x, z, h] of [[-1.1, -2.7, 1.7], [1.1, -2.7, 1.7], [-1.1, -5.1, 1.25], [1.1, -5.1, 1.25]]) round(g, 'planks', V(x, y, z), V(x, y + h, z), 0.04, 0.04, 0x7c6248, 4);
@@ -228,15 +230,15 @@ export function logRaft(seed: number): THREE.BufferGeometry {
 export function hyacinth(patches: ReadonlyArray<{ x: number; z: number; r: number }>, water: number): THREE.BufferGeometry {
   const g = new Ground();
   const rand = seededRandom(404);
-  const greens = [0x4c6f34, 0x41632c, 0x5a7d3d, 0x365626, 0x6c8344];
+  const greens = [0x6f9a4c, 0x5f8a40, 0x7fa856, 0x4f7838, 0x93ab5e];
   for (const p of patches) {
     const n = 11;
-    const rim = Array.from({ length: n }, () => p.r * (0.62 + rand() * 0.45));
+    const rim = Array.from({ length: n }, () => p.r * (0.56 + rand() * 0.42));
     const at = (i: number) => V(p.x + Math.cos((i / n) * Math.PI * 2) * rim[i % n], water + 0.05, p.z - Math.sin((i / n) * Math.PI * 2) * rim[i % n]);
     for (let i = 0; i < n; i++) {
-      g.quad('grass', V(p.x, water + 0.05, p.z), at(i), at(i + 1), null, 0x455d31, { open: 0.75 });
+      g.quad('plain', V(p.x, water + 0.05, p.z), at(i), at(i + 1), null, 0x3a5226, { open: 0.6 });
     }
-    const plants = Math.round(p.r * p.r * 7);
+    const plants = Math.round(p.r * p.r * 4.4);
     for (let i = 0; i < plants; i++) {
       const [a, d] = [rand() * Math.PI * 2, Math.sqrt(rand()) * p.r * 0.92];
       const [x, z] = [p.x + Math.cos(a) * d, p.z + Math.sin(a) * d];
@@ -245,8 +247,11 @@ export function hyacinth(patches: ReadonlyArray<{ x: number; z: number; r: numbe
       for (let k = 0; k < 4; k++) {
         const w = turn + (k * Math.PI) / 2;
         const [s, c2] = [Math.sin(w), Math.cos(w)];
-        const size = 0.2 + rand() * 0.15;
-        g.piece('plain', V(x + s * 0.06 - c2 * size * 0.5, water + 0.1, z + c2 * 0.06 + s * size * 0.5), V(c2 * size, 0, -s * size), V(s * 0.16, 0.2 + rand() * 0.14, c2 * 0.16), tint, { low: 0.45, open: 0.95 });
+        const size = 0.15 + rand() * 0.1;
+        const tall = 0.27 + rand() * 0.17;
+        // A round leaf that comes to a point, leaning out from the middle of the plant
+        const at = (across: number, up: number) => V(x + s * (0.05 + 0.18 * up) + c2 * across * size, water + 0.07 + tall * up, z + c2 * (0.05 + 0.18 * up) - s * across * size);
+        g.quad('plain', at(0, 0), at(1, 0.62), at(0, 1), at(-1, 0.62), tint, { low: 0.55, open: 0.95 });
       }
       if (rand() < 0.07) round(g, 'plain', V(x, water + 0.2, z), V(x, water + 0.48, z), 0.05, 0.03, 0xa78bd0, 4);
     }
@@ -254,12 +259,75 @@ export function hyacinth(patches: ReadonlyArray<{ x: number; z: number; r: numbe
   return g.shape();
 }
 
+/** How high the bank is `m` metres out from the land's edge (0 at its top): trodden sand, then a slope of mud into the water, nowhere quite straight */
+function bankAt(x: number, m: number, water: number): number {
+  const at = m + (Math.sin(x * 0.11) * 0.5 + Math.sin(x * 0.29 + 2) * 0.3 + Math.sin(x * 0.71 + 5) * 0.2) * Math.min(1, Math.max(0, m) * 0.6);
+  const steps: Array<[number, number]> = [[0, -0.045], [1.1, -0.25], [2.4, water * 0.42], [3.8, water * 0.86], [5.4, water - 0.35], [8, water - 1.4]];
+  for (let i = 1; i < steps.length; i++) {
+    const [[a, h], [b, k]] = [steps[i - 1], steps[i]];
+    if (at < b) return h + (k - h) * Math.max(0, (at - a) / (b - a));
+  }
+  return water - 1.4;
+}
+
+const MUD = new THREE.Color(0x4f4132);
+const WEED = new THREE.Color(0x76744a);
+/** The lagoon's bank along x from..to: `flat` metres of ground before the land's edge at z, and the slope beyond it, in the colour of its `earth` */
+export function bank(from: number, to: number, z: number, out: 1 | -1, water: number, flat: number, earth = 0xd8bd8c): THREE.BufferGeometry {
+  // (laid in squares, then drawn out along the shore, which needs fewer of them that way than down the slope)
+  const LONG = 2.6;
+  const [w, x] = [(to - from) / LONG, (from + to) / 2 / LONG];
+  const down = 7.8;
+  const g = new Ground();
+  if (flat) g.flat('dirtyConcrete', { x, y: -0.045, z: z - (out * flat) / 2, w, d: flat }, earth, { step: 2.9, shade: (px, pz, c) => void c.multiplyScalar(0.72 + 0.5 * patches(px * LONG * 0.16, pz * 0.16)).lerp(WEED, 0.5 * Math.max(0, patches(px * LONG * 0.09 + 3, pz * 0.09) - 0.45)) });
+  g.flat('dirtyConcrete', { x, y: 0, z: z + (out * down) / 2, w, d: down }, earth, {
+    step: 1.3,
+    shade: (px, pz, c) => {
+      const wet = THREE.MathUtils.smoothstep(-bankAt(px * LONG, (pz - z) * out, water), 0.1, -water * 0.8);
+      c.multiplyScalar(0.72 + 0.5 * patches(px * LONG * 0.16, pz * 0.16)).lerp(WEED, 0.7 * wet * (1 - wet) * 2).lerp(MUD, wet);
+    },
+  });
+  const shape = g.shape();
+  const [at, normal, uv] = ['position', 'normal', 'uv'].map((k) => shape.getAttribute(k) as THREE.BufferAttribute);
+  const n = new THREE.Vector3();
+  for (let i = 0; i < at.count; i++) {
+    const [px, m] = [at.getX(i) * LONG, (at.getZ(i) - z) * out + 1e-4];
+    at.setX(i, px);
+    uv.setX(i, uv.getX(i) * LONG);
+    if (m < 0) continue;
+    const high = (dx: number, dm: number) => bankAt(px + dx, m + dm, water);
+    at.setY(i, high(0, 0));
+    n.set(high(-0.5, 0) - high(0.5, 0), 1, (high(0, -0.5) - high(0, 0.5)) * out).normalize();
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
+  shape.computeBoundingSphere();
+  return shape;
+}
+
+/** Fishing canoes left at their stakes out on the lagoon, their nets sunk between the poles */
+export function atStakes(places: ReadonlyArray<readonly [x: number, z: number, yaw: number]>, water: number): THREE.BufferGeometry {
+  const rand = seededRandom(515);
+  const g = new Ground();
+  const hull = canoeHull(5.6, 0.98, 0x9a8b78, 0x2f5f8f);
+  const parts = places.map(([x, z, yaw]) => {
+    // Its rope is on the first of a row of stakes
+    for (let i = 0; i < 5; i++) {
+      const s = 3.1 + i * 1.9;
+      const [px, pz] = [x + Math.sin(yaw + 0.1 * i) * s, z + Math.cos(yaw + 0.1 * i) * s];
+      round(g, 'planks', V(px, water - 0.5, pz), V(px + (rand() - 0.5) * 0.3, water + 0.8 + rand() * 0.9, pz + (rand() - 0.5) * 0.3), 0.045, 0.03, 0x7d6b58, 4);
+    }
+    return hull.clone().applyMatrix4(new THREE.Matrix4().makeRotationY(yaw).setPosition(x, water, z));
+  });
+  return mergeGeometries([g.shape(), ...parts], false)!;
+}
+
 /** Reeds and scrub that stand in the shallows along a shore: x from..to, at z, thick toward the water (`out`) */
 export function reeds(spans: ReadonlyArray<readonly [number, number]>, z: number, out: 1 | -1, water: number): THREE.BufferGeometry {
   const g = new Ground();
   const rand = seededRandom(909);
   for (const [x0, x1] of spans) for (let x = x0; x < x1; x += 0.55 + rand() * 0.8) {
-    const far = rand() * rand() * 6 + 0.5;
+    const far = rand() * rand() * 5 + 2.6;
+    const foot = Math.max(water, bankAt(x, far, water)) - 0.1;
     const tall = 1.1 + rand() * 1.5;
     const tint = [0x6d8a3c, 0x8a9a4a, 0x56752f, 0xa39a55][Math.floor(rand() * 4)];
     for (let k = 0; k < 6; k++) {
@@ -269,7 +337,7 @@ export function reeds(spans: ReadonlyArray<readonly [number, number]>, z: number
       const w = 0.05 + rand() * 0.04;
       const [ux, uz] = [Math.sin(a) * w, -Math.cos(a) * w];
       const h = tall * (0.7 + rand() * 0.4);
-      for (const flip of [1, -1]) g.piece('plain', V(px - ux * flip, water - 0.1, pz - uz * flip), V(ux * 2 * flip, 0, uz * 2 * flip), V(Math.cos(a) * lean * h, h, Math.sin(a) * lean * h), tint, { low: 0.4, open: 0.95 });
+      for (const flip of [1, -1]) g.quad('plain', V(px - ux * flip, foot, pz - uz * flip), V(px + ux * flip, foot, pz + uz * flip), V(px + Math.cos(a) * lean * h, foot + h, pz + Math.sin(a) * lean * h), null, tint, { low: 0.4, open: 0.95 });
     }
   }
   return g.shape();

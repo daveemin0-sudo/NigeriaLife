@@ -239,7 +239,7 @@ export const siteLook: { material: THREE.Material | null } = { material: null };
 /** A piece of building work as a mesh of its own, or null before the photographs are there */
 export function siteMesh(name: string, make: (g: Ground) => void): THREE.Mesh | null {
   if (!siteLook.material) return null;
-  const g = new Ground();
+  const g = new Ground(true);
   make(g);
   const mesh = new THREE.Mesh(g.shape(), siteLook.material);
   mesh.name = name;

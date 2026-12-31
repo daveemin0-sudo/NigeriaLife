@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Builder, signBoard } from '../kit/ArchKit';
-import { waterMaterial, waterSheet } from '../../graphics/Water';
+import { sheetShape, waterMaterial, waterSheet } from '../../graphics/Water';
 import { openGround } from '../../materials/OpenGround';
 import { seededRandom } from '../../graphics/MeshBaker';
 import { markStillGroup } from '../../graphics/StillMatrices';
@@ -253,7 +253,7 @@ export class Ikoyi extends Quarter {
     this.group.add(waterSheet(far - L.maxX, SOUTH_WATER.minZ - L.minZ, (far + L.maxX) / 2, y, (SOUTH_WATER.minZ + L.minZ) / 2, 0x34544c));
     const drop = -3.2 - y;
     const run = level - EXPRESS.lagoonTo;
-    const slope = new THREE.Mesh(new THREE.PlaneGeometry(far - shoreX, Math.hypot(run, drop)).rotateX(-Math.PI / 2 - Math.atan2(drop, run)), waterMaterial(0x34544c));
+    const slope = new THREE.Mesh(sheetShape(far - shoreX, Math.hypot(run, drop)).rotateX(-Math.PI / 2 - Math.atan2(drop, run)), waterMaterial(0x34544c));
     slope.position.set((far + shoreX) / 2, y + drop / 2, (level + EXPRESS.lagoonTo) / 2);
     slope.name = 'water';
     this.group.add(slope);

@@ -17,8 +17,12 @@ export interface VillagePlace {
   water: number;
   shore: number;
   out: 1 | -1;
+  /** Where the canoe for visitors lies: x, and how far out the jetty to it goes */
+  jetty: { x: number; to: number };
 }
 
+/** How high the bench is that somebody sits on outside their door */
+export const BENCH = 0.46;
 /** The floor of the houses and lanes, over the water; and how high the boards are where a canoe goes under */
 const FLOOR = 1.45;
 const HUMP = 2.95;
@@ -45,7 +49,33 @@ const PAINTED = [0x7fa3ab, 0x8ba381, 0xb08a72, 0xa8a16c, 0x8f93a6, 0xbdb9b0];
 const CLOTHS = [0x9c3b38, 0xbf9b46, 0x41618f, 0x4a7a5b, 0xd8d3c6, 0xa65e7f, 0x6d5685, 0x8b8f94, 0xcfc4ae];
 const POLE = 0x7d6b58;
 
+/** What a wall of planks painted so looks like from a way off (the photographed wood is darker than its paint) */
+const inWater = (paint: number) => new THREE.Color(paint).multiplyScalar(0.55).getHex();
+
 const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/** Something washed, on the line: a shirt, a pair of trousers or a wrapper, by turns, seen from both sides */
+function hang(g: Ground, at: (a: number, b: number, c: number) => THREE.Vector3, a: number, y: number, c: number, turn: number, wide: number, long: number, cloth: number): void {
+  // (each piece by its corners along the line and down from it, drawn once each way; its foot swings out a little)
+  const part = (corners: ReadonlyArray<readonly [number, number]>) => {
+    const p = corners.map(([s, down]) => at(a + s * wide, y - down * long, c + 0.05 * down));
+    const o = { open: 0.8, low: 0.95 };
+    g.quad('plain', p[0], p[1], p[2], p[3], cloth, o);
+    g.quad('plain', p[1], p[0], p[3], p[2], cloth, o);
+  };
+  if (turn % 3 === 0) {
+    part([[0.2, 1], [0.8, 1], [0.8, 0], [0.2, 0]]);
+    part([[0, 0.42], [0.2, 0.34], [0.2, 0.04], [0.06, 0.02]]);
+    part([[0.8, 0.34], [1, 0.42], [0.94, 0.02], [0.8, 0.04]]);
+  } else if (turn % 3 === 1) {
+    part([[0.16, 0.35], [0.84, 0.35], [0.8, 0], [0.2, 0]]);
+    part([[0.13, 1.25], [0.42, 1.25], [0.5, 0.35], [0.16, 0.35]]);
+    part([[0.58, 1.22], [0.88, 1.22], [0.84, 0.35], [0.5, 0.35]]);
+  } else {
+    part([[0, 1.1], [0.52, 1.04], [0.5, 0.02], [0, 0]]);
+    part([[0.52, 1.04], [1, 1.12], [1, 0], [0.5, 0.02]]);
+  }
+}
 
 /** How high over the water a boardwalk going out from the shore is, `m` metres out */
 function heightOut(m: number, shore: number): number {
@@ -83,7 +113,7 @@ export function buildVillage(place: VillagePlace): Village {
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const pick = <T,>(list: readonly T[]) => list[Math.floor(rand() * list.length)];
   // The village in three pieces, by how far out they are
-  const pieces = [new Ground(), new Ground(), new Ground()];
+  const pieces = [new Ground(true), new Ground(true), new Ground(true)];
   const pieceAt = (m: number) => pieces[m < CHANNELS[0] ? 0 : m < CHANNELS[1] ? 1 : 2];
   const lamps: LampSpot[] = [];
   const spots: Village['spots'] = [];
@@ -134,13 +164,13 @@ export function buildVillage(place: VillagePlace): Village {
     const across = Math.max(2, Math.round(w / 1.7));
     for (let i = 0; i <= across; i++) for (const c of [porch - 0.12, -d / 2, -d + 0.1]) {
       const p = at((i / across) * w, 0, c);
-      pole(g, p.x + (rand() - 0.5) * 0.3, water - 0.5, p.z + (rand() - 0.5) * 0.3, p.x, y, p.z, 0.05 + rand() * 0.03, grey);
+      pole(g, p.x + (rand() - 0.5) * 0.3, water - 0.5, p.z + (rand() - 0.5) * 0.3, p.x, y, p.z, 0.05 + rand() * 0.03, grey, c === -d / 2 ? 3 : 5);
     }
     if (rand() < 0.5) {
       const [p, q] = [at(0.1, -FLOOR + 0.25, porch - 0.12), at(w - 0.1, -0.12, porch - 0.12)];
       pole(g, p.x, p.y, p.z, q.x, q.y, q.z, 0.035, grey, 3);
     }
-    homes.push({ minX: x - w / 2 - 0.15, maxX: x + w / 2 + 0.15, minZ: Math.min(front - n.z * d, front + n.z * porch), maxZ: Math.max(front - n.z * d, front + n.z * porch), floor: y, ridge: y + 2.6, colour: grey });
+    homes.push({ minX: x - w / 2 - 0.15, maxX: x + w / 2 + 0.15, minZ: Math.min(front - n.z * d, front + n.z * porch), maxZ: Math.max(front - n.z * d, front + n.z * porch), floor: y, ridge: y + 2.6, colour: inWater(grey) });
     const home = homes[homes.length - 1];
     // The floor runs out in front as a porch
     slab(g, 'planks', at(-0.12, -0.1, -d), U(w + 0.24), 0.1, N(d + porch), grey);
@@ -149,9 +179,11 @@ export function buildVillage(place: VillagePlace): Village {
     const paint = rand() < 0.34 ? pick(PAINTED) : grey;
     // Walls of plank, upright or lying; patched with sheets of old iron
     const iron = rand();
+    let rusty = false;
     const skin = (side: number): [Photo, number, boolean] => (iron < 0.16 || (side > 0 && iron < 0.45) ? [rand() < 0.6 ? 'rustRoof' : 'roof', pick(RUST), false] : ['planks', side ? grey : paint, rand() < 0.55]);
     const wall = (from: THREE.Vector3, along: THREE.Vector3, side: number, h = high) => {
       const [photo, tint, spin] = skin(side);
+      rusty = photo === 'rustRoof';
       g.piece(photo, from, along, v(0, h, 0), tint, { spin, low: 0.5, open: 0.8 });
     };
     // The front, with a dark door (a curtain drawn across, often) and a window whose shutter is propped open
@@ -206,7 +238,8 @@ export function buildVillage(place: VillagePlace): Village {
     const eave = 0.3;
     const sheet: Photo = rand() < 0.72 ? 'rustRoof' : 'roof';
     home.ridge = y + high + rise * 0.6;
-    if (paint !== grey) home.colour = paint;
+    if (iron < 0.45) home.colour = rusty ? 0x5e2a1e : 0x6f7472;
+    else if (paint !== grey) home.colour = inWater(paint);
     const sheen = sheet === 'roof' ? pick([0xb5b2aa, 0x9f9a90, 0xc4beb0]) : pick(RUST);
     const ridge0 = at(-eave, high + rise + lean, -d / 2);
     const along = U(w + eave * 2).addScaledVector(UP, -lean * 2);
@@ -274,17 +307,31 @@ export function buildVillage(place: VillagePlace): Village {
       pole(g, l.x, l.y, l.z, r.x, r.y, r.z, 0.02, 0x3a6a58, 3);
     }
     // Washing on a line along the side
-    if (rand() < 0.34) for (let i = 0; i < 4; i++) {
-      const p = at(0.35 + i * (w / 4.4), 1.02 + (i % 2) * 0.06, porch + 0.05);
-      const cloth = pick(CLOTHS);
-      const [cw, ch] = [0.34 + rand() * 0.3, 0.45 + rand() * 0.35];
-      g.piece('plain', p, U(cw), v(0, ch, 0), cloth);
-      g.piece('plain', p.clone().add(U(cw)), U(-cw), v(0, ch, 0), cloth);
+    if (rand() < 0.34) {
+      const line = (a: number) => 1.84 - 0.3 * (a / w) * (1 - a / w);
+      const c = porch + 0.03;
+      for (const a of [0.08, w - 0.08]) pole(g, at(a, 0, c).x, y - 0.1, at(a, 0, c).z, at(a, 0, c).x, y + 1.9, at(a, 0, c).z, 0.03, grey, 4);
+      for (let i = 0; i < 3; i++) {
+        const [a0, a1] = [(i * w) / 3, ((i + 1) * w) / 3];
+        const [p, q] = [at(a0, line(a0), c), at(a1, line(a1), c)];
+        pole(g, p.x, p.y, p.z, q.x, q.y + 0.001, q.z, 0.01, 0xcfc8b8, 3);
+      }
+      for (let i = 0; i < 4; i++) {
+        const [cloth, cw, ch] = [pick(CLOTHS), 0.34 + rand() * 0.3, 0.45 + rand() * 0.35];
+        hang(g, at, 0.35 + i * (w / 4.4), line(0.35 + i * (w / 4.4) + cw / 2), c, i + Math.round(w * 7), cw, ch, cloth);
+      }
     }
     if (rand() < 0.5) lamps.push({ x: at(door + 0.4, 0, 0.2).x, y: y + 1.95, z: at(door + 0.4, 0, 0.2).z });
     if (porch > 0.9) {
-      const sit = rand() < 0.5;
-      const p = at(door < w / 2 ? w * 0.68 : w * 0.3, 0, sit ? porch - 0.1 : porch * 0.5);
+      // (nobody sits down behind a net hung up to dry)
+      const sit = rand() < 0.5 && !(thing >= 0.64 && thing < 0.78);
+      const a = door < w / 2 ? w * 0.68 : w * 0.3;
+      // (sat back from the edge: whoever comes along the lane does not walk over their feet)
+      const p = at(a, 0, sit ? porch - 0.62 : porch * 0.5);
+      if (sit) {
+        slab(g, 'planks', at(a - 0.36, BENCH - 0.05, porch - 0.8), U(0.72), 0.05, N(0.3), 0xa08a6c, { under: false });
+        for (const e of [-0.28, 0.28]) for (const flip of [1, -1]) g.piece('planks', at(a + e, 0, porch - (flip > 0 ? 0.78 : 0.52)), N(0.26 * flip), v(0, BENCH - 0.05, 0), 0x86725a, { open: 0.6 });
+      }
       spots.push({ x: p.x, y, z: p.z, yaw: Math.atan2(n.x, n.z) + (rand() - 0.5) * 0.9, sit });
     }
   };
@@ -317,8 +364,8 @@ export function buildVillage(place: VillagePlace): Village {
         const o = p.clone().addScaledVector(side, e);
         pole(g, o.x + (rand() - 0.5) * 0.2, water - 0.5, o.z + (rand() - 0.5) * 0.2, o.x, ya - 0.05, o.z, 0.055, tint);
       }
-      // A rail where it climbs over a channel
-      if (Math.min(ya, yb) > water + FLOOR + 0.25) for (const e of [0.03, 0.97]) {
+      // A rail where it climbs over a channel, or stands high over the water
+      if (ma >= 0 && Math.min(ya, yb) > water + FLOOR + 0.25) for (const e of [0.03, 0.97]) {
         const o = p.clone().addScaledVector(side, e);
         pole(g, o.x, o.y, o.z, o.x, o.y + 0.95, o.z, 0.03, tint, 4);
         pole(g, o.x, o.y + 0.92, o.z, o.x + q.x, o.y + 0.92 + q.y, o.z + q.z, 0.028, tint, 4);
@@ -414,6 +461,20 @@ export function buildVillage(place: VillagePlace): Village {
     lamps.push({ x: CHURCH.x, y: y + 2.6, z: Z(CHURCH.m - d / 2 - 0.4) });
   }
 
+  // The jetty from the sand to where the visitors' canoe lies, a ladder down to it, posts for its sign
+  {
+    const { x, to } = place.jetty;
+    const g = pieces[0];
+    boards(x, -6, x, to, () => shoreY);
+    const foot = Z(to + 0.35);
+    for (const e of [-0.25, 0.25]) pole(g, x + e, water - 0.4, foot, x + e, 0.75, Z(to), 0.035, WOOD[1], 4);
+    for (let k = 0; k < 10; k++) {
+      const [h, z] = [water + 0.1 + k * 0.32, foot + ((Z(to) - foot) * (k * 0.32 + 0.5)) / (0.75 - water + 0.4)];
+      pole(g, x - 0.25, h, z, x + 0.25, h + 0.001, z, 0.025, WOOD[1], 3);
+    }
+    for (const m of [2.8, 5.2]) pole(g, x - 1.04, water - 0.5, Z(m), x - 1.04, 1.95, Z(m), 0.05, WOOD[3]);
+  }
+
   return { shape: pieces.map((g) => g.shape()), lamps, spots, lanes, homes, moored, smoke };
 }
 const UP = new THREE.Vector3(0, 1, 0);
@@ -447,7 +508,7 @@ export function canoeHull(length: number, beam: number, paint: number, stripe: n
     // The boards you stand on, just above the water in the bottom
     const floor = (s: typeof a) => Math.max(0.15, s.low + 0.05);
     const w = (s: typeof a) => s.wide * 0.86;
-    g.quad('planks', P(-w(b), floor(b), b.z), P(-w(a), floor(a), a.z), P(w(a), floor(a), a.z), P(w(b), floor(b), b.z), 0x6f604e, { open: 0.55 });
+    g.quad('planks', P(-w(a), floor(a), a.z), P(-w(b), floor(b), b.z), P(w(b), floor(b), b.z), P(w(a), floor(a), a.z), 0x6f604e, { open: 0.55 });
   }
   for (const t of [-0.62, -0.05, 0.5]) {
     const w = (beam / 2) * (1 - Math.abs(t) ** 2.4) * 0.93;
