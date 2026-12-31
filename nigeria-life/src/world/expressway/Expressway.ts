@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { waterMaterial } from '../../graphics/Water';
+import { sheetShape, waterMaterial } from '../../graphics/Water';
 import { addPavement, addWater, addWayOverWater } from '../density/StreetLayout';
 import { RedLine, STATIONS, VIADUCT } from './RedLine';
 import { Builder } from '../kit/ArchKit';
@@ -17,6 +17,7 @@ import { IKOYI_LAND } from '../ikoyi/IkoyiLayout';
 import type { TreeAt } from '../kit/Trees';
 import { Roadside } from './Roadside';
 import { Billboards } from './Billboards';
+import { ADVERTS, hoarding } from './Hoardings';
 import { parkedCars } from './Facades';
 import { palm } from '../landmarks/GrandTerminal';
 import type { Body } from '../density/CityFabric';
@@ -75,27 +76,8 @@ function sign(text: string, sub: string, width: number, height: number, bg: stri
   return mesh;
 }
 
-const BILLBOARDS: Array<[string, string, string]> = [
-  ['NaijaFM 99.1', 'Afrobeats all day, all night', '#16a34a'],
-  ['JOLLOF KINGDOM', 'Party jollof, delivered hot', '#dc2626'],
-  ['EKO BANK', 'Your money, sharp sharp', '#1d4ed8'],
-  ['OWAMBE HALL', 'Weddings · Birthdays · Burials', '#7c3aed'],
-  ['SANKOFA MOTORS', 'New & tokunbo · Victoria Island', '#0f172a'],
-  ['LAGOS eTAG', 'Pass the toll without stopping', '#0d9488'],
-  ['EKO RIDES', 'Drive with us · earn every trip', '#059669'],
-  ['ZOBO QUEEN', 'Cold zobo · ginger · no sugar wahala', '#9d174d'],
-  ['SUPER EAGLES', 'Watch every match · Oga Sunday\'s', '#15803d'],
-  ['BANANA ISLAND', 'Live where Lagos dreams · plots selling', '#b45309'],
-  ['QUILOX', 'Friday night · Victoria Island', '#111827'],
-  ['MAMA PUT', 'Food wey sweet pass your mama own', '#ea580c'],
-  ['VOTE: LAGOS FIRST', 'Your PVC is your power', '#1e3a8a'],
-  ['NOLLYWOOD NIGHTS', 'New film this Friday · Ikeja City Mall', '#6d28d9'],
-];
-
 const CAR_PAINT = [0xf8fafc, 0x111827, 0x9ca3af, 0x1d4ed8, 0xb91c1c, 0xfacc15, 0x065f46, 0x78350f, 0xe5e7eb];
 
-/** One texture per advert, however many boards carry it */
-const ADS = new Map<string, THREE.Texture>();
 
 /**
  * A lay-by: the pavement cut back so a car can pull right off the road, as at a Lagos bus bay,
@@ -171,6 +153,9 @@ export class Expressway {
       shell.visible = false;
       this.chunks.push({ group: shell, z });
       this.group.add(shell);
+      // Its hoarding can be rented before that stretch is built
+      const board = Expressway.boardOn(z, z1);
+      if (board) for (const face of ['a', 'b'] as const) Billboards.register({ id: `board-${Math.round(metresUp(board.z))}-${face}`, x: board.x, z: board.z, face, mesh: null, base: null, house: Expressway.houseAd(board.n, face) });
       if (z1 > EXPRESS.to - 400) this.buildChunk(z, z1);
       else this.pendingChunks.push({ z0: z, z1 });
     }
@@ -278,9 +263,13 @@ export class Expressway {
   public update({ x: playerX, z: playerZ }: { x: number; z: number }): void {
     if (this.pendingChunks.length || this.pendingExtras.length) this.ensureChunksNear(playerZ);
     for (const chunk of this.chunks) chunk.group.visible = Math.abs(chunk.z + CHUNK / 2 - playerZ) < DRAW;
+    if (this.water) this.water.visible = playerZ > EXPRESS.lagoonFrom - DRAW && playerZ < EXPRESS.lagoonTo + DRAW;
     this.roadside.update({ x: playerX, z: playerZ });
     this.sideStreets.update(playerZ);
   }
+
+  /** The lagoon, once its piece of the road has been built */
+  private water: THREE.Object3D | null = null;
 
   private add(chunkZ: number, object: THREE.Object3D): void {
     let chunk = this.chunks.find((c) => c.z === chunkZ);
@@ -441,10 +430,9 @@ export class Expressway {
     if (this.real) this.relay(piece);
     markStillGroup(piece.group);
     // Billboards every 200 m, a side each time, big, lit and turned to the traffic coming
-    if (!water && Math.floor(metres / 100) % 2 === 1) {
-      const n = Math.floor(metres / 200);
-      const side = n % 2 ? 1 : -1;
-      this.billboard(z0, side, mid, BILLBOARDS[n % BILLBOARDS.length], BILLBOARDS[(n + 5) % BILLBOARDS.length]);
+    const board = Expressway.boardOn(z0, z1);
+    if (board) {
+      this.billboard(z0, board.side, board.z, board.n);
     }
     // Direction signs
     if ((metres < 400 && metres >= 300) || (metres < 2900 && metres >= 2800)) {
@@ -459,43 +447,35 @@ export class Expressway {
     }
   }
 
-  /**
-   * A Lagos unipole: a thick steel pole by the road, a catwalk, a big board angled to the traffic
-   * on each face, an advert on each, lamps over them so they read at night.
-   */
-  private billboard(chunkZ: number, side: number, z: number, front: [string, string, string], back: [string, string, string]): void {
-    // On the outer edge of the pavement, clear of the shopfronts behind it
+  /** The hoarding on a stretch of road, if it has one: every 200 m on land, a side each time */
+  private static boardOn(z0: number, z1: number): { x: number; z: number; side: number; n: number } | null {
+    const metres = metresUp(z1);
+    const z = (z0 + z1) / 2;
+    if (Expressway.overWater(z) || Math.floor(metres / 100) % 2 !== 1) return null;
+    const n = Math.floor(metres / 200);
+    const side = n % 2 ? 1 : -1;
+    return { x: side * (EXPRESS.half + EXPRESS.walk - 0.8), z, side, n };
+  }
+
+  /** What it carries when nobody has rented it */
+  private static houseAd(n: number, face: 'a' | 'b'): string {
+    return ADVERTS[(face === 'a' ? n * 5 : n * 5 + 3) % ADVERTS.length];
+  }
+
+  /** A hoarding on the outer edge of the pavement, clear of the shopfronts, its head out over the near lanes and square to those who drive up to it */
+  private billboard(chunkZ: number, side: number, z: number, n: number): void {
     const x = side * (EXPRESS.half + EXPRESS.walk - 0.8);
-    const W = 16;
-    const Hb = 6.4;
-    const y = 13;
-    const b = new Builder();
-    b.cylinder(0x4b5563, 0.55, y - Hb / 2, x, 0, z, { sides: 14 }).cylinder(0x374151, 1.1, 0.4, x, 0, z, { sides: 14 });
-    // The frame and the catwalk under the boards
-    b.box(0x1f2937, 2.2, 0.25, W + 0.6, x, y - Hb / 2 - 0.35, z);
-    b.box(0x111827, 1.0, Hb + 0.4, W + 0.4, x, y - Hb / 2 - 0.2, z);
-    for (let k = -W / 2 + 1; k <= W / 2 - 1; k += 3.5) {
-      b.box(0x6b7280, 0.12, 0.6, 0.12, x - side * 1.2, y + Hb / 2 + 0.2, z + k).box(0xfff7d6, 0.5, 0.18, 0.5, x - side * 1.5, y + Hb / 2 + 0.7, z + k, { glow: true });
-    }
-    this.add(chunkZ, b.build('billboard'));
-    this.solid('Billboard pole', x - 0.6, x + 0.6, z - 0.6, z + 0.6, y, false, true);
-    for (const [ad, face] of [[front, -side], [back, side]] as Array<[[string, string, string], number]>) {
-      const key = ad.join('|');
-      let tex = ADS.get(key);
-      if (!tex) {
-        tex = (sign(ad[0], ad[1], W, Hb, ad[2]).material as THREE.MeshBasicMaterial).map!;
-        ADS.set(key, tex);
-      }
-      const board = new THREE.Mesh(new THREE.PlaneGeometry(W, Hb), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-      board.name = `billboard: ${ad[0]}`;
-      // Flat on its face of the frame, square to its side of the road: the whole advert shows (angled,
-      // half of the 16 m board swung back into the frame and was hidden)
-      board.position.set(x + face * 0.52, y, z);
-      board.rotation.y = face < 0 ? -Math.PI / 2 : Math.PI / 2;
-      this.add(chunkZ, board);
-      // Rentable on Eko Ads: the face turned to the road is "a", the one behind it "b"
-      const letter = face === -side ? 'a' : 'b';
-      Billboards.register({ id: `board-${Math.round(metresUp(z))}-${letter}`, x: x + face * 0.52, z, face: letter, mesh: board, base: tex, house: ad[0] });
+    const kind = n % 3 === 1 ? 'flag' : n % 7 === 3 ? 'screen' : 'unipole';
+    // Rentable on Eko Ads: the face that meets the traffic on its own side of the road is "a", the one behind it "b"
+    const made = hoarding(kind, x, z, { x: -side, z: 0 }, [n * 5, n * 5 + 3], `PERMIT LS-${1000 + ((n * 137) % 900)}`);
+    for (const o of made.parts) this.add(chunkZ, o);
+    this.solid('Billboard pole', x - 0.6, x + 0.6, z - 0.6, z + 0.6, made.height, false, true);
+    for (const face of made.faces) {
+      const letter = Math.sign(face.at.z - z) === side ? 'a' : 'b';
+      const name = Expressway.houseAd(n, letter);
+      face.mesh.name = `billboard: ${name}`;
+      this.add(chunkZ, face.mesh);
+      Billboards.register({ id: `board-${Math.round(metresUp(z))}-${letter}`, x: face.at.x, z, face: letter, mesh: face.mesh, base: face.base, house: name });
     }
   }
 
@@ -765,10 +745,10 @@ export class Expressway {
     b.cylinder(0xb7b1a4, 0.3, deck - 0.75, 0, 0.16, z, { sides: 14 }).box(0xb7b1a4, 1.2, 0.4, 1.8, 0, deck - 0.85, z, { solid: false });
   }
 
+  /** The water under the bridge. Its shores, and all that is on it, are Lagoon.ts's */
   private buildLagoon(): void {
-    this.rand = seededRandom(4411);
     const water = new THREE.Mesh(
-      new THREE.PlaneGeometry(1600, EXPRESS.lagoonTo - EXPRESS.lagoonFrom + 60),
+      sheetShape(1600, EXPRESS.lagoonTo - EXPRESS.lagoonFrom + 60),
       // Real water: ripples drifting over it, the sky on it (Water.ts), as murky green as the lagoon is
       waterMaterial(0x46574a),
     );
@@ -779,24 +759,11 @@ export class Expressway {
     addWater(-800, 800, EXPRESS.lagoonFrom, EXPRESS.lagoonTo);
     addWayOverWater(-(EXPRESS.half + EXPRESS.walk + 0.5), EXPRESS.half + EXPRESS.walk + 0.5, EXPRESS.lagoonFrom - 1, EXPRESS.lagoonTo + 1);
     addWayOverWater(-42.5, -37.5, EXPRESS.lagoonFrom - 1, EXPRESS.lagoonFrom + 13);
-    // Drawn whenever any part of the bridge is
-    this.add(EXPRESS.lagoonFrom, water);
-    const near = water.clone();
-    this.add(Math.floor(EXPRESS.pylon / CHUNK) * CHUNK, near);
-    const far = water.clone();
-    this.add(Math.floor((EXPRESS.lagoonTo - 50) / CHUNK) * CHUNK, far);
-    // The shore on each side, with a few fishing canoes
-    const b = new Builder();
-    for (const z of [EXPRESS.lagoonFrom, EXPRESS.lagoonTo]) b.box(0xc2a878, 520, 3.12, 20, 0, -3.2, z + (z === EXPRESS.lagoonFrom ? -10 : 10));
-    for (let i = 0; i < 14; i++) {
-      const x = (this.rand() < 0.5 ? -1 : 1) * (40 + this.rand() * 300);
-      const z = EXPRESS.lagoonFrom + 80 + this.rand() * (EXPRESS.lagoonTo - EXPRESS.lagoonFrom - 160);
-      b.box(0x78350f, 1.2, 0.5, 6, x, -3.2, z, { yaw: this.rand() * Math.PI });
-    }
-    // Seen from either end of the bridge
-    const shores = b.build('lagoon shores');
-    this.add(Math.floor((EXPRESS.lagoonTo - 100) / CHUNK) * CHUNK, shores);
-    this.add(Math.floor((EXPRESS.lagoonFrom + 100) / CHUNK) * CHUNK, shores.clone());
+    // Drawn whenever any part of the bridge is, once
+    water.visible = false;
+    this.water = water;
+    this.group.add(water);
+    markStillGroup(water);
   }
 
   /** The tower of the cable-stayed bridge, an A over the road, with its cables fanned to the deck */

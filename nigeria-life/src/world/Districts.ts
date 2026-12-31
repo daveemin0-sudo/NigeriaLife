@@ -1,5 +1,6 @@
 import { CCHUB_AT, CCHUB_DOOR, UNILAG_AT, UNILAG_DOOR } from './mainland/MainlandLayout';
 import * as THREE from 'three';
+import { hoarding } from './expressway/Hoardings';
 import { EKO_TOWER } from './south/SouthLayout';
 import { AJAH_SITE } from './lekki/LekkiLayout';
 import type { InteractiveObject } from './World';
@@ -840,50 +841,15 @@ export class Districts {
   // 12. CONNECTING ROADS & NAIJA LED BILLBOARDS
   // =========================================================================
   private buildDistrictBillboards(): void {
-    // Giant Lagos LED Digital Billboards
-    this.createBillboard(new THREE.Vector3(12, 0, 50), 0, 'NIGERIALIFE AIR', 'Lagos · Abuja · Port Harcourt', 0x1e3a8a);
-    this.createBillboard(new THREE.Vector3(-12, 0, -50), Math.PI, 'GIANT CEMENT', 'Building the Giant of Africa', 0xb91c1c);
-    this.createBillboard(new THREE.Vector3(38, 0, 12), -Math.PI / 2, 'NAIJACOM 5G', 'Everywhere You Hustle', 0xfacc15);
+    // Hoardings by the road: one leg, the head out over the lanes
+    this.createHoarding(12, 50, { x: -1, z: 0 }, [8, 0]);
+    this.createHoarding(-12, -50, { x: 1, z: 0 }, [4, 2]);
+    this.createHoarding(36.2, 12, { x: 0, z: -1 }, [6, 7]);
   }
 
-  private createBillboard(pos: THREE.Vector3, rotY: number, brand: string, tag: string, colorHex: number): void {
-    const bbGroup = new THREE.Group();
-    bbGroup.position.copy(pos);
-    bbGroup.rotation.y = rotY;
-
-    // Pillar
-    const poleGeo = new THREE.CylinderGeometry(0.4, 0.45, 9, 12);
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5 });
-    const pole = new THREE.Mesh(poleGeo, poleMat);
-    pole.position.y = 4.5;
-    bbGroup.add(pole);
-
-    // Board canvas texture
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 256;
-    const ctx = canvas.getContext('2d')!;
-
-    ctx.fillStyle = `#${colorHex.toString(16).padStart(6, '0')}`;
-    ctx.fillRect(0, 0, 512, 256);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 44px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(brand, 256, 110);
-
-    ctx.font = '24px sans-serif';
-    ctx.fillStyle = '#f1f5f9';
-    ctx.fillText(tag, 256, 170);
-
-    const texture = createColorCanvasTexture(canvas);
-    const boardGeo = new THREE.BoxGeometry(8, 4, 0.4);
-    const boardMat = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.3 });
-    const board = new THREE.Mesh(boardGeo, boardMat);
-    board.position.y = 10.5;
-    bbGroup.add(board);
-
-    this.group.add(bbGroup);
+  private createHoarding(x: number, z: number, out: { x: number; z: number }, ads: [number, number]): void {
+    const made = hoarding('flag', x, z, out, ads, `PERMIT LS-${2000 + ((Math.abs(x * 31 + z * 17)) % 900)}`);
+    this.group.add(...made.parts, ...made.faces.map((f) => f.mesh));
   }
 
   private createNamedSignMesh(

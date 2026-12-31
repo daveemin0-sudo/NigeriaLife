@@ -169,9 +169,9 @@ export function createPort(options: PortOptions): Landmark {
   addWater(-1400, WEST_SHORE, SEA_FROM_Z, SEA_TO_Z);
   addWater(WEST_SHORE, site.x + QUAY_X, site.z - HALF_Z, site.z + HALF_Z);
   const harbourWest = WEST_SHORE - site.x;
-  group.add(waterSheet(QUAY_X - harbourWest, HALF_Z * 2, (QUAY_X + harbourWest) / 2, 0.03, 0, 0x1d5f73));
+  group.add(waterSheet(QUAY_X - harbourWest, HALF_Z * 2, (QUAY_X + harbourWest) / 2, 0.03, 0, 0x2a5052));
   const seaWest = -1400 - site.x;
-  group.add(waterSheet(harbourWest - seaWest, SEA_TO_Z - SEA_FROM_Z, (harbourWest + seaWest) / 2, 0.03, (SEA_FROM_Z + SEA_TO_Z) / 2 - site.z, 0x1d5f73));
+  group.add(waterSheet(harbourWest - seaWest, SEA_TO_Z - SEA_FROM_Z, (harbourWest + seaWest) / 2, 0.03, (SEA_FROM_Z + SEA_TO_Z) / 2 - site.z, 0x2a5052));
   // Working here is a job, with a record of its own
   const jobs = Employment.get();
   const employer = jobs.employer(options.id);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Builder, signBoard } from '../kit/ArchKit';
-import { waterMaterial, waterSheet } from '../../graphics/Water';
+import { sheetShape, waterMaterial, waterSheet } from '../../graphics/Water';
 import { openGround } from '../../materials/OpenGround';
 import { seededRandom } from '../../graphics/MeshBaker';
 import { markStillGroup } from '../../graphics/StillMatrices';
@@ -251,11 +251,11 @@ export class Ikoyi extends Quarter {
     // The lagoon: level round Ikoyi and Banana Island, then down to where it lies under Third Mainland Bridge
     const far = SOUTH_WATER.maxX + 60;
     const level = -1150;
-    this.group.add(waterSheet(far - shoreX, L.minZ - level + 0.3, (far + shoreX) / 2, y, (L.minZ + level) / 2, 0x2f5a5e));
-    this.group.add(waterSheet(far - L.maxX, SOUTH_WATER.minZ - L.minZ, (far + L.maxX) / 2, y, (SOUTH_WATER.minZ + L.minZ) / 2, 0x2f5a5e));
+    this.group.add(waterSheet(far - shoreX, L.minZ - level + 0.3, (far + shoreX) / 2, y, (L.minZ + level) / 2, 0x34544c));
+    this.group.add(waterSheet(far - L.maxX, SOUTH_WATER.minZ - L.minZ, (far + L.maxX) / 2, y, (SOUTH_WATER.minZ + L.minZ) / 2, 0x34544c));
     const drop = -3.2 - y;
     const run = level - EXPRESS.lagoonTo;
-    const slope = new THREE.Mesh(new THREE.PlaneGeometry(far - shoreX, Math.hypot(run, drop)).rotateX(-Math.PI / 2 - Math.atan2(drop, run)), waterMaterial(0x2f5a5e));
+    const slope = new THREE.Mesh(sheetShape(far - shoreX, Math.hypot(run, drop)).rotateX(-Math.PI / 2 - Math.atan2(drop, run)), waterMaterial(0x34544c));
     slope.position.set((far + shoreX) / 2, y + drop / 2, (level + EXPRESS.lagoonTo) / 2);
     slope.name = 'water';
     this.group.add(slope);

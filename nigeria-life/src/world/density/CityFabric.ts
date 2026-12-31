@@ -3,6 +3,7 @@ import { MaterialLibrary } from '../../materials/MaterialLibrary';
 import { seededRandom } from '../../graphics/MeshBaker';
 import { MAIN_ROAD, MAIN_CORRIDOR_HALF, SIDE_STREETS, CROSS_STREET_Z, PARK_IN, addPavement, blocksCrossing, ZEBRA_STALL_CLEAR, type SideStreet } from './StreetLayout';
 import { EXPRESS } from '../expressway/layout';
+import BROAD_STREET from '../street/real/solid.json';
 import { StreetStalls, lagosStallSells, type StallSpot } from '../street/StreetStalls';
 
 // Occupancy bit flags
@@ -201,6 +202,8 @@ export class CityFabric {
     this.paintJunction();
 
     this.plotStreetFrontages();
+    // Broad Street's own buildings reach a little behind the plots they stand on: nothing is squeezed in there
+    for (const [minX, maxX, minZ, maxZ, height] of BROAD_STREET as number[][]) if (height > 2) this.mark(minX, maxX, minZ, maxZ, LOT);
     this.plotInfill();
     for (const lot of this.lots) this.raiseBuilding(lot);
     this.buildingCount = this.lots.length;
@@ -524,7 +527,8 @@ export class CityFabric {
           if (this.occ[this.cell(z) * GRID + this.cell(x)] & ANY) continue;
           const w = minSize + this.rand() * spread;
           const d = minSize + this.rand() * spread;
-          this.tryPlace(x, x + w, z, z + d);
+          // (Obalende's houses stand from there on)
+          if (x + w < 135.5) this.tryPlace(x, x + w, z, z + d);
         }
       }
     }
