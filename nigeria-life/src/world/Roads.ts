@@ -186,7 +186,8 @@ export class Roads {
     // each lamp and a softer one round it, so the ground between two lamps still reads on a phone
     const half = this.roadWidth / 2;
     const end = this.roadLength / 2;
-    const top = 0.3;
+    // (over the drain covers and kerb stones too, which do not lie quite level: those that stood higher stayed black)
+    const top = 0.322;
     const ground = [
       { minX: -half, maxX: half, minZ: -end, maxZ: end, y: 0.035 },
       ...splitAroundJunctions(-end, end).flatMap(([minZ, maxZ]) => [
