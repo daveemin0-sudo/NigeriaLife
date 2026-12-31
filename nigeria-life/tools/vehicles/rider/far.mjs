@@ -3,7 +3,17 @@ import fs from 'fs'; const kind = process.argv[2] ?? 'okada', name = kind === 'k
 const { MeshoptSimplifier, MeshoptEncoder } = await import('meshoptimizer'); const { Document, NodeIO } = await import('@gltf-transform/core'); const F = await import('@gltf-transform/functions'); const { ALL_EXTENSIONS } = await import('@gltf-transform/extensions');
 await MeshoptSimplifier.ready; const raw = JSON.parse(fs.readFileSync(`raw-${kind}.json`)); const want = { person: kind === 'keke' ? 1300 : 1900, bike: 2100 };
 const P = [], C = [], N = [], I = [];
-for (const set of kind === 'keke' ? ['person'] : ['person', 'bike']) {
+// The bike is the light one of ../okada.mjs, in the red most of them are
+if (kind === 'okada') {
+  const { MeshoptDecoder } = await import('meshoptimizer'); await MeshoptDecoder.ready;
+  const bike = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).read(process.argv[3] ?? 'okada.far.glb'); await bike.transform(F.dequantize());
+  for (const node of bike.getRoot().listNodes()) for (const prim of node.getMesh()?.listPrimitives() ?? []) {
+    const base = P.length / 3, m = node.getWorldMatrix(), [p, n, c] = ['POSITION', 'NORMAL', 'COLOR_0'].map((k) => prim.getAttribute(k)), red = prim.getMaterial()?.getName() === 'paint' ? [0.42, 0.012, 0.012] : [1, 1, 1];
+    for (let i = 0; i < p.getCount(); i++) { const [x, y, z] = p.getElement(i, []); P.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]); N.push(...n.getElement(i, []).slice(0, 3)); C.push(...c.getElement(i, []).slice(0, 3).map((v, k) => Math.min(1, v * red[k]))); }
+    for (const i of prim.getIndices().getArray()) I.push(i + base);
+  }
+}
+for (const set of ['person']) {
   const p = [], c = [], idx = [], at = new Map(); for (const m of raw.filter((m) => m.skin === (set === 'person'))) { const map = []; for (let i = 0; i < m.P.length / 3; i++) { const q = m.P.slice(i * 3, i * 3 + 3); const k = q.map((v) => Math.round(v * 2000)).join(); let j = at.get(k); if (j === undefined) { j = p.length / 3; at.set(k, j); p.push(...q); c.push(...m.C.slice(i * 3, i * 3 + 3)); } map.push(j); } for (let t = 0; t < m.I.length; t += 3) { const [a, b, d] = [map[m.I[t]], map[m.I[t + 1]], map[m.I[t + 2]]]; if (a !== b && b !== d && a !== d) idx.push(a, b, d); } }
   const pos = new Float32Array(p), col = new Float32Array(c.map((v) => Math.sqrt(Math.min(1, v)))); const w = set === 'person' ? 0.35 : 0.12;
   let [out, err] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(idx), pos, 3, col, 3, [w, w, w], null, want[set] * 3, 0.08, set === 'bike' ? ['Prune'] : []); if (out.length > want[set] * 3 * 1.4) { [out, err] = MeshoptSimplifier.simplifySloppy(new Uint32Array(idx), pos, 3, null, want[set] * 3, 0.05); }

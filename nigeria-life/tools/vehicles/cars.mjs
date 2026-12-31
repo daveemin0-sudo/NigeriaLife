@@ -53,5 +53,4 @@ export const CARS = {
     uid: '57b48aa4e3e441868123f47a7145fe87', by: '3DHorse', length: 2.05, bike: true, noFar: true, drop: /^Standard_1/, tris: 24000,
     mats: [{ m: /^Main/, paint: true }, { m: /3___Default/, glass: true }, { m: /Crome/, colour: [0.5, 0.5, 0.52], metal: 1, rough: 0.2 }],
   },
-  okada: { uid: 'c02dec85ac0541b8ab6dd56098706b50', by: 'milinam2002', length: 2.1, turn: 180, bike: true, noFar: true, tris: 14000, tex: 512 },
 };

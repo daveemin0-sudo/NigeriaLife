@@ -5,7 +5,7 @@ await page.goto('http://localhost:4313/manifest.json');
 const out = await page.evaluate(async (kind) => {
   const THREE = await import('/node_modules/.vite/deps/three.js').catch(() => null) ?? await import('/@id/three');
   const [{ BikeRider, RIDER_PLACES }, { dressRealCar }, { PeopleLibrary }] = await Promise.all([import('/src/world/vehicles/BikeRider.ts'), import('/src/world/vehicles/RealCars.ts'), import('/src/graphics/people/real/PeopleLibrary.ts')]);
-  RIDER_PLACES.okada.grip = { x: 0.35, y: 1.04, z: 0.4 }; RIDER_PLACES.okada.hips.z = -0.3; RIDER_PLACES.okada.lean = 0.4; await PeopleLibrary.prepare(); const bike = new THREE.Group(); await dressRealCar(bike, [], kind, 0x9c1c1c); const r = new BikeRider();
+  await PeopleLibrary.prepare(); const bike = new THREE.Group(); await dressRealCar(bike, [], kind, 0x9c1c1c); const r = new BikeRider();
   r.seat(bike, kind, { gender: 'male', skinTone: '#5b3a29', outfit: 'casual_tee', shirtColor: '#c9702a', topColor: '#c9702a', trouserColor: '#2b3240', pantsColor: '#2b3240', shoesColor: '#222222', hairColor: '#111111', face: kind === 'keke' ? 'm3' : 'm2', hat: 'none' });
   await new Promise((q) => setTimeout(q, 6000)); r.pose(0); bike.updateMatrixWorld(true);
   const res = []; const px = new Map(); const read = (t) => { if (!t?.image) return null; if (!px.has(t)) { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(t.image, 0, 0, 512, 512); px.set(t, { d: g.getImageData(0, 0, 512, 512).data, t }); } return px.get(t); };

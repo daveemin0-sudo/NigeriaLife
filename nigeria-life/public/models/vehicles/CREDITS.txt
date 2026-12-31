@@ -15,7 +15,7 @@ Toyota Hilux                 sebodeweb        https://sketchfab.com/3d-models/87
 Danfo (Volkswagen T3)        dzhusione        https://sketchfab.com/3d-models/77c72e749da24942b34cc2d2959d66bf
 Panel van, ambulance          DanielZhabotinsky https://sketchfab.com/3d-models/09d718c9cf72401b8534d265a06a803f
 Town bus (BRT)               own.guest        https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd
-Cafe racer (okada)           milinam2002      https://sketchfab.com/3d-models/c02dec85ac0541b8ab6dd56098706b50
+Okada (commuter motorcycle)   made for the game (tools/vehicles/okada.mjs)
   (also with a rider, okada_ride.far.glb; the rider and the keke driver are from Microsoft Rocketbox, MIT: ../people/LICENSE.txt)
 Sports bike                  3DHorse          https://sketchfab.com/3d-models/57b48aa4e3e441868123f47a7145fe87
 Keke (auto rickshaw)          made for the game (tools/vehicles/keke.mjs)
