@@ -14,7 +14,7 @@ import {
 } from '../world/vehicles/KekeOkadaModels';
 import { bakeToGeometry, bakingPeopleAsModels } from '../graphics/MeshBaker';
 import type { CarSpec } from '../world/vehicles/CarBodyKit';
-import { dressRealCar, kekeSaying } from '../world/vehicles/RealCars';
+import { dressRealCar, farHeight, kekeSaying } from '../world/vehicles/RealCars';
 import { buildCarCabin } from './CarCabin';
 
 /**
@@ -202,6 +202,8 @@ export interface RideVehicle {
   passenger: THREE.Group;
   /** Hidden when the camera is inside, so nothing comes between it and the road */
   hideInside: THREE.Object3D[];
+  /** A car's real body, seen from outside; from the back seat it gives way to the cabin built for sitting in */
+  skin?: { outside: THREE.Object3D; inside: THREE.Object3D[] };
   /** The camera for each view, in the vehicle's own space: where it is and where it looks */
   views: Record<'inside' | 'chase' | 'side', { at: THREE.Vector3; look: THREE.Vector3; fov: number }>;
   /** The lane it keeps to */
@@ -214,6 +216,13 @@ export interface RideVehicle {
   cabin?: { floorY: number; dashBack: number };
   /** On a keke or an okada: where the soles are, beside the middle, in the vehicle's own space */
   feet?: { x: number; y: number; z: number };
+}
+
+/** The real car round whoever looks from outside, or the cabin to sit in */
+export function showSkin(ride: RideVehicle, outside: boolean): void {
+  if (!ride.skin) return;
+  ride.skin.outside.visible = outside;
+  for (const part of ride.skin.inside) part.visible = !outside;
 }
 
 /** The real model in place of the parts drawn by hand, once it has come; those stay if it never does */
@@ -323,7 +332,7 @@ export function buildRideCar(specId: string, paint: number | undefined, taxi: bo
   }
 
   const eye = seatY + (tall ? 0.78 : 0.72);
-  return {
+  const ride: RideVehicle = {
     body, wheels: car.wheels, wheelRadius: s.wheelRadius, steer,
     grips: [new THREE.Vector3(0.155, 0.06, 0.0), new THREE.Vector3(-0.155, 0.06, 0.0)],
     driver, passenger, hideInside: [passenger], door,
@@ -336,6 +345,20 @@ export function buildRideCar(specId: string, paint: number | undefined, taxi: bo
     },
     lane: 'inner',
   };
+  // From outside it is the real car, as those round it in the traffic are; the drawn one stays where there is none
+  const outside = new THREE.Group();
+  body.add(outside);
+  void dressRealCar(outside, [], specId, s.paint ?? 0x9ca3af).then((real) => {
+    if (!real) return;
+    ride.wheels.push(...real.wheels.map((w) => w.object));
+    if (taxi) {
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.22), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xfacc15, emissiveIntensity: 0.25, roughness: 0.5 }));
+      sign.position.set(0, farHeight(specId) + 0.07, -0.1);
+      outside.add(sign);
+    }
+    ride.skin = { outside, inside: [car.group, cabin, tilt] };
+  });
+  return ride;
 }
 
 /**

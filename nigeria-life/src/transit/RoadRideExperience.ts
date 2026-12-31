@@ -3,7 +3,7 @@ import type { RideDetails, RideCameraView } from './TransitTypes';
 import { WorldMapPrefabs } from '../world/map/WorldMapPrefabs';
 import type { HumanRig } from '../graphics/HumanMeshBuilder';
 import { RideStreet, LANES } from './RideStreet';
-import { buildRideCar, buildRideKeke, buildRideOkada, holdOn, seatPassenger, type RideVehicle } from './RideModels';
+import { buildRideCar, buildRideKeke, buildRideOkada, holdOn, seatPassenger, showSkin, type RideVehicle } from './RideModels';
 import type { CityRide } from './CityRide';
 import { RideDriver } from './RideDriver';
 import { RidePassenger } from './RidePassenger';
@@ -728,6 +728,7 @@ export class RoadRideExperience {
       this.rideCamera.updateProjectionMatrix();
     }
     for (const part of ride.hideInside) part.visible = this.currentCameraView !== 'inside';
+    showSkin(ride, this.currentCameraView !== 'inside');
     if (this.street) this.street.keepClear = this.currentCameraView === 'side';
   }
 

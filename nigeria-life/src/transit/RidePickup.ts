@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { holdOn, type RideVehicle } from './RideModels';
+import { holdOn, showSkin, type RideVehicle } from './RideModels';
 
 export interface KerbSpot {
   x: number;
@@ -151,6 +151,7 @@ export class RidePickup {
     const turn = -Math.atan(slope);
     v.body.position.set(x - Math.sin(yaw) * this.left + Math.cos(yaw) * out, 0, z - Math.cos(yaw) * this.left - Math.sin(yaw) * out);
     v.body.rotation.set(0, yaw + turn, 0);
+    showSkin(v, true);
     if (v.lane === 'kerb') v.steer.rotation.set(v.steer.rotation.x, turn * 1.4, 0);
     else v.steer.rotation.z = turn * 3;
     if ((delta > 0 || this.left <= 0) && !this.poseDriver?.(delta)) holdOn(v);
