@@ -3,7 +3,7 @@ import { touchesCar, type CarBody } from '../Bodies';
 import type { CityPopulation } from '../population/CityPopulation';
 import { convoyCar, type ConvoyCar } from '../convoy/Convoys';
 import type { SkinnedAnimState, StreetLook } from '../../graphics/people/SkinnedCharacter';
-import { Ambulance, Arms, between, Medic, smooth, Stretcher, turnTo, VAN } from './Ambulance';
+import { Ambulance, Lamps, Arms, between, Medic, smooth, Stretcher, turnTo, VAN } from './Ambulance';
 import { approach, roadAt, type Leg, RescueDriver, wayIn, wayOut, type Hospital, type RoadHooks, type Spot } from './RescueWay';
 
 /**
@@ -27,17 +27,25 @@ const LOOKS: StreetLook[] = [
 export interface Crew {
   ambulance: Ambulance;
   police: ConvoyCar;
+  policeLamps: Lamps;
   stretcher: Stretcher;
   medics: [Medic, Medic];
 }
 
-export const newCrew = (): Crew => ({ ambulance: new Ambulance(), police: convoyCar('patrol'), stretcher: new Stretcher(), medics: [new Medic(LOOKS[0]), new Medic(LOOKS[1])] });
+export const newCrew = (): Crew => {
+  const police = convoyCar('patrol');
+  const { max } = new THREE.Box3().setFromObject(police.group);
+  const policeLamps = new Lamps(police.group, { half: police.length / 2, side: 0.62, head: 0.86, tail: 0.95, roof: max.y - 0.04, roofZ: 0, roofSide: 0.32 });
+  return { ambulance: new Ambulance(), police, policeLamps, stretcher: new Stretcher(), medics: [new Medic(LOOKS[0]), new Medic(LOOKS[1])] };
+};
 
 export interface RescueHooks extends RoadHooks {
   ground(x: number, z: number): number;
   bodies(x: number, z: number, range: number, out: CarBody[]): void;
   /** One of the paramedics says something, over their head */
   say(x: number, z: number): void;
+  /** After dark? */
+  night(): boolean;
 }
 
 /** The person lying there: the middle of the body, which way the head is, half their length */
@@ -194,6 +202,9 @@ export class Rescue {
 
   public update(delta: number): void {
     this.t += delta;
+    const night = this.hooks.night();
+    this.ambulance.lamps.show(night, this.stage !== 'arrived');
+    if (this.police) this.crew.policeLamps.show(night, this.stage !== 'arrived');
     if (this.stage === 'coming' || this.stage === 'leaving') {
       const moved = this.driver.drive(delta, this.stage === 'coming' ? 14 : 16.5);
       this.ambulance.roll(moved, this.driver.steer);

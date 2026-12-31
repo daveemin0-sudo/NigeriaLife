@@ -5,6 +5,7 @@ import { applyStreetLook, type SkinnedAnimState, type SkinnedCharacterHandle, ty
 import { loadPerson } from '../../graphics/people/real/RealPerson';
 import { reachTwoBone, type TwoBone } from '../../transit/RideDriver';
 import { convoyCar, FLASHING } from '../convoy/Convoys';
+import { headlightPool, headlightPoolShape } from '../vehicles/CarLights';
 import { dressRealCar } from '../vehicles/RealCars';
 
 /**
@@ -18,11 +19,70 @@ import { dressRealCar } from '../vehicles/RealCars';
 export const VAN = { half: 3.05, wide: 1.0, sill: -3.0, floor: 0.56, stowed: -0.42 } as const;
 const OPEN = 1.86;
 
+/** A soft round glow, one picture for every lamp */
+let glowPicture: THREE.CanvasTexture | null = null;
+function glow(color: number, opacity: number): THREE.SpriteMaterial {
+  if (!glowPicture) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d')!;
+    const grad = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.25, 'rgba(255,255,255,0.5)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    glowPicture = new THREE.CanvasTexture(c);
+  }
+  return new THREE.SpriteMaterial({ map: glowPicture, color, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+}
+let looks: { head: THREE.SpriteMaterial; tail: THREE.SpriteMaterial; red: THREE.SpriteMaterial; blue: THREE.SpriteMaterial } | null = null;
+
+/** What shines on an ambulance or a police car: the lamps on its roof, turn about, and after dark its headlights, their light on the road, and its tail lamps */
+export class Lamps {
+  private readonly after = new THREE.Group();
+  private readonly roof: THREE.Sprite[] = [];
+
+  constructor(car: THREE.Object3D, at: { half: number; side: number; head: number; tail: number; roof: number; roofZ: number; roofSide: number }) {
+    looks ??= { head: glow(0xfff0cf, 0.95), tail: glow(0xff2a1c, 0.7), red: glow(0xff3030, 0.9), blue: glow(0x3f7bff, 0.95) };
+    const put = (look: THREE.SpriteMaterial, x: number, y: number, z: number, size: number, to: THREE.Object3D): THREE.Sprite => {
+      const s = new THREE.Sprite(look);
+      s.position.set(x, y, z);
+      s.scale.setScalar(size);
+      to.add(s);
+      return s;
+    };
+    for (const side of [-1, 1]) {
+      put(looks.head, side * at.side, at.head, at.half + 0.06, 0.62, this.after);
+      put(looks.tail, side * (at.side + 0.1), at.tail, -at.half - 0.06, 0.42, this.after);
+      this.roof.push(put(side < 0 ? looks.red : looks.blue, side * at.roofSide, at.roof, at.roofZ, 1.1, car));
+    }
+    const pool = new THREE.Mesh(headlightPoolShape(), headlightPool());
+    pool.position.set(0, 0.035, at.half);
+    pool.scale.set(5, 1, 11);
+    this.after.add(pool);
+    this.after.visible = false;
+    car.add(this.after);
+  }
+
+  /** `flash`: the roof lamps are going */
+  public show(night: boolean, flash: boolean): void {
+    this.after.visible = night;
+    // (in step with the lamps themselves)
+    const red = FLASHING.red.color.r > FLASHING.blue.color.b;
+    for (const [i, s] of this.roof.entries()) {
+      s.visible = flash && (i === 0) === red;
+      s.scale.setScalar(night ? 1.7 : 0.8);
+    }
+  }
+}
+
 export class Ambulance {
   public readonly group = new THREE.Group();
   public readonly length = VAN.half * 2;
   private readonly doors: Array<{ hinge: THREE.Object3D; side: number }> = [];
   private readonly wheels: Array<{ object: THREE.Object3D; front: boolean }> = [];
+  public readonly lamps: Lamps;
   /** How far open the back doors are, 0 to 1 */
   private ajar = 0;
 
@@ -31,6 +91,7 @@ export class Ambulance {
     // The convoys' white ambulance stands in for it until its model has come
     const stand = convoyCar('ambulance');
     this.group.add(stand.group);
+    this.lamps = new Lamps(this.group, { half: VAN.half, side: 0.66, head: 0.82, tail: 1.0, roof: 2.62, roofZ: 0.52, roofSide: 0.53 });
     void dressRealCar(this.group, [stand.group], 'ambulance', 0xf8fafc).then((real) => {
       if (!real) return;
       this.wheels.push(...real.wheels);

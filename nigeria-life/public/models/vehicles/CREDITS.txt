@@ -13,7 +13,10 @@ Honda Accord (3D scan)       roflowhale       https://sketchfab.com/3d-models/54
 Toyota Corolla (saloon, taxi) danieljorge435   https://sketchfab.com/3d-models/aab1b90a73f7416890c31a8927cc5038
 Toyota Hilux                 sebodeweb        https://sketchfab.com/3d-models/87dc5e8d45724fe6b4b68b1f432976fc
 Danfo (Volkswagen T3)        dzhusione        https://sketchfab.com/3d-models/77c72e749da24942b34cc2d2959d66bf
-Panel van, ambulance          DanielZhabotinsky https://sketchfab.com/3d-models/09d718c9cf72401b8534d265a06a803f
+Panel van                     DanielZhabotinsky https://sketchfab.com/3d-models/09d718c9cf72401b8534d265a06a803f
+Ambulance (LASAMBUS)         REM_Yankee        https://sketchfab.com/3d-models/russian-ambulance-3f2709a3d0be486fb809289122786090
+  (its colours, markings and inside changed for Lagos)
+Ambulance stretcher          UsmanAzhar2256    https://sketchfab.com/3d-models/hospital-stretcher-trolley-edfeb93b201b4c8da2c7a4fb5dea090c
 Town bus (BRT)               own.guest        https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd
 Cafe racer (okada)           milinam2002      https://sketchfab.com/3d-models/c02dec85ac0541b8ab6dd56098706b50
   (also with a rider, okada_ride.far.glb; the rider and the keke driver are from Microsoft Rocketbox, MIT: ../people/LICENSE.txt)

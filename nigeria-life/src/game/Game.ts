@@ -2665,6 +2665,7 @@ export class Game {
       canDrive: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && !(this.solidsHere()?.at(x, z, 1.1) ?? false) && !this.onMedian(x, z),
       roads: () => DrivableVehicle.roads?.() ?? null,
       divided: () => this.dividedRoad(),
+      night: () => DrivableVehicle.night(),
       hospitals: () => this.world.interactiveObjects.filter((o) => /^(hospital|healthcare)/i.test(o.category)).map((o) => ({ name: o.name, x: o.interactionPoint.x, z: o.interactionPoint.z })),
       ground: (x, z) => DrivableVehicle.ground?.(x, z, 0) ?? 0,
       toast: (text, kind, ms) => showGameToast(text, kind, ms),

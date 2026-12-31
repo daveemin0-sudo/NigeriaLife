@@ -17,6 +17,8 @@ export interface AccidentHooks extends RoadHooks {
   /** The street crowd where the player is (null indoors or where there is none) */
   crowd(): CityPopulation | null;
   player(): THREE.Vector3;
+  /** After dark? */
+  night(): boolean;
   /** The vehicle the player is driving, if they are */
   driving(): { x: number; z: number; yaw: number } | null;
   /** How high the ground is here */
