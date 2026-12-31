@@ -9,8 +9,7 @@ the settings. `src/world/vehicles/RealCars.ts` puts a model on a car in place of
 
 Provenance not stated by the author (licence stated, how it was made is not): Lamborghini Aventador (Hackpur).
 
-Made ready but not used yet: a sports bike (3DHorse, 57b48aa4e3e441868123f47a7145fe87) and a cafe racer
-(milinam2002, c02dec85ac0541b8ab6dd56098706b50). The rider's seat has to be fitted first. The tool also
+The keke and the okada are made for the game: `tools/vehicles/keke.mjs`, `tools/vehicles/okada.mjs`. The tool also
 makes light `.far.glb` models for traffic and car parks, which need a cleaner reduction before use.
 
 ## The ambulance and its stretcher (December 2026)

@@ -8,6 +8,7 @@ import { BananaIsland } from './ikoyi/Banana';
 import { Ikoyi, ikoyiParking } from './ikoyi/Ikoyi';
 import { FALOMO_BRIDGE, IKOYI_ROADS, estateRoads, ikoyiShops, ikoyiWalks, inIkoyi, streetNear } from './ikoyi/IkoyiLayout';
 import * as THREE from 'three';
+import { SUYA_STAND } from './street/StreetStalls';
 import { Agamas } from '../life/Agamas';
 import { Lagoon } from './expressway/Lagoon';
 import { Roads } from './Roads';
@@ -318,6 +319,7 @@ export class World {
     // hours the doors keep; the stalls go up when their traders arrive and are packed away at dusk.
     this.cityPopulation.onStall = (i, open) => this.cityDensity.fabric.setStallOpen(i, open);
     this.cityDensity.fabric.stallsKept = true;
+    if (this.cityDensity.fabric.stallSet) this.cityDensity.fabric.stallSet.group.visible = true;
     this.cityPopulation.giveLives(
       'lagos',
       this.interactiveObjects
@@ -604,6 +606,8 @@ export class World {
     this.cityDensity.fabric.stallBoxes.forEach((stall, index) => {
       out.push({ owner: `Roadside stall #${index}`, structure: false, height: 1.1, ...stall });
     });
+    // The suya drum and its board by the kerb, turned along the road
+    out.push({ owner: 'Suya grill', structure: false, height: 1, minX: SUYA_STAND.x - 0.28, maxX: SUYA_STAND.x + 0.28, minZ: SUYA_STAND.z - 0.6, maxZ: SUYA_STAND.z + 1.1 });
     // The stadium, the port and the airport say for themselves what they put on the ground
     out.push(...this.landmarks.obstructions());
     out.push(...this.expressway.obstructions);
@@ -714,6 +718,9 @@ export class World {
    * Shows the street of the city the player is in, or puts every street away (indoors, on a
    * journey, behind the map). It used to show Lagos whatever city the player was in.
    */
+  /** How big what carries the player is (a paid ride along the streets), for the traffic to keep clear of */
+  public carried: { w: number; l: number } | null = null;
+
   public setStreetModeVisibility(visible: boolean): void {
     this.cityManager.show(visible ? this.cityManager.currentCityId : null, true);
   }
@@ -881,7 +888,7 @@ export class World {
 
     // Update instanced go-slow traffic: drivers keep clear of the player, as big as they are on the road
     const driven = player?.isDriving ? player.currentVehicle : null;
-    const size = driven ? outlineOf(driven.mesh) : null;
+    const size = driven ? outlineOf(driven.mesh) : this.carried;
     this.trafficSpawner.playerHalfWidth = size ? size.w / 2 : 0.35;
     this.trafficSpawner.playerHalfLength = size ? size.l / 2 : 1.4;
     this.trafficSpawner.playerYaw = driven?.mesh.rotation.y ?? 0;

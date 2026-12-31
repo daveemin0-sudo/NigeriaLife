@@ -102,6 +102,7 @@ export function spotNear(person: Actor, walker: Actor, distance: number): THREE.
   const dx = here.x - there.x;
   const dz = here.z - there.z;
   const length = Math.hypot(dx, dz) || 1;
+  distance = Math.max(distance, person.across);
   return new THREE.Vector3(there.x + (dx / length) * distance, 0, there.z + (dz / length) * distance);
 }
 

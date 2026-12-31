@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Builder } from '../world/kit/ArchKit';
 import type { CarSpec } from '../world/vehicles/CarBodyKit';
 
@@ -17,6 +18,8 @@ export interface CabinLayout {
   fabric: number;
   /** The panel down the middle of each seat */
   insert: number;
+  /** An old car: a radio, not a screen */
+  old: boolean;
   /** The ceiling */
   lining: number;
 }
@@ -40,17 +43,18 @@ function smooth(points: ReadonlyArray<readonly [number, number]>): THREE.Shape {
 /** An outline drawn from the side (z along, y up), carried across the car's width, its edges softened */
 function across(points: ReadonlyArray<readonly [number, number]>, width: number, soft = 0.014): THREE.BufferGeometry {
   const depth = Math.max(0.002, width - soft * 2);
-  const geo = new THREE.ExtrudeGeometry(smooth(points), { depth, bevelEnabled: soft > 0, bevelThickness: soft, bevelSize: soft, bevelOffset: -soft, bevelSegments: 2, curveSegments: 4 });
+  const geo = new THREE.ExtrudeGeometry(smooth(points), { depth, bevelEnabled: soft > 0, bevelThickness: soft, bevelSize: soft, bevelOffset: -soft, bevelSegments: soft > 0.02 ? 4 : 2, curveSegments: 6 });
   geo.translate(0, 0, -depth / 2);
   geo.rotateY(-Math.PI / 2);
-  return geo;
+  // Rounded, not cut in flats: only a real edge shows as one
+  return toCreasedNormals(geo, 0.75);
 }
 
 /** An outline drawn from the front (x across, y up), carried along the car */
 function along(points: ReadonlyArray<readonly [number, number]>, length: number): THREE.BufferGeometry {
   const geo = new THREE.ExtrudeGeometry(smooth(points), { depth: length, bevelEnabled: false, curveSegments: 5 });
   geo.translate(0, 0, -length / 2);
-  return geo;
+  return toCreasedNormals(geo, 0.75);
 }
 
 /** A disc facing the back of the car, at this point */
@@ -131,11 +135,23 @@ export function buildCarCabin(b: Builder, s: CarSpec, a: CabinLayout): void {
     b.box(0x08090b, 0.152, 0.05, 0.009, dx, s.belt - 0.13, stackZ - 0.002);
     for (let slat = 0; slat < 3; slat++) b.box(0x3b3f46, 0.146, 0.004, 0.006, dx, s.belt - 0.122 + slat * 0.014, stackZ - 0.006);
   }
-  b.box(0x050608, 0.25, 0.135, 0.008, 0, s.belt - 0.315, stackZ - 0.001);
-  b.box(0x123a63, 0.232, 0.118, 0.004, 0, s.belt - 0.307, stackZ - 0.006, { glow: true });
-  b.box(0x38bdf8, 0.13, 0.012, 0.003, -0.035, s.belt - 0.235, stackZ - 0.009, { glow: true });
-  b.box(0xe0f2fe, 0.08, 0.008, 0.003, -0.06, s.belt - 0.256, stackZ - 0.009, { glow: true });
-  for (let bar = 0; bar < 6; bar++) b.box(0x7dd3fc, 0.012, 0.015 + (bar % 3) * 0.012, 0.003, 0.035 + bar * 0.016, s.belt - 0.286, stackZ - 0.009, { glow: true });
+  if (a.old) {
+    // An old saloon has its radio: a cassette's slot, the station in green figures, a row of keys, and a pocket under it
+    b.box(0x0b0c0e, 0.2, 0.056, 0.012, 0, s.belt - 0.243, stackZ - 0.002);
+    b.box(0x020303, 0.11, 0.016, 0.004, -0.022, s.belt - 0.211, stackZ - 0.009);
+    b.box(0x14301c, 0.044, 0.016, 0.003, 0.062, s.belt - 0.211, stackZ - 0.009);
+    for (const dx of [0.05, 0.059, 0.071]) b.box(0x4ade80, 0.005, 0.009, 0.002, dx, s.belt - 0.2075, stackZ - 0.011, { glow: true });
+    for (let key = 0; key < 6; key++) b.box(0x3a3d43, 0.017, 0.009, 0.005, -0.056 + key * 0.0225, s.belt - 0.236, stackZ - 0.009);
+    for (const dx of [-0.086, 0.09]) disc(b, 0x2b2e33, 0.009, dx, s.belt - 0.226, stackZ - 0.01);
+    b.box(0x030304, 0.2, 0.05, 0.006, 0, s.belt - 0.312, stackZ);
+    b.box(0x26292e, 0.21, 0.007, 0.014, 0, s.belt - 0.318, stackZ - 0.003);
+  } else {
+    b.box(0x050608, 0.25, 0.135, 0.008, 0, s.belt - 0.315, stackZ - 0.001);
+    b.box(0x123a63, 0.232, 0.118, 0.004, 0, s.belt - 0.307, stackZ - 0.006, { glow: true });
+    b.box(0x38bdf8, 0.13, 0.012, 0.003, -0.035, s.belt - 0.235, stackZ - 0.009, { glow: true });
+    b.box(0xe0f2fe, 0.08, 0.008, 0.003, -0.06, s.belt - 0.256, stackZ - 0.009, { glow: true });
+    for (let bar = 0; bar < 6; bar++) b.box(0x7dd3fc, 0.012, 0.015 + (bar % 3) * 0.012, 0.003, 0.035 + bar * 0.016, s.belt - 0.286, stackZ - 0.009, { glow: true });
+  }
   for (const dx of [-0.15, 0.15]) {
     disc(b, CHROME, 0.024, dx, s.belt - 0.385, stackZ - 0.002);
     disc(b, 0x24272c, 0.018, dx, s.belt - 0.385, stackZ - 0.008);
@@ -176,8 +192,8 @@ export function buildCarCabin(b: Builder, s: CarSpec, a: CabinLayout): void {
     b.shape(insert, across([[z - 0.188, seatY + 0.03], [z - 0.178, seatY + 0.05], [z - 0.238, seatY + 0.52], [z - 0.25, seatY + 0.52]], panel, 0.004), x, 0, 0);
     for (const dx of [-panel / 2, panel / 2]) b.box(0xb9b0a0, 0.004, 0.5, 0.004, x + dx, seatY + 0.04, z - 0.222, { pitch: -0.13 });
     for (const hx of heads) {
-      for (const dx of [-0.055, 0.055]) b.cylinder(CHROME, 0.007, 0.09, hx + dx, seatY + 0.6, z - 0.335, { sides: 8 });
-      b.shape(fabric, across([[z - 0.285, seatY + 0.68], [z - 0.28, seatY + 0.8], [z - 0.32, seatY + 0.86], [z - 0.39, seatY + 0.83], [z - 0.395, seatY + 0.68]], 0.215, 0.026), hx, 0, 0);
+      for (const dx of [-0.055, 0.055]) b.cylinder(0x7d8088, 0.007, 0.09, hx + dx, seatY + 0.6, z - 0.335, { sides: 8 });
+      b.shape(fabric, across([[z - 0.285, seatY + 0.68], [z - 0.28, seatY + 0.8], [z - 0.32, seatY + 0.86], [z - 0.39, seatY + 0.83], [z - 0.395, seatY + 0.68]], 0.235, 0.045), hx, 0, 0);
     }
   };
   seat(driverX, hipZ, 0.52, [driverX]);

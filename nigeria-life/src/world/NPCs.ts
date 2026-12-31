@@ -1,3 +1,4 @@
+import { SUYA_STAND } from './street/StreetStalls';
 import * as THREE from 'three';
 import type { InteractiveObject } from './World';
 import { HumanMeshBuilder, type HumanConfig, type HumanRig, type Gender, type Outfit, type Hairstyle } from '../graphics/HumanMeshBuilder';
@@ -113,6 +114,7 @@ export class NPCs {
         new Actor({ id: `npc:${entry.id}`, name: entry.name, root, getRig: () => (this.models.has(id) ? null : story.rig), getSkinned: () => this.models.handleOf(id) }),
         entry.id
       );
+      if (entry.id === 'suya-master') story.actor.across = 1.6;
     }
   }
 
@@ -311,8 +313,9 @@ export class NPCs {
   // F. Suya Master (Mallam Bisi)
   private createSuyaMaster(): void {
     const suyaGroup = new THREE.Group();
-    suyaGroup.position.set(-13, 0.28, 16.5);
-    suyaGroup.rotation.y = Math.PI / 2;
+    // Behind his own grill, facing whoever comes along the pavement
+    suyaGroup.position.set(SUYA_STAND.x + 0.68, 0.28, SUYA_STAND.z + 0.1);
+    suyaGroup.rotation.y = -Math.PI / 2;
 
     const rig = this.human({
       gender: 'male',
@@ -334,7 +337,8 @@ export class NPCs {
       name: 'Mallam Bisi (Master Suya Griller)',
       category: 'Street Chef',
       description: '"Spicy beef fillet, kidney, and chicken suya seasoned with genuine Yaji pepper and sliced sweet red onions. Hot from the glowing firewood grill!"',
-      interactionPoint: new THREE.Vector3(-13, 0.28, 16.5),
+      // (across the fire from him)
+      interactionPoint: new THREE.Vector3(SUYA_STAND.x - 0.95, 0.28, SUYA_STAND.z),
     });
   }
 

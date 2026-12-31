@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { advert } from './expressway/Hoardings';
 import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { SignageLibrary } from '../materials/SignageLibrary';
-import { lampHalos, lampPools, setNightGlow, softSpot, type LampSpot } from './street/NightGlow';
+import { lampHalos, lampPools, setDarkness, setNightGlow, softSpot, type LampSpot } from './street/NightGlow';
 import { isInJunctionGap, splitAroundJunctions, FOOTBRIDGE, FOOTBRIDGES, bridgeNear, blocksCrossing } from './density/StreetLayout';
 
 export class Roads {
@@ -186,7 +186,8 @@ export class Roads {
     // each lamp and a softer one round it, so the ground between two lamps still reads on a phone
     const half = this.roadWidth / 2;
     const end = this.roadLength / 2;
-    const top = 0.3;
+    // (over the drain covers and kerb stones too, which do not lie quite level: those that stood higher stayed black)
+    const top = 0.322;
     const ground = [
       { minX: -half, maxX: half, minZ: -end, maxZ: end, y: 0.035 },
       ...splitAroundJunctions(-end, end).flatMap(([minZ, maxZ]) => [
@@ -241,6 +242,7 @@ export class Roads {
     else if (h >= 17.8 && h < 19.6) glow = this.smooth01((h - 17.8) / 1.8) * nightGlow;
     else if (h >= 5.7 && h < 6.9) glow = (1 - this.smooth01((h - 5.7) / 1.2)) * nightGlow;
 
+    setDarkness(glow);
     if (!this.powered) glow = 0;
     this.setLampGlow(glow);
 

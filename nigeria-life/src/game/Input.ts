@@ -134,6 +134,7 @@ export class InputManager {
     this.hoverReticle.rotation.x = -Math.PI / 2;
     this.hoverReticle.position.y = 0.03;
     this.scene.add(this.hoverReticle);
+    this.hoverReticle.visible = false; // (no ring lying in the road until a mouse points at the ground)
 
     // Setup Event Listeners
     window.addEventListener('pointermove', (event) => this.onPointerMove(event));

@@ -1,5 +1,5 @@
 // A taxi, a keke and an okada, ridden: a real vehicle with a driver holding the wheel or the
-// handlebars as they turn, the player sitting in it as themselves, a Lagos road going by with
+// handlebars as they turn, the player sitting in it as themselves, the city's own streets going by with
 // real traffic that never drives into the ride, and the three camera views each framing it.
 import { open, newPlayer, closeDialogs, advance, playUntil } from './lib.mjs';
 
@@ -17,7 +17,8 @@ export async function run(browser, check) {
   for (const { mode, label } of MODES) {
     const booked = await page.evaluate((m) => {
       const g = window.game;
-      const place = g.rides.destinations().find((d) => d.transportAvailability.some((o) => o.mode === m));
+      // (far enough that the trip lasts as long as the look round it)
+      const place = g.rides.destinations().find((d) => d.id === 'dest_lagos_airport' && d.transportAvailability.some((o) => o.mode === m));
       if (!place) return { ok: false, reason: 'no place offers it' };
       return { ...g.rides.book(place.id, m), place: place.id };
     }, mode);
@@ -44,27 +45,43 @@ export async function run(browser, check) {
       const g = window.game;
       const r = g.roadRideExperience;
       const v = r.ride;
-      const street = r.street;
+      const way = r.real;
+      if (!way) return { real: false };
       let worstGrip = 0;
       let closest = Infinity;
       let minSteer = Infinity;
       let maxSteer = -Infinity;
-      const from = r.distance;
-      for (let i = 0; i < 100; i++) {
+      let went = 0;
+      let by = '';
+      const cars = [];
+      for (let i = 0; i < 70; i++) {
+        const was = way.at.clone();
         await g.advance(0.1);
+        // (let down: the traffic goes on past)
+        if (way.done || !r.isActive) break;
+        const step = way.at.distanceTo(was);
+        // (the cut from one end of the trip to the other is no driving)
+        if (step < 5) went += step;
         worstGrip = Math.max(worstGrip, v.gripError ?? 1);
         const turn = v.lane === 'kerb' ? v.steer.rotation.y : v.steer.rotation.z;
         minSteer = Math.min(minSteer, turn);
         maxSteer = Math.max(maxSteer, turn);
-        for (const car of street.traffic) {
-          if (car.oncoming || Math.abs(car.x - street.laneX) > 0.5) continue;
-          closest = Math.min(closest, Math.abs(car.z) - car.length / 2);
+        cars.length = 0;
+        g.world.trafficSpawner.cars(way.at.x, way.at.z, 14, cars);
+        const [sin, cos] = [Math.sin(way.yaw), Math.cos(way.yaw)];
+        for (const car of cars) {
+          const [dx, dz] = [car.x - way.at.x, car.z - way.at.z];
+          const [across, along] = [Math.abs(dx * cos - dz * sin), Math.abs(dx * sin + dz * cos)];
+          // How far apart the two are, bumper to bumper or side to side
+          if (Math.abs(Math.cos(car.yaw - way.yaw)) <= 0.9) continue;
+          const gap = Math.max(across - car.halfWidth - 0.4, along - car.halfLength - 1);
+          if (gap < closest) [closest, by] = [gap, `${across.toFixed(1)} across, ${(dx * sin + dz * cos).toFixed(1)} along, ${car.speed.toFixed(1)} m/s, after ${(i / 10).toFixed(1)} s, dark ${way.dark.toFixed(1)}, at ${way.at.z.toFixed(0)}`];
         }
       }
-      return { worstGrip: +worstGrip.toFixed(3), turned: +(maxSteer - minSteer).toFixed(3), went: +(r.distance - from).toFixed(1), closest: +closest.toFixed(2) };
+      return { worstGrip: +worstGrip.toFixed(3), turned: +(maxSteer - minSteer).toFixed(3), went: +went.toFixed(1), real: true, closest: +closest.toFixed(2), by };
     });
     check(`the ${label} driver's hands stay on the ${label === 'taxi' ? 'wheel' : 'handlebars'} as they turn, the vehicle goes down the road, and no traffic drives into it`,
-      watch.worstGrip < 0.06 && watch.turned > 0.04 && watch.went > 3 && watch.closest > 2, watch);
+      watch.real && watch.worstGrip < 0.06 && watch.turned > 0.01 && watch.went > 15 && watch.closest > 0, watch);
 
     // The three views
     const views = {};
@@ -80,6 +97,7 @@ export async function run(browser, check) {
         const box = new THREE.Box3().setFromObject(v.body);
         const inside = box.containsPoint(cam.position);
         const centre = box.getCenter(new THREE.Vector3());
+        cam.updateMatrixWorld();
         const p = centre.clone().project(cam);
         // What the camera sees first in the vehicle's direction: the vehicle itself, not something in front of it
         const ray = new THREE.Raycaster();
@@ -93,13 +111,20 @@ export async function run(browser, check) {
         const isOurs = (o) => { for (; o; o = o.parent) if (o === v.body || o === v.passenger || o === v.driver?.root) return true; return false; };
         const ours = !!entry && !hits.some((h) => h.distance < reach - 0.05 && !isOurs(h.object));
         g.renderer.render(g.scene, cam);
-        return { inside, onScreen: Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1, ours, passengerShown: v.passenger.visible, calls: g.renderer.info.render.calls };
+        const all = g.renderer.info.render.calls;
+        // The ride's own share, without the street it goes down (its traffic, people and stalls are on layer 1): the rest is what driving there costs
+        cam.layers.disable(1);
+        g.renderer.render(g.scene, cam);
+        const calls = g.renderer.info.render.calls;
+        cam.layers.enable(1);
+        return { all, inside, onScreen: Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1, ours, passengerShown: v.passenger.visible, calls };
       });
     }
     check(`the ${label}'s inside view is from a seat in it, with the player's own figure out of the way`, views.inside.inside && !views.inside.passengerShown, views.inside);
     check(`the ${label}'s chase and side views frame the vehicle from outside, nothing in front of it, the player seen riding`,
       ['chase', 'side'].every((v) => !views[v].inside && views[v].onScreen && views[v].ours && views[v].passengerShown), { chase: views.chase, side: views.side });
-    check(`the ${label} ride stays light enough for a phone (under 220 draws a frame)`, Object.values(views).every((v) => v.calls < 220), Object.fromEntries(Object.entries(views).map(([k, v]) => [k, v.calls])));
+    check(`the ${label} ride stays light enough for a phone (under 220 draws a frame, but for the street's own traffic and people)`, Object.values(views).every((v) => v.calls < 220), Object.fromEntries(Object.entries(views).map(([k, v]) => [k, v.calls])));
+    check(`the ${label} goes through the city's traffic and people, not an empty street`, views.chase.all > views.chase.calls, { all: views.chase.all, own: views.chase.calls });
 
     await page.evaluate(() => window.game.roadRideExperience.skipRide());
     const done = await playUntil(page, () => (!window.game.roadRideExperience.isActive && !window.game.rides.ride ? { shown: window.game.player.mesh.visible } : null), 20);

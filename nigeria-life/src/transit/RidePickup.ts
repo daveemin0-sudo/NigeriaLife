@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { holdOn, type RideVehicle } from './RideModels';
+import type { CarBody } from '../world/Bodies';
+import { holdOn, showSkin, type RideVehicle } from './RideModels';
 
 export interface KerbSpot {
   x: number;
@@ -21,6 +22,10 @@ const BRAKING = 9;
 const DOOR_OPEN = 1.05;
 const DOOR_SECONDS = 0.5;
 
+/** Held up this long by the queue in front of it, it is as near as it will get, and stops there, if that is near enough; seconds, metres */
+const HELD = 4;
+const NEAR_ENOUGH = 28;
+
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
 /**
@@ -39,6 +44,16 @@ export class RidePickup {
   private opening: (() => void) | null = null;
   /** Poses the real driver at the controls; false if it is not there yet (set by the game) */
   public poseDriver: ((delta: number) => boolean) | null = null;
+  /** The vehicles about a place, so that it queues behind them like anybody else (set by the game) */
+  public traffic: ((x: number, z: number, range: number, out: CarBody[]) => void) | null = null;
+  /** Room for it in the lane where it comes in (set by the game) */
+  public makeRoom: ((x: number, z: number, yaw: number, half: number) => void) | null = null;
+  /** Where it is on the road, for the traffic to mind; null while there is none */
+  public body: CarBody | null = null;
+  private readonly about: CarBody[] = [];
+  private held = 0;
+  /** The queue would not move: on up to the kerb, whoever is in the way */
+  private pressing = false;
 
   constructor() {
     this.group.name = 'ride pickup';
@@ -52,11 +67,17 @@ export class RidePickup {
     this.left = Math.min(PICKUP_APPROACH, room);
     this.cruise = cruise;
     this.speed = cruise;
-    this.door = 0;
+    this.door = this.held = 0;
+    this.pressing = false;
+    const [halfWidth, halfLength] = vehicle.door ? [0.9, 2.25] : vehicle.wheels.length <= 2 ? [0.4, 1.05] : [0.65, 1.35];
+    this.body = { x: 0, z: 0, yaw: kerb.yaw, halfWidth, halfLength };
     this.group.add(vehicle.body);
     vehicle.body.visible = true;
+    // Whoever rode in it last is not still sat in it: the seat fills again as the ride starts
+    vehicle.passenger.visible = false;
     this.setDoor(0);
     this.place(0);
+    this.makeRoom?.(this.body.x, this.body.z, kerb.yaw, halfLength + 1.5);
     return this.eta;
   }
 
@@ -98,7 +119,16 @@ export class RidePickup {
     const v = this.vehicle;
     if (!v) return;
     if (this.left > 0) {
-      this.speed = this.left > BRAKING ? this.cruise : Math.max(0.7, this.cruise * Math.sqrt(this.left / BRAKING));
+      const easing = this.left > BRAKING ? this.cruise : Math.max(0.7, this.cruise * Math.sqrt(this.left / BRAKING));
+      // No faster than it can pull up behind whoever is in front, and away again as people do
+      const free = this.pressing ? Infinity : this.roomAhead();
+      this.speed = Math.min(easing, Math.sqrt(2 * 5 * Math.max(0, free)), this.speed + 4 * delta);
+      this.held = this.speed < 0.4 ? this.held + delta : 0;
+      if (this.held > HELD) {
+        if (this.left > PULL_IN && this.left < NEAR_ENOUGH) this.stopHere();
+        else this.pressing = true;
+        this.held = 0;
+      }
       const step = Math.min(this.left, this.speed * delta);
       this.left -= step;
       if (this.left < 0.03) this.left = 0;
@@ -118,11 +148,34 @@ export class RidePickup {
     }
   }
 
+  /** Metres to the back of whatever is in front of it, less a stride */
+  private roomAhead(): number {
+    const me = this.body;
+    if (!me || !this.traffic) return Infinity;
+    this.about.length = 0;
+    this.traffic(me.x, me.z, 18, this.about);
+    const [sin, cos] = [Math.sin(me.yaw), Math.cos(me.yaw)];
+    let free = Infinity;
+    for (const b of this.about) {
+      const [dx, dz] = [b.x - me.x, b.z - me.z];
+      const along = dx * sin + dz * cos;
+      if (along <= 0 || Math.abs(dx * cos - dz * sin) > me.halfWidth + b.halfWidth + 0.1) continue;
+      free = Math.min(free, along - b.halfLength - me.halfLength - 1.1);
+    }
+    return free;
+  }
+
+  /** It waits where it stands, out in the lane, instead of at the kerb it was sent to */
+  private stopHere(): void {
+    if (this.body) this.kerb = { x: this.body.x, z: this.body.z, yaw: this.kerb.yaw };
+    this.left = 0;
+  }
+
   /** The street gives the vehicle back */
   public release(): void {
     const v = this.vehicle;
     this.opening = null;
-    this.vehicle = null;
+    this.vehicle = this.body = null;
     if (!v) return;
     this.door = 0;
     if (v.door) {
@@ -151,6 +204,8 @@ export class RidePickup {
     const turn = -Math.atan(slope);
     v.body.position.set(x - Math.sin(yaw) * this.left + Math.cos(yaw) * out, 0, z - Math.cos(yaw) * this.left - Math.sin(yaw) * out);
     v.body.rotation.set(0, yaw + turn, 0);
+    if (this.body) Object.assign(this.body, { x: v.body.position.x, z: v.body.position.z, yaw: yaw + turn });
+    showSkin(v, true);
     if (v.lane === 'kerb') v.steer.rotation.set(v.steer.rotation.x, turn * 1.4, 0);
     else v.steer.rotation.z = turn * 3;
     if ((delta > 0 || this.left <= 0) && !this.poseDriver?.(delta)) holdOn(v);

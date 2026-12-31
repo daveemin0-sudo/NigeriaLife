@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { groundAt } from './density/StreetLayout';
 import { DrivableVehicle } from './DrivableVehicle';
 import { buildKitCar } from './vehicles/KitCar';
-import { danfoBands, farCar } from './vehicles/RealCars';
+import { danfoBands, farCar, kekeMan } from './vehicles/RealCars';
 import type { InteractiveObject } from './World';
 import { SignageLibrary } from '../materials/SignageLibrary';
 import { bodyOf, type CarBody } from './Bodies';
@@ -291,18 +291,18 @@ export class Vehicles {
     this.group.add(mechCar);
 
     // E. 2 Dispatch Okadas parked side-by-side near Bet9ja
-    // (men waiting on their bikes for the next passenger)
-    const okada1 = farCar('okada_ride', 0xffffff) ?? this.createOkada(0xef4444).group; // Red courier box
+    // (one left on its stand, the other man sat on his, waiting for the next passenger)
+    const okada1 = farCar('okada', 0x1d3f8f) ?? this.createOkada(0xef4444).group; // Red courier box
     // Against the wall, out of the way of people walking and of the footbridge stairs
     okada1.position.set(8.2, 0, 15.2);
     okada1.rotation.y = 0;
     okada1.rotation.z = -0.12; // tilted on kickstand
     this.group.add(okada1);
 
-    const okada2 = farCar('okada_ride', 0xffffff) ?? this.createOkada(0x10b981).group; // Emerald courier box
+    const okada2 = farCar('okada_ride', 0x9c1c1c) ?? this.createOkada(0x10b981).group; // Emerald courier box
     okada2.position.set(9.1, 0, 15.2);
     okada2.rotation.y = 0;
-    okada2.rotation.z = -0.12;
+    okada2.rotation.z = -0.03;
     this.group.add(okada2);
 
     // F. Golden Champagne Camry parked outside Palm View Apartments
@@ -331,7 +331,7 @@ export class Vehicles {
         return { group, wheels, lane: 'north', speed: 9, type };
       }
       case 'okada': {
-        const real = farCar('okada_ride', 0xffffff);
+        const real = farCar('okada_ride', 0x9c1c1c);
         if (real) return { group: real, wheels: [], lane: 'north', speed: 14, type };
         const { group, wheels } = this.createOkada(colorHex ?? 0x3b82f6);
         return { group, wheels, lane: 'north', speed: 14, type };
@@ -509,7 +509,7 @@ export class Vehicles {
     const real = farCar('keke', 0xf5b301);
     if (real) {
       // Its driver, seen through the open side
-      const man = farCar('keke_man', 0xffffff);
+      const man = kekeMan(0xd8d5cc);
       if (man) {
         real.add(man);
         return { group: real, wheels: [] };

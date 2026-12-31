@@ -14,7 +14,10 @@ import {
 } from '../world/vehicles/KekeOkadaModels';
 import { bakeToGeometry, bakingPeopleAsModels } from '../graphics/MeshBaker';
 import type { CarSpec } from '../world/vehicles/CarBodyKit';
+import { dressRealCar, isSaloon, kekeSaying, taxiMarksOn } from '../world/vehicles/RealCars';
 import { buildCarCabin } from './CarCabin';
+import { cutDoor, SALOON_DOOR } from './RideDoor';
+import { contactShadowGeometry, contactShadowMaterial } from '../world/traffic/TrafficSpawner';
 
 /**
  * What a ride is made of: the vehicle, the driver sitting in it with his hands on the wheel
@@ -201,6 +204,8 @@ export interface RideVehicle {
   passenger: THREE.Group;
   /** Hidden when the camera is inside, so nothing comes between it and the road */
   hideInside: THREE.Object3D[];
+  /** A car's real body, seen from outside; from the back seat it gives way to the cabin built for sitting in */
+  skin?: { outside: THREE.Object3D; inside: THREE.Object3D[] };
   /** The camera for each view, in the vehicle's own space: where it is and where it looks */
   views: Record<'inside' | 'chase' | 'side', { at: THREE.Vector3; look: THREE.Vector3; fov: number }>;
   /** The lane it keeps to */
@@ -211,6 +216,41 @@ export interface RideVehicle {
   door?: { hinge: THREE.Group; gap: THREE.Mesh };
   /** Car cabin measures for seated leg IK (absent on keke / okada) */
   cabin?: { floorY: number; dashBack: number };
+  /** On a keke or an okada: where the soles are, beside the middle, in the vehicle's own space */
+  feet?: { x: number; y: number; z: number };
+  /**
+   * On a keke or an okada: how the player sits in the back. Soles and hands either side of their own middle, in the
+   * vehicle's own space; no hands where they rest on the thighs. `lean` is forward.
+   */
+  back?: { lean: number; feet: { x: number; y: number; z: number }; hands?: { x: number; y: number; z: number } };
+}
+
+/** The real car round whoever looks from outside, or the cabin to sit in */
+export function showSkin(ride: RideVehicle, outside: boolean): void {
+  if (!ride.skin) return;
+  ride.skin.outside.visible = outside;
+  for (const part of ride.skin.inside) part.visible = !outside;
+}
+
+/** The real model in place of the parts drawn by hand, once it has come; those stay if it never does */
+function wearModel(ride: RideVehicle, parts: THREE.Object3D[], id: string, paint: number, wheelRadius: number, then?: () => void): void {
+  void dressRealCar(ride.body, parts, id, paint).then((real) => {
+    if (!real) return;
+    ride.wheels.splice(0, ride.wheels.length, ...real.wheels.map((w) => w.object));
+    ride.wheelRadius = wheelRadius;
+    then?.();
+  });
+}
+
+/** The soft dark patch on the road under it, as every vehicle in the traffic has: without it a ride floats down the street */
+function groundPatch(body: THREE.Group, width: number, length: number, z = 0): void {
+  const patch = new THREE.Mesh(contactShadowGeometry(), contactShadowMaterial());
+  patch.name = 'ride contact shadow';
+  patch.renderOrder = 1;
+  patch.userData.notBody = true;
+  patch.position.set(0, 0.012, z);
+  patch.scale.set(width * 1.2, 1, length * 1.08);
+  body.add(patch);
 }
 
 const view = (at: [number, number, number], look: [number, number, number], fov: number) => ({ at: new THREE.Vector3(...at), look: new THREE.Vector3(...look), fov });
@@ -250,6 +290,7 @@ export function buildRideCar(specId: string, paint: number | undefined, taxi: bo
   buildCarCabin(b, s, {
     floorY, seatY, driverX, dashBack, hipZ, rearHipZ, cabinFront, cabinBack, trim, fabric,
     insert: taxi ? 0x5d5247 : tall ? 0x4b3527 : 0x24262b,
+    old: taxi,
     lining: taxi ? 0xb7b0a4 : 0xc4beb2,
   });
   const cabin = b.build('cabin', { roughness: 0.7 });
@@ -310,7 +351,7 @@ export function buildRideCar(specId: string, paint: number | undefined, taxi: bo
   }
 
   const eye = seatY + (tall ? 0.78 : 0.72);
-  return {
+  const ride: RideVehicle = {
     body, wheels: car.wheels, wheelRadius: s.wheelRadius, steer,
     grips: [new THREE.Vector3(0.155, 0.06, 0.0), new THREE.Vector3(-0.155, 0.06, 0.0)],
     driver, passenger, hideInside: [passenger], door,
@@ -323,6 +364,30 @@ export function buildRideCar(specId: string, paint: number | undefined, taxi: bo
     },
     lane: 'inner',
   };
+  groundPatch(body, s.width, s.length);
+  // From outside it is the real car, as those round it in the traffic are; the drawn one stays where there is none
+  const outside = new THREE.Group();
+  body.add(outside);
+  void dressRealCar(outside, [], specId, s.paint ?? 0x9ca3af).then((real) => {
+    if (!real) return;
+    ride.wheels.push(...real.wheels.map((w) => w.object));
+    if (taxi) outside.add(taxiMarksOn(specId, outside));
+    ride.skin = { outside, inside: [car.group, cabin, tilt] };
+    // Its door is a piece of itself, not a board in its paint
+    if (!ride.door) return;
+    const front = ride.door.hinge.position.z;
+    const [foot, back] = [s.clearance + 0.12, front - 0.92];
+    const cut = cutDoor(outside, isSaloon(specId) ? SALOON_DOOR : [[[front, foot], [front, s.belt - 0.04], [back, s.belt - 0.04], [back, foot]]], isSaloon(specId) ? 1 : s.belt, new THREE.MeshStandardMaterial({ color: trim, roughness: 0.75, side: THREE.DoubleSide }));
+    if (!cut) return;
+    for (const part of ['hinge', 'gap'] as const) {
+      cut[part].visible = ride.door[part].visible;
+      ride.door[part].removeFromParent();
+      body.add(cut[part]);
+    }
+    cut.hinge.rotation.y = ride.door.hinge.rotation.y;
+    ride.door = cut;
+  });
+  return ride;
 }
 
 /**
@@ -363,10 +428,6 @@ export function buildRideKeke(): RideVehicle {
   const body = new THREE.Group();
   body.name = 'keke';
   const { sideCurtains } = addKekeBody(body);
-
-  const steer = buildKekeSteer();
-  body.add(steer);
-
   const wheels: THREE.Object3D[] = [];
   const front = plainWheel(KEKE_LAYOUT.wheelRadius, 0.14);
   front.position.set(KEKE_LAYOUT.frontWheel.x, KEKE_LAYOUT.frontWheel.y, KEKE_LAYOUT.frontWheel.z);
@@ -378,34 +439,45 @@ export function buildRideKeke(): RideVehicle {
     body.add(w);
     wheels.push(w);
   }
+  const drawn = [...body.children];
 
+  const steer = buildKekeSteer();
+  steer.position.set(0, 0.93, 0.47);
+  body.add(steer);
+
+  // (hips over the seats of the real model: tools/vehicles/keke.mjs)
   const driver = seatFigure(person(DRIVERS[0]), 0.9, 'bench');
-  driver.root.position.set(KEKE_LAYOUT.driver.x, KEKE_LAYOUT.driver.y, KEKE_LAYOUT.driver.z);
+  driver.root.position.set(0, 0.74, 0.1);
   body.add(driver.root);
   const passenger = new THREE.Group();
-  passenger.position.set(KEKE_LAYOUT.passengerL.x, KEKE_LAYOUT.passengerL.y, KEKE_LAYOUT.passengerL.z);
+  passenger.position.set(-0.28, 0.73, -0.68);
   body.add(passenger);
   // Someone else on the bench too
   const other = seatFigure(person({ gender: 'female', outfit: 'peplum_skirt', outfitColor: 0x0d9488, hairstyle: 'gele', skinTone: '#4a2c1d' }), 0.88, 'bench');
-  other.root.position.set(KEKE_LAYOUT.passengerR.x, KEKE_LAYOUT.passengerR.y, KEKE_LAYOUT.passengerR.z);
+  other.root.position.set(0.29, 0.73, -0.68);
   other.rig.leftArm.rotation.x = other.rig.rightArm.rotation.x = -0.5;
   body.add(other.root);
   // Sit-animation shoes hang below the deck — lift this figure's own verts only
   liftKekePassengerToDeck(other.root);
 
-  return {
+  const ride: RideVehicle = {
     body, wheels, wheelRadius: KEKE_LAYOUT.wheelRadius, steer,
     grips: [new THREE.Vector3(KEKE_LAYOUT.gripHalf, 0, 0), new THREE.Vector3(-KEKE_LAYOUT.gripHalf, 0, 0)],
     driver, passenger, hideInside: [passenger, sideCurtains],
+    feet: { x: 0.17, y: 0.345, z: 0.4 },
+    back: { lean: -0.06, feet: { x: 0.12, y: 0.345, z: -0.2 } },
     views: {
       // From the bench: the driver's back, his hands on the bars, Lagos through the windscreen
-      inside: view([-0.42, 1.5, -0.66], [0.05, 1.12, 8], 72),
+      inside: view([-0.36, 1.36, -0.72], [0.05, 1.08, 8], 72),
       chase: view([0, 2.9, -6.2], [0, 0.9, 4], 58),
       // From the lane beside, kept clear for it: the pavement has poles and umbrellas in the way
       side: view([5.4, 1.4, 0.1], [0, 0.95, 0], 50),
     },
     lane: 'kerb',
   };
+  groundPatch(body, 1.3, 2.6, -0.1);
+  wearModel(ride, drawn, 'keke', 0xf5b301, 0.205, () => body.add(kekeSaying()));
+  return ride;
 }
 
 /** An okada: a Boxer-type bike, the rider in his vest and helmet, the passenger behind */
@@ -414,9 +486,6 @@ export function buildRideOkada(): RideVehicle {
   body.name = 'okada';
   addOkadaBody(body);
 
-  const steer = buildOkadaSteer();
-  body.add(steer);
-
   const wheels: THREE.Object3D[] = [];
   for (const axle of [OKADA_LAYOUT.frontWheel, OKADA_LAYOUT.rearWheel]) {
     const w = buildSpokedWheel(OKADA_LAYOUT.wheelRadius, 0.1);
@@ -424,21 +493,29 @@ export function buildRideOkada(): RideVehicle {
     body.add(w);
     wheels.push(w);
   }
+  const drawn = [...body.children];
+
+  const steer = buildOkadaSteer();
+  steer.position.set(0, 1.1, 0.32);
+  body.add(steer);
 
   const driver = seatFigure(person({ gender: 'male', outfit: 'engineer_vest', outfitColor: 0x16a34a, trousersColor: 0x1e293b, hairstyle: 'short_crop', skinTone: '#3b2416' }), 0.9, 'bike');
-  driver.root.position.set(OKADA_LAYOUT.driver.x, OKADA_LAYOUT.driver.y, OKADA_LAYOUT.driver.z);
+  driver.root.position.set(0, 0.88, -0.27);
   driver.root.rotation.x = OKADA_LAYOUT.driver.pitch;
   body.add(driver.root);
   body.updateMatrixWorld(true);
   helmetOn(driver.rig, 0xfacc15);
   const passenger = new THREE.Group();
-  passenger.position.set(OKADA_LAYOUT.passenger.x, OKADA_LAYOUT.passenger.y, OKADA_LAYOUT.passenger.z);
+  passenger.position.set(0, 0.92, -0.66);
   body.add(passenger);
 
-  return {
+  const ride: RideVehicle = {
     body, wheels, wheelRadius: OKADA_LAYOUT.wheelRadius, steer,
-    grips: [new THREE.Vector3(OKADA_LAYOUT.gripHalf, 0, 0), new THREE.Vector3(-OKADA_LAYOUT.gripHalf, 0, 0)],
+    grips: [new THREE.Vector3(0.35, 0, 0), new THREE.Vector3(-0.35, 0, 0)],
     driver, passenger, hideInside: [passenger],
+    feet: { x: 0.24, y: 0.34, z: -0.06 },
+    // (feet on the pegs behind, holding on at the rider's waist)
+    back: { lean: 0.1, feet: { x: 0.21, y: 0.42, z: -0.46 }, hands: { x: 0.17, y: 1.04, z: -0.3 } },
     views: {
       // Over the rider's shoulder, from the back of the seat
       inside: view([-0.48, 1.88, -0.9], [0.08, 1.0, 8], 72),
@@ -447,6 +524,10 @@ export function buildRideOkada(): RideVehicle {
     },
     lane: 'kerb',
   };
+  groundPatch(body, 0.75, 2.1);
+  // (the real one has its own bars)
+  wearModel(ride, drawn, 'okada', 0xb91c1c, 0.3, () => steer.clear());
+  return ride;
 }
 
 /** Puts the driver's hands on the wheel or the bars, wherever they have been turned to */

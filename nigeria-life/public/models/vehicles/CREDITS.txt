@@ -18,7 +18,7 @@ Ambulance (LASAMBUS)         REM_Yankee        https://sketchfab.com/3d-models/r
   (its colours, markings and inside changed for Lagos)
 Ambulance stretcher          UsmanAzhar2256    https://sketchfab.com/3d-models/hospital-stretcher-trolley-edfeb93b201b4c8da2c7a4fb5dea090c
 Town bus (BRT)               own.guest        https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd
-Cafe racer (okada)           milinam2002      https://sketchfab.com/3d-models/c02dec85ac0541b8ab6dd56098706b50
-  (also with a rider, okada_ride.far.glb; the rider and the keke driver are from Microsoft Rocketbox, MIT: ../people/LICENSE.txt)
+Okada (commuter motorcycle)   made for the game (tools/vehicles/okada.mjs)
+  (those who ride it and the keke in traffic, riders.far.glb, are from Microsoft Rocketbox, MIT: ../people/LICENSE.txt)
 Sports bike                  3DHorse          https://sketchfab.com/3d-models/57b48aa4e3e441868123f47a7145fe87
-Keke (auto rickshaw)          sagarkalbande    https://sketchfab.com/3d-models/bb66fedb7b4a4abfa81033342febf6a8
+Keke (auto rickshaw)          made for the game (tools/vehicles/keke.mjs)

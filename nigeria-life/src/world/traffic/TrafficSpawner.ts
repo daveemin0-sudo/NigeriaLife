@@ -12,7 +12,7 @@ import { TOLL_X } from '../lekki/LekkiLayout';
 import { QUARTER_LANES, QUARTER_SIGNALS, stopsOn } from '../quarters/Lanes';
 import type { CarBody, Shove } from '../Bodies';
 import { buildKitCar } from '../vehicles/KitCar';
-import { farCab, farCar, lampsOf } from '../vehicles/RealCars';
+import { farCab, farCar, lampsOf, riddenShape } from '../vehicles/RealCars';
 import { headlightPool, headlightPoolShape } from '../vehicles/CarLights';
 
 export type VehicleKind =
@@ -63,16 +63,17 @@ const KINDS: KindSpec[] = [
   { kind: 'police', weight: 1, cruise: 13, tinted: false, stopsForPassengers: false, parkable: false },
 ];
 
-/** Lagos street paints: fleet neutrals, market brights, and supercar accents (lime / pearl / deep orange) */
+/** Lagos street paints: what most of them are (silver, grey, black, white, ash), then the wines, golds, greens and blues */
 const PAINTS = [
   0xf8fafc, 0xe5e7eb, 0xd1d5db, 0x9ca3af, 0x64748b, 0x475569,
   0x18181b, 0x111827, 0x0f172a,
-  0xfacc15, 0xf59e0b, 0xb45309, 0xea580c,
-  0x7f1d1d, 0x9f1239, 0x1e3a8a, 0x1d4ed8,
-  0x14532d, 0x166534, 0x0f766e, 0x44403c,
-  // Supercar showroom accents — rare but loud on Broad Street
+  0xc9a24a, 0xb08a4a, 0xb45309, 0x8a8f86,
+  0x7f1d1d, 0x5e1524, 0x1e3a8a, 0x23407a,
+  0x14532d, 0x166534, 0x0f5f5a, 0x44403c,
+  // Supercar showroom accents: rare, loud, and on nothing else
   0x84cc16, 0xa3e635, 0xf97316, 0xfb923c, 0x22d3ee, 0xe879f9,
 ];
+const LOUD = 6;
 /** Sentinel paint colour used to find the tintable body panels of a prototype */
 const PAINT_KEY = 0xfe01fd;
 
@@ -389,6 +390,8 @@ interface Batch {
   paintGeo: THREE.BufferGeometry | null;
   /** Head / tail lamp patches baked for night MeshBasic overlay */
   lightsGeo: THREE.BufferGeometry | null;
+  /** An okada or a keke whose shape holds everyone who may be on it (see riddenShape) */
+  ridden?: boolean;
   count: number;
   tail?: { x: number; y: number; size: number };
   /** Its headlamps' glow and the light they throw, in its own frame */
@@ -398,6 +401,56 @@ interface Batch {
   body?: THREE.InstancedMesh;
   paint?: THREE.InstancedMesh;
   lights?: THREE.InstancedMesh;
+}
+
+/**
+ * What an okada or a keke is drawn with: which of those in its shape are aboard, what each of them wears, and on an okada
+ * the colour of its tank, all from the one number its own instance carries, so that no two in a queue are the same men.
+ * It stays one draw for all the okadas and one for all the kekes.
+ */
+const RIDDEN_PARS = /* glsl */ `
+attribute float who;
+#ifdef USE_INSTANCING_COLOR
+bool isAboard() { return who < 0.75 || mod(floor(instanceColor.r / exp2(floor(who + 0.01) - 1.0) + 0.01), 2.0) > 0.5; }
+#else
+bool isAboard() { return true; }
+#endif`;
+const RIDDEN_COLOURS = /* glsl */ `
+const vec3 SHIRTS[12] = vec3[12](vec3(0.8, 0.79, 0.74), vec3(0.03, 0.06, 0.2), vec3(0.3, 0.02, 0.025), vec3(0.04, 0.2, 0.09), vec3(0.72, 0.42, 0.03), vec3(0.03, 0.032, 0.036), vec3(0.16, 0.3, 0.48), vec3(0.6, 0.14, 0.03), vec3(0.24, 0.25, 0.26), vec3(0.05, 0.27, 0.3), vec3(0.42, 0.3, 0.18), vec3(0.26, 0.07, 0.22));
+const vec3 TANKS[5] = vec3[5](vec3(0.42, 0.012, 0.012), vec3(0.42, 0.012, 0.012), vec3(0.012, 0.013, 0.015), vec3(0.015, 0.05, 0.3), vec3(0.3, 0.02, 0.016));`;
+function riddenMaterial(from: THREE.MeshPhysicalMaterial): THREE.MeshPhysicalMaterial {
+  const m = from.clone();
+  // (cloth and skin with a little less shine on them than a car)
+  m.clearcoat = 0.12;
+  m.roughness = 0.42;
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>${RIDDEN_PARS}${RIDDEN_COLOURS}`)
+      .replace('#include <color_vertex>', `
+vColor = vec4(color, 1.0);
+#ifdef USE_INSTANCING_COLOR
+{
+  float seat = floor(who + 0.01);
+  float roll = fract(instanceColor.g * (3.17 + seat * 5.31) + seat * 0.37);
+  if (who < -0.5) vColor.rgb *= TANKS[int(roll * 4.99)];
+  else if (who > 0.75) vColor.rgb *= who - seat > 0.25 ? SHIRTS[int(roll * 11.99)] : vec3(0.72 + 0.5 * fract(roll * 7.3));
+}
+#endif`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (!isAboard()) transformed = vec3(0.0);');
+  };
+  m.customProgramCacheKey = () => 'ridden';
+  return m;
+}
+/** Nor do those who are not aboard throw a shadow */
+function riddenShadow(): THREE.MeshDepthMaterial {
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>${RIDDEN_PARS}`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (!isAboard()) transformed = vec3(0.0);');
+  };
+  m.customProgramCacheKey = () => 'ridden-shadow';
+  return m;
 }
 
 interface ParkedCar {
@@ -442,6 +495,8 @@ export class TrafficSpawner {
   public nightLights = 0;
   /** The player's size on the road: on foot, or the vehicle they are driving (set by the world each frame) */
   /** Everyone on foot out on a carriageway (the crowd's own list): drivers stop short of them */
+  /** A vehicle on these lanes that is not the traffic's own (the cab somebody called, pulling in for them): kept behind, or gone round */
+  public guest: CarBody | null = null;
   public walkers: ReadonlyArray<{ x: number; z: number }> = [];
   /** Vehicles going round a U-turn from one lane into another, `t` of the way round */
   private readonly turning: Array<{ car: Car; lane: Lane; t: number; x: number; z: number; yaw: number; unseen: boolean }> = [];
@@ -476,8 +531,10 @@ export class TrafficSpawner {
   private mainGreen = 30;
   private crossGreen = 14;
   /** Every vehicle's baked shape, made once (by Lagos's traffic, the first) and shared by every city's */
-  private static shapes: Array<Pick<Batch, 'spec' | 'length' | 'width' | 'bodyGeo' | 'paintGeo' | 'lightsGeo'>> | null = null;
+  private static shapes: Array<Pick<Batch, 'spec' | 'length' | 'width' | 'bodyGeo' | 'paintGeo' | 'lightsGeo' | 'ridden'>> | null = null;
   private static bodyMat: THREE.MeshPhysicalMaterial | null = null;
+  private static riddenMat: THREE.MeshPhysicalMaterial | null = null;
+  private static riddenDepth: THREE.MeshDepthMaterial | null = null;
   private static paintMat: THREE.MeshPhysicalMaterial | null = null;
   private static lightsMat: THREE.MeshBasicMaterial | null = null;
   private lanes: Lane[] = [];
@@ -571,7 +628,7 @@ export class TrafficSpawner {
       const yaw = spot.yaw + (this.rand() - 0.5) * 0.08;
       this.dummy.rotation.set(0, yaw, spot.roll ?? 0);
       this.dummy.updateMatrix();
-      this.parked.push({ kind, paint: this.randomPaint(), matrix: this.dummy.matrix.clone(), x: spot.x, z: spot.z, yaw });
+      this.parked.push({ kind, paint: this.lookFor(kind, true), matrix: this.dummy.matrix.clone(), x: spot.x, z: spot.z, yaw });
     }
 
     this.createInstancedMeshes();
@@ -590,8 +647,8 @@ export class TrafficSpawner {
     this.batches = TrafficSpawner.shapes.map((shape) => ({ ...shape, count: 0, drawn: 0 }));
   }
 
-  private bake(vehicles: Vehicles): Array<Pick<Batch, 'spec' | 'length' | 'width' | 'bodyGeo' | 'paintGeo' | 'lightsGeo'>> {
-    const out: Array<Pick<Batch, 'spec' | 'length' | 'width' | 'bodyGeo' | 'paintGeo' | 'lightsGeo'>> = [];
+  private bake(vehicles: Vehicles): Array<Pick<Batch, 'spec' | 'length' | 'width' | 'bodyGeo' | 'paintGeo' | 'lightsGeo' | 'ridden'>> {
+    const out: Array<Pick<Batch, 'spec' | 'length' | 'width' | 'bodyGeo' | 'paintGeo' | 'lightsGeo' | 'ridden'>> = [];
     const fromGarage = new Set<VehicleKind>(['danfo', 'keke', 'okada', 'sedan', 'suv', 'taxi', 'police']);
     const paintKey = new THREE.Color(PAINT_KEY);
     const isPaint = (material: THREE.Material) => {
@@ -629,7 +686,8 @@ export class TrafficSpawner {
       const box = bodyGeo.boundingBox!.clone();
       if (paintGeo) box.union(paintGeo.boundingBox!);
 
-      out.push({ spec, length: box.max.z - box.min.z, width: box.max.x - box.min.x, bodyGeo, paintGeo, lightsGeo });
+      const ridden = spec.kind === 'okada' || spec.kind === 'keke' ? riddenShape(spec.kind) : null;
+      out.push({ spec, length: box.max.z - box.min.z, width: box.max.x - box.min.x, bodyGeo: ridden ?? bodyGeo, paintGeo, lightsGeo, ridden: !!ridden });
     }
     return out;
   }
@@ -965,8 +1023,16 @@ export class TrafficSpawner {
     return this.batches.findIndex((b) => allow(b.spec) && this.weightOf(b.spec) > 0);
   }
 
-  private randomPaint(): THREE.Color {
-    return new THREE.Color(PAINTS[Math.floor(this.rand() * PAINTS.length)]);
+  /** A vehicle's own look: its paint; or, of an okada or a keke, who is aboard (one bit each, the driver's first) and their number */
+  private lookFor(kind: number, parked = false): THREE.Color {
+    const roll = this.rand();
+    const { ridden, spec } = this.batches[kind];
+    if (!ridden) return new THREE.Color(PAINTS[Math.floor(roll * (PAINTS.length - (/aventador|porsche|chiron/.test(spec.body ?? '') ? 0 : LOUD)))]);
+    const own = (roll * 97.31) % 1;
+    // Left at the kerb: now and then its man sits in it waiting, mostly nobody
+    if (parked) return new THREE.Color(roll < 0.25 ? 1 : 0, own, 0);
+    if (spec.kind === 'okada') return new THREE.Color(roll < 0.5 ? 1 : roll < 0.8 ? 3 : 5, own, 0);
+    return new THREE.Color(roll < 0.2 ? 1 : roll < 0.38 ? 3 : roll < 0.58 ? 5 : 7, own, 0);
   }
 
   /** Fills every lane at Lagos density */
@@ -993,7 +1059,7 @@ export class TrafficSpawner {
         batch.count++;
         lane.cars.push({
           kind,
-          paint: this.randomPaint(),
+          paint: this.lookFor(kind),
           u,
           v: 0,
           cruise: batch.spec.cruise * (0.85 + this.rand() * 0.3),
@@ -1039,6 +1105,13 @@ export class TrafficSpawner {
     for (const batch of this.batches) {
       if (batch.count === 0) continue;
       batch.body = new THREE.InstancedMesh(batch.bodyGeo, bodyMat, batch.count);
+      if (batch.ridden) {
+        if (!TrafficSpawner.riddenMat) underStreetSun((TrafficSpawner.riddenMat = riddenMaterial(bodyMat)));
+        batch.body.material = TrafficSpawner.riddenMat;
+        batch.body.customDepthMaterial = TrafficSpawner.riddenDepth ??= riddenShadow();
+        // (from the first: who is aboard is part of how it is drawn)
+        batch.body.setColorAt(0, new THREE.Color(1, 0, 0));
+      }
       batch.body.castShadow = true;
       batch.body.frustumCulled = false;
       this.group.add(batch.body);
@@ -1248,6 +1321,7 @@ export class TrafficSpawner {
     if (!batch.body) return;
     const slot = batch.drawn++;
     batch.body.setMatrixAt(slot, matrix);
+    if (batch.ridden) batch.body.setColorAt(slot, paint);
     // Its contact shadow: the patch stretched to the car, a little past its sides and ends
     if (this.contactDrawn < 400) {
       this.contactScale.makeScale(batch.width * 1.2, 1, batch.length * 1.08);
@@ -1595,6 +1669,21 @@ export class TrafficSpawner {
         if (Math.abs(across - lane.fixed) < (yields ? 1.2 : (lane.axis === 'z' ? playerX : playerZ) + 1.05)) playerU = (lane.axis === 'z' ? playerPos.z : playerPos.x) * lane.dir;
       }
 
+      // The cab that was called, where it takes up this lane
+      const { guest } = this;
+      let guestU = Infinity;
+      let guestLong = 0;
+      let guestWide = 0;
+      let guestOff = Infinity;
+      if (guest) {
+        const [cos, sin] = [Math.abs(Math.cos(guest.yaw)), Math.abs(Math.sin(guest.yaw))];
+        const along = lane.axis === 'z';
+        guestLong = along ? cos * guest.halfLength + sin * guest.halfWidth : cos * guest.halfWidth + sin * guest.halfLength;
+        guestWide = along ? cos * guest.halfWidth + sin * guest.halfLength : cos * guest.halfLength + sin * guest.halfWidth;
+        guestOff = (along ? guest.x : guest.z) - lane.fixed;
+        guestU = (along ? guest.z : guest.x) * lane.dir;
+      }
+
       // Where the player is along this lane (for the far cars, stepped only now and then)
       const playerAlong = playerPos ? (lane.axis === 'z' ? playerPos.z : playerPos.x) * lane.dir : 0;
       const laneFar = !!playerPos && Math.abs(lane.fixed - (lane.axis === 'z' ? playerPos.x : playerPos.z)) > this.drawDistance + 5;
@@ -1617,6 +1706,9 @@ export class TrafficSpawner {
         // Furthest point this car may reach: behind its leader, the player, or a red stop line
         let limit = leaderRear - 1.8 - car.length / 2;
         if (car.u + car.length / 2 <= playerU) limit = Math.min(limit, playerU - playerLong - 1.2 - car.length / 2);
+        // Behind the cab that is setting down or picking up in this lane
+        const cab = Math.abs(guestOff - (car.off ?? 0)) < guestWide + this.batches[car.kind].width / 2 + 0.12 ? guestU - guestLong - car.u - car.length / 2 : Infinity;
+        if (cab > -1.5) limit = Math.min(limit, car.u + cab - 1.3);
         // A vehicle turning across the lane ahead: wait short of it
         for (const t of this.turning) {
           if (t.car === car || t.unseen) continue;
@@ -1723,6 +1815,9 @@ export class TrafficSpawner {
           const slower = lane.cars[ci - 1];
           if (slower && slower.v < cruise * 0.82 && leaderRear - car.u - car.length / 2 < 9 + car.v * 1.4) moved.push({ car, lane, why: 'pass' });
         }
+
+        // ... and round the cab standing at the kerb, rather than wait for whoever called it
+        if (cab > 0 && cab < 6 + car.v * 2 && nearby && !car.settle && !car.off && car.v > 0.8 && changing(lane)) moved.push({ car, lane, why: 'pass' });
 
         // A siren coming up behind: over to the edge and slow, till it has gone past
         let yielding = false;
@@ -1861,6 +1956,7 @@ export class TrafficSpawner {
       batch.body.visible = hasAny;
       batch.body.count = batch.drawn;
       if (hasAny) batch.body.instanceMatrix.needsUpdate = true;
+      if (hasAny && batch.ridden) batch.body.instanceColor!.needsUpdate = true;
       if (batch.paint) {
         batch.paint.visible = hasAny;
         batch.paint.count = batch.drawn;
@@ -1991,7 +2087,7 @@ export class TrafficSpawner {
    */
   private blinkTo(car: Car, x: number, z: number, yaw: number, toward: number, playerPos?: THREE.Vector3): void {
     if (this.amberLit + 2 > 120) return;
-    if (playerPos && (x - playerPos.x) ** 2 + (z - playerPos.z) ** 2 > BRAKE_REACH * BRAKE_REACH) return;
+    if (playerPos && (x - playerPos.x) ** 2 + (z - playerPos.z) ** 2 > this.glowReach ** 2) return;
     const batch = this.batches[car.kind];
     if (!batch || batch.width < 1.3) return;
     const fx = Math.sin(yaw);
@@ -2023,10 +2119,15 @@ export class TrafficSpawner {
     })());
   }
 
+  /** How far off a lamp's glow is seen: after dark further than the car itself; by day a glow with no car under it hangs in the air */
+  private get glowReach(): number {
+    return this.nightLights > 0.5 ? BRAKE_REACH : Math.min(BRAKE_REACH, this.drawDistance);
+  }
+
   /** Two glowing brake lights on the back of a braking car, if it is near enough to see them */
   private lightBrakes(car: Car, x: number, z: number, yaw: number, playerPos?: THREE.Vector3): void {
     if (this.brakeLit + 2 > BRAKE_LAMPS) return;
-    if (playerPos && (x - playerPos.x) ** 2 + (z - playerPos.z) ** 2 > BRAKE_REACH * BRAKE_REACH) return;
+    if (playerPos && (x - playerPos.x) ** 2 + (z - playerPos.z) ** 2 > this.glowReach ** 2) return;
     const batch = this.batches[car.kind];
     if (!batch || batch.width < 1.3) return;
     const fx = Math.sin(yaw);
@@ -2186,6 +2287,31 @@ export class TrafficSpawner {
 
   private bodyPool: CarBody[] = [];
   private bodiesUsed = 0;
+
+  /** The cars of the lane there move up and hang back until `half` metres are free to either side of the place */
+  public makeRoom(x: number, z: number, yaw: number, half: number): void {
+    for (const lane of this.lanes) {
+      const long = lane.axis === 'z';
+      const dir = long ? Math.cos(yaw) : Math.sin(yaw);
+      if (dir * lane.dir < 0.7 || Math.abs(lane.fixed - (long ? x : z)) > 1.6) continue;
+      const u = (long ? z : x) * lane.dir;
+      if (u < lane.uMin || u > lane.uMax) continue;
+      // (the first car of a lane is the one furthest along it)
+      let front = u - half;
+      for (const car of lane.cars) {
+        if (car.u > u || car.shown === false) continue;
+        car.u = Math.min(car.u, front - car.length / 2);
+        front = car.u - car.length / 2 - 1.8;
+      }
+      let rear = u + half;
+      for (let i = lane.cars.length - 1; i >= 0; i--) {
+        const car = lane.cars[i];
+        if (car.u <= u || car.shown === false) continue;
+        car.u = Math.max(car.u, rear + car.length / 2);
+        rear = car.u + car.length / 2 + 1.8;
+      }
+    }
+  }
 
   /** The vehicles within `range` of a point, moving or parked, as boxes on the ground (added to `out`) */
   public cars(x: number, z: number, range: number, out: CarBody[]): void {

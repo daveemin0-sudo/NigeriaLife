@@ -73,6 +73,7 @@ import { NetworkManager } from '../multiplayer/NetworkManager';
 import { ChatBox } from '../ui/ChatBox';
 import { FlightExperience } from '../transit/FlightExperience';
 import { RoadRideExperience } from '../transit/RoadRideExperience';
+import { CityRide } from '../transit/CityRide';
 import { AirportInterior } from '../interiors/templates/AirportInterior';
 import { RidePickup, PICKUP_LEAST_ROAD, PICKUP_REACH } from '../transit/RidePickup';
 import { RideBar } from '../ui/RideBar';
@@ -217,7 +218,7 @@ import { OnlineAccount } from '../online/OnlineAccount';
 import { CloudSyncService } from '../backend/CloudSyncService';
 import { Qualifications } from '../life/Qualifications';
 import { Wayfinder, type Way } from '../world/plan/Wayfinder';
-import { AutoDrive, type Divided } from '../world/AutoDrive';
+import { AutoDrive, type AutoHooks, type Divided } from '../world/AutoDrive';
 import { LAGOS_AREAS, PLACE_DOORS } from '../world/LagosAreas';
 import { TrafficSpawner, contactShadowGeometry, contactShadowMaterial } from '../world/traffic/TrafficSpawner';
 import { DrivableVehicle } from '../world/DrivableVehicle';
@@ -684,6 +685,8 @@ export class Game {
     this.scene.add(this.roadRideExperience.group);
     this.scene.add(this.rideAtKerb.group);
     this.rideAtKerb.poseDriver = (delta) => this.roadRideExperience.poseDriver(delta);
+    this.rideAtKerb.traffic = (x, z, range, out) => this.world.trafficSpawner.cars(x, z, range, out);
+    this.rideAtKerb.makeRoom = (x, z, yaw, half) => this.world.trafficSpawner.makeRoom(x, z, yaw, half);
     this.rideBar = new RideBar(this.rides);
     // The player rides as themselves: their own figure sits in the back, or behind the okada man
     this.roadRideExperience.passengerLook = () => createHumanForConfig(this.player.config);
@@ -772,6 +775,8 @@ export class Game {
 
     // Wire Road Ride Arrival & City Activation
     this.roadRideExperience.onRideCompleted = (ride) => {
+      this.world.carried = null;
+      this.world.viewCamera = this.cameraManager.camera;
       this.transitHUD.hideRideHUD();
       this.world.setStreetModeVisibility(true);
       this.player.mesh.visible = true;
@@ -4943,10 +4948,32 @@ export class Game {
     this.saveRideInTransit(spot, name);
     CloudSyncService.getInstance().saveNow();
     this.onJourneyCompleted = arrived;
-    this.world.setStreetModeVisibility(false);
+    // Along the city's own streets where it has them laid out with their traffic; elsewhere down a road of its own
+    const along = this.world.cityManager.currentCityId === 'lagos' && ride.destinationCityId === 'lagos' ? this.alongTheStreets(ride, spot) : null;
+    if (!along) this.world.setStreetModeVisibility(false);
+    // The street's traffic and people are drawn for whoever looks: from the vehicle, for as long as the ride lasts
+    if (along) this.world.viewCamera = this.roadRideExperience.rideCamera;
     this.player.mesh.visible = false;
-    this.roadRideExperience.startRide(ride);
+    this.roadRideExperience.startRide(ride, along);
     this.transitHUD.showRideHUD(ride, { turnBackTo: from });
+  }
+
+  /** The ride through the real streets, the one riding carried along where the vehicle is; null where no road joins the two places */
+  private alongTheStreets(ride: RideDetails, spot: { x: number; z: number }): CityRide | null {
+    const [kind, size] = ride.vehicleType === 'keke' ? ['keke', { w: 1.3, l: 2.7 }] as const
+      : ride.vehicleType === 'bike' || ride.vehicleType === 'okada' ? ['okada', { w: 0.8, l: 2.1 }] as const
+      : ['sedan', { w: 1.8, l: 4.5 }] as const;
+    return CityRide.plan({
+      ...this.autoHooks(),
+      ground: (x, z, y) => DrivableVehicle.ground?.(x, z, y) ?? 0,
+      makeRoom: (x, z, yaw, half) => this.world.trafficSpawner.makeRoom(x, z, yaw, half),
+      carry: (at, yaw, body) => {
+        this.world.carried = body;
+        this.player.mesh.position.copy(at);
+        this.player.mesh.rotation.y = yaw;
+        this.player.position.copy(at);
+      },
+    }, this.player.position, spot, kind, size);
   }
 
   /** Turned back: set down where the ride was booked. The fare stays paid, as the button said. */
@@ -5179,22 +5206,9 @@ export class Game {
     if (!started.ok && started.reason && started.reason !== 'busy') showGameToast(started.reason, 'warning');
   }
 
-  /** The car drives itself where the directions lead; without any, the map opens to choose a place */
-  private toggleAuto(): void {
-    if (!this.player.isDriving || !this.player.currentVehicle) return;
-    if (DrivableVehicle.auto) {
-      DrivableVehicle.auto = null;
-      showGameToast('🚗 You have the wheel.', 'info', 2000);
-      return;
-    }
-    if (!this.routeGuide.active) {
-      this.autoWanted = true;
-      showGameToast('🚗 Choose where the car should take you, then Drive there.', 'info', 4200);
-      document.getElementById('nav-btn-map')?.click();
-      return;
-    }
-    TrafficSpawner.playerYields = () => DrivableVehicle.auto?.yielding ?? false;
-    const auto = new AutoDrive({
+  /** What a vehicle that drives itself sees of the street */
+  private autoHooks(): AutoHooks {
+    return {
       roads: () => DrivableVehicle.roads?.() ?? null,
       bodies: (x, z, range, out) => {
         out.push(...Bodies.carsNear(x, z, range));
@@ -5210,7 +5224,25 @@ export class Game {
       // The road to Epe past the toll gate is as fast as its traffic
       cruiseAt: (x, z) => (this.world.cityManager.currentCityId === 'lagos' && x > TOLL_X + 60 && Math.abs(z - LEKKI.z) < LEKKI.half ? 22 : 13.5),
       lightAhead: (x, z, yaw) => (this.world.cityManager.currentCityId === 'lagos' ? this.world.trafficSpawner : this.world.cityManager.lifeHere()?.traffic)?.lightAhead(x, z, yaw) ?? Infinity,
-    });
+    };
+  }
+
+  /** The car drives itself where the directions lead; without any, the map opens to choose a place */
+  private toggleAuto(): void {
+    if (!this.player.isDriving || !this.player.currentVehicle) return;
+    if (DrivableVehicle.auto) {
+      DrivableVehicle.auto = null;
+      showGameToast('🚗 You have the wheel.', 'info', 2000);
+      return;
+    }
+    if (!this.routeGuide.active) {
+      this.autoWanted = true;
+      showGameToast('🚗 Choose where the car should take you, then Drive there.', 'info', 4200);
+      document.getElementById('nav-btn-map')?.click();
+      return;
+    }
+    TrafficSpawner.playerYields = () => DrivableVehicle.auto?.yielding ?? false;
+    const auto = new AutoDrive(this.autoHooks());
     auto.take(this.routeGuide.way, this.player.currentVehicle?.mesh.position);
     DrivableVehicle.auto = auto;
     showGameToast(`🚗 Auto drive to ${this.routeGuide.destination}. Touch the wheel or a pedal to take over.`, 'success', 4200);
@@ -5317,7 +5349,7 @@ export class Game {
 
   private placeCarContact(): void {
     const car = this.player.isDriving ? this.player.currentVehicle : null;
-    if (!car || /okada|keke|bicycle/.test(String(car.type))) {
+    if (!car || /bicycle/.test(String(car.type))) {
       if (this.carContact) this.carContact.visible = false;
       return;
     }
@@ -5583,6 +5615,7 @@ export class Game {
     // Drivers on the way, riders with orders, replies to messages
     this.rides.update(delta);
     this.rideAtKerb.update(delta);
+    this.world.trafficSpawner.guest = this.rideAtKerb.body;
     this.rideBar?.update();
 
     // Building work goes on by the world's clock whoever is playing: once a second, show how far it has got,

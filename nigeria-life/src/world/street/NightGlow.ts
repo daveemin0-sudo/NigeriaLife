@@ -84,6 +84,10 @@ export function lightAtNight(object: THREE.Object3D, material: THREE.Material & 
   shown.push({ object, material, full });
 }
 
+let dark = 0;
+/** How dark it is out: 0 by day, 1 at night, power cut or no */
+export const darkness = (): number => dark;
+export const setDarkness = (level: number): void => void (dark = level);
 /** What glows in `root` is put away for good: it leaves the lamps' clock, which would else hold on to it */
 export function forgetAtNight(root: THREE.Object3D): void {
   const gone = new Set<THREE.Object3D>();

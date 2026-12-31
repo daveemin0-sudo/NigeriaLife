@@ -48,6 +48,8 @@ export class Actor {
   public carried: THREE.Object3D | null = null;
   /** Where this actor faces when left alone (NPCs return to it after turning to someone). */
   public homeYaw: number;
+  /** Stands behind something (a grill, a counter): whoever comes up to them stops at least this far off, not in it */
+  public across = 0;
 
   private readonly getRig: () => HumanRig | null;
   private readonly getSkinned: () => { applyPose: (pose: PoseState) => void } | null;

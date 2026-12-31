@@ -55,7 +55,8 @@ async function inspect(page, label) {
         const n = o.geometry?.attributes?.position?.count ?? 0;
         for (let i = 0; i < n; i++) {
           o.getVertexPosition(i, vec);
-          local.copy(vec).applyMatrix4(inv);
+          // (a skinned corner is given in its mesh's own space, as it is drawn: the ride may be on raised ground by now)
+          local.copy(vec).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
           minY = Math.min(minY, local.y); maxY = Math.max(maxY, local.y);
           minZ = Math.min(minZ, local.z); maxZ = Math.max(maxZ, local.z);
           minX = Math.min(minX, local.x); maxX = Math.max(maxX, local.x);
@@ -248,8 +249,11 @@ export async function run(browser, check) {
           for (let p = o.parent; p && shown; p = p.parent) if (!p.visible) shown = false;
           if (shown) liveShown = true;
         });
+        // (the ride's own share: the street's traffic and people, on layer 1, cost what they cost to drive among)
         window.game.renderer.info.reset();
+        r.rideCamera.layers.disable(1);
         window.game.renderer.render(window.game.scene, r.rideCamera);
+        r.rideCamera.layers.enable(1);
         return { passengerGroup: v.passenger.visible, liveShown, calls: window.game.renderer.info.render.calls };
       });
       await shot(page, `${mode}-${view}`);

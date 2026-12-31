@@ -108,6 +108,16 @@ export function flattenFoot(foot: THREE.Bone, body: THREE.Object3D): void {
   if (sole.dot(down) < 0.97) swingBone(foot, sole, down);
 }
 
+/** Lays a hand over the grip it holds: the palm on it, the fingers forward and down by the levers, not held out flat over it */
+export function layHand(hand: THREE.Bone, body: THREE.Object3D): void {
+  const knuckle = hand.children.find((c) => c.name.startsWith('index_01'));
+  if (!knuckle) return;
+  hand.updateWorldMatrix(true, true);
+  const now = from.copy(knuckle.getWorldPosition(from)).sub(hand.getWorldPosition(to)).normalize();
+  body.getWorldQuaternion(parent);
+  swingBone(hand, now, to.set(0, -0.55, 1).normalize().applyQuaternion(parent));
+}
+
 /**
  * The one who drives a booked ride: the real character model, seated at the controls of whichever
  * vehicle is out, both hands on the wheel or the bars and following them as they turn, looking about.
@@ -267,7 +277,17 @@ export class RideDriver {
       worst = Math.max(worst, this.reachArm(arm, grip, ride));
     }
     ride.gripError = worst;
+    // (on bars; round a steering wheel they already lie along it)
+    if (ride.feet) for (const arm of this.arms) layHand(arm.end, ride.body);
     if ((this.kind === 'taxi' || this.kind === 'car') && ride.cabin) this.poseLegs(ride);
+    if (ride.feet) {
+      ride.body.getWorldQuaternion(parent);
+      for (const leg of this.legs) {
+        ride.body.localToWorld(footTarget.set(leg.side * ride.feet.x, ride.feet.y + SOLE, ride.feet.z));
+        reachTwoBone(leg, footTarget, poleWorld.set(leg.side * 0.45, 1, 0.6).applyQuaternion(parent), 0);
+        flattenFoot(leg.end, ride.body);
+      }
+    }
     if (this.head && look) {
       ride.body.getWorldQuaternion(parent);
       to.copy(UP).applyQuaternion(parent);

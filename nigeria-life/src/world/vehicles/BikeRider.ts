@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { CharacterConfig } from '../../player/CharacterCustomization';
 import { type SkinnedCharacterHandle } from '../../graphics/people/SkinnedCharacter';
 import { loadSelf } from '../../graphics/people/real/RealPerson';
-import { flattenFoot, reachTwoBone, type TwoBone } from '../../transit/RideDriver';
+import { flattenFoot, layHand, reachTwoBone, type TwoBone } from '../../transit/RideDriver';
 
 /** Where a rider is on a bike or in a keke, in its own space (it faces +z) */
 export interface RiderPlace {
@@ -15,14 +15,16 @@ export interface RiderPlace {
 }
 
 export const RIDER_PLACES: Record<string, RiderPlace> = {
-  okada: { hips: { y: 0.86, z: -0.4 }, lean: 0.3, grip: { x: 0.36, y: 1.1, z: 0.32 }, foot: { x: 0.24, y: 0.34, z: -0.06 } },
+  okada: { hips: { y: 0.86, z: -0.29 }, lean: 0.36, grip: { x: 0.36, y: 1.13, z: 0.24 }, foot: { x: 0.24, y: 0.34, z: -0.06 } },
   superbike: { hips: { y: 0.94, z: -0.34 }, lean: 0.72, grip: { x: 0.3, y: 0.9, z: 0.38 }, foot: { x: 0.2, y: 0.37, z: -0.24 } },
-  keke: { hips: { y: 0.67, z: -0.02 }, lean: 0.06, grip: { x: 0.26, y: 0.93, z: 0.46 }, foot: { x: 0.15, y: 0.19, z: 0.36 } },
+  keke: { hips: { y: 0.74, z: 0.1 }, lean: 0.06, grip: { x: 0.26, y: 0.93, z: 0.46 }, foot: { x: 0.17, y: 0.345, z: 0.4 } },
 };
 
 const SCALE = 0.9;
 /** From the ankle bone down to the sole */
 const SOLE = 0.1;
+/** From the wrist to the middle of the palm */
+const PALM = 0.07;
 const a = new THREE.Vector3();
 const target = new THREE.Vector3();
 const pole = new THREE.Vector3();
@@ -101,18 +103,25 @@ export class BikeRider {
     const mask = bike.children[0]?.layers.mask ?? 1;
     handle.root.traverse((o) => { o.layers.mask = mask; });
     bike.add(this.holder);
-    this.holder.position.set(0, 0, 0);
-    this.holder.rotation.set(place.lean, 0, 0);
     this.holder.scale.setScalar(SCALE);
     handle.play('sit', 0);
     handle.update(0.25);
-    bike.updateMatrixWorld(true);
     const pelvis = handle.root.getObjectByName('pelvis');
-    if (pelvis) {
+    const shoulder = this.limbs.find((l) => l.arm);
+    // Sat where they sit; whoever's arms are too short for the bars from there comes up the seat and leans in till they reach
+    for (let up = 0; up < 8; up++) {
+      this.holder.position.set(0, 0, 0);
+      this.holder.rotation.set(place.lean + up * 0.04, 0, 0);
+      bike.updateMatrixWorld(true);
+      if (!pelvis) break;
       pelvis.getWorldPosition(a);
       bike.worldToLocal(a);
-      this.holder.position.set(-a.x, place.hips.y - a.y, place.hips.z - a.z);
+      this.holder.position.set(-a.x, place.hips.y - a.y, place.hips.z + up * 0.02 - a.z);
       bike.updateMatrixWorld(true);
+      if (!shoulder) break;
+      const long = shoulder.upper.getWorldPosition(a).distanceTo(shoulder.lower.getWorldPosition(pole)) + pole.distanceTo(shoulder.end.getWorldPosition(target));
+      bike.worldToLocal(a);
+      if (Math.hypot(Math.abs(a.x) - place.grip.x, a.y - place.grip.y, a.z - place.grip.z) < long * 0.94 + PALM) break;
     }
     for (const limb of this.limbs) {
       limb.upperRest.copy(limb.upper.quaternion);
@@ -146,7 +155,8 @@ export class BikeRider {
         target.set(dx * Math.cos(steer) + dz * Math.sin(steer), place.grip.y, stem - dx * Math.sin(steer) + dz * Math.cos(steer));
         bike.localToWorld(target);
         pole.set(limb.side * 0.8, -0.8, -0.2).applyQuaternion(facing);
-        reachTwoBone(limb, target, pole, 0.07);
+        reachTwoBone(limb, target, pole, PALM);
+        layHand(limb.end, bike);
       } else {
         target.set(limb.side * place.foot.x, place.foot.y + SOLE, place.foot.z);
         bike.localToWorld(target);
