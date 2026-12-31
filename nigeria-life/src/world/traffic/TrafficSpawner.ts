@@ -2147,6 +2147,31 @@ export class TrafficSpawner {
   private bodyPool: CarBody[] = [];
   private bodiesUsed = 0;
 
+  /** The cars of the lane there move up and hang back until `half` metres are free to either side of the place */
+  public makeRoom(x: number, z: number, yaw: number, half: number): void {
+    for (const lane of this.lanes) {
+      const long = lane.axis === 'z';
+      const dir = long ? Math.cos(yaw) : Math.sin(yaw);
+      if (dir * lane.dir < 0.7 || Math.abs(lane.fixed - (long ? x : z)) > 1.6) continue;
+      const u = (long ? z : x) * lane.dir;
+      if (u < lane.uMin || u > lane.uMax) continue;
+      // (the first car of a lane is the one furthest along it)
+      let front = u - half;
+      for (const car of lane.cars) {
+        if (car.u > u || car.shown === false) continue;
+        car.u = Math.min(car.u, front - car.length / 2);
+        front = car.u - car.length / 2 - 1.8;
+      }
+      let rear = u + half;
+      for (let i = lane.cars.length - 1; i >= 0; i--) {
+        const car = lane.cars[i];
+        if (car.u <= u || car.shown === false) continue;
+        car.u = Math.max(car.u, rear + car.length / 2);
+        rear = car.u + car.length / 2 + 1.8;
+      }
+    }
+  }
+
   /** The vehicles within `range` of a point, moving or parked, as boxes on the ground (added to `out`) */
   public cars(x: number, z: number, range: number, out: CarBody[]): void {
     this.bodiesUsed = 0;

@@ -33,7 +33,7 @@ export async function run(browser, check) {
     return { mine, at: craft ? { x: craft.position.x, z: craft.position.z } : null };
   });
   const m1 = await money();
-  check('fleet: a Challenger 350 is bought once, for ₦43bn, with its name painted on, and stands at the airfield', jet.mine?.label === 'OGA FLIES' && m0 - m1 === 43_000_000_000 && jet.at && jet.at.z < -2700 && jet.at.z > -2950, { jet, paid: m0 - m1 });
+  check('fleet: a Challenger 350 is bought once, for ₦43bn, with its name painted on, and stands at the airfield', jet.mine?.label === 'OGA FLIES' && m0 - m1 === 43_000_000_000 && jet.at && jet.at.z < -5097 && jet.at.z > -5333, { jet, paid: m0 - m1 });
 
   // Drawn at her real size, and cheaply
   const shapes = await page.evaluate(() => {

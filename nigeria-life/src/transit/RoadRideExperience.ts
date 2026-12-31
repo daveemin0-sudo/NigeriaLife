@@ -677,7 +677,9 @@ export class RoadRideExperience {
     const t = this.animTime;
     // Small corrections all the time, and now and then a bigger turn round something
     const want = Math.sin(t * 0.9) * 0.12 + Math.sin(t * 0.37 + 1.3) * 0.22 * Math.min(1, this.speed / 6);
-    this.steerAngle += ((this.real ? this.real.wheel * (ride.lane === 'kerb' ? 1 : -1) : want) - this.steerAngle) * Math.min(1, delta * (this.real ? 8 : 3));
+    // (hands are never quite still at the wheel, on the straightest road)
+    const hands = (Math.sin(this.animTime * 1.3) * 0.02 + Math.sin(this.animTime * 2.9) * 0.01) * Math.min(1, this.speed / 5);
+    this.steerAngle += ((this.real ? this.real.wheel * (ride.lane === 'kerb' ? 1 : -1) + hands : want) - this.steerAngle) * Math.min(1, delta * (this.real ? 8 : 3));
     ride.steer.rotation.z = this.steerAngle * (ride.lane === 'kerb' ? 0.5 : 1.6);
     if (ride.lane === 'kerb') {
       // Handlebars turn about their column

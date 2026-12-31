@@ -4860,6 +4860,7 @@ export class Game {
     return CityRide.plan({
       ...this.autoHooks(),
       ground: (x, z, y) => DrivableVehicle.ground?.(x, z, y) ?? 0,
+      makeRoom: (x, z, yaw, half) => this.world.trafficSpawner.makeRoom(x, z, yaw, half),
       carry: (at, yaw, body) => {
         this.world.carried = body;
         this.player.mesh.position.copy(at);

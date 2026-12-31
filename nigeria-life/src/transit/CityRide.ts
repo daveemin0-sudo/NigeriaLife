@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AutoDrive, type AutoHooks } from '../world/AutoDrive';
+import type { CarBody } from '../world/Bodies';
 import { driveRoute } from '../world/RouteGuide';
 import { handlingOf, nextSpeed, turnWheelTo, wheelAngle, yawRate, type HandlingKind } from '../world/VehicleHandling';
 
@@ -22,6 +23,8 @@ const FADE = 0.35;
 export interface CityRideHooks extends AutoHooks {
   /** The one riding is where the vehicle is: the street round it is kept up, and the traffic minds it */
   carry(at: THREE.Vector3, yaw: number, size: { w: number; l: number }): void;
+  /** The traffic in that lane opens up round this place, `half` metres to either side */
+  makeRoom(x: number, z: number, yaw: number, half: number): void;
   /** The ground's height there */
   ground(x: number, z: number, y: number): number;
 }
@@ -53,6 +56,7 @@ export class CityRide {
   private gone = 0;
   private held = 0;
   private readonly hooks: CityRideHooks;
+  private readonly near: CarBody[] = [];
   private readonly kind: HandlingKind;
   private readonly size: { w: number; l: number };
   /** Up to the door, after the cut; null once on it (or where the whole way is short enough to be seen) */
@@ -103,8 +107,31 @@ export class CityRide {
     this.auto = new AutoDrive(this.hooks);
     this.auto.take(way, this.at);
     if (this.auto.start) this.at.copy(this.auto.start);
+    this.findRoom();
     this.speed = 5;
     this.wheel = this.clock = this.gone = this.held = 0;
+  }
+
+  /** Never put on top of another vehicle, or right behind one: a little back or on along the lane, where there is room */
+  private findRoom(): void {
+    const [sin, cos] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+    const free = (off: number): boolean => {
+      const [x, z] = [this.at.x + sin * off, this.at.z + cos * off];
+      this.near.length = 0;
+      this.hooks.bodies(x, z, 16, this.near);
+      return !this.near.some((b) => {
+        const [dx, dz] = [b.x - x, b.z - z];
+        const along = dx * sin + dz * cos;
+        const reach = this.size.l / 2 + Math.max(b.halfLength, b.halfWidth);
+        return Math.abs(dx * cos - dz * sin) < this.size.w / 2 + Math.max(b.halfWidth, Math.abs(Math.sin(b.yaw - this.yaw)) * b.halfLength) + 0.3 && along > -reach - 1 && along < reach + 4;
+      });
+    };
+    const off = [0, -3, 3, -6, 6, -9, 9, -12, 12, -15, 15, -18, 18, 21, 24, 27, 30].find((o) => (o === 0 || this.hooks.onRoad(this.at.x + sin * o, this.at.z + cos * o)) && free(o));
+    // Bumper to bumper all along: those behind it are held a length back
+    if (off === undefined) this.hooks.makeRoom(this.at.x, this.at.z, this.yaw, this.size.l / 2 + 1.5);
+    if (!off) return;
+    this.at.x += sin * off;
+    this.at.z += cos * off;
   }
 
   public step(delta: number): void {
@@ -136,6 +163,7 @@ export class CityRide {
       return;
     }
     // (the street there has a moment to come up before it is seen)
+    if (this.dark >= 1 && this.clock > 0.4) this.findRoom();
     if (this.dark > 0 && this.clock > 0.6) this.dark = Math.max(0, this.dark - delta / FADE);
     if (!p || this.clock > PATIENCE + 6 || this.held > HELD) this.done = true;
   }
