@@ -300,7 +300,7 @@ export class StreetAnimals {
     const room = Math.max(1, Math.round(3 * this.plenty));
     if (day && this.flockAt <= 0 && this.flocks.length < room) {
       this.flockAt = 1.2;
-      this.land(now);
+      this.land(now, crowd);
     }
     for (let k = this.flocks.length - 1; k >= 0; k--) {
       const f = this.flocks[k];
@@ -332,13 +332,15 @@ export class StreetAnimals {
   }
 
   /** A new flock comes to feed: out of the way, on open ground, where the player is not looking close at */
-  private land(now: AnimalsNow): void {
+  private land(now: AnimalsNow, crowd: CityPopulation): void {
     const p = now.player;
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 10; k++) {
       const a = Math.random() * TAU, d = 9 + Math.random() * 26;
       const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
       const y = this.ground.at(x, z);
       if (y === null || this.flocks.some((f) => Math.hypot(f.x - x, f.z - z) < 11)) continue;
+      // Not where people are walking through
+      if (crowd.passers(x, z, 3).length > 0) continue;
       // Not out of thin air in front of the player: in from above, unless nobody sees it happen
       const seen = this.inView(now, x, y + 0.3, z, 1.5) && d < 40;
       const roll = Math.random();

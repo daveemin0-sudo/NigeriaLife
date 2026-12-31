@@ -9,7 +9,6 @@ const SUITES = ['input', 'scroll', 'phone', 'self', 'plan', 'streets', 'ways', '
 SUITES.push('realstreet');
 const wanted = process.argv.slice(2);
 SUITES.push('moneyrun');
-SUITES.push('lagosmove', 'victoria', 'ikoyi');
 SUITES.push('streettalk');
 SUITES.push('lagosmove', 'victoria', 'ikoyi', 'lekki');
 const unknown = wanted.filter((name) => !SUITES.includes(name));
