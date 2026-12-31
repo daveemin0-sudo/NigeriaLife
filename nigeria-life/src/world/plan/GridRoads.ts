@@ -39,6 +39,13 @@ export interface GridRoad {
   gap?: number;
   /** Lamps every so many metres; 0 for none */
   lampEvery?: number;
+  /** Does it go on past its `from` and its `to`, drawn there as another road (one drawn in lengths)? Then its median and lines run right up to that end */
+  goesOn?: readonly [boolean, boolean];
+}
+
+/** How far short of the end of a stretch a line or a median stops: not at all where the road itself goes on there */
+export function stopShort(road: GridRoad, [a, b]: readonly [number, number], by: number): [number, number] {
+  return [road.goesOn?.[0] && a === Math.min(road.from, road.to) ? a : a + by, road.goesOn?.[1] && b === Math.max(road.from, road.to) ? b : b - by];
 }
 
 

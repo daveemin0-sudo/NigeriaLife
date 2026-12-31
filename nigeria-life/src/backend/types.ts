@@ -230,7 +230,7 @@ export interface CareerProfile {
 export type OriginDestiny = 'nepo' | 'lapo' | 'tech_bro';
 
 /** Bump when the saved shape changes, and add a step to migrateAccount() in SaveSchema.ts */
-export const SAVE_SCHEMA_VERSION = 8;
+export const SAVE_SCHEMA_VERSION = 9;
 
 export type SavedCityId = 'lagos' | 'abuja' | 'port_harcourt';
 
@@ -907,8 +907,8 @@ export const DEFAULT_PROPERTIES: RealEstateProperty[] = [
     districtId: 'lekki',
     type: 'duplex',
     name: 'Lekki Phase 1 Gated 4-Bed Duplex',
-    position: { x: 65, y: 0.5, z: 25 },
-    streetPosition: { x: 55, y: 0, z: 0 },
+    position: { x: 2314, y: 0.5, z: 60 },
+    streetPosition: { x: 2303.6, y: 0, z: 60 },
     purchasePrice: 165000000,
     rentalPriceMonthly: 1200000,
     weeklyRent: 3000,
@@ -951,8 +951,8 @@ export const DEFAULT_PROPERTIES: RealEstateProperty[] = [
     districtId: 'lekki',
     type: 'shop',
     name: 'Admiralty Way Designer Boutique Shop',
-    position: { x: 75, y: 0.5, z: 15 },
-    streetPosition: { x: 65, y: 0, z: 0 },
+    position: { x: 3963, y: 0.5, z: 385 },
+    streetPosition: { x: 3953.6, y: 0, z: 385 },
     purchasePrice: 32000000,
     rentalPriceMonthly: 250000,
     status: 'available',
@@ -974,8 +974,8 @@ export const DEFAULT_PROPERTIES: RealEstateProperty[] = [
     districtId: 'ajah',
     type: 'duplex',
     name: 'Crown Estate Developing 4-Bed Duplex',
-    position: { x: 125, y: 0.5, z: 60 },
-    streetPosition: { x: 90, y: 0, z: 25 },
+    position: { x: 10290, y: 0.5, z: 100 },
+    streetPosition: { x: 10278.6, y: 0, z: 100 },
     purchasePrice: 42000000,
     rentalPriceMonthly: 280000,
     status: 'available',
@@ -995,8 +995,8 @@ export const DEFAULT_PROPERTIES: RealEstateProperty[] = [
     districtId: 'ajah',
     type: 'land',
     name: 'Lekki-Epe Expressway Dry Title Land Plot',
-    position: { x: 140, y: 0.5, z: 75 },
-    streetPosition: { x: 95, y: 0, z: 25 },
+    position: { x: 12900, y: 0.5, z: 345 },
+    streetPosition: { x: 12900, y: 0, z: 329 },
     purchasePrice: 1800000,
     rentalPriceMonthly: 0,
     status: 'available',

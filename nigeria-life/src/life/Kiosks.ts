@@ -17,10 +17,10 @@ export interface KioskSpot {
 export const KIOSK_SPOTS: KioskSpot[] = [
   // At the end of Ikorodu Road, by the roundabout
   { cityId: 'lagos', area: 'Ikorodu', x: 19, z: -7035 },
-  { cityId: 'lagos', area: 'Ajah', x: 210, z: 30 },
+  { cityId: 'lagos', area: 'Ajah', x: 10480, z: 333 },
   { cityId: 'lagos', area: 'Yaba', x: -36, z: -70 },
   { cityId: 'lagos', area: 'Lagos Island', x: 8, z: 18 },
-  { cityId: 'lagos', area: 'Lekki', x: 150, z: 70 },
+  { cityId: 'lagos', area: 'Lekki', x: 2480, z: 299 },
   // Across Ozumba Mbadiwe from Quilox; before the flats on Bourdillon Road; by the road to Banana Island's gate
   { cityId: 'lagos', area: 'Victoria Island', x: 606, z: 297 },
   { cityId: 'lagos', area: 'Ikoyi', x: 306.5, z: -78 },

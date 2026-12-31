@@ -13,6 +13,9 @@ import type { Body } from '../density/CityFabric';
  * expressway with its own look, its sign, and things to do there at today's prices.
  */
 
+/** The filling stations on the road to Epe, each by the name of where it is */
+const STATION_AREAS: Record<string, string> = { 'station-lekki': 'Lekki', 'station-chevron': 'Chevron', 'station-ajah': 'Ajah', 'station-awoyaya': 'Awoyaya', 'station-eleko': 'Eleko', 'station-free-zone': 'Free Zone' };
+
 export interface PlaceShape {
   b: Builder;
   place: { id: string; side: -1 | 1; z: number; length: number; depth: number };
@@ -81,7 +84,7 @@ export function buildMorePlace(k: PlaceShape): Card | null {
     k.obstruct(Math.min(at(place.depth - 8), at(place.depth)), Math.max(at(place.depth - 8), at(place.depth)), place.z - 7, place.z + 7, 3.6);
     b.box(0x16a34a, 0.4, 7, 0.4, at(1), 0, place.z - along / 2 + 3).box(0x16a34a, 0.35, 2.4, 3.2, at(1), 7, place.z - along / 2 + 3);
     k.label('NAIJAPETRO', `Petrol ₦${(950).toLocaleString()} per litre · Shop · Air`, '#15803d', 6.6, 18);
-    return { name: place.id === 'station-island' ? 'NaijaPetro, Island' : place.id === 'station-bridge' ? 'NaijaPetro, Bridge End' : 'NaijaPetro, Mainland', category: 'Filling station', description: 'Drive onto the forecourt to fill up. Petrol at the pump price, and a shop for water and snacks.' };
+    return { name: place.id === 'station-island' ? 'NaijaPetro, Island' : place.id === 'station-bridge' ? 'NaijaPetro, Bridge End' : STATION_AREAS[place.id] ? `NaijaPetro, ${STATION_AREAS[place.id]}` : 'NaijaPetro, Mainland', category: 'Filling station', description: 'Drive onto the forecourt to fill up. Petrol at the pump price, and a shop for water and snacks.' };
   }
   switch (place.id) {
     case 'marina-towers': {

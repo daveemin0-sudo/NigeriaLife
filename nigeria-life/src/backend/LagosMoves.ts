@@ -12,8 +12,9 @@
  * places of it left the expressway for its streets, and Quilox left Broad Street for Ozumba Mbadiwe.
  * Layout 4 (27 Dec 2026): Ikoyi lies east of the island, and Banana Island off its north shore. Three places
  * left the expressway for Ikoyi's streets; Banana Island Road, its plots and what is built on them went whole.
+ * Layout 5 (27 Dec 2026): the road to Epe runs east from Victoria Island. Eight places of Lekki left the expressway for it.
  */
-export const LAGOS_LAYOUT = 4;
+export const LAGOS_LAYOUT = 5;
 
 export interface Spot { x: number; z: number; yaw: number }
 
@@ -125,11 +126,31 @@ function toLayout4(spot: Spot): Spot {
   return moved === spot ? toPlaces(spot, TO_IKOYI) : moved;
 }
 
+/** Layout 4's places that went to Lekki, in the same way */
+const TO_LEKKI: typeof TO_VICTORIA_ISLAND = [
+  [-1, -1235, 120, 110, 4635, 632, 's'], // Elegushi Beach
+  [-1, -3150, 56, 32, 1560, 331, 's'], // The Palms
+  [-1, -2950, 170, 110, 2710, 301, 'n'], // Lekki Phase 1's estate
+  [1, -3185, 150, 100, 6950, 301, 'n'], // Chevron
+  [1, -3050, 70, 70, 6960, 331, 's'], // Lekki Conservation Centre
+  [1, -3892, 140, 80, 8480, 301, 'n'], // Chrisland School
+  [-1, -3240, 110, 80, 11330, 301, 'n'], // Greensprings School
+  [1, -3500, 120, 120, 28330, 331, 's'], // Dangote Refinery
+];
+/** The pitches of shops registered in Ajah and Lekki, which stood east of the island before there was a road to either */
+const LEKKI_PITCHES: typeof PITCHES = [[210, 30, 10480, 333], [150, 70, 2480, 299]];
+
+function toLayout5(spot: Spot): Spot {
+  const pitch = LEKKI_PITCHES.find(([x, z]) => x === spot.x && z === spot.z);
+  return pitch ? { x: pitch[2], z: pitch[3], yaw: spot.yaw } : toPlaces(spot, TO_LEKKI);
+}
+
 /** A spot in Lagos saved under layout `from`, where it is in the Lagos of now */
 export function carryLagosSpot(spot: Spot, from: number): Spot {
   let at = spot;
   if (from < 2) at = toLayout2(at);
   if (from < 3) at = toLayout3(at);
   if (from < 4) at = toLayout4(at);
+  if (from < 5) at = toLayout5(at);
   return at;
 }
