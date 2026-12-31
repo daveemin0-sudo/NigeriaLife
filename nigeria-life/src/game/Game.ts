@@ -199,6 +199,7 @@ import { IKOYI_ROADS, estateRoads } from '../world/ikoyi/IkoyiLayout';
 import { SOUTH_ROADS } from '../world/south/SouthLayout';
 import { ABUJA_ROADS, mediansOf } from '../world/plan/GridRoads';
 import { LEKKI, LEKKI_ROADS, TOLL_X } from '../world/lekki/LekkiLayout';
+import { APAPA_GATE, WEST_ROADS } from '../world/west/WestLayout';
 import { isRushHour } from '../world/StreetLife';
 import { ResidentialInterior } from '../interiors/templates/ResidentialInterior';
 import { standardOf } from '../housing/HomeStandard';
@@ -373,7 +374,7 @@ export class Game {
   /** Scripted interactions, exposed for the browser tests and for debugging in the console */
   public interactions = InteractionDirector.get();
   /** Game data the browser tests read, reachable the same way from a dev server and from a built game */
-  public readonly modules = { groundAt, saves: { carryLagosSpot, parseSavedAccount }, Billboards, SkinnedCharacterApi: { applyStreetLook, loadPerson, loadSelf, loadSkinnedCharacter, playerGarments, garmentMaterialsKept, fabricUniforms, printsHeld, LookPreview }, NpcWardrobeApi: { ...NpcWardrobe, ...FashionDistricts, CrowdWardrobe, NpcWardrobeStore }, ClothingStyleApi, WorldDataManager, HouseDecorationSystem, CATALOGUE_ITEMS, SoundEngine, DestinationRegistry, zonesFor, ServerLink, OnlineAccount, CloudSyncService, Fleet, Qualifications, THREE, Activity, Hustles, Album, Ladder, GistTimes, Cases, Stories, BrassTrail, Sickness, Nollywood, HomeStaff, Spark, Owambe, Studio, Marriage, Chieftaincy, Motors, CAR_SPECS, buildCarBody, Garden, Pets, ShiftSkill, InteractionDirector, Worship, HotelStay, HotelState, niconStay, NiconState, TownStay, Fridge, Bodies, HumanMeshBuilder, Bets, League: LeagueRules, Adverts, RichList, Dues, QuitNotice, Tax, Employment, HomePower, Grid, LagosStreetLifeSystem, Hours: HoursRules, Police, BuildBar, TradeDesk, Shifts, Racing, RaceRules, MoneyRun, Games: { Ayo: AyoRules, Whot: WhotRules, Ludo: LudoRules, session: gameSession }, showGameToast, abujaIdentity, phIdentity };
+  public readonly modules = { groundAt, onWater, saves: { carryLagosSpot, parseSavedAccount }, Billboards, SkinnedCharacterApi: { applyStreetLook, loadPerson, loadSelf, loadSkinnedCharacter, playerGarments, garmentMaterialsKept, fabricUniforms, printsHeld, LookPreview }, NpcWardrobeApi: { ...NpcWardrobe, ...FashionDistricts, CrowdWardrobe, NpcWardrobeStore }, ClothingStyleApi, WorldDataManager, HouseDecorationSystem, CATALOGUE_ITEMS, SoundEngine, DestinationRegistry, zonesFor, ServerLink, OnlineAccount, CloudSyncService, Fleet, Qualifications, THREE, Activity, Hustles, Album, Ladder, GistTimes, Cases, Stories, BrassTrail, Sickness, Nollywood, HomeStaff, Spark, Owambe, Studio, Marriage, Chieftaincy, Motors, CAR_SPECS, buildCarBody, Garden, Pets, ShiftSkill, InteractionDirector, Worship, HotelStay, HotelState, niconStay, NiconState, TownStay, Fridge, Bodies, HumanMeshBuilder, Bets, League: LeagueRules, Adverts, RichList, Dues, QuitNotice, Tax, Employment, HomePower, Grid, LagosStreetLifeSystem, Hours: HoursRules, Police, BuildBar, TradeDesk, Shifts, Racing, RaceRules, MoneyRun, Games: { Ayo: AyoRules, Whot: WhotRules, Ludo: LudoRules, session: gameSession }, showGameToast, abujaIdentity, phIdentity };
   private lastStepDelta: number = 0;
   /** How much is drawn on this device (Phone › Life › Settings) */
   public graphics!: GraphicsQuality;
@@ -922,12 +923,19 @@ export class Game {
 
     // 9d. Street Distance Radar Fast Navigation
     // A place pressed on the bar of nearby places is walked to, not jumped to
-    this.hud.onWalkToPlace = (place) => this.input.approachAndInteract(place);
+    const tooFar = (x: number, z: number): boolean => {
+      const away = Math.hypot(x - this.player.position.x, z - this.player.position.z);
+      if (away < 260 || this.world.cityManager.currentCityId !== 'lagos' || this.wayOn(this.player.position.x, this.player.position.z, x, z)) return false;
+      showGameToast('🛺 That is too far to walk from here. Take a ride from your phone or drive there.', 'info', 3600);
+      return true;
+    };
+    this.hud.onWalkToPlace = (place) => { if (!tooFar(place.interactionPoint.x, place.interactionPoint.z)) this.input.approachAndInteract(place); };
     // Going somewhere on foot from the map is a walk by the streets, not a jump
     this.hud.onWalkTo = (point, then) => {
       // Waving back at someone, or anything else that can be broken off, gives way to the walk
       const actor = this.player.actor;
       if (actor.scripted && InteractionDirector.get().interrupt(actor) === 'locked') return;
+      if (tooFar(point.x, point.z)) return;
       this.player.setDestination(new THREE.Vector3(point.x, 0, point.z), then);
     };
     this.hud.wayTo = (x, z) => this.wayTo(x, z);
@@ -3378,7 +3386,23 @@ export class Game {
       where: (id) => centre(id),
       walkTo: (id) => {
         const o = lagos() ? this.placeById(id) : null;
-        if (o) this.input.approachAndInteract(o);
+        if (!o) return;
+        const at = o.interactionPoint;
+        const far = Math.hypot(at.x - this.player.position.x, at.z - this.player.position.z);
+        if (far < 220 || this.whereabouts() !== 'street') return this.input.approachAndInteract(o);
+        // Across the harbour: the foreman's keke fetches hands from Broad Street, and takes nothing for it; it takes them back to town as well
+        const port = id === GUIDE_TARGETS.port || id === GUIDE_TARGETS.portBay;
+        const gate = port ? new THREE.Vector3(APAPA_GATE.x - 3, 0, APAPA_GATE.z) : new THREE.Vector3(at.x, 0, at.z);
+        const destination = { name: port ? 'Apapa Port' : o.name, streetPosition: gate, city: 'lagos' } as unknown as DestinationDefinition;
+        const keke = { mode: 'keke', label: 'Port keke', icon: '🛺', fare: 0, travelTimeSec: 60, description: '' } as TransportOption;
+        this.rides.journey(destination, keke, () => {
+          this.player.stopMoving();
+          this.player.mesh.position.set(gate.x, 0, gate.z);
+          this.player.position.copy(this.player.mesh.position);
+          if (port) this.player.mesh.rotation.y = Math.PI / 2;
+          this.cameraManager.snapToPlayer(this.player, 'street');
+          showGameToast(port ? '🛺 At the port gate. Foreman Sunday is inside, by the loading bay.' : `🛺 You are there: ${o.name}.`, 'success', 3600);
+        });
       },
       mark: (id) => {
         if (!this.guideMarker) this.guideMarker = new GuideMarker(this.world.scene);
@@ -4523,7 +4547,10 @@ export class Game {
       this.expresswaySolids = expressway.length;
     }
     // The road to Epe comes and goes with the player
-    if (city === 'lagos') this.world.lekki.keep(solids);
+    if (city === 'lagos') {
+      this.world.lekki.keep(solids);
+      this.world.west.keep(solids);
+    }
     return solids;
   }
 
@@ -4543,12 +4570,12 @@ export class Game {
     // The expressway's pavements are laid as each stretch is built: made again when more have been
     if (kerbs && city === 'lagos' && this.world.expressway.pavements.length !== this.expresswayPavements) kerbs = undefined;
     // The forecourts along the road to Epe come with its lengths: their ways in are opened as they do
-    if (kerbs && city === 'lagos' && this.world.lekki.version !== this.lekkiKerbs) {
-      this.lekkiKerbs = this.world.lekki.version;
-      kerbs.open(this.world.lekki.mouths());
+    if (kerbs && city === 'lagos' && this.world.lekki.version + this.world.west.version !== this.lekkiKerbs) {
+      this.lekkiKerbs = this.world.lekki.version + this.world.west.version;
+      kerbs.open([...this.world.lekki.mouths(), ...this.world.west.mouths()]);
     }
     if (!kerbs) {
-      if (city === 'lagos') this.lekkiKerbs = this.world.lekki.version;
+      if (city === 'lagos') this.lekkiKerbs = this.world.lekki.version + this.world.west.version;
       if (city === 'lagos') this.expresswayPavements = this.world.expressway.pavements.length;
       this.kerbsByCity.set(city, (kerbs = this.kerbsIn(city)));
     }
@@ -4575,7 +4602,7 @@ export class Game {
       for (const place of ROADSIDE) if (takesCars.test(place.id)) ways.push(place.at ? placeMouth(place) : across(place.side, place.z - place.length / 2, place.z + place.length / 2));
       for (const road of SIDE_ROADS) ways.push(across(road.side, road.z - road.half - 2, road.z + road.half + 2));
       // The forecourts of the offices in Victoria Island and Ikoyi, and Quilox's car park
-      ways.push(...this.world.south.mouths(), ...this.world.ikoyi.mouths(), ...this.world.lekki.mouths());
+      ways.push(...this.world.south.mouths(), ...this.world.ikoyi.mouths(), ...this.world.lekki.mouths(), ...this.world.west.mouths());
       // Broad Street: the NaijaPetro forecourt (its pad 18 m along the road) and God's Grace Auto Works
       ways.push(wayIn(-13.5, 78.2, 1, 0, 17), wayIn(-13.5, 109, 1, 0, 10));
     }
@@ -5267,7 +5294,7 @@ export class Game {
   /** The raised medians of the city's avenues: a car on auto drive keeps off them */
   private medians(): RectIndex<ReturnType<typeof mediansOf>[number]> {
     const city = this.world.cityManager.currentCityId;
-    if (this.raised?.city !== city) this.raised = { city, medians: new RectIndex([city === 'lagos' ? [...IKOYI_ROADS, ...SOUTH_ROADS] : city === 'abuja' ? ABUJA_ROADS : [], ...(city === 'lagos' ? LEKKI_ROADS : [])].flatMap(mediansOf)) };
+    if (this.raised?.city !== city) this.raised = { city, medians: new RectIndex([city === 'lagos' ? [...IKOYI_ROADS, ...SOUTH_ROADS] : city === 'abuja' ? ABUJA_ROADS : [], ...(city === 'lagos' ? [...LEKKI_ROADS, ...WEST_ROADS] : [])].flatMap(mediansOf)) };
     return this.raised.medians;
   }
 

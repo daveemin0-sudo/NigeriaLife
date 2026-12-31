@@ -6,6 +6,7 @@ import { Builder } from '../kit/ArchKit';
 import { seededRandom } from '../../graphics/MeshBaker';
 import { markStillGroup } from '../../graphics/StillMatrices';
 import type { Obstruction, Rect } from '../plan/CityPlan';
+import { WEST_LAND } from '../west/WestLayout';
 import { EXPRESS_BRIDGE, EXPRESS_BRIDGES } from '../density/StreetLayout';
 import { ALONG_THE_ROAD, EXPRESS, SIDE_ROADS, SIDE_WALK, metresUp, roadsideAt } from './layout';
 import { lampHalos, lampPools, lightAtNight, poolMaterial, type GroundPatch, type LampSpot } from '../street/NightGlow';
@@ -756,7 +757,8 @@ export class Expressway {
     water.position.set(0, -3.2, (EXPRESS.lagoonFrom + EXPRESS.lagoonTo) / 2);
     water.name = 'Lagos Lagoon';
     // Nobody walks on it: only along the bridge, and out on the Makoko jetty
-    addWater(-800, 800, EXPRESS.lagoonFrom, EXPRESS.lagoonTo);
+    // (as far west as the shore of Ebute Metta)
+    addWater(WEST_LAND.shore, 800, EXPRESS.lagoonFrom, EXPRESS.lagoonTo);
     addWayOverWater(-(EXPRESS.half + EXPRESS.walk + 0.5), EXPRESS.half + EXPRESS.walk + 0.5, EXPRESS.lagoonFrom - 1, EXPRESS.lagoonTo + 1);
     addWayOverWater(-42.5, -37.5, EXPRESS.lagoonFrom - 1, EXPRESS.lagoonFrom + 13);
     // Drawn whenever any part of the bridge is, once

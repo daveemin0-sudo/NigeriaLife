@@ -62,7 +62,7 @@ function remember(memory: ElderMemory): void {
 function aboutWork(host: ElderHost): string {
   if (host.timesPaid() > 0) return 'I saw you sweating for your money already. Good. Sweat is the first rent Lagos collects, and you have paid it.';
   if (host.siteOpen()) return 'Amaka is raising the new plaza across the road, the Eko Mega Plaza site. She pays a day\'s money for one course of blocks to anybody with strong arms and no shame. Tell her Alabi sent you.';
-  return 'Amaka\'s site has knocked off for the day. But the port down Wharf Road never sleeps. Foreman Sunday takes hands on by the lorry, day or night.';
+  return 'Amaka\'s site has knocked off for the day. But the port at Apapa, over Eko Bridge, never sleeps. Foreman Sunday takes hands on by the lorry, day or night, and his keke fetches them from here.';
 }
 
 function aboutHome(host: ElderHost): string {

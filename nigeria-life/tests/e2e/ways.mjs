@@ -51,7 +51,7 @@ export async function run(browser, check) {
     };
     const timed = (a, b, c, d) => { const t = performance.now(); const way = ways.route(a, b, c, d); return { way, ms: performance.now() - t }; };
     const stadium = timed(-13, -3700, -52, -3748);
-    const quay = timed(10, 0, -60, 70);
+    const quay = (() => { const t = performance.now(); const way = g.wayOn(-505, 125, -470, 90); return { way, ms: performance.now() - t }; })();
     const across = timed(112, 0, -50, 48);
     // The Lagos airport now stands past Oshodi: it is drawn round (-100, -125) and put down 27 east, 4,977 north (north is -z)
     const AX = 27;
@@ -60,14 +60,14 @@ export async function run(browser, check) {
     const end = (way) => way.points[way.points.length - 1];
     return {
       stadium: { metres: +stadium.way.metres.toFixed(1), straight: +straight.toFixed(1), reaches: stadium.way.reaches, brushes: brushes(-13, -3700, stadium.way), byTheGate: stadium.way.points.some((p) => p.x < -34 && p.x > -46 && Math.abs(p.z + 3763) < 4), ms: +stadium.ms.toFixed(1) },
-      quay: { reaches: quay.way.reaches, brushes: brushes(10, 0, quay.way), byTheGate: quay.way.points.some((p) => p.x < -42 && p.x > -50 && Math.abs(p.z - 48) < 4.5) },
+      quay: { reaches: quay.way.reaches, brushes: brushes(-505, 125, quay.way), byTheGate: quay.way.points.some((p) => p.x > -492 && p.x < -485 && Math.abs(p.z - 130.5) < 6) },
       across: { reaches: across.way.reaches, brushes: brushes(112, 0, across.way), metres: +across.way.metres.toFixed(1), ms: +across.ms.toFixed(1) },
       airside: { fence: solids.at(-166 + AX, -117 + AZ, 0.3), street: solids.at(-135 + AX, -84 + AZ, 0), apron: solids.at(-125 + AX, -110 + AZ, 0) },
     };
   });
   check('the way from Ikorodu Road to a seat inside the stadium in Surulere goes round its wall and in at Gate A: it reaches, it is longer than the crow flies, and no step of it touches a wall',
     found.stadium.reaches && found.stadium.byTheGate && found.stadium.brushes === 0 && found.stadium.metres > found.stadium.straight + 3, found.stadium);
-  check('the way to the quay goes in at the port gate, and the way from Banana Island to the port crosses the whole city without touching a wall, found in well under a quarter of a second',
+  check('the way to the quay goes in at the port gate, and the way from Onikan to Apongbon Street crosses the whole island without touching a wall, found in well under a quarter of a second',
     found.quay.reaches && found.quay.byTheGate && found.quay.brushes === 0 && found.across.reaches && found.across.brushes === 0 && found.across.ms < 250, { quay: found.quay, across: found.across });
   check('the airport is fenced off from the street: the fence is solid, the pavement in front of it is not', found.airside.fence && !found.airside.street, found.airside);
 
@@ -180,7 +180,15 @@ export async function run(browser, check) {
   await wait(1800);
   // (from inside the hospital they set off from its door)
   const outside = inHospital ? { x: 8.8, z: 75 } : await at(page);
+  // Surulere is over the lagoon: that is said, and nobody sets off
   await page.evaluate(() => [...document.querySelectorAll('.district-chip-btn')].find((b) => /Surulere/.test(b.textContent))?.click());
+  await wait(500);
+  await page.evaluate(() => document.getElementById('btn-card-travel-dest')?.click());
+  await wait(300);
+  const over = await page.evaluate(() => ({ moving: window.game.player.isMoving, said: document.body.textContent.includes('too far to walk') }));
+  check('a district too far to walk to is not set off for, and the player is told so', !over.moving && over.said, over);
+  if (!(await page.evaluate(() => window.game.world.worldMap.isActive))) { await page.click('#nav-btn-map'); await wait(1800); }
+  await page.evaluate(() => [...document.querySelectorAll('.district-chip-btn')].find((b) => /Lagos Island/.test(b.textContent))?.click());
   await wait(500);
   await page.evaluate(() => document.getElementById('btn-card-travel-dest')?.click());
   await wait(500);

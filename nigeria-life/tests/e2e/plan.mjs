@@ -23,7 +23,7 @@ export async function run(browser, check) {
   });
   check('Lagos passes its own city plan: nothing on a road, every pavement walkable, no buildings overlapping, every door reachable',
     city.violations.length === 0, city.violations.slice(0, 6).map((v) => `${v.rule}: ${v.what} at (${v.at.x}, ${v.at.z})`));
-  check('the plan covers the whole city: every street, every building, every door', city.roads === 208 && city.walks >= 20 && city.buildings > 150 && city.doors >= 8 && city.things > 400,
+  check('the plan covers the whole city: every street, every building, every door', city.roads === 253 && city.walks >= 20 && city.buildings > 150 && city.doors >= 8 && city.things > 400,
     { roads: city.roads, walks: city.walks, buildings: city.buildings, doors: city.doors, things: city.things });
   check('every side street was laid along its whole planned length', city.gaps.length === 0, city.gaps);
 

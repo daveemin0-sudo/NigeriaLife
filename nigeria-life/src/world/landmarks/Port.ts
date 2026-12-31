@@ -1,12 +1,10 @@
 import * as THREE from 'three';
-import { addWater } from '../density/StreetLayout';
 import { Builder, signBoard } from '../kit/ArchKit';
 import { clickBox, figure, Route, type Landmark, type LandmarkHost } from './Landmark';
 import { RENDER_LAYERS } from '../../interiors/InteriorTypes';
 import { Employment } from '../../jobs/Employment';
 import { createHandWork } from '../../jobs/HandWork';
 import { HumanMeshBuilder, type HumanConfig } from '../../graphics/HumanMeshBuilder';
-import { waterSheet } from '../../graphics/Water';
 import { BOX_H, ContainerStacks, LIVERIES, containerMaterial, containerMesh, containerShip, craneDetail, yardTruck } from './PortKit';
 
 /**
@@ -34,11 +32,6 @@ const BAY_X = 23;
 
 const CRATES = 3;
 
-/** The city's western shore (world x): the sea is everything west of it, and west of the quay at the port */
-const WEST_SHORE = -160;
-/** How far north (-z) and south the sea runs along that shore: up to where the lagoon begins */
-const SEA_FROM_Z = -1290;
-const SEA_TO_Z = 600;
 
 
 function seeded(start: number): () => number {
@@ -73,7 +66,8 @@ export interface PortOptions {
 
 export function createPort(options: PortOptions): Landmark {
   const site = { x: options.x, z: options.z };
-  const at = (x: number, z: number) => new THREE.Vector3(site.x + x, 0, site.z + z);
+  // It is worked out with the water to its west and the gate in the east; at Apapa the harbour is on the east, so it is all set down turned round
+  const at = (x: number, z: number) => new THREE.Vector3(site.x - x, 0, site.z - z);
   const random = seeded(2718);
   const b = new Builder();
 
@@ -82,7 +76,7 @@ export function createPort(options: PortOptions): Landmark {
   // The sea is not built here: it is one sheet of real water from the quay out past the city's edge (below)
   b.ground(0x8f8f8b, landWidth, HALF_Z * 2, QUAY_X + landWidth / 2, 0.02, 0);
   // The quay's edge: nobody walks off it onto the water or into the ship (only a gangway would take them aboard)
-  b.box(0xa8a29e, 1.4, 0.5, HALF_Z * 2, QUAY_X + 0.7, 0, 0, { solid: true });
+  b.box(0xa8a29e, 1.4, 0.5, HALF_Z * 2, QUAY_X + 0.7, 0, 0, { solid: true }).box(0x8f8b82, 0.6, 3, HALF_Z * 2, QUAY_X + 0.3, -3, 0);
   b.ground(0xfacc15, 0.3, HALF_Z * 2, QUAY_X + 2, 0.03, 0);
   for (let z = -HALF_Z + 4; z < HALF_Z; z += 8) b.cylinder(0x1f2937, 0.3, 0.7, QUAY_X + 0.7, 0.5, z, { topRadius: 0.4 });
   for (const x of [-13.5, -5.5]) b.ground(0x44403c, 0.3, 62, x, 0.03, 4);
@@ -154,9 +148,8 @@ export function createPort(options: PortOptions): Landmark {
   for (const [x, z] of [[-3, -30], [-3, 32], [26, 8]]) {
     b.cylinder(0x94a3b8, 0.3, 17, x, 0, z, { topRadius: 0.18, solid: true }).box(0xfff7c2, 2.6, 0.5, 1.2, x, 17, z, { glow: true });
   }
-  // The sea is not walked on: past the quay, and all along the city's western shore
-  b.occupy(WEST_SHORE - site.x, QUAY_X, -HALF_Z, HALF_Z, 1);
-  b.occupy(WEST_SHORE - 40 - site.x, WEST_SHORE - site.x, SEA_FROM_Z - site.z, SEA_TO_Z - site.z, 1);
+  // The harbour is not walked on
+  b.occupy(QUAY_X - 24, QUAY_X, -HALF_Z, HALF_Z, 1);
 
   // The pallet the crates wait on
   const pallet = { x: 13, z: -19.5 };
@@ -164,14 +157,8 @@ export function createPort(options: PortOptions): Landmark {
 
   const group = b.build(options.id);
   group.position.set(site.x, 0, site.z);
+  group.rotation.y = Math.PI;
   // (the ship's deck boxes are added to the same stacks below, before they are drawn)
-  // The harbour and the sea beyond it: real water, from the quay to the horizon (and nobody walks on it)
-  addWater(-1400, WEST_SHORE, SEA_FROM_Z, SEA_TO_Z);
-  addWater(WEST_SHORE, site.x + QUAY_X, site.z - HALF_Z, site.z + HALF_Z);
-  const harbourWest = WEST_SHORE - site.x;
-  group.add(waterSheet(QUAY_X - harbourWest, HALF_Z * 2, (QUAY_X + harbourWest) / 2, 0.03, 0, 0x2a5052));
-  const seaWest = -1400 - site.x;
-  group.add(waterSheet(harbourWest - seaWest, SEA_TO_Z - SEA_FROM_Z, (harbourWest + seaWest) / 2, 0.03, (SEA_FROM_Z + SEA_TO_Z) / 2 - site.z, 0x2a5052));
   // Working here is a job, with a record of its own
   const jobs = Employment.get();
   const employer = jobs.employer(options.id);
@@ -316,7 +303,7 @@ export function createPort(options: PortOptions): Landmark {
     count: CRATES,
     lift: (i) => ({
       stand: at(onPallet(i).x, pallet.z - 1),
-      face: 0,
+      face: Math.PI,
       take: (actor) => {
         crates[i].removeFromParent();
         actor.carry(crates[i]);
@@ -324,7 +311,7 @@ export function createPort(options: PortOptions): Landmark {
     }),
     set: (i) => ({
       stand: at(BAY_X + onBed(i).x, BAY_Z + 1.85),
-      face: Math.PI,
+      face: 0,
       put: (actor) => {
         actor.letGo();
         lorry.add(crates[i]);
@@ -363,9 +350,9 @@ export function createPort(options: PortOptions): Landmark {
   return {
     id: options.id,
     name: options.name,
-    zone: { minX: site.x - HALF_X, maxX: site.x + HALF_X + 0.5, minZ: site.z - HALF_Z, maxZ: site.z + HALF_Z },
+    zone: { minX: site.x - HALF_X - 0.5, maxX: site.x - QUAY_X, minZ: site.z - HALF_Z, maxZ: site.z + HALF_Z },
     group,
-    obstructions: b.obstructions(options.name, site.x, site.z),
+    obstructions: b.obstructions(options.name, 0, 0).map((o) => ({ ...o, minX: site.x - o.maxX, maxX: site.x - o.minX, minZ: site.z - o.maxZ, maxZ: site.z - o.minZ })),
     interactive: [
       {
         mesh: gateBox,
@@ -411,7 +398,7 @@ export function createPort(options: PortOptions): Landmark {
         run: (host) => loading.start(host),
       },
     },
-    doors: [{ name: `Gate of ${options.name}`, x: site.x + HALF_X + 1.6, z: site.z + GATE_Z }],
+    doors: [{ name: `Gate of ${options.name}`, x: site.x - HALF_X - 1.6, z: site.z - GATE_Z }],
     update(delta) {
       time += delta;
       // The crane: up off the ship with a box, across, down onto the waiting tractor, and back empty
@@ -495,7 +482,7 @@ export function createPort(options: PortOptions): Landmark {
       rate: rate(),
       loads: jobs.done(options.id),
       cratesOnLorry: crates.filter((crate) => crate.parent === lorry).length,
-      lorry: { x: site.x + lorry.position.x, z: site.z + lorry.position.z, visible: lorry.visible },
+      lorry: { x: site.x - lorry.position.x, z: site.z - lorry.position.z, visible: lorry.visible },
       ship: options.ship,
     }),
   };

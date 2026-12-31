@@ -216,7 +216,7 @@ export function containerShip(name: string, random: () => number, deckBoxes = ne
   const HALF_W = 5.2;
   const HALF_L = 24;
   // The hull: 1.6 m of red under the waterline, then the dark topsides, then the deck edge
-  b.shape(0x8b1e1e, hullSlab(HALF_W, HALF_L, 1.7), 0, -0.6, 0);
+  b.shape(0x8b1e1e, hullSlab(HALF_W, HALF_L, 2.7), 0, -1.6, 0);
   b.shape(0x1e293b, hullSlab(HALF_W, HALF_L, 3.9), 0, 1.1, 0);
   b.shape(0xf8fafc, hullSlab(HALF_W + 0.04, HALF_L + 0.04, 0.18), 0, 4.95, 0);
   b.shape(0x57534e, hullSlab(HALF_W - 0.25, HALF_L - 0.25, 0.1), 0, 5.0, 0, {});

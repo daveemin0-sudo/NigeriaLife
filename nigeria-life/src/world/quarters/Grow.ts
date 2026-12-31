@@ -45,8 +45,9 @@ export interface Growth {
   /** And no tree either (the pavements' own trees come close to the streets, so those are not in it) */
   noTrees: Rect[];
   onLand(r: Rect): boolean;
-  /** Where its streets are cut and go on in the next piece, along x: the paved ground before the fronts runs right up to there */
+  /** Where its streets are cut and go on in the next piece, along x (or along z, `cut`): the paved ground before the fronts runs right up to there */
   within?: [number, number];
+  cut?: 'x' | 'z';
   /** Is this side of a street only a strip before the water? Then low blocks here and there, and palms */
   shoreside?(road: GridRoad, side: 1 | -1): boolean;
   /** Set down before all else, with the same luck */
@@ -109,12 +110,13 @@ export function growTown(g: Growth): Town {
       // The ground before the fronts is paved from one end of the block to the other
       if (back > 3) for (let u = a - 6; u < b + 6; u += 12) {
         const r = strip(road, Math.max(u, a - 6), Math.min(u + 12, b + 6), side * edge, side * (edge + back));
-        if (g.within && road.axis === 'x') {
+        const [lo, hi] = g.cut === 'z' ? ['minZ', 'maxZ'] as const : ['minX', 'maxX'] as const;
+        if (g.within && road.axis === (g.cut ?? 'x')) {
           // (measured a little in from the cut, where nothing is built)
-          [r.minX, r.maxX] = [Math.max(r.minX, g.within[0]), Math.min(r.maxX, g.within[1])];
-          if (r.maxX - r.minX < 0.3) continue;
+          [r[lo], r[hi]] = [Math.max(r[lo], g.within[0]), Math.min(r[hi], g.within[1])];
+          if (r[hi] - r[lo] < 0.3) continue;
         }
-        const inner = g.within ? { ...r, minX: Math.max(r.minX, g.within[0] + 2.1), maxX: Math.min(r.maxX, g.within[1] - 2.1) } : r;
+        const inner = g.within ? { ...r, [lo]: Math.max(r[lo], g.within[0] + 2.1), [hi]: Math.min(r[hi], g.within[1] - 2.1) } : r;
         if (g.onLand(inner) && !g.noTrees.some((t) => overlaps(t, r, 0))) town.paved.push(r);
       }
       // Trees behind the pavement, clear of those walking on it, thick by the water
@@ -146,4 +148,35 @@ export function growTown(g: Growth): Town {
     }
   }
   return town;
+}
+
+/** Lanes between the rows of houses only where there are houses on them, as far as the first and the last, or to the street they come from */
+export function trimLanes(town: Town, roads: readonly GridRoad[], x0: number, x1: number): void {
+  const rows = new Map<number, Rect[]>();
+  for (const r of town.lanes) rows.set(r.minZ, [...(rows.get(r.minZ) ?? []), r]);
+  const streets = roads.filter((r) => r.axis === 'z');
+  town.lanes = [];
+  for (const row of rows.values()) {
+    row.sort((a, b) => a.minX - b.minX);
+    const runs: Rect[] = [];
+    for (const r of row) {
+      const last = runs[runs.length - 1];
+      if (last && r.minX - last.maxX < 0.5) last.maxX = r.maxX;
+      else runs.push({ ...r });
+    }
+    for (const run of runs) {
+      const homes = town.bodies.filter((h) => h.maxX > run.minX && h.minX < run.maxX && h.maxZ > run.minZ - 9 && h.minZ < run.maxZ + 9);
+      if (homes.length < 3 || homes.length < (run.maxX - run.minX) / 34) continue;
+      let [a, b] = [Math.min(...homes.map((h) => h.minX)) - 1, Math.max(...homes.map((h) => h.maxX)) + 1];
+      // On to the street at either end of it, or into the next length
+      for (const st of streets) if (run.minZ > st.from - 4 && run.maxZ < st.to + 4) {
+        const edge = st.halfRoad + st.walk;
+        if (Math.abs(run.minX - st.fixed - edge) < 14) a = st.fixed + edge;
+        if (Math.abs(st.fixed - edge - run.maxX) < 14) b = st.fixed - edge;
+      }
+      if (run.minX - x0 < 13) a = x0;
+      if (x1 - run.maxX < 13) b = x1;
+      for (let x = a; x < b - 0.5; x += 8) town.lanes.push({ minX: x, maxX: Math.min(b, x + 8), minZ: run.minZ, maxZ: run.maxZ });
+    }
+  }
 }
