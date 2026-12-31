@@ -56,7 +56,7 @@ export async function run(browser, check) {
     const g = window.game;
     const up = (x, z) => g.player.stadiumHeight(x, z);
     const name = (x, z) => g.world.getDistrictAtPosition(new g.modules.THREE.Vector3(x, 0, z)).name;
-    return { onIsland: [up(-98, 5), up(-100, 5), up(-74, 15)], stand: up(-66, -3734), pitch: up(-66, -3753), gate: up(-38, -3763), names: [name(-98, 5), name(-60, 5)],
+    return { onIsland: [up(-98, 5), up(-100, 5), up(-74, 15)], stand: up(-66, -3734), pitch: up(-66, -3753), gate: up(-42, -3763), names: [name(-98, 5), name(-60, 5)],
       copies: g.world.interactiveObjects.filter((o) => Math.abs(o.interactionPoint.z) < 200 && /amala shitta|computer village|stadium/i.test(o.name)).map((o) => o.name) };
   });
   check('Mainland: the stands to climb are the stadium\'s own, in Surulere; the island streets where it stood are flat and called Lagos Island, with no second Amala Shitta or Computer Village on them',
