@@ -14,8 +14,9 @@ import {
 } from '../world/vehicles/KekeOkadaModels';
 import { bakeToGeometry, bakingPeopleAsModels } from '../graphics/MeshBaker';
 import type { CarSpec } from '../world/vehicles/CarBodyKit';
-import { dressRealCar, kekeSaying, taxiMarksOn } from '../world/vehicles/RealCars';
+import { dressRealCar, isSaloon, kekeSaying, taxiMarksOn } from '../world/vehicles/RealCars';
 import { buildCarCabin } from './CarCabin';
+import { cutDoor, SALOON_DOOR } from './RideDoor';
 import { contactShadowGeometry, contactShadowMaterial } from '../world/traffic/TrafficSpawner';
 
 /**
@@ -371,6 +372,19 @@ export function buildRideCar(specId: string, paint: number | undefined, taxi: bo
     ride.wheels.push(...real.wheels.map((w) => w.object));
     if (taxi) outside.add(taxiMarksOn(specId, outside));
     ride.skin = { outside, inside: [car.group, cabin, tilt] };
+    // Its door is a piece of itself, not a board in its paint
+    if (!ride.door) return;
+    const front = ride.door.hinge.position.z;
+    const [foot, back] = [s.clearance + 0.12, front - 0.92];
+    const cut = cutDoor(outside, isSaloon(specId) ? SALOON_DOOR : [[[front, foot], [front, s.belt - 0.04], [back, s.belt - 0.04], [back, foot]]], isSaloon(specId) ? 1 : s.belt, new THREE.MeshStandardMaterial({ color: trim, roughness: 0.75, side: THREE.DoubleSide }));
+    if (!cut) return;
+    for (const part of ['hinge', 'gap'] as const) {
+      cut[part].visible = ride.door[part].visible;
+      ride.door[part].removeFromParent();
+      body.add(cut[part]);
+    }
+    cut.hinge.rotation.y = ride.door.hinge.rotation.y;
+    ride.door = cut;
   });
   return ride;
 }

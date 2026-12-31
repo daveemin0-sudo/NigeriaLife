@@ -463,6 +463,9 @@ const REAL: Record<string, RealCar> = {
 
 underStreetSun(farRest);
 
+/** The old saloon the taxis are, whatever it goes by */
+export const isSaloon = (specId: string): boolean => REAL[specId]?.file === 'sedan';
+
 export const hasRealCar = (specId: string): boolean => specId in REAL;
 
 /** The painted material of each model in each colour, shared by every car that wears it */
