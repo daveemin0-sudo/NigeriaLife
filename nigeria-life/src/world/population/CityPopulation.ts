@@ -105,6 +105,51 @@ interface Agent {
   watch?: Watch;
   /** Taken away in an ambulance: seconds until they are back on their way */
   gone?: number;
+  /** Stopped by the player and talking with them (see `stopFor`) */
+  chat?: Chat;
+  /** The animal they are out with (null: none; absent: not looked at yet) */
+  pet?: Pet | null;
+}
+
+/** Out with a dog or a cat on a lead, or with a cat in their arms */
+export type Pet = 'dog' | 'cat' | 'arms';
+
+/** Standing with the player: who they face, whether they are speaking, and what they go back to */
+interface Chat {
+  x: number;
+  z: number;
+  /** Seconds they go on speaking */
+  say: number;
+  mode: Mode;
+  yaw: number;
+  /** Let go: turning back to what they were doing, seconds left */
+  back: number;
+}
+
+/** Someone in view who is out with an animal, as drawn this frame */
+export interface PetOwner {
+  id: number;
+  pet: Pet;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  scale: number;
+  female: boolean;
+  /** What they are drawn doing (null: knocked down, or seeing to someone: the lead is dropped) */
+  mode: BakedMode | null;
+  cycle: number;
+}
+
+/** Someone near the player who could be spoken to */
+export interface Passer {
+  id: number;
+  x: number;
+  z: number;
+  /** How far, and whether the player is standing in the way they are walking */
+  d: number;
+  walking: boolean;
+  inWay: boolean;
 }
 
 /** Where one of the long road's people is just now */
@@ -420,6 +465,10 @@ export class CityPopulation {
   public walkTime: ((group: 'main' | 'cross') => number) | null = null;
   /** Everyone out on a carriageway this frame: what the traffic stops for */
   public readonly onRoad: Array<{ x: number; z: number }> = [];
+  /** Whether anyone here is out with an animal (Lagos), and those in view who are, for whoever draws the animals */
+  public withPets = false;
+  public readonly owners: PetOwner[] = [];
+  private readonly ownerPool: PetOwner[] = [];
   private readonly crossers = new Set<Agent>();
   private runs: WalkRun[] = [];
   /** For each run, the run beyond the road at its far end and at its near end, with the crossing between */
@@ -2397,6 +2446,7 @@ export class CityPopulation {
     this.baked.begin();
     let shadowCount = 0;
     this.lastSeen.clear();
+    this.owners.length = 0;
     // The time owed to each turn of those who are not moved every frame
     const tick = this.tick++;
     this.solidChecksLeft = CityPopulation.SOLID_CHECKS_PER_FRAME;
@@ -2423,7 +2473,7 @@ export class CityPopulation {
       // Who can be seen this frame: out at this hour, within range, and in the camera's view
       // A resident keeps their day: setting out, going in, coming home, at the hour their plan says
       const life = a.life;
-      if (life && this.hour >= 0 && !a.down && !a.watch && a.gone === undefined) {
+      if (life && this.hour >= 0 && !a.down && !a.watch && !a.chat && a.gone === undefined) {
         if (life.day !== this.day || this.hour >= life.nextAt) this.keepDay(a, false);
         // Indoors or at home: nothing to move or draw
         if (life.state === 'home' || life.state === 'in') continue;
@@ -2489,6 +2539,8 @@ export class CityPopulation {
       if (a.down || a.watch) {
         // Knocked down, or come to look
         this.incidentStep(a, delta);
+      } else if (a.chat) {
+        this.chatStep(a, a.chat, delta);
       } else {
         // At a stall's counter or in its queue, or eating beside it
         if (a.life?.state === 'buy') this.atStall(a, a.life, delta);
@@ -2585,7 +2637,7 @@ export class CityPopulation {
 
       // Those who are at home at this hour are not in the street
       if (!abroadNow) continue;
-      if (!a.down && !a.watch) this.sidestep(a, delta);
+      if (!a.down && !a.watch && !a.chat) this.sidestep(a, delta);
       // Everyone keeps walking, but only pedestrians the camera can see are drawn
       if (!seen) continue;
       if (a.roam) this.roadUnder(a, a.roam, delta);
@@ -2599,7 +2651,8 @@ export class CityPopulation {
       const dress = this.dressOf(a, variant, model || pd2 < CityPopulation.HOLD_CHANGE2, model);
       // Knocked down or come to look: on whatever ground they are on, acting it out
       const scene = a.down || a.watch ? this.sceneOf(a) : null;
-      if ((!far || a.down) && playerPos) {
+      const pet = this.withPets ? this.petOf(a) : null;
+      if ((!far || a.down) && playerPos && !(pet && !a.down)) {
         const d2 = pd2;
         if (d2 < this.models.reach2 || a.down) {
           const ground0 = scene ? scene.y : a.roam ? a.roam.top : (a.onMainWalk && this.plan.gap(a.z)) || a.xing?.phase === 'go' ? 0.02 : Math.max(this.plan.avenue.top, this.groundAt === groundAt ? frontAt(ax, az) : 0);
@@ -2615,9 +2668,12 @@ export class CityPopulation {
       // have loaded (the first moments, under the loading screen) nobody is drawn, never the old figures.
       if (CityPopulation.PEOPLE_AS_MODELS) {
         const walking = a.mode === 'walk' && a.xing?.phase !== 'wait';
-        const mode: BakedMode = scene?.baked ?? (walking || a.boarding ? 'walk' : a.mode === 'talk' ? 'talk' : 'idle');
+        const doing: BakedMode = scene?.baked ?? (walking || a.boarding ? 'walk' : a.mode === 'talk' ? 'talk' : 'idle');
+        // The arms of someone out with an animal hold the lead, or the cat
+        const mode: BakedMode = !pet || scene ? doing : pet === 'arms' ? (doing === 'walk' ? 'carry' : 'carry_idle') : doing === 'walk' ? 'lead' : 'lead_idle';
         // One full stride of the walk clip for each 1.2 m walked (at their height), so the feet stay planted; else a slow cycle
-        const cycle = mode === 'walk' ? (a.phase * 1.35) / (1.2 * a.scale) : a.phase / 3;
+        const cycle = doing === 'walk' ? (a.phase * 1.35) / (1.2 * a.scale) : a.phase / 3;
+        if (pet) this.tellOwner(a, pet, ax, ground, az, dress.look.gender === 'female', scene ? null : mode, cycle);
         if (this.baked.draw(a.id, dress.look, dress.key, ax, ground, az, a.yaw, a.scale, mode, cycle) && this.shadows) {
           base.makeScale(a.scale, 1, a.scale);
           base.setPosition(ax, ground + 0.03, az);
@@ -2702,6 +2758,134 @@ export class CityPopulation {
       this.shadows.count = shadowCount;
       this.shadows.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  // =========================================================================
+  // STOPPED BY THE PLAYER, AND OUT WITH AN ANIMAL
+  // =========================================================================
+  /** Those within `reach` of the player who are free to stop and talk, nearest first */
+  public passers(x: number, z: number, reach: number): Passer[] {
+    const out: Passer[] = [];
+    for (let i = 0; i < this.agents.length; i++) {
+      const a = this.agents[i];
+      const ax = a.x + (a.ox ?? 0), az = a.z + (a.oz ?? 0);
+      if (Math.abs(ax - x) > reach || Math.abs(az - z) > reach) continue;
+      if (!this.free(a) || !this.isOut(a, i) || !this.lastSeen.has(a)) continue;
+      const dx = x - ax, dz = z - az, d = Math.hypot(dx, dz);
+      if (d > reach) continue;
+      const ahead = dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw), side = Math.abs(dx * Math.cos(a.yaw) - dz * Math.sin(a.yaw));
+      out.push({ id: a.id, x: ax, z: az, d, walking: a.mode === 'walk', inWay: a.mode === 'walk' && ahead > 0.2 && side < 0.75 });
+    }
+    return out.sort((p, q) => p.d - q.d);
+  }
+
+  /** Not in the middle of something: out on the road, at a counter, getting on a bus, hurt, or behind a stall */
+  private free(a: Agent): boolean {
+    if (a.down || a.watch || a.boarding || a.away || a.xing || a.gone !== undefined || a.stallOf !== undefined || a.errand?.phase === 'in') return false;
+    const st = a.life?.state;
+    return st !== 'pitch' && st !== 'buy' && st !== 'eat' && st !== 'in' && st !== 'home';
+  }
+
+  /** They stop where they are and turn to the player at (x, z). False: they cannot just now */
+  public stopFor(id: number, x: number, z: number): boolean {
+    const a = this.agents[id];
+    if (!a) return false;
+    if (a.chat) {
+      a.chat.x = x;
+      a.chat.z = z;
+      if (a.chat.back) a.chat.back = 0;
+      return true;
+    }
+    if (!this.free(a)) return false;
+    // Where they have stepped to is where they stand
+    a.chat = { x, z, say: 0, mode: a.mode, yaw: a.yaw, back: 0 };
+    a.mode = 'idle';
+    return true;
+  }
+
+  /** They speak for this long (their hands move with it), if they have stopped */
+  public speak(id: number, seconds: number): void {
+    const c = this.agents[id]?.chat;
+    if (c) c.say = seconds;
+  }
+
+  /** The talk is over: they go back to what they were doing */
+  public letGo(id: number): void {
+    const a = this.agents[id];
+    if (!a?.chat) return;
+    a.chat.back = 0.55;
+  }
+
+  private endChat(a: Agent): void {
+    if (!a.chat) return;
+    a.mode = a.chat.mode;
+    a.yaw = a.chat.yaw;
+    a.chat = undefined;
+  }
+
+  private chatStep(a: Agent, c: Chat, delta: number): void {
+    a.phase += delta;
+    c.say = Math.max(0, c.say - delta);
+    a.mode = c.say > 0 ? 'talk' : 'idle';
+    const to = c.back ? c.yaw : Math.atan2(c.x - a.x - (a.ox ?? 0), c.z - a.z - (a.oz ?? 0));
+    const turn = Math.atan2(Math.sin(to - a.yaw), Math.cos(to - a.yaw));
+    a.yaw += THREE.MathUtils.clamp(turn, -delta * 5, delta * 5);
+    if (c.back) {
+      c.back = Math.max(0, c.back - delta);
+      if (!c.back) this.endChat(a);
+    }
+  }
+
+  /** Where they are now (their feet), whether still in the street, how tall, and whether they have stopped */
+  public whereIs(id: number): { x: number; y: number; z: number; yaw: number; tall: number; stopped: boolean; pet: Pet | null } | null {
+    const a = this.agents[id];
+    if (!a || a.down || a.gone !== undefined || !this.isOut(a, id)) return null;
+    const x = a.x + (a.ox ?? 0), z = a.z + (a.oz ?? 0);
+    const y = a.roam ? a.roam.top : Math.max(this.plan.avenue.top, this.groundAt === groundAt ? frontAt(x, z) : 0);
+    return { x, y, z, yaw: a.yaw, tall: 1.72 * a.scale, stopped: !!a.chat && !a.chat.back, pet: this.withPets ? this.petOf(a) : null };
+  }
+
+  /** Who they are, for what they say: the same every time they are met */
+  public personAt(id: number): { person: CrowdPerson; look: HumanConfig; role: Role | null } | null {
+    const a = this.agents[id];
+    if (!a) return null;
+    const variant = this.variants[a.variant];
+    return { person: this.personOf(a, variant), look: variant.look, role: a.life?.role ?? null };
+  }
+
+  /**
+   * The animal someone is out with: always the same one. More of those who live round quiet streets have
+   * one; nobody at work, in a queue or on their way to a shop does.
+   */
+  private petOf(a: Agent): Pet | null {
+    if (a.pet !== undefined) return a.pet;
+    // (who they are is not settled until the city's doors are known)
+    if (!this.network && !a.roam) return null;
+    const role = a.life?.role;
+    if (a.stall !== undefined || a.stallOf !== undefined || a.stop !== undefined || a.errand || (role && role !== 'idler' && role !== 'elder' && role !== 'owl')) return (a.pet = null);
+    const sx = a.sx ?? a.x, sz = a.sz ?? a.z;
+    const homes = !a.roam && (sz > 150 || Math.abs(sx) > 70);
+    const [dog, cat, arms] = homes ? [0.2, 0.05, 0.07] : [0.11, 0.035, 0.06];
+    const roll = hash01(a.id, 977);
+    a.pet = roll < dog ? 'dog' : roll < dog + cat ? 'cat' : roll < dog + cat + arms ? 'arms' : null;
+    // Nobody strides along with a cat
+    if (a.pet) a.speed = Math.min(a.speed, a.pet === 'cat' ? 0.7 : a.pet === 'arms' ? 1.05 : 1.3);
+    return a.pet;
+  }
+
+  private tellOwner(a: Agent, pet: Pet, x: number, y: number, z: number, female: boolean, mode: BakedMode | null, cycle: number): void {
+    const o = this.ownerPool[this.owners.length] ?? (this.ownerPool[this.owners.length] = { id: 0, pet, x: 0, y: 0, z: 0, yaw: 0, scale: 1, female, mode, cycle: 0 });
+    o.id = a.id;
+    o.pet = pet;
+    o.x = x;
+    o.y = y;
+    o.z = z;
+    o.yaw = a.yaw;
+    o.scale = a.scale;
+    o.female = female;
+    o.mode = mode;
+    o.cycle = cycle;
+    this.owners.push(o);
   }
 
   // =========================================================================
@@ -2846,6 +3030,7 @@ export class CityPopulation {
     const a = best;
     // Whoever had come to look at someone else is in this now
     if (a.watch) this.endWatch(a);
+    this.endChat(a);
     const fx = Math.sin(car.yaw);
     const fz = Math.cos(car.yaw);
     const ax = a.x + (a.ox ?? 0);
@@ -2940,6 +3125,8 @@ export class CityPopulation {
         const z = at.z + Math.cos(angle) * r;
         if (keepOut && inCar(x, z, keepOut, 0.45, 0)) continue;
         if (solids?.at(x, z, 0.3)) continue;
+        // (nor in somebody else's place)
+        if ([...this.involved].some((b) => b.watch && Math.hypot(b.watch.x - x, b.watch.z - z) < 0.7)) continue;
         spot = { x, z };
       }
       if (!spot) continue;
@@ -2966,17 +3153,47 @@ export class CityPopulation {
 
   /** Everyone round someone knocked down goes back on their way (the ambulance has gone, or they are up) */
   public disperse(id: number): void {
-    for (const a of this.involved) if (a.watch?.of === id && a.watch.phase !== 'back') a.watch.phase = 'back';
+    for (const a of this.involved) if (a.watch?.of === id && a.watch.phase !== 'back') {
+      a.watch.phase = 'back';
+      a.watch.left = 40;
+    }
   }
 
-  /** The paramedics have them on the stretcher: the middle of the body is carried to (x, z), `y` up (null: put down where they are) */
-  public carry(id: number, at: { x: number; z: number; y: number } | null): void {
+  /**
+   * Those looking give the ambulance and its crew room: whoever stands where they may not (`free`) finds
+   * another place round them, a little further back. `up`: nobody stays down on one knee.
+   */
+  public standBack(id: number, free: (x: number, z: number) => boolean, up: boolean): void {
+    const solids = this.solids?.();
+    for (const a of this.involved) {
+      const w = a.watch;
+      if (!w || w.of !== id || w.phase === 'back' || ((!up || !w.kneel) && free(w.x, w.z))) continue;
+      let best: { x: number; z: number; d: number } | null = null;
+      for (let k = 0; k < 24; k++) {
+        const angle = (k / 12) * Math.PI * 2 + hash01(a.id, 130);
+        const r = (k < 12 ? 2.4 : 3.6) + hash01(a.id, 131 + k) * 0.9;
+        const [x, z] = [w.lx + Math.sin(angle) * r, w.lz + Math.cos(angle) * r];
+        const d = Math.hypot(x - a.x, z - a.z);
+        if ((best && d >= best.d) || !free(x, z) || solids?.at(x, z, 0.3)) continue;
+        if ([...this.involved].some((b) => b !== a && b.watch && Math.hypot(b.watch.x - x, b.watch.z - z) < 0.6)) continue;
+        best = { x, z, d };
+      }
+      if (!best) continue;
+      [w.x, w.z] = [best.x, best.z];
+      w.kneel = false;
+      w.phase = 'go';
+    }
+  }
+
+  /** The paramedics have them: the middle of the body is carried to (x, z), `y` up, lying with the feet toward `yaw` (as they fell, if not given; null: put down where they are) */
+  public carry(id: number, at: { x: number; z: number; y: number; yaw?: number } | null): void {
     const a = this.agentById(id);
     if (!a?.down) return;
     if (!at) {
       a.down.carry = undefined;
       return;
     }
+    if (at.yaw !== undefined) a.down.yaw = at.yaw;
     const [hx, hz] = this.headward(a.down.yaw);
     const x = at.x - hx * LIE_MID * a.scale;
     const z = at.z - hz * LIE_MID * a.scale;
@@ -3104,9 +3321,33 @@ export class CityPopulation {
       } else this.endWatch(a);
       return;
     }
-    a.x += (dx / dist) * step;
-    a.z += (dz / dist) * step;
-    a.yaw = Math.atan2(dx, dz);
+    const [wx, wz] = w.left > 0 ? this.roundCars(a, dx / dist, dz / dist, tx, tz) : [dx / dist, dz / dist];
+    a.x += wx * step;
+    a.z += wz * step;
+    a.yaw += Math.atan2(Math.sin(Math.atan2(wx, wz) - a.yaw), Math.cos(Math.atan2(wx, wz) - a.yaw)) * Math.min(1, delta * 9);
+  }
+
+  /** The way on for someone walking toward (tx, tz): along the side of a vehicle in the way to the end of it, never through it */
+  private roundCars(a: Agent, dx: number, dz: number, tx: number, tz: number): [number, number] {
+    for (const car of Bodies.carsNear(a.x, a.z, 5)) {
+      if (!inCar(a.x + dx * 0.35, a.z + dz * 0.35, car, 0.3, 0) || inCar(tx, tz, car, 0.3, 0)) continue;
+      const [c, s] = [Math.cos(car.yaw), Math.sin(car.yaw)];
+      const side = (x: number, z: number) => (x - car.x) * c - (z - car.z) * s;
+      const along = (x: number, z: number) => (x - car.x) * s + (z - car.z) * c;
+      const [mine, up] = [side(a.x, a.z), along(a.x, a.z)];
+      // Beside it: to whichever end of it is less far round; at an end of it: across to the nearer corner. A little away from it too
+      if (Math.abs(mine) - car.halfWidth > Math.abs(up) - car.halfLength) {
+        const on = up + along(tx, tz) >= 0 ? 1 : -1;
+        const off = Math.abs(mine) < car.halfWidth + 0.3 ? Math.sign(mine) * 0.6 : 0;
+        const l = Math.hypot(1, off);
+        return [(s * on + c * off) / l, (c * on - s * off) / l];
+      }
+      const on = mine + side(tx, tz) >= 0 ? 1 : -1;
+      const off = Math.abs(up) < car.halfLength + 0.3 ? Math.sign(up) * 0.6 : 0;
+      const l = Math.hypot(1, off);
+      return [(c * on + s * off) / l, (-s * on + c * off) / l];
+    }
+    return [dx, dz];
   }
 
   /** The people within `range` of a point, as circles on the ground, for whoever must not walk or drive through them */

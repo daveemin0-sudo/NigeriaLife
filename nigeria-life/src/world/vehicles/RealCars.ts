@@ -228,6 +228,7 @@ const REAL: Record<string, RealCar> = {
   hilux: { file: 'hilux' },
   danfo: { file: 'danfo' },
   van: { file: 'van' },
+  ambulance: { file: 'ambulance' },
   keke: { file: 'keke' },
   bus: { file: 'bus' },
   okada: { file: 'okada' },

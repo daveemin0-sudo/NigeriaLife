@@ -318,6 +318,35 @@ export class StreetAmbience {
     return { man: pick(MALE), woman: pick(FEMALE), any: nigerian[0] ?? english[0] ?? null };
   }
 
+  /** Someone met in the street says this to the player (each with a pitch of their own) */
+  public tell(text: string, woman: boolean, who: number): void {
+    const speech = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
+    if (!speech || !this.voices || SoundEngine.getInstance().isMuted) return;
+    if (!this.voiceSet) {
+      const all = speech.getVoices();
+      if (all.length === 0) return;
+      this.voiceSet = this.pickVoices(all);
+    }
+    // Heard over whoever is calling down the road
+    speech.cancel();
+    const line = new SpeechSynthesisUtterance(spoken(text));
+    const voice = this.voiceSet[woman ? 'woman' : 'man'], used = voice ?? this.voiceSet.any;
+    if (used) line.voice = used;
+    line.lang = used?.lang ?? 'en-NG';
+    const own = ((who * 37) % 100) / 100;
+    line.volume = 0.85;
+    line.rate = 1 + own * 0.14;
+    line.pitch = woman ? (voice ? 0.95 : 1.35) + own * 0.25 : (voice ? 0.8 : 0.55) + own * 0.22;
+    this.calling = true;
+    line.onend = () => { this.calling = false; };
+    speech.speak(line);
+  }
+
+  public hush(): void {
+    if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
+    this.calling = false;
+  }
+
   private call(lines: Call[], conductor = false): void {
     const speech = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
     if (!speech || SoundEngine.getInstance().isMuted || speech.speaking) return;
