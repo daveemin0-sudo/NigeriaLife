@@ -88,11 +88,13 @@ function ship() {
   both((s) => { put('body', 'plain', tube([[s * 5.5, 5.2, 47.6], [s * 5.25, 4.2, 47.9]], 0.16, 6), 0x23262a); put('body', 'plain', box(0.25, 0.3, 1.7, s * 5.05, 3.6, 48, 0.06, [0, 0, s * 0.3]), 0x23262a); });
   // Hatch covers and the lashing bridges between the bays; the cell guides' posts along the sides
   for (const z of SHIP.bays) {
-    put('body', 'plain', box(15.4, 0.7, 6.3, 0, 5.05 - 0.36, z, 0.05), 0x7b4a35);
+    // (the last one stands where she narrows to the bow: four boxes across)
+    const w = z > 35 ? 5.4 : 8.1;
+    put('body', 'plain', box(z > 35 ? 10.6 : 15.4, 0.7, 6.3, 0, 5.05 - 0.36, z, 0.05), 0x7b4a35);
     const b = z + 3.5;
-    for (const x of [-8.1, -5.4, -2.7, 0, 2.7, 5.4, 8.1]) put('body', 'plain', box(0.22, 5.2, 0.35, x, 7.6, b, 0.02), 0xa9aca5);
-    for (const y of [7.6, 10.2]) put('body', 'plain', box(16.6, 0.14, 0.62, 0, y, b, 0.02), 0x8f938c);
-    for (const y of [8.6, 11.2]) put('body', 'plain', rod([-8.2, y, b + 0.28], [8.2, y, b + 0.28], 0.035, 4), 0xd8dbd6);
+    for (const x of [-8.1, -5.4, -2.7, 0, 2.7, 5.4, 8.1]) if (Math.abs(x) <= w) put('body', 'plain', box(0.22, 5.2, 0.35, x, 7.6, b, 0.02), 0xa9aca5);
+    for (const y of [7.6, 10.2]) put('body', 'plain', box(w * 2 + 0.4, 0.14, 0.62, 0, y, b, 0.02), 0x8f938c);
+    for (const y of [8.6, 11.2]) put('body', 'plain', rod([-w - 0.1, y, b + 0.28], [w + 0.1, y, b + 0.28], 0.035, 4), 0xd8dbd6);
   }
   // The house aft: six decks stepping in, the bridge across the top with its wings
   const house = (y, w, d, z, h, c = WHITE) => put('body', 'plain', box(w, h, d, 0, y + h / 2, z, 0.12), c);
@@ -118,7 +120,7 @@ function ship() {
   // The free-fall boat over the stern and the boats' davits; winches and rails aft
   put('body', 'plain', sheet(steps(0, 1, 12).map((t) => steps(0, TAU, 12).map((a) => { const r = Math.sin(Math.min(1, t * 1.25 + 0.12) * Math.PI * 0.5) * (t > 0.85 ? (1 - t) / 0.15 : 1); return V(3.8 + Math.cos(a) * 1.15 * r, 10.4 - t * 3 + Math.sin(a) * 1.2 * r, -46.5 - t * 6.6); })), { flip: true, crease: 1 }), 0xe2591c);
   both((s) => put('body', 'plain', rod([3.8 + s * 1.1, 11, -45.8], [3.8 + s * 1.1, 6.6, -55], 0.12, 5), WHITE)); for (const z of [-47, -51, -54]) both((s) => put('body', 'plain', rod([3.8 + s * 1.1, 5.2, z], [3.8 + s * 1.1, 10.8 + (z + 46) * 0.47, z], 0.1, 5), WHITE));
-  both((s) => { put('body', 'plain', new THREE.CylinderGeometry(0.6, 0.6, 1.4, 12).rotateZ(Math.PI / 2).translate(s * 5 - 2.2, 6, -52), 0x3f5a46); rail(m, [[s * 7.4, -56.3], [s * 8.2, -50], [s * 8.4, -44], [s * 8.45, -31]], 5.1); rail(m, [[s * 8.45, -30], [s * 8.45, 38]], 5.1); });
+  both((s) => { put('body', 'plain', new THREE.CylinderGeometry(0.6, 0.6, 1.4, 12).rotateZ(Math.PI / 2).translate(s * 5 - 2.2, 6, -52), 0x3f5a46); rail(m, [[s * 7.4, -56.3], [s * 8.2, -50], [s * 8.4, -44], [s * 8.45, -31]], 5.1); rail(m, [[s * 8.45, -30], [s * 8.45, 27]], 5.1); });
   rail(m, [[-7.4, -56.6], [7.4, -56.6]], 5.2);
   // Rust that runs from the scuppers and the anchors, tyres' rubs along the side
   both((s) => { for (let i = 0; i < 16; i++) { const t = 0.12 + i * 0.045, f = at(t); put('body', 'plain', box(0.012, 0.8 + (i % 4) * 0.5, 0.05 + (i % 3) * 0.035, s * (f[1] - 0.002), 4.4 - (i % 4) * 0.25, f[0] + (i % 5) * 0.7, 0.003), i % 3 ? 0x43393a : 0x33475a); } });

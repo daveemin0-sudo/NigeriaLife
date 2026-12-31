@@ -27,6 +27,8 @@ export interface RigEntry {
 const entries: RigEntry[] = [];
 const byRig = new WeakMap<HumanRig, RigEntry>();
 const byGroup = new WeakMap<object, RigEntry>();
+/** A figure stands as long as its group does: owners that kept only the group (a guard, a foreman) lost theirs when the memory was tidied */
+const kept = new WeakMap<object, HumanRig>();
 let nextId = 1;
 
 export const RigRegistry = {
@@ -36,6 +38,7 @@ export const RigRegistry = {
     entries.push(entry);
     byRig.set(rig, entry);
     byGroup.set(rig.group, entry);
+    kept.set(rig.group, rig);
     // What it is told to do, noted on the way through
     const animate = rig.updateAnimation;
     rig.updateAnimation = (time: number, animState?: boolean | string) => {

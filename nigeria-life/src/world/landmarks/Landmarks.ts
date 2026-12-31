@@ -108,8 +108,8 @@ export class Landmarks {
     this.hour = hour;
   }
 
-  public update(delta: number, hour: number): void {
-    for (const landmark of this.list) landmark.update?.(delta, hour);
+  public update(delta: number, hour: number, player?: THREE.Vector3): void {
+    for (const landmark of this.list) landmark.update?.(delta, hour, player);
   }
 
   /** What is going on at each of them, by id. */

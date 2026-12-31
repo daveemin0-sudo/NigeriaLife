@@ -840,7 +840,7 @@ export class World {
       this.expressway.skyline.group.visible = false;
       this.interiorManager.update(delta, player);
       // The city carries on while the player is indoors: the match on the television is the one at the stadium
-      this.landmarks.update(delta, this.skyEnvironment.currentHour);
+      this.landmarks.update(delta, this.skyEnvironment.currentHour, playerPos);
       return;
     }
 
@@ -849,7 +849,7 @@ export class World {
       this.expressway.skyline.group.visible = false;
       this.worldMap.update(delta);
       // Seen on the map too: the match goes on and the aircraft comes and goes
-      if (this.worldMap.showingRealWorld) this.landmarks.update(delta, this.skyEnvironment.currentHour);
+      if (this.worldMap.showingRealWorld) this.landmarks.update(delta, this.skyEnvironment.currentHour, playerPos);
       // And the expressway under the map, wherever it has been moved to
       if (this.worldMap.showingRealWorld) { this.expressway.update(this.worldMap.focus); for (const q of this.quarters()) q.update(this.worldMap.focus); this.lekki.update(this.worldMap.focus); this.west.update(this.worldMap.focus); }
       return;
@@ -933,7 +933,7 @@ export class World {
     this.districts.update(delta, playerPos, this.districtDrawDistance, this.smokeEvery);
 
     // The match at the stadium, the cranes at the port, the aircraft at the airport
-    this.landmarks.update(delta, this.skyEnvironment.currentHour);
+    this.landmarks.update(delta, this.skyEnvironment.currentHour, playerPos);
 
 
     // Update weather effects (rain particles, lighting, thunder)

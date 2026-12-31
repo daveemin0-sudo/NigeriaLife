@@ -32,10 +32,64 @@ export function loadDeck(stacks: ContainerStacks, at: Alongside, random: () => n
     const most = b > 7 ? 2 : 4;
     for (let column = 0; column < 6; column++) {
       const x = (column - 2.5) * ACROSS;
+      // (four across where she narrows)
+      if (b === BAYS.length - 1 && (column === 0 || column === 5)) continue;
       const high = b === under ? (column > 2 ? 1 : 2) : Math.max(1, Math.round(most * (0.55 + random() * 0.6)));
       for (let level = 0; level < Math.min(most, high); level++) stacks.put(Math.floor(random() * 8), at.x + x * c + bay * s, DECK + 0.03 + level * BOX_H, at.z - x * s + bay * c, at.turn);
     }
   });
+}
+
+/** Her side at the bow, as tools/port/port.mjs shapes it: how far out it is, and how far forward, `t` of the way from the stern and `y` up */
+const bowSide = (t: number, y: number): [number, number] => {
+  const keys = [[0.7, 8.6, 8.55, 5.1, 0], [0.8, 8.5, 7.7, 5.3, 0.3], [0.88, 7.6, 5, 6.6, 1.2], [0.95, 5.2, 2, 7.6, 2.6]];
+  const i = t > 0.88 ? 2 : t > 0.8 ? 1 : 0;
+  const k = (t - keys[i][0]) / (keys[i + 1][0] - keys[i][0]);
+  const s = k * k * (3 - 2 * k) * 0.5 + k * 0.5;
+  const [, deck, water, high, rake] = keys[i].map((v, j) => v + (keys[i + 1][j] - v) * s);
+  return [water + (deck - water) * (y / high) ** 1.6, -56 + 108 * t + (rake * y) / high];
+};
+
+/** A ship's name painted on both sides of her bow, following the plates */
+export function bowName(name: string, at: Alongside): THREE.Mesh {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 64;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = '#eef1ee';
+  g.font = '800 50px Arial, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(name, 256, 34, 500);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const position: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  const [N, M] = [16, 3];
+  for (const side of [-1, 1]) {
+    const first = position.length / 3;
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) {
+      const [x, z] = bowSide(0.775 + (0.093 * i) / N, 3.3 + (1.25 * j) / M);
+      position.push(at.x + side * (x + 0.07), 3.3 + (1.25 * j) / M, at.z + z);
+      uv.push(side > 0 ? 1 - i / N : i / N, j / M);
+      if (i < N && j < M) {
+        const a = first + i * (M + 1) + j;
+        const quad = side > 0 ? [a, a + 1, a + M + 1, a + 1, a + M + 2, a + M + 1] : [a, a + M + 1, a + 1, a + 1, a + M + 1, a + M + 2];
+        index.push(...quad);
+      }
+    }
+  }
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  shape.setIndex(index);
+  shape.computeVertexNormals();
+  const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+  mesh.name = 'ship name';
+  mesh.userData.surface = true;
+  return mesh;
 }
 
 const model = async (name: string): Promise<THREE.Mesh[]> => {
@@ -106,20 +160,25 @@ const track = (keys: ReadonlyArray<readonly [number, number]>, t: number): numbe
 export class PortLife {
   private asked = false;
   private time = 0;
+  /** The stacker's and the forklift's own clocks: each stands still while someone is in its way */
+  private stacked = 0;
+  private lifted = 0;
   private readonly people: Figure[] = [];
   private readonly o: PortLifeOptions;
-  private readonly stacker = new THREE.Group();
+  public readonly stacker = new THREE.Group();
   private readonly boom = new THREE.Group();
   private readonly grab = new THREE.Group();
   private readonly held = containerMesh(3);
   private readonly loose: THREE.Mesh[] = [];
-  private readonly lift = new THREE.Group();
+  public readonly lift = new THREE.Group();
   private readonly fork = new THREE.Group();
   private readonly pallet: THREE.Group;
-  private readonly tug = new THREE.Group();
+  public readonly tug = new THREE.Group();
   private readonly anchored = new THREE.Group();
   private readonly spark: THREE.Mesh;
   private round = -1;
+  /** The stacker has a box down where it would knock someone over */
+  public carriesLow = false;
   /** What is drawn only from so near, or only from so far: metres from its edge */
   private readonly byDistance: Array<{ mesh: THREE.Mesh; x: number; z: number; r: number; from: number; to: number }> = [];
 
@@ -174,7 +233,7 @@ export class PortLife {
           if (colours) mesh.setColorAt(i, new THREE.Color((p.material as THREE.Material).name === 'paint' ? colours[i % colours.length] : 0xffffff));
         });
         mesh.computeBoundingSphere();
-        if (reach) this.byDistance.push({ mesh, x: mesh.boundingSphere!.center.x, z: mesh.boundingSphere!.center.z, r: mesh.boundingSphere!.radius, from: reach.from ?? 0, to: reach.to ?? Infinity });
+        if (reach) this.byDistance.push({ mesh, x: mesh.boundingSphere!.center.x, z: mesh.boundingSphere!.center.z, r: mesh.boundingSphere!.radius, from: reach.from ?? -Infinity, to: reach.to ?? Infinity });
         mesh.name = p.name;
         mesh.userData.surface = true;
         mesh.castShadow = mesh.receiveShadow = true;
@@ -215,8 +274,8 @@ export class PortLife {
     const { stackA: a, stackB: b, forklift } = this.o;
     // --- The stacker: off one stack, back, round, onto the other; the next time the other way. 46 s each way
     const EACH = 46;
-    const turn = Math.floor(t / EACH);
-    const u = (t % EACH) / EACH;
+    const turn = Math.floor(this.stacked / EACH);
+    const u = (this.stacked % EACH) / EACH;
     const back = turn % 2 === 1;
     const REACH = 7.4;
     // From facing A (+x) to facing B (+z): it backs off, swings round, and comes up to the other
@@ -225,13 +284,13 @@ export class PortLife {
     const to = { x: b.x, z: b.z - REACH };
     const hub = { x: from.x - 4.5, z: from.z };
     const x = w < 0.45 ? track([[0, from.x], [0.2, from.x], [0.42, hub.x], [0.45, hub.x]], w) : track([[0.45, hub.x], [0.62, to.x], [1, to.x]], w);
-    const z = w < 0.45 ? from.z : track([[0.45, hub.z], [0.62, to.z - 3.2], [0.8, to.z], [1, to.z]], w);
+    const z = w < 0.45 ? from.z : track([[0.45, hub.z], [0.62, to.z - 3.2], [0.72, to.z - 3.2], [0.86, to.z], [1, to.z]], w);
     const yaw = track([[0, Math.PI / 2], [0.42, Math.PI / 2], [0.63, 0], [1, 0]], w);
     this.stacker.position.set(x, 0, z);
     this.stacker.rotation.y = yaw;
-    // How high the box's floor is: lifted off the one, carried low, set down on the other
+    // How high the box's floor is: lifted off the one, carried low, set down on the other (up and over the box left under it, both times)
     const REST = BOX_H;
-    const floor = track([[0, REST], [0.1, REST + 0.9], [0.22, REST + 0.9], [0.32, 1.1], [0.66, 1.1], [0.78, REST + 0.9], [0.88, REST + 0.9], [0.95, REST], [1, REST]], u);
+    const floor = track([[0, REST], [0.1, REST + 0.9], [0.3, REST + 0.9], [0.4, 1.1], [0.56, 1.1], [0.68, REST + 0.9], [0.88, REST + 0.9], [0.95, REST], [1, REST]], u);
     const top = floor + BOX_H + 0.42;
     const long = 9.9;
     // (the boom runs in and out, so that the box goes straight up)
@@ -242,6 +301,7 @@ export class PortLife {
     this.grab.position.set(0, top, REACH);
     this.grab.rotation.y = Math.PI / 2;
     this.held.visible = u < 0.955;
+    this.carriesLow = this.held.visible && floor < 1.9;
     if (turn !== this.round) {
       this.round = turn;
       const colour = containerMaterial(turn % 2 ? 6 : 3);
@@ -256,7 +316,7 @@ export class PortLife {
     this.loose[1].visible = !back && u >= 0.955;
 
     // --- The forklift: a pallet across, back for the next
-    const v = (t % 30) / 30;
+    const v = (this.lifted % 30) / 30;
     const [[fx, fz], [tx, tz]] = [forklift.from, forklift.to];
     const go = track([[0, 0], [0.08, 0], [0.42, 1], [0.52, 1], [0.92, 0], [1, 0]], v);
     this.lift.position.set(fx + (tx - fx) * go, 0, fz + (tz - fz) * go);
@@ -277,8 +337,16 @@ export class PortLife {
   }
 
   /** `near`: the port is close enough to be looked at */
-  public update(delta: number, near: boolean, eye?: THREE.Vector3): void {
+  public update(delta: number, near: boolean, eye?: THREE.Vector3, player?: THREE.Vector3): void {
     this.time += delta;
+    const inWay = (o: THREE.Object3D, tail: number, nose: number, side: number): boolean => {
+      if (!player) return false;
+      const [dx, dz, c, s] = [player.x - o.position.x, player.z - o.position.z, Math.cos(o.rotation.y), Math.sin(o.rotation.y)];
+      const ahead = dx * s + dz * c;
+      return ahead > tail && ahead < nose && Math.abs(dx * c - dz * s) < side;
+    };
+    if (!inWay(this.stacker, -7.5, 5.5, 2.8) && !(this.carriesLow && inWay(this.stacker, 5.5, 10.5, 4))) this.stacked += delta;
+    if (!inWay(this.lift, -3.5, 4.5, 1.1)) this.lifted += delta;
     if (!this.asked && near) {
       this.asked = true;
       void this.fetch();

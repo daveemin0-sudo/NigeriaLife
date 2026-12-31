@@ -131,7 +131,9 @@ export function containerMaterial(livery: number): THREE.MeshStandardMaterial {
   let m = containerMaterials.get(index);
   if (!m) {
     const { hex, name } = LIVERIES[index];
-    m = new THREE.MeshStandardMaterial({ map: containerTexture(hex, name, index + 3), roughness: 0.62, metalness: 0.3 });
+    const map = containerTexture(hex, name, index + 3);
+    // (the port's floodlights bring it up after dark, in its own colours: PortLights.ts)
+    m = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffe9c8, emissiveIntensity: 0, roughness: 0.62, metalness: 0.3 });
     m.name = `container ${name}`;
     containerMaterials.set(index, m);
   }
@@ -156,11 +158,12 @@ export class ContainerStacks {
   private readonly q = new THREE.Quaternion();
   private readonly up = new THREE.Vector3(0, 1, 0);
 
-  public put(livery: number, x: number, baseY: number, z: number, yaw = 0): this {
+  /** `long`: how many times as long as a short one (a forty-footer) */
+  public put(livery: number, x: number, baseY: number, z: number, yaw = 0, long = 1): this {
     const index = ((livery % LIVERIES.length) + LIVERIES.length) % LIVERIES.length;
     const list = this.byLivery.get(index) ?? [];
     this.q.setFromAxisAngle(this.up, yaw);
-    list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, baseY, z), this.q, new THREE.Vector3(1, 1, 1)));
+    list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, baseY, z), this.q, new THREE.Vector3(1, 1, long)));
     this.byLivery.set(index, list);
     return this;
   }
@@ -179,6 +182,39 @@ export class ContainerStacks {
     }
     return group;
   }
+}
+
+/** A wooden crate's side: boards in a frame, nailed, with the marks that say which way is up */
+export function crateMaterial(): THREE.MeshStandardMaterial {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext('2d')!;
+  const wood = ['#a97b48', '#b58652', '#9c6f3f', '#ae8150', '#a3764a'];
+  const board = (x: number, y: number, w: number, h: number, k: number) => {
+    g.fillStyle = wood[k % 5];
+    g.fillRect(x, y, w, h);
+    g.fillStyle = 'rgba(60,35,15,0.25)';
+    for (let i = 1; i < 4; i++) w > h ? g.fillRect(x, y + (h * i) / 4 + ((k * 3 + i) % 3), w, 1) : g.fillRect(x + (w * i) / 4 + ((k * 3 + i) % 3), y, 1, h);
+    g.strokeStyle = '#4a3018';
+    g.lineWidth = 2;
+    g.strokeRect(x, y, w, h);
+  };
+  for (let i = 0; i < 5; i++) board(0, i * 25.6, 128, 25.6, i);
+  board(0, 0, 18, 128, 1);
+  board(110, 0, 18, 128, 3);
+  board(0, 0, 128, 17, 3);
+  board(0, 111, 128, 17, 1);
+  g.fillStyle = '#2c2118';
+  for (const x of [9, 119]) for (const y of [8, 60, 119]) g.fillRect(x - 1, y - 1, 3, 3);
+  g.font = '700 15px Arial, sans-serif';
+  g.textAlign = 'center';
+  g.fillText('FRAGILE', 64, 92);
+  for (const x of [48, 80]) { g.beginPath(); g.moveTo(x, 34); g.lineTo(x - 9, 48); g.lineTo(x + 9, 48); g.fill(); g.fillRect(x - 3, 48, 6, 18); }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const look = new THREE.MeshStandardMaterial({ map, roughness: 0.9 });
+  look.name = 'crate';
+  return look;
 }
 
 /**
@@ -212,7 +248,10 @@ export function craneDetail(b: Builder, legsX: [number, number], zc: number, boo
   b.box(0xe5e7eb, 0.05, 19, 0.05, xb + 0.3, 0, zc - 5).box(0xe5e7eb, 0.05, 19, 0.05, xb + 0.8, 0, zc - 5);
   for (const x of [xa, xb]) {
     for (const dz of [-5, 5]) {
-      for (let k = 0; k < 4; k++) b.box(k % 2 ? 0x111827 : 0xfacc15, 0.95, 0.3, 0.95, x, 0.3 + k * 0.3, zc + dz);
+      for (let k = 0; k < 4; k++) b.box(k % 2 ? 0x111827 : 0xfacc15, 0.95, 0.3, 0.95, x, 0.95 + k * 0.3, zc + dz);
+      // What it rolls along the quay on: a beam over two pairs of wheels, on the rail
+      b.box(colour, 0.62, 0.42, 3.5, x, 0.6, zc + dz).box(colour, 0.5, 0.3, 1.5, x, 0.42, zc + dz - 1.05).box(colour, 0.5, 0.3, 1.5, x, 0.42, zc + dz + 1.05);
+      for (const w of [-1.5, -0.62, 0.62, 1.5]) b.tube(0x2b2d30, 0.32, 0.32, 0.26, x, 0.34, zc + dz + w, { sides: 12 });
     }
   }
   // The machinery house on the back of the boom, with its vents

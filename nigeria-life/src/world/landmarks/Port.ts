@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { Builder, signBoard } from '../kit/ArchKit';
 import { clickBox, figure, Route, type Landmark, type LandmarkHost } from './Landmark';
 import { RENDER_LAYERS } from '../../interiors/InteriorTypes';
+import { Bodies } from '../Bodies';
 import { Employment } from '../../jobs/Employment';
 import { createHandWork } from '../../jobs/HandWork';
 import { HumanMeshBuilder, type HumanConfig } from '../../graphics/HumanMeshBuilder';
-import { BOX_H, ContainerStacks, LIVERIES, containerMaterial, containerMesh, craneDetail, yardTruck } from './PortKit';
-import { PortLife, SHIP_HALF, loadDeck, type Alongside, type Lorry } from './PortLife';
+import { BOX_H, ContainerStacks, LIVERIES, containerMaterial, containerMesh, craneDetail, crateMaterial, yardTruck } from './PortKit';
+import { PortLife, SHIP_HALF, bowName, loadDeck, type Alongside, type Lorry } from './PortLife';
+import { PortLights } from './PortLights';
 import type { Rect } from '../plan/CityPlan';
 
 /**
@@ -160,7 +162,8 @@ export function createPort(options: PortOptions): Landmark {
   // The barriers' posts (their arms move: below)
   for (const z of [GATE_FROM + 0.4, GATE_TO - 0.4]) b.box(0xf1f5f9, 0.3, 1.1, 0.3, HALF_X - 1.6, 0, z);
   // Tall lamps over the yard
-  for (const [x, z] of [[-3, -30], [-3, 32], [24.3, 8]]) {
+  const masts: Array<[number, number, number]> = [[-3, -30, 17], [-3, 32, 17], [24.3, 8, 17]];
+  for (const [x, z] of masts) {
     b.cylinder(0x94a3b8, 0.3, 17, x, 0, z, { topRadius: 0.18, solid: true }).box(0xfff7c2, 2.6, 0.5, 1.2, x, 17, z, { glow: true });
   }
   // General cargo landed by the north end of the quay: rice on pallets under a net, drums, coils of wire rope
@@ -168,7 +171,7 @@ export function createPort(options: PortOptions): Landmark {
     for (let k = 0; k < high; k++) b.box(0x8a6a44, 1.2, 0.12, 1.1, x, k * 1.14, z).box(k % 2 ? 0xcfc7b0 : 0xd9d2be, 1.1, 1.02, 1.02, x, 0.12 + k * 1.14, z, { solid: k === 0 });
   }
   for (let i = 0; i < 9; i++) b.cylinder([0x1d4e89, 0x8f2f22, 0x2e6b46][i % 3], 0.29, 0.88, -15 + 0.62 * (i % 3), 0, -25.4 + Math.floor(i / 3) * 0.62, { solid: true });
-  for (const z of [-20.6, -19]) b.tube(0x4a4c4f, 0.62, 0.62, 0.9, -14.4, 0.62, z, { sides: 16 }).tube(0x8a6a44, 0.78, 0.78, 0.08, -14.4, 0.78, z - 0.48, { sides: 16 }).tube(0x8a6a44, 0.78, 0.78, 0.08, -14.4, 0.78, z + 0.48, { sides: 16 });
+  for (const z of [-20.6, -19]) b.tube(0x4a4c4f, 0.62, 0.62, 0.9, -14.4, 0.78, z, { sides: 16 }).tube(0x8a6a44, 0.78, 0.78, 0.08, -14.88, 0.78, z, { sides: 16 }).tube(0x8a6a44, 0.78, 0.78, 0.08, -13.92, 0.78, z, { sides: 16 });
   // Her lines, bow and stern, slack to the bollards
   const line = (a: [number, number, number], c: [number, number, number]) => b.shape(0xb9a888, new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(...a), new THREE.Vector3((a[0] + c[0]) / 2, Math.min(a[1], c[1]) + (a[1] - c[1]) * 0.22, (a[2] + c[2]) / 2), new THREE.Vector3(...c)), 8, 0.06, 5), 0, 0, 0);
   for (const [x, y, z, to] of [[4.4, 6.9, 43, 28], [3.4, 7, 45.5, 36], [6.6, 5.6, -54.6, -28], [6, 5.6, -54.6, -36]] as const) line([SHIP.x + x, y, SHIP.z + z], [QUAY_X + 0.7, 0.95, to]);
@@ -187,8 +190,15 @@ export function createPort(options: PortOptions): Landmark {
     b.ground(0x3d3630, 1.2 + random(), 2 + random(), x + (random() - 0.5) * 0.6, 0.035, z + 3 + random());
     b.occupy(x - 1.35, x + 1.35, z - 7, z + 5.8, 3);
     // What they are waiting with: most have an empty to give back, on the back of the bed or all along it
-    const boxes = [2, 1, 0, 2, 1, 2][i % 6];
-    for (let k = 0; k < boxes; k++) yardStacks.put(Math.floor(random() * LIVERIES.length), x - Math.sin(yaw) * (3.75 - k * 6.2), BED - 0.08, z - Math.cos(yaw) * (3.75 - k * 6.2), yaw);
+    // (a long one fills the bed from the tail to the back of the cab)
+    const [long, back] = ([[1.62, 1.85], [1, 3.75], null, [1.62, 1.85], [1, 3.75], [1.62, 1.85]] as const)[i % 6] ?? [0, 0];
+    if (long) yardStacks.put(Math.floor(random() * LIVERIES.length), x - Math.sin(yaw) * back, BED - 0.08, z - Math.cos(yaw) * back, yaw, long);
+  }
+
+  // Two old lamps at the back of it
+  for (const x of [park.minX + 24, park.minX + 74]) {
+    b.cylinder(0x8b8f90, 0.16, 9, x, 0, park.minZ + 1.6, { topRadius: 0.1, solid: true }).box(0xfff0c4, 1.3, 0.16, 0.5, x, 9, park.minZ + 2, { glow: true });
+    masts.push([x, park.minZ + 2, 9]);
   }
 
   // The harbour is not walked on
@@ -196,7 +206,10 @@ export function createPort(options: PortOptions): Landmark {
 
   // The pallet the crates wait on
   const pallet = { x: 13, z: -19.5 };
-  b.box(0x92400e, 2.6, 0.14, 1.1, pallet.x, 0, pallet.z);
+  for (const dz of [-0.48, 0, 0.48]) b.box(0x7d5a36, 2.6, 0.1, 0.1, pallet.x, 0, pallet.z + dz);
+  for (let k = 0; k < 11; k++) b.box(k % 3 ? 0x9a7448 : 0x8a6640, 0.17, 0.04, 1.1, pallet.x - 1.2 + k * 0.24, 0.1, pallet.z);
+  // The second crane's switch box, that the engineers have open
+  b.box(0x8f9698, 0.3, 0.9, 0.62, -4.9, 0.85, 18).box(0x1b1d20, 0.03, 0.74, 0.48, -4.74, 0.93, 18).box(0x8f9698, 0.05, 0.86, 0.6, -4.52, 0.87, 17.5, { yaw: 1.2 });
 
   const group = b.build(options.id);
   group.position.set(site.x, 0, site.z);
@@ -218,8 +231,9 @@ export function createPort(options: PortOptions): Landmark {
   shedSign.position.set(shed.x - 8.1, 5.2, shed.z);
   shedSign.rotation.y = -Math.PI / 2;
   const guard = figure(0x1e3a8a, 0x111827, 0x5b3a1e, 0x111827);
-  guard.position.set(HALF_X - 5.2, 0, GATE_TO + 1.2);
-  guard.rotation.y = -Math.PI / 2;
+  // By his hut, looking to the road
+  guard.position.set(HALF_X - 2.9, 0, GATE_TO + 0.55);
+  guard.rotation.y = 2.5;
   const foreman = figure(0xf97316, 0x1f2937, 0x6b4226, 0xfacc15);
   foreman.position.set(pallet.x + 3.4, 0, pallet.z + 1.2);
   foreman.rotation.y = Math.PI;
@@ -233,10 +247,11 @@ export function createPort(options: PortOptions): Landmark {
     group.add(holder);
     return holder;
   };
+  // (each keeps to his own strip, clear of the stacks and of where the tractor swings)
   const dockers = [
-    { body: worker({}), route: new Route([[-12, -20], [-12, 30], [-7, 30], [-7, -20]], true), speed: 1.2, at: 0 },
-    { body: worker({ outfitColor: 0xfacc15, skinTone: '#4a2c1d' }), route: new Route([[0, -14], [24, -14], [24, 28], [0, 28]], true), speed: 1.1, at: 40 },
-    { body: worker({ outfit: 'casual_tee', outfitColor: 0xf97316, skinTone: '#6b4226' }), route: new Route([[-14, 10], [-14, 34], [-14, 10]], false), speed: 0.9, at: 0 },
+    { body: worker({}), route: new Route([[-7.1, -13], [-7.1, 27], [-7.1, -13]]), speed: 1.2, at: 0 },
+    { body: worker({ outfitColor: 0xfacc15, skinTone: '#4a2c1d' }), route: new Route([[-1.6, 27], [-1.6, -13], [-1.6, 27]]), speed: 1.1, at: 40 },
+    { body: worker({ outfit: 'casual_tee', outfitColor: 0xf97316, skinTone: '#6b4226' }), route: new Route([[-14.9, -8], [-14.9, 24], [-14.9, -8]]), speed: 0.9, at: 0 },
   ];
 
   // --- The gate's barriers: down across the way, lifted for a lorry coming or going ----------
@@ -256,12 +271,7 @@ export function createPort(options: PortOptions): Landmark {
   loadDeck(yardStacks, SHIP, seeded(911), 4);
   loadDeck(yardStacks, outside, seeded(377), null);
   // Her name on both sides of the bow, and on the stern with where she is registered
-  for (const side of [-1, 1]) {
-    const plate = signBoard([options.ship], 9, 1.15, '#1d3550', '#f8fafc');
-    plate.position.set(SHIP.x + side * (SHIP_HALF - 0.05), 3.6, SHIP.z + 24);
-    plate.rotation.y = side * Math.PI / 2;
-    group.add(plate);
-  }
+  group.add(bowName(options.ship, SHIP));
   const stern = signBoard([options.ship, 'LAGOS'], 8, 2, '#1d3550', '#f8fafc');
   stern.position.set(SHIP.x, 3.7, SHIP.z - 57.05);
   stern.rotation.set(0.2, Math.PI, 0, 'YXZ');
@@ -304,7 +314,7 @@ export function createPort(options: PortOptions): Landmark {
   tractor.add(plain);
   // It waits between the crane's legs for each box, takes it round the back of the yard to the stacks, and comes back
   const underCrane: [number, number] = [quaySide, craneAt[0] + 3.6];
-  const round = new Route([underCrane, [quaySide, 29.6], [15.5, 29.6], [15.5, -16], [quaySide, -16]], true);
+  const round = new Route([underCrane, [quaySide, 29.6], [6.5, 29.6], [6.5, -14.6], [quaySide, -14.6]], true);
   const carried = containerMesh(0);
   carried.position.set(-3.6, BED - 0.08, 0);
   carried.rotation.y = Math.PI / 2;
@@ -324,7 +334,7 @@ export function createPort(options: PortOptions): Landmark {
   const wayOut = new Route([[BAY_X, BAY_Z], [32, BAY_Z], [38, GATE_Z + 1.5], [HALF_X + 34, GATE_Z + 1.5]]);
   const wayIn = new Route([[HALF_X + 34, GATE_Z - 0.4], [HALF_X - 4, GATE_Z - 0.6], [34, INBOUND_Z], [12, INBOUND_Z], [9.2, INBOUND_Z + 1.2], [8, -26], [9.2, BAY_Z - 1.2], [12, BAY_Z], [BAY_X, BAY_Z]]);
   const crateShape = new THREE.BoxGeometry(0.56, 0.5, 0.56);
-  const crateLook = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 });
+  const crateLook = crateMaterial();
   const crates: THREE.Mesh[] = [];
   const onPallet = (index: number) => new THREE.Vector3(pallet.x + (index - 1) * 0.72, 0.39, pallet.z);
   /** Where each crate goes on the lorry's bed, measured on the lorry */
@@ -421,7 +431,7 @@ export function createPort(options: PortOptions): Landmark {
   life.person('Engineer Bolaji', { outfitColor: 0xf97316, trousersColor: 0x1e3a8a, hatColor: 0xf8fafc } as Partial<HumanConfig>, -4.5, 18.4, -Math.PI / 2, 'reach');
   life.person('Engineer Ngozi', { gender: 'female', outfitColor: 0xf97316, trousersColor: 0x1f2937, skinTone: '#5e3a22' }, -3.4, 17, -2.2, 'talk');
   life.person('Welder', { outfit: 'mechanic_overalls', outfitColor: 0x1f3b73, skinTone: '#3f2718' }, -4.35, -3.7, -1.1, 'reach');
-  life.person('Tally clerk', { outfitColor: 0xfacc15, trousersColor: 0x334155, skinTone: '#5e3a22' }, -7.4, -9.4, -1.4, 'talk');
+  life.person('Tally clerk', { outfitColor: 0xfacc15, trousersColor: 0x334155, skinTone: '#5e3a22' }, -5.6, -9.4, -1.4, 'talk');
   // Two lashing the boxes on her deck, an officer out on the wing of the bridge
   life.person('Lasher', { outfitColor: 0xf97316 }, SHIP.x + 8.1, SHIP.z + 10.9, -1.9, 'reach', 5.12);
   life.person('Lasher', { outfitColor: 0xfacc15, skinTone: '#3f2718' }, SHIP.x + 8.1, SHIP.z - 3.4, -1.3, 'reach', 5.12);
@@ -434,7 +444,38 @@ export function createPort(options: PortOptions): Landmark {
   life.person('Motor boy', { outfit: 'casual_tee', outfitColor: 0x3f7a52, trousersColor: 0x1f2937, hat: undefined, skinTone: '#3f2718' }, first.x + 3.3, first.z + 6.9, -2.2, 'rest');
   life.person('Mechanic', { outfit: 'mechanic_overalls', outfitColor: 0x374151, hat: undefined }, third.x - 0.3, third.z + 6.5, Math.PI, 'reach');
 
+  const lights = new PortLights({
+    group, ships: [SHIP, outside], masts, cranes: { z: craneAt, legsX: [-13.5, -5.5], boomY: BOOM_Y }, gate: { x: HALF_X, z: GATE_Z }, shed, bay: { x: BAY_X, z: BAY_Z },
+    lorries: [lorry, tractor], stacker: life.stacker, forklift: life.lift, tug: life.tug,
+  });
+
+  // The machines take up room: nobody walks or drives through them
+  const machine = (o: THREE.Object3D, turn: number, ahead: number, halfWidth: number, halfLength: number) => {
+    const yaw = o.rotation.y + Math.PI + turn;
+    return { x: site.x - o.position.x + Math.sin(yaw) * ahead, z: site.z - o.position.z + Math.cos(yaw) * ahead, yaw, halfWidth, halfLength };
+  };
+  Bodies.add({
+    cars: (x, z, range, out) => {
+      if (Math.abs(x - site.x) > HALF_X + 45 + range || Math.abs(z - site.z) > HALF_Z + 8 + range) return;
+      for (let o: THREE.Object3D | null = group; o; o = o.parent) if (!o.visible) return;
+      const along = [machine(tractor, Math.PI / 2, -0.65, 1.25, 6.3)];
+      if (lorry.visible) along.push(machine(lorry, Math.PI / 2, -0.65, 1.25, 6.3));
+      if (life.stacker.visible) along.push(machine(life.stacker, 0, -0.55, 1.9, 4.3));
+      if (life.stacker.visible && life.carriesLow) along.push(machine(life.stacker, 0, 7.4, 3.05, 1.22));
+      if (life.lift.visible) along.push(machine(life.lift, 0, 0.45, 0.62, 1.75));
+      for (const m of along) if (Math.abs(m.x - x) <= range + 7 && Math.abs(m.z - z) <= range + 7) out.push(m);
+    },
+  });
+
   let time = 0;
+  /** The crane's and the tractor's own clock: it stands still while they wait */
+  let work = 0;
+  const who = new THREE.Vector3();
+  const standsBefore = (o: THREE.Object3D, p: THREE.Vector3): boolean => {
+    const [dx, dz, c, s] = [p.x - o.position.x, p.z - o.position.z, Math.cos(o.rotation.y), Math.sin(o.rotation.y)];
+    const ahead = dx * c - dz * s;
+    return ahead > 0 && ahead < 10 && Math.abs(dx * s + dz * c) < 1.7;
+  };
   const bayId = `${options.id}-loading-bay`;
 
   return {
@@ -489,13 +530,16 @@ export function createPort(options: PortOptions): Landmark {
       },
     },
     doors: [{ name: `Gate of ${options.name}`, x: site.x - HALF_X - 1.6, z: site.z - GATE_Z }],
-    update(delta) {
+    update(delta, _hour, player) {
       time += delta;
+      // Someone standing in its way, on foot or in a car: the tractor stops for them, and the crane with it
+      if (player) who.set(site.x - player.x, 0, site.z - player.z);
+      if (!player || !standsBefore(tractor, who)) work += delta;
       seen = Math.max(0, seen - delta * 0.5);
-      life.update(delta, seen > 0, eye);
+      life.update(delta, seen > 0, eye, player && who);
       // The crane: up off the ship with a box, across, down onto the waiting tractor, and back empty
-      const u = (time % CRANE_CYCLE) / CRANE_CYCLE;
-      const thisCycle = Math.floor(time / CRANE_CYCLE);
+      const u = (work % CRANE_CYCLE) / CRANE_CYCLE;
+      const thisCycle = Math.floor(work / CRANE_CYCLE);
       if (thisCycle !== cycle) {
         // A new box off the ship, of whatever colour comes next
         cycle = thisCycle;
@@ -564,6 +608,7 @@ export function createPort(options: PortOptions): Landmark {
           lorry.rotation.y = 0;
         }
       }
+      lights.update(seen > 0);
     },
     status: () => ({
       bay,
