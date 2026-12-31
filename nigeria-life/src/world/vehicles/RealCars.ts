@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { AssetManager } from '../../assets/AssetManager';
 import { assetUrl } from '../../assets/assetUrl';
 import { forgetOutline } from '../Bodies';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LAMPS } from './CarLamps';
 
 /**
@@ -19,11 +20,88 @@ interface RealCar {
 }
 
 /** Those with a light model too, for traffic and car parks */
-const FAR = ['gwagon', 'luxury_sedan', 'range_rover', 'aventador', 'chiron', 'porsche_911', 'cullinan', 'sedan', 'hilux', 'danfo', 'van', 'bus', 'keke', 'okada_ride', 'keke_man'];
+const FAR = ['gwagon', 'luxury_sedan', 'range_rover', 'aventador', 'chiron', 'porsche_911', 'cullinan', 'sedan', 'hilux', 'danfo', 'van', 'bus', 'keke', 'okada'];
 const far = new Map<string, { paint: THREE.BufferGeometry | null; rest: THREE.BufferGeometry; box: THREE.Box3 }>();
+
+/** Everyone who rides an okada or a keke in the traffic, by name (tools/vehicles/rider): `top` is 1 on what is dyed */
+const riders = new Map<string, THREE.BufferGeometry>();
+async function prepareRiders(): Promise<void> {
+  const scene = await AssetManager.getInstance().instantiate(assetUrl('models/vehicles/riders.far.glb'));
+  if (!scene) return;
+  scene.updateMatrixWorld(true);
+  scene.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const g = new THREE.BufferGeometry();
+    for (const [from, to, size] of [['position', 'position', 3], ['normal', 'normal', 3], ['color', 'color', 3], ['_top', 'top', 1]] as const) {
+      const a = mesh.geometry.getAttribute(from);
+      const plain = new Float32Array(a.count * size);
+      for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) plain[i * size + k] = a.getComponent(i, k);
+      g.setAttribute(to, new THREE.BufferAttribute(plain, size));
+    }
+    g.setIndex(mesh.geometry.index!.clone());
+    g.applyMatrix4(mesh.matrixWorld);
+    riders.set(mesh.name, g);
+  });
+}
+
+/** One of those who ride, in a shirt of this colour, sat where they sit on an okada or in a keke that faces +z */
+function riderOf(name: string, shirt: number): THREE.Mesh | null {
+  const g = riders.get(name)?.clone();
+  if (!g) return null;
+  const [c, top, dye] = [g.getAttribute('color'), g.getAttribute('top'), new THREE.Color(shirt)];
+  for (let i = 0; i < c.count; i++) if (top.getX(i) > 0.5) c.setXYZ(i, c.getX(i) * dye.r, c.getY(i) * dye.g, c.getZ(i) * dye.b);
+  g.deleteAttribute('top');
+  return new THREE.Mesh(g, farRest);
+}
+
+/** Who may be on each: the one at the bars first, then those behind (across: how far to the left they sit) */
+const ABOARD: Record<'okada' | 'keke', Array<[who: string, across: number]>> = {
+  okada: [['okada_man', 0], ['okada_back_m', 0], ['okada_back_w', 0]],
+  keke: [['keke_man', 0], ['keke_m', -0.28], ['keke_w', 0.28]],
+};
+
+/**
+ * An okada or a keke of the traffic with everyone who may be on it, in one piece. `who` tells its corners apart: 0 the
+ * vehicle, -1 its paint, then 1, 2, 3 whoever sits there, and half more on what they wear on top. The traffic's own
+ * material leaves out those who are not aboard and dyes the rest (TrafficSpawner). Null while any of it has not come.
+ */
+export function riddenShape(kind: 'okada' | 'keke'): THREE.BufferGeometry | null {
+  const f = far.get(kind);
+  if (!f || ABOARD[kind].some(([who]) => !riders.has(who))) return null;
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (from: THREE.BufferGeometry, who: (i: number) => number, tint?: THREE.Color, across = 0) => {
+    const g = new THREE.BufferGeometry();
+    const [p, c] = [from.getAttribute('position').clone(), from.getAttribute('color').clone()];
+    const mark = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) {
+      p.setX(i, p.getX(i) + across);
+      if (tint) c.setXYZ(i, c.getX(i) * tint.r, c.getY(i) * tint.g, c.getZ(i) * tint.b);
+      mark[i] = who(i);
+    }
+    g.setAttribute('position', p);
+    g.setAttribute('normal', from.getAttribute('normal').clone());
+    g.setAttribute('color', c);
+    g.setAttribute('who', new THREE.BufferAttribute(mark, 1));
+    g.setIndex(from.index!.clone());
+    parts.push(g);
+  };
+  add(f.rest, () => 0);
+  if (f.paint) add(f.paint, () => (kind === 'okada' ? -1 : 0), kind === 'keke' ? new THREE.Color(0xf5b301) : undefined);
+  ABOARD[kind].forEach(([name, across], n) => {
+    const g = riders.get(name)!;
+    const top = g.getAttribute('top');
+    add(g, (i) => n + 1 + (top.getX(i) > 0.5 ? 0.5 : 0), undefined, across);
+  });
+  const all = mergeGeometries(parts);
+  // (how long and wide it is goes by the vehicle itself, not by a knee)
+  all.boundingBox = f.box.clone();
+  return all;
+}
 
 /** The light models, fetched while the game starts (about 350 KB for them all) */
 export async function prepareFarCars(): Promise<void> {
+  const people = prepareRiders();
   await Promise.all(FAR.map(async (file) => {
     const scene = await AssetManager.getInstance().instantiate(assetUrl(`models/vehicles/${file}.far.glb`));
     if (!scene) return;
@@ -51,6 +129,7 @@ export async function prepareFarCars(): Promise<void> {
     });
     if (got.rest) far.set(file, { paint: got.paint ?? null, rest: got.rest, box });
   }));
+  await people;
 }
 
 const farRest = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.2, side: THREE.DoubleSide });
@@ -101,9 +180,12 @@ export function farCar(specId: string, paint: number): THREE.Group | null {
   const group = new THREE.Group();
   group.name = `far ${specId}`;
   group.add(new THREE.Mesh(f.rest, farRest));
-  if (f.paint) group.add(new THREE.Mesh(f.paint, new THREE.MeshStandardMaterial({ color: paint, roughness: 0.28, metalness: 0.4, side: THREE.DoubleSide, vertexColors: (REAL[specId]?.file ?? '') === 'keke' })));
-  if (specId === 'keke_man') return group;
+  if (f.paint) group.add(new THREE.Mesh(f.paint, new THREE.MeshStandardMaterial({ color: paint, roughness: 0.28, metalness: 0.4, side: THREE.DoubleSide, vertexColors: ['keke', 'okada'].includes(REAL[specId]?.file ?? '') })));
   if (specId === 'okada_ride') {
+    const man = riderOf('okada_man', 0x6b7f9c);
+    if (man) group.add(man);
+  }
+  if (REAL[specId]?.file === 'okada') {
     const head = nightLamp(headLamp);
     head.position.set(0, 0.96, 0.7);
     head.scale.set(0.13, 0.13, 1);
@@ -125,6 +207,9 @@ export function farCar(specId: string, paint: number): THREE.Group | null {
   }
   return group;
 }
+
+/** A keke's driver at his bars, in a shirt of this colour */
+export const kekeMan = (shirt: number): THREE.Mesh | null => riderOf('keke_man', shirt);
 
 /** A danfo's two black bands along each side, set on its flanks */
 export function danfoBands(): THREE.Group {
@@ -209,7 +294,7 @@ export function taxiMarks(specId: string, flank?: Flank): THREE.Group {
   tray.position.set(0, farHeight(specId) - 0.008, -0.1);
   group.add(sign, tray);
   // (each stroke: middle, size, turn; the foot of the box is wider than its top, so the faces lean back)
-  const strokes: number[][] = [[-0.15, 0.03, 0.07, 0.016], [-0.15, -0.005, 0.018, 0.075], [-0.068, 0, 0.016, 0.08, -0.32], [-0.032, 0, 0.016, 0.08, 0.32], [-0.05, -0.015, 0.035, 0.012], [0.055, 0, 0.016, 0.086, 0.62], [0.055, 0, 0.016, 0.086, -0.62], [0.14, 0, 0.018, 0.076]];
+  const strokes: number[][] = [[-0.15, 0.03, 0.07, 0.016], [-0.15, -0.005, 0.018, 0.075], [-0.068, 0, 0.016, 0.08, 0.32], [-0.032, 0, 0.016, 0.08, -0.32], [-0.05, -0.015, 0.035, 0.012], [0.055, 0, 0.016, 0.086, 0.62], [0.055, 0, 0.016, 0.086, -0.62], [0.14, 0, 0.018, 0.076]];
   for (const face of [0, Math.PI]) {
     const words = new THREE.Group();
     for (const [x, y, w, h, turn = 0] of strokes) {
@@ -372,9 +457,8 @@ const REAL: Record<string, RealCar> = {
   bus: { file: 'bus' },
   okada: { file: 'okada' },
   superbike: { file: 'superbike' },
-  /** The okada with a man riding it, for traffic (tools/vehicles/rider) */
-  okada_ride: { file: 'okada_ride' },
-  keke_man: { file: 'keke_man' },
+  /** The okada with a man sat on it, waiting (tools/vehicles/rider) */
+  okada_ride: { file: 'okada' },
 };
 
 underStreetSun(farRest);
