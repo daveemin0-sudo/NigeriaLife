@@ -21,6 +21,8 @@ export interface ConvoyCar {
 /** Lamps that flash red and blue */
 const FLASH_RED = new THREE.MeshBasicMaterial({ color: 0xef4444 });
 const FLASH_BLUE = new THREE.MeshBasicMaterial({ color: 0x3b82f6 });
+/** The same two, for a vehicle whose own model has the lamps */
+export const FLASHING = { red: FLASH_RED, blue: FLASH_BLUE } as const;
 
 export function lightBar(group: THREE.Group, y: number, z = 0, width = 1.2): void {
   const red = new THREE.Mesh(new THREE.BoxGeometry(width / 2, 0.14, 0.24), FLASH_RED);

@@ -2969,14 +2969,40 @@ export class CityPopulation {
     for (const a of this.involved) if (a.watch?.of === id && a.watch.phase !== 'back') a.watch.phase = 'back';
   }
 
-  /** The paramedics have them on the stretcher: the middle of the body is carried to (x, z), `y` up (null: put down where they are) */
-  public carry(id: number, at: { x: number; z: number; y: number } | null): void {
+  /**
+   * Those looking give the ambulance and its crew room: whoever stands where they may not (`free`) finds
+   * another place round them, a little further back, and nobody stays down on one knee.
+   */
+  public standBack(id: number, free: (x: number, z: number) => boolean): void {
+    const solids = this.solids?.();
+    for (const a of this.involved) {
+      const w = a.watch;
+      if (!w || w.of !== id || w.phase === 'back' || (!w.kneel && free(w.x, w.z))) continue;
+      w.kneel = false;
+      let best: { x: number; z: number; d: number } | null = null;
+      for (let k = 0; k < 24; k++) {
+        const angle = (k / 12) * Math.PI * 2 + hash01(a.id, 130);
+        const r = (k < 12 ? 2.4 : 3.6) + hash01(a.id, 131 + k) * 0.9;
+        const [x, z] = [w.lx + Math.sin(angle) * r, w.lz + Math.cos(angle) * r];
+        const d = Math.hypot(x - a.x, z - a.z);
+        if ((best && d >= best.d) || !free(x, z) || solids?.at(x, z, 0.3)) continue;
+        if ([...this.involved].some((b) => b !== a && b.watch && Math.hypot(b.watch.x - x, b.watch.z - z) < 0.6)) continue;
+        best = { x, z, d };
+      }
+      if (best) [w.x, w.z] = [best.x, best.z];
+      w.phase = 'go';
+    }
+  }
+
+  /** The paramedics have them: the middle of the body is carried to (x, z), `y` up, lying with the feet toward `yaw` (as they fell, if not given; null: put down where they are) */
+  public carry(id: number, at: { x: number; z: number; y: number; yaw?: number } | null): void {
     const a = this.agentById(id);
     if (!a?.down) return;
     if (!at) {
       a.down.carry = undefined;
       return;
     }
+    if (at.yaw !== undefined) a.down.yaw = at.yaw;
     const [hx, hz] = this.headward(a.down.yaw);
     const x = at.x - hx * LIE_MID * a.scale;
     const z = at.z - hz * LIE_MID * a.scale;

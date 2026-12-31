@@ -3,7 +3,7 @@
 //   node tools/vehicles/ambulance.mjs AMBULANCE.gltf STRETCHER.glb TOOLS_DIR
 // TOOLS_DIR is a folder with @gltf-transform/cli@4.5.1 installed (as for build_cars.mjs).
 // The van faces +z on the ground; its parts: body, door_l and door_r (each about its own hinge),
-// lamp_l and lamp_r on the roof, and four wheels. The stretcher: deck, legs_f and legs_r (about their tops).
+// lamp_l and lamp_r on the roof, and four wheels. The stretcher: deck, legs_f and legs_r (from their tops), wheels_f and wheels_r.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -128,7 +128,8 @@ class Model {
         if (spec.vertex) prim.setAttribute('COLOR_0', acc('VEC3', take(o.col, 3)));
         mesh.addPrimitive(prim);
       }
-      scene.addChild(doc.createNode(part).setMesh(mesh).setTranslation(c));
+      // (what turns on a hinge hangs under it: packing a shape's numbers moves the node that holds it)
+      scene.addChild(pivots[part] && !part.startsWith('wheel_') ? doc.createNode(part).setTranslation(c).addChild(doc.createNode(`${part}_shape`).setMesh(mesh)) : doc.createNode(part).setMesh(mesh).setTranslation(c));
     }
     const raw = path.join(TMP, `${id}.glb`);
     await io.write(raw, doc);
@@ -281,10 +282,12 @@ const face = (k, u0 = 0, v0 = 0, u1 = 1, v1 = 1) => [...spot(k, u0, v0), ...spot
   const mat = src[0].source;
   const sheet = await sharp(Buffer.from(mat.getBaseColorTexture().getImage())).png().toBuffer();
   for (const p of src) {
-    // What hangs under the deck, in front (toward +z) and behind, folds; its head end is toward -z, where the push bar is
-    const leg = p.a[1] < 0.6 ? (p.a[2] > 0.25 ? 'legs_f' : 'legs_r') : 'deck';
+    // What hangs under the deck, in front (toward +z, the head) and behind, folds up as it goes into the van;
+    // the castors come up with it. The push bar is at the back
+    const end = p.a[2] > 0.25 ? 'f' : 'r';
+    const leg = p.b[1] < 0.142 ? `wheels_${end}` : p.a[1] < 0.6 ? `legs_${end}` : 'deck';
     for (const t of p.tri) cot.put(leg, 'cot', t.map((v) => ({ p: v.p, n: v.n, uv: v.uv })));
   }
-  await cot.write('stretcher', { sheet, size: 512, pivots: { legs_f: [0, 0.69, 0.33], legs_r: [0, 0.69, -0.55] }, mats: { cot: { sheet: true, rough: 0.5, metal: 0.15 } } });
+  await cot.write('stretcher', { sheet, size: 512, pivots: { legs_f: [0, 0.69, 0], legs_r: [0, 0.69, 0], wheels_f: [0, 0, 0], wheels_r: [0, 0, 0] }, mats: { cot: { sheet: true, rough: 0.5, metal: 0.15 } } });
 }
 fs.rmSync(TMP, { recursive: true });
