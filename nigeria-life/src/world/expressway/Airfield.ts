@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Builder } from '../kit/ArchKit';
 
 /** Where the private airfield's apron, runway and stands are, along the expressway */
-export const AIRFIELD = { apronX: 70, runwayX: 132, stands: [-2925, -2870, -2815, -2760], from: -2948, to: -2712 };
+export const AIRFIELD = { apronX: 70, runwayX: 132, stands: [-5310, -5255, -5200, -5145], from: -5333, to: -5097 };
 
 type Solid = (minX: number, maxX: number, minZ: number, maxZ: number, height: number) => void;
 
@@ -56,20 +56,20 @@ export function drawAirfield(b: Builder, solid: Solid): void {
   }
 
   terminal(b, solid);
-  hangar(b, solid, 30, -2903, 40);
-  hangar(b, solid, 30, -2757, 40);
+  hangar(b, solid, 30, -5288, 40);
+  hangar(b, solid, 30, -5142, 40);
 
   // Floodlight masts at the back of the apron
-  for (const z of [-2948 + 4, -2855, -2804, -2716]) {
+  for (const z of [-5333 + 4, -5240, -5189, -5101]) {
     b.cylinder(0x8b949c, 0.16, 14, 41, 0, z, { sides: 8 }).box(0x5b636b, 0.5, 0.25, 3, 41, 13.9, z);
     for (const dz of [-1.1, -0.35, 0.4, 1.15]) b.box(0xfff8e3, 0.08, 0.42, 0.6, 41.28, 13.4, z + dz, { glow: true });
     solid(40.7, 41.3, z - 0.3, z + 0.3, 14);
   }
   // What works round the aircraft
-  fuelTruck(b, solid, 97, -2898);
-  b.box(0xf2c230, 2.9, 0.75, 1.6, 49, 0.35, -2843).box(0x22262b, 1.0, 0.75, 1.5, 48.4, 1.1, -2843).box(0x22262b, 1.6, 0.12, 0.14, 51, 0.5, -2843);
-  for (const dx of [-0.95, 0.95]) for (const dz of [-0.75, 0.75]) b.cylinder(0x141518, 0.36, 0.26, 49 + dx, 0.18, -2843 + dz, { sides: 10, pitch: Math.PI / 2 });
-  b.box(0xe7e9eb, 2.0, 1.2, 1.2, 49, 0.35, -2787).box(0x2d3e6b, 2.02, 0.3, 1.22, 49, 0.9, -2787).box(0x141518, 1.6, 0.3, 1.1, 49, 0.06, -2787);
+  fuelTruck(b, solid, 97, -5283);
+  b.box(0xf2c230, 2.9, 0.75, 1.6, 49, 0.35, -5228).box(0x22262b, 1.0, 0.75, 1.5, 48.4, 1.1, -5228).box(0x22262b, 1.6, 0.12, 0.14, 51, 0.5, -5228);
+  for (const dx of [-0.95, 0.95]) for (const dz of [-0.75, 0.75]) b.cylinder(0x141518, 0.36, 0.26, 49 + dx, 0.18, -5228 + dz, { sides: 10, pitch: Math.PI / 2 });
+  b.box(0xe7e9eb, 2.0, 1.2, 1.2, 49, 0.35, -5172).box(0x2d3e6b, 2.02, 0.3, 1.22, 49, 0.9, -5172).box(0x141518, 1.6, 0.3, 1.1, 49, 0.06, -5172);
   for (const z of stands) for (const [dx, dz] of [[-17, 6], [-17, -6], [4, 17.2], [4, -17.2]]) {
     b.cone(0xea580c, 0.2, 0.62, apronX + dx, 0.07, z + dz, 8).box(0x1f2328, 0.42, 0.04, 0.42, apronX + dx, 0.06, z + dz);
   }
@@ -84,8 +84,8 @@ export function drawAirfield(b: Builder, solid: Solid): void {
   };
   fence(west, from, east, from);
   fence(west, to, east, to);
-  fence(west, from, west, -2854);
-  fence(west, -2806, west, to);
+  fence(west, from, west, -5239);
+  fence(west, -5191, west, to);
 }
 
 /** A runway numeral 7 m tall in painted bars, read by a pilot coming in from its end */
@@ -105,7 +105,7 @@ function digit(b: Builder, d: string, x: number, z: number, dir: number): void {
 
 /** The terminal: a long low building, all glass to the apron, under a roof that runs out over the way to the jets */
 function terminal(b: Builder, solid: Solid): void {
-  const x = 26, z = -2830, w = 16, l = 40;
+  const x = 26, z = -5215, w = 16, l = 40;
   b.box(0xe9e6df, w, 0.5, l, x, 0, z);
   b.box(0xf3f1ec, w - 0.6, 4.6, l - 0.6, x - 0.3, 0.5, z);
   b.box(NAVY, w + 0.1, 0.55, l + 0.1, x, 5.1, z).box(0xf3f1ec, w - 1, 0.9, l - 1, x - 0.6, 5.65, z);
@@ -128,7 +128,7 @@ function terminal(b: Builder, solid: Solid): void {
   }
   // A red carpet out from the door
   b.box(0xa61b2b, 9, 0.075, 2.2, face + 4.6, 0, z);
-  solid(18, 34, -2850, -2810, 6);
+  solid(18, 34, -5235, -5195, 6);
 }
 
 /** An arched hangar, its doors run back to show the lit floor inside */

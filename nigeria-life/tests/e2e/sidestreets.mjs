@@ -38,13 +38,13 @@ export async function run(browser, check) {
   const streets = await page.evaluate(() => {
     const g = window.game;
     g.player.stopMoving();
-    g.player.mesh.position.set(70, 0, -4620 - 6.5);
+    g.player.mesh.position.set(70, 0, -6050 - 6.5);
     const allen = g.world.getDistrictAtPosition(g.player.mesh.position);
-    const awolowo = g.world.getDistrictAtPosition(new g.player.position.constructor(-90, 0, -5650 + 6.5));
-    const road = g.world.getDistrictAtPosition(new g.player.position.constructor(-5, 0, -4620));
+    const awolowo = g.world.getDistrictAtPosition(new g.player.position.constructor(-90, 0, -6245 + 6.5));
+    const road = g.world.getDistrictAtPosition(new g.player.position.constructor(-5, 0, -6050));
     const obs = g.world.expressway.obstructions;
     // The mouth of each street is clear of the road's own buildings
-    const mouth = obs.filter((o) => o.owner === 'Expressway building' && ((o.minX > 14 && o.minZ < -4610 && o.maxZ > -4630) || (o.maxX < -14 && o.minZ < -5640 && o.maxZ > -5660))).length;
+    const mouth = obs.filter((o) => o.owner === 'Expressway building' && ((o.minX > 14 && o.minZ < -6040 && o.maxZ > -6060) || (o.maxX < -14 && o.minZ < -6235 && o.maxZ > -6255))).length;
     const built = obs.filter((o) => /Allen Avenue building|Obafemi Awolowo Way building/.test(o.owner)).length;
     // (Each of them a building, a storey or more: heights once came out below nothing)
     const lowest = Math.min(...obs.filter((o) => /Allen Avenue building|Obafemi Awolowo Way building/.test(o.owner)).map((o) => o.height));
@@ -54,7 +54,7 @@ export async function run(browser, check) {
   await advance(page, 0.5);
   const drawn = await page.evaluate(() => { const s = window.game.scene.getObjectByName('allen-avenue'); let shown = !!s; for (let o = s; o; o = o.parent) if (!o.visible) shown = false; return shown; });
   check('streets: Allen Avenue and Obafemi Awolowo Way run off Ikorodu Road, their mouths clear, buildings and lamps down both sides, and the player on one is told its name',
-    streets.allen.name === 'Allen Avenue' && streets.awolowo.name === 'Obafemi Awolowo Way' && streets.road.name === 'Ikorodu Road, Ikeja' && streets.mouth === 0 && streets.built >= 20 && streets.lowest >= 3 && streets.lamps >= 30 && drawn, { ...streets, drawn });
+    streets.allen.sub === 'Allen Avenue' && streets.awolowo.sub === 'Obafemi Awolowo Way' && streets.road.name === 'Ikeja' && streets.road.sub === 'Ikorodu Road' && streets.mouth === 0 && streets.built >= 20 && streets.lowest >= 3 && streets.lamps >= 30 && drawn, { ...streets, drawn });
 
   // ------------------------------------------------------------------ Every place on them is gone into
   const rooms = [];

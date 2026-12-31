@@ -83,8 +83,8 @@ export interface ConvoyWorld {
 
 /** The governor's runs: out to Government House in the morning, back to the island in the evening */
 const RUNS = [
-  { hour: 7.5, from: -60, to: -3960, x: 1.8 },
-  { hour: 17.5, from: -3960, to: -60, x: -1.8 },
+  { hour: 7.5, from: -60, to: -6290, x: 1.8 },
+  { hour: 17.5, from: -6290, to: -60, x: -1.8 },
 ];
 const NPC_SPEED = 25;
 const GAP = 4;

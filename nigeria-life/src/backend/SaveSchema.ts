@@ -442,7 +442,7 @@ export function parseSavedAccount(json: string): LoadedAccount | null {
   // Version 6 -> 7: Victoria Island over its bridge, and the places that went there.
   // Version 7 -> 8: Ikoyi, and Banana Island where it is, over the causeway from it.
   // Version 8 -> 9: Lekki, down the road to Epe.
-  if (savedVersion < 9) moveLagosSpots(parsed, savedVersion < 6 ? 1 : savedVersion - 4);
+  if (savedVersion < 10) moveLagosSpots(parsed, savedVersion < 6 ? 1 : savedVersion - 4);
   // A future shape change converts `parsed` here, one step per version.
 
   const repaired: string[] = [];

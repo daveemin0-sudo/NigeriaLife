@@ -22,6 +22,7 @@ const DRAW = 320;
 
 /** What each place looks like from the street, and what its card says */
 const PLACES: Record<string, { name: string; category: string; description: string; wall: number; sign: [string, string, string]; floors: number }> = {
+  'bisi-salon': { name: "Mama Bisi's Hair & Beauty Salon", category: 'Salon & barber', description: 'Knotless braids, cornrows, nails and all the gist of Surulere.', wall: 0xfde68a, sign: ['MAMA BISI', 'Hair & beauty · Braids · Nails', '#be185d'], floors: 2 },
   'allen-salon': { name: 'Allen Hair & Barbing Salon', category: 'Salon & barber', description: 'Low cut, fade, braids, a manicure. Sit down and come out looking fresh.', wall: 0xfbcfe8, sign: ['ALLEN HAIR & BARBING', 'Braids · Fades · Nails', '#db2777'], floors: 1 },
   'allen-suya': { name: 'Mai Suya Spot', category: 'Suya', description: 'Suya off the grill with yaji and onions, and a cold drink, on the pavement under the lights.', wall: 0xfed7aa, sign: ['MAI SUYA SPOT', 'Suya · Kilishi · Cold drinks', '#b45309'], floors: 1 },
   'allen-bank': { name: 'Eko Commercial Bank, Allen', category: 'Bank', description: 'A branch with a banking hall and cash machines: deposits, withdrawals, accounts.', wall: 0xe2e8f0, sign: ['EKO COMMERCIAL BANK', 'Allen Avenue branch · ATM', '#1e3a8a'], floors: 3 },
@@ -111,7 +112,7 @@ export class SideStreets {
       }
     }
     // The street sign at the corner: green, white letters
-    const corner = signBoard([road.name.toUpperCase(), 'Ikeja'], 3.6, 0.9, '#166534', '#ffffff');
+    const corner = signBoard([road.name.toUpperCase(), road.area], road.name.length > 20 ? 5 : 3.6, 0.9, '#166534', '#ffffff');
     corner.position.set(s * (start + 1.2), 3, road.z - (half + 1.2));
     corner.rotation.y = s > 0 ? -Math.PI / 2 : Math.PI / 2;
     group.add(corner);
@@ -131,6 +132,11 @@ export class SideStreets {
         const taken = SIDE_PLACES.find((p) => p.road === road.id && p.side === e && d + width > p.at - p.length / 2 - 1.5 && d < p.at + p.length / 2 + 1.5);
         if (taken) {
           d = taken.at + taken.length / 2 + 2;
+          continue;
+        }
+        const kept = road.kept?.find((k) => k.side === e && d + width > k.from && d < k.to);
+        if (kept) {
+          d = kept.to + 1;
           continue;
         }
         const depth = 9 + rand() * 8;

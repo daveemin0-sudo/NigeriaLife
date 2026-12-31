@@ -1,3 +1,4 @@
+import { UNILAG_DOOR } from '../../world/mainland/MainlandLayout';
 import { buildRealFurniture } from '../../housing/real/RealFurniture';
 import * as THREE from 'three';
 import type { InteriorDefinition } from '../InteriorTypes';
@@ -26,7 +27,7 @@ export class UNILAGInterior {
       tier: 'tier3_simulated',
       districtName: 'Akoka Campus, Yaba',
       streetBuildingId: 'unilag-campus',
-      streetEntrance: new THREE.Vector3(-15, 0, -32),
+      streetEntrance: new THREE.Vector3(UNILAG_DOOR.x, 0, UNILAG_DOOR.z),
       streetExitRotation: 0,
       interiorOrigin: origin,
       playerSpawnOffset: new THREE.Vector3(0, 0, 9),
