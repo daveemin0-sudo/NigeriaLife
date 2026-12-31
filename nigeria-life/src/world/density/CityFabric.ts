@@ -173,6 +173,8 @@ export class CityFabric {
     const wide = EXPRESS.half + EXPRESS.walk + 1;
     this.mark(-wide, wide, -WORLD_HALF, MAIN_ROAD.zMin - 2, NO_BUILD);
     this.mark(-wide, wide, MAIN_ROAD.zMax, WORLD_HALF, NO_BUILD);
+    // From here east are the rows of Obalende (ikoyi/Ikoyi)
+    this.mark(135.6, WORLD_HALF, -WORLD_HALF, WORLD_HALF, NO_BUILD);
 
     for (let i = 0; i < SIDE_STREETS.length; i++) this.layStreet(SIDE_STREETS[i], i);
     // Keep corridors ahead of all street ends and dead-ends clear so roads and walkways never terminate into building walls
@@ -191,9 +193,9 @@ export class CityFabric {
       } else if (st.id === 'cross') {
         this.mark(st.from - 14, st.from, st.fixed - r - 2, st.fixed + r + 2, NO_BUILD);
         this.mark(st.to, st.to + 14, st.fixed - r - 2, st.fixed + r + 2, NO_BUILD);
-      } else if (st.id === 'stadium' || st.id === 'wharf') {
+      } else if (st.id === 'breadfruit' || st.id === 'wharf') {
         this.mark(st.from - 12, st.from, st.fixed - r - 2, st.fixed + r + 2, NO_BUILD);
-      } else if (st.id === 'airport') {
+      } else if (st.id === 'davies') {
         this.mark(st.fixed - r - 2, st.fixed + r + 2, st.from - 12, st.from, NO_BUILD);
       }
     }

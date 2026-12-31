@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Body } from '../density/CityFabric';
 import type { TreeAt } from '../kit/Trees';
 import { seededRandom } from '../../graphics/MeshBaker';
-import { EXPRESS, ROADSIDE, SIDE_ROADS, metresUp } from './layout';
+import { ALONG_THE_ROAD, EXPRESS, SIDE_ROADS, SIDE_WALK, metresUp } from './layout';
 
 /**
  * The city behind the first row of the long road: more streets of houses back to back, blocks of flats and offices
@@ -22,7 +22,7 @@ const ROWS = [
 const BESIDE = 74;
 
 /** Everything here is worked out in metres up the road (as `z`), and set down in the world at the end */
-const PLACES = ROADSIDE.filter((p) => !p.at).map((p) => ({ ...p, z: metresUp(p.z) }));
+const PLACES = ALONG_THE_ROAD.map((p) => ({ ...p, z: metresUp(p.z) }));
 const STREETS = SIDE_ROADS.map((r) => ({ ...r, z: metresUp(r.z) }));
 const END = metresUp(EXPRESS.from);
 const SHORE = metresUp(EXPRESS.lagoonFrom);
@@ -32,7 +32,7 @@ function clear(side: number, near: number, far: number, z0: number, z1: number):
   if (z0 < 170 || z1 > END - 30) return false;
   if (z1 > 1165 && z0 < SHORE + 60) return false;
   // The airport's terminal, car parks and apron, west of the road
-  if (side < 0 && z1 > 6060 && z0 < 6530) return false;
+  if (side < 0 && z1 > 4883 && z0 < 5353) return false;
   const front = EXPRESS.half + EXPRESS.walk;
   for (const p of PLACES) if (p.side === side && z1 > p.z - p.length / 2 - 3 && z0 < p.z + p.length / 2 + 3 && near < front + 2 + p.depth + 3) return false;
   for (const r of STREETS) if (r.side === side && near < front + r.length + 40 && z1 > r.z - BESIDE && z0 < r.z + BESIDE) return false;
@@ -75,9 +75,15 @@ export function backLand(): { bodies: Body[]; trees: Array<{ tree: TreeAt; at: T
   // Behind the shops of each side street, more streets of houses beside it, and houses across its far end
   for (const r of STREETS) {
     const start = EXPRESS.half + EXPRESS.walk;
+    const taken = (x0: number, x1: number, z0: number, z1: number): boolean => {
+      // (what stands along it on its own ground; `z` grows north here, and south there)
+      const back = r.half + SIDE_WALK;
+      return !!r.kept?.some((k) => x1 > start + k.from - 3 && x0 < start + k.to + 3 && (k.side < 0 ? z1 > r.z + back && z0 < r.z + back + k.depth + 3 : z0 < r.z - back && z1 > r.z - back - k.depth - 3))
+        || PLACES.some((p) => p.side === r.side && z1 > p.z - p.length / 2 - 3 && z0 < p.z + p.length / 2 + 3 && x0 < start + p.depth + 5);
+    };
     const add = (x0: number, x1: number, z0: number, z1: number, front: { dx: number; dz: number }, floors: number, kind: Body['kind'] = 'tenement') => {
+      if (taken(x0, x1, z0, z1)) return;
       const [minX, maxX] = [Math.min(r.side * x0, r.side * x1), Math.max(r.side * x0, r.side * x1)];
-      if (PLACES.some((p) => p.side === r.side && z1 > p.z - p.length / 2 - 3 && z0 < p.z + p.length / 2 + 3 && x0 < start + p.depth + 5)) return;
       bodies.push({ kind, floors, minX, maxX, minZ: z0, maxZ: z1, height: floors * (kind === 'commercial' ? 3.4 : 3.2), front });
     };
     for (const e of [-1, 1]) [27, 45, 61].forEach((off, row) => {
@@ -90,7 +96,11 @@ export function backLand(): { bodies: Body[]; trees: Array<{ tree: TreeAt; at: T
       }
     });
     for (let z = r.z - 20; z < r.z + 14; z += 12) add(start + r.length + 8, start + r.length + 20, z, z + 11, { dx: -r.side, dz: 0 }, 3);
-    for (const e of [-1, 1]) for (let x = start + 26; x < start + r.length; x += 24 + rand() * 20) trees.push({ tree: { kind: rand() < 0.3 ? 'palm' : 'almond', x: 0, z: 0, size: 0.8 + rand() * 0.4 }, at: new THREE.Vector3(r.side * x, 0, r.z + e * 42) });
+    for (const e of [-1, 1]) for (let x = start + 26; x < start + r.length; x += 24 + rand() * 20) {
+      const tree: TreeAt = { kind: rand() < 0.3 ? 'palm' : 'almond', x: 0, z: 0, size: 0.8 + rand() * 0.4 };
+      const z = r.z + e * 42;
+      if (!taken(x - 1, x + 1, z - 1, z + 1)) trees.push({ tree, at: new THREE.Vector3(r.side * x, 0, z) });
+    }
   }
   // Round the far side of the roundabout, where the road ends
   const ring = EXPRESS.ring.road;

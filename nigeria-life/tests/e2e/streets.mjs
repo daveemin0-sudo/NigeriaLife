@@ -161,11 +161,11 @@ export async function run(browser, check) {
   const past = (await walk(page, 10, bank.maxZ + 12, 40)).pop();
   check('walking along the pavement past it, they step round what juts out and carry on to where they were going', Math.abs(past.x - 10) < 0.3 && Math.abs(past.z - (bank.maxZ + 12)) < 0.3, past);
 
-  await put(page, -40, 20);
-  const stand = (await walk(page, -60, 20, 12)).pop();
-  await put(page, -40, 5);
-  const gate = (await walk(page, -56, 5, 12)).pop();
-  check('the wall of the stadium keeps people out, and Gate A lets them in', stand.x > -46.6 && Math.abs(gate.x + 56) < 0.3 && Math.abs(gate.z - 5) < 0.3, { stand, gate });
+  await put(page, -32, -3748);
+  const stand = (await walk(page, -52, -3748, 12)).pop();
+  await put(page, -32, -3763);
+  const gate = (await walk(page, -48, -3763, 12)).pop();
+  check('the wall of the stadium keeps people out, and Gate A lets them in', stand.x > -38.6 && Math.abs(gate.x + 48) < 0.3 && Math.abs(gate.z + 3763) < 0.3, { stand, gate });
 
   // (The airport has moved up to Ikeja: its fence is checked in the ways suite)
   await put(page, -40, 70);

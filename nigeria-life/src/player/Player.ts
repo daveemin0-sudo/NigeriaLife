@@ -17,6 +17,7 @@ import {
 import { personShadowMesh } from '../graphics/PersonShadow';
 import { loadSelf } from '../graphics/people/real/RealPerson';
 import { bridgeNear, groundAt, onWater } from '../world/density/StreetLayout';
+import { STADIUM_AT } from '../world/mainland/MainlandLayout';
 import type { Solids } from '../world/plan/Solids';
 import { closestFreeOnSolids, WALKER_RADIUS } from '../world/plan/CollisionSpace';
 import { Bodies, outOfCar, outOfPerson, waysRoundCar } from '../world/Bodies';
@@ -236,6 +237,12 @@ export class Player {
     const solids = this.solids?.();
     const bridgeHere = !(this.footbridge && !this.footbridge());
     const inLine = (x: number) => Math.abs(Math.abs(x) - fb.shape.stairX) <= fb.shape.stairHalfWidth + 0.15;
+    // Sent somewhere else on the street, somebody pushed aside by the crowd at the foot of the stairs keeps past them, and is not carried up
+    const bound = this.goal;
+    if (bridgeHere && bound && inLine(p.x) && p.z >= fb.bottom - 0.4 && p.z <= fb.top && !inLine(cameFrom.x) && !this.onTheFootbridge(bound.x, bound.z)) {
+      const beyond = Math.abs(cameFrom.x) > fb.shape.stairX ? 1 : -1;
+      p.x = Math.sign(p.x) * (fb.shape.stairX + beyond * (fb.shape.stairHalfWidth + 0.16));
+    }
     // On a flight the stairs carry you: their step meshes are solid for everyone else, but
     // unsticking out of them dumps the climber back on the pavement (streets climb never finishes).
     const onFlight = bridgeHere && inLine(p.x) && p.z >= fb.bottom - 0.4 && p.z <= fb.top;
@@ -312,9 +319,9 @@ export class Player {
     const p = this.mesh.position;
     const solids = this.solids?.();
     /** The whole way, corner to corner, clear of walls and anything that juts out */
-    const clear = (points: Array<{ x: number; z: number }>) => {
+    const clear = (points: Array<{ x: number; z: number }>, on: THREE.Vector3) => {
       let from = { x: p.x, z: p.z };
-      for (const to of [...points, { x: target.x, z: target.z }]) {
+      for (const to of [...points, { x: on.x, z: on.z }]) {
         const length = Math.hypot(to.x - from.x, to.z - from.z);
         for (let d = 0.3; d < length; d += 0.3) {
           const t = d / length;
@@ -334,9 +341,19 @@ export class Player {
         this.targetPosition = this.way.shift()!;
         return;
       }
-      const way = waysRoundCar(p.x, p.z, target.x, target.z, car, 0.6).find(clear);
+      // On to the furthest of the next few points that lies clear beyond it: back to one beside it, and the walk turns round it for ever
+      let way: Array<{ x: number; z: number }> | undefined;
+      let on = target;
+      for (let k = Math.min(5, this.way.length); k >= 0 && !way; k--) {
+        const to = k ? this.way[k - 1] : target;
+        if (k && Math.hypot(to.x - car.x, to.z - car.z) > 9) continue;
+        way = waysRoundCar(p.x, p.z, to.x, to.z, car, 0.6).find((points) => clear(points, to));
+        if (!way) continue;
+        on = to;
+        this.way.splice(0, k);
+      }
       if (!way) continue;
-      this.way.unshift(target.clone());
+      this.way.unshift(on.clone());
       for (let i = way.length - 1; i >= 1; i--) {
         const corner = new THREE.Vector3(way[i].x, target.y, way[i].z);
         this.detourPoints.add(corner);
@@ -865,9 +882,7 @@ export class Player {
   public stadiumHeight(x: number, z: number): number | null {
     if (this.footbridge && !this.footbridge()) return null;
 
-    // National Stadium Surulere center at (-74, 15)
-    const sx = -74;
-    const sz = 15;
+    const { x: sx, z: sz } = STADIUM_AT;
     const dx = x - sx;
     const dz = z - sz;
     const absX = Math.abs(dx);

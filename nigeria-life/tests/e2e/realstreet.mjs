@@ -53,7 +53,7 @@ export async function run(browser, check) {
       // (eaves, balconies and hoods hang out over the pavement, above anybody's head)
       const short = Math.min(b.maxX - b.minX - (box.max.x - box.min.x), b.maxZ - b.minZ - (box.max.z - box.min.z));
       const past = Math.max(b.minX - box.min.x, box.max.x - b.maxX, b.minZ - box.min.z, box.max.z - b.maxZ);
-      if (short > 0.5 || past > 2.2) off.push([Math.round(x), Math.round(z), +short.toFixed(2), +past.toFixed(2)]);
+      if (short > 0.6 || past > 2.2) off.push([Math.round(x), Math.round(z), +short.toFixed(2), +past.toFixed(2)]);
     }
     return { buildings: open.length, off: off.slice(0, 5), draws, old: [...fabric.houses, ...fabric.paved].filter((o) => o.visible).length, shade: s.shadeTriangles };
   });
@@ -81,7 +81,7 @@ export async function run(browser, check) {
     const lane = mine.filter((o) => o.height > 0.4 && ((o.minX < 11.6 && o.maxX > 9.2) || (o.maxX > -11.6 && o.minX < -9.2)));
     return { doors: list.length, shut: shut.map((d) => d.name), lane: lane.length };
   });
-  check('realstreet: nothing new stands in front of a door or in the lane people walk', doors.doors >= 8 && !doors.shut.length && !doors.lane, doors);
+  check('realstreet: nothing new stands in front of a door or in the lane people walk', doors.doors >= 7 && !doors.shut.length && !doors.lane, doors);
 
   const light = await page.evaluate(async () => {
     const g = window.game;

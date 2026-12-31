@@ -42,7 +42,7 @@ export const TRAVEL_MS = 4 * 60_000;
 
 /** The goods shed at each city's motor park, where trade is done (the park's site and a radius round it) */
 export const TRADE_SHEDS: Record<TradeCity, { name: string; x: number; z: number; radius: number }> = {
-  lagos: { name: 'Jibowu Motor Park goods shed', x: 92.5, z: -69.6, radius: 32 },
+  lagos: { name: 'Jibowu Motor Park goods shed', x: 20, z: -3805, radius: 32 },
   abuja: { name: 'Utako Motor Park goods shed', x: 15, z: 35, radius: 32 },
   port_harcourt: { name: 'Waterlines Motor Park goods shed', x: 14.5, z: 38, radius: 32 },
 };

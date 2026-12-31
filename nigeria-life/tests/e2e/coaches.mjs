@@ -89,15 +89,17 @@ export async function run(browser, check) {
     let meshes = 0;
     let triangles = 0;
     p.group.traverse((o) => { if (o.isMesh) { meshes += 1; triangles += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } });
-    const ways = g.waysHere();
-    const reach = p.interactive.map((o) => ways.route(10, 0, o.interactionPoint.x, o.interactionPoint.z)?.reaches ?? false);
-    const fenced = ways.route(10, 0, p.zone.minX + 3, p.zone.minZ + 3);
+    const ways = { route: (...a) => g.wayOn(...a) };
+    // (from the pavement of Ikorodu Road, a little down it)
+    const from = { x: p.gate.x + p.leaves.x * 7, z: p.gate.z + 14 };
+    const reach = p.interactive.map((o) => ways.route(from.x, from.z, o.interactionPoint.x, o.interactionPoint.z)?.reaches ?? false);
+    const fenced = ways.route(from.x, from.z, p.zone.minX + 3, p.zone.minZ + 3);
     const registry = g.modules.zonesFor ? true : false;
     const rows = Object.fromEntries(['lagos', 'abuja', 'port_harcourt'].map((city) => [city, g.coaches.routesFrom(city).map((r) => `${r.coach} ${r.to} ${r.fare}`)]));
-    return { meshes, triangles: Math.round(triangles), reach, throughTheGate: !!fenced && fenced.points.some((pt) => Math.abs(pt.x - p.doors[0].x) < 4.5 && Math.abs(pt.z - p.doors[0].z) < 3), plan: g.validateCity('lagos').map((v) => `${v.rule}: ${v.what}`), generatedInIt: g.world.standingOnTheGround().filter((o) => /^Generated building/.test(o.owner) && o.maxX > p.zone.minX && o.minX < p.zone.maxX && o.maxZ > p.zone.minZ && o.minZ < p.zone.maxZ).length, registry, rows };
+    return { meshes, triangles: Math.round(triangles), reach, throughTheGate: !!fenced && fenced.points.some((pt) => Math.hypot(pt.x - p.gate.x, pt.z - p.gate.z) < p.gate.half + 1.5), plan: g.validateCity('lagos').map((v) => `${v.rule}: ${v.what}`), generatedInIt: g.world.standingOnTheGround().filter((o) => /^Generated building/.test(o.owner) && o.maxX > p.zone.minX && o.minX < p.zone.maxX && o.maxZ > p.zone.minZ && o.minZ < p.zone.maxZ).length, registry, rows };
   });
   // (Twelve meshes: the yard's few, and a click box each for the ticket window, the coach, the goods shed and the loading bay)
-  check('Jibowu Motor Park stands on Martins Street: a yard of over a thousand triangles in a handful of meshes, with a ticket window, a goods shed, a coach to board and a loading bay, all reached on foot through its gate, and Lagos still passes its plan with nothing generated on its ground',
+  check('Jibowu Motor Park stands on Ikorodu Road, north of Yaba: a yard of over a thousand triangles in a handful of meshes, with a ticket window, a goods shed, a coach to board and a loading bay, all reached on foot through its gate, and Lagos still passes its plan with nothing generated on its ground',
     lagos.name === 'Jibowu Motor Park' && built.triangles > 1000 && built.meshes <= 12 && built.reach.every(Boolean) && built.throughTheGate && built.plan.length === 0 && built.generatedInIt === 0 && lagos.coachInBay && lagos.coach.shown, { lagos: { name: lagos.name, things: lagos.things }, built });
   check('there is a coach each way on every road between the three cities, from one timetable',
     built.rows.lagos.length === 2 && built.rows.abuja.length === 2 && built.rows.port_harcourt.length === 2 && built.rows.lagos.includes('SR 12 abuja 42000') && built.rows.port_harcourt.includes('SR 42 abuja 36000'), built.rows);
@@ -138,7 +140,7 @@ export async function run(browser, check) {
     !second.ok && /Your ticket: SR 12 to Abuja/.test(held ?? '') && offeredBack.some((c) => /Hand the ticket back/.test(c) && /33,600/.test(c)) && !handedBack.ticket.active && handedBack.back === 33600, { second, held, offeredBack, handedBack });
 
   // ------------------------------------------------------------------ By the map to the park, and a ticket at the window
-  await page.evaluate(() => { const p = window.game.player; p.stopMoving(); p.mesh.position.set(46, 0, -62); });
+  await page.evaluate(() => { const p = window.game.player; p.stopMoving(); const at = window.game.world.motorParkOf('lagos'); p.mesh.position.set(at.gate.x + at.leaves.x * 7, 0, at.gate.z + 14); });
   await page.evaluate(() => { const g = window.game; const gate = g.world.motorParkOf('lagos').doors[0]; g.player.setDestination(new g.player.position.constructor(gate.x, 0, gate.z)); });
   const atGate = await untilStopped(page, 40);
   const before = await fares(page);
@@ -159,7 +161,7 @@ export async function run(browser, check) {
   const moving = ride.trail.filter((s) => s.leaving);
   check('with a ticket the conductor is shown it and the player goes aboard; the coach pulls out of its bay and through the gate with them on it, and only then is the journey on the road',
     /Board SR 12 to Abuja/.test(ride.label) && ride.showing && moving.length >= 3 && moving.every((s) => !s.shown && !s.road && Math.hypot(s.player.x - s.coach.x, s.player.z - s.coach.z) < 0.6)
-      && moving[moving.length - 1].coach.z > first.coach.z + 6 && last.road, { label: ride.label, showing: ride.showing, first, moving: moving.length, lastMoving: moving[moving.length - 1], last });
+      && Math.hypot(moving[moving.length - 1].coach.x - first.coach.x, moving[moving.length - 1].coach.z - first.coach.z) > 6 && last.road, { label: ride.label, showing: ride.showing, first, moving: moving.length, lastMoving: moving[moving.length - 1], last });
 
   // ------------------------------------------------------------------ Down at Utako
   await page.evaluate(() => window.game.roadRideExperience.skipRide());
