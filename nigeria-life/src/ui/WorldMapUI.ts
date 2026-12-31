@@ -70,7 +70,7 @@ export class WorldMapUI {
   private railReach = { minZ: -7235, maxZ: 900 };
   /** The rail is the road north, or once the map looks at Lekki the road east to the refinery */
   private railEast = false;
-  private static readonly NORTH: Array<[string, number, number]> = [['Agege', -6900, 0], ['Airport', -6262, 0], ['Oshodi', -4950, 0], ['Ikeja', -4400, 0], ['Mainland', -3300, 0], ['Third Mainland', -1950, 0], ['Broad Street', 0, 0], ['Victoria Island', 470, 260], ['Lekki, Epe ›', 940, 2620]];
+  private static readonly NORTH: Array<[string, number, number]> = [['Agege', -6700, 0], ['Ikeja', -6000, 0], ['Airport', -5085, 0], ['Oshodi', -4800, 0], ['Mushin', -4250, 0], ['Yaba', -3470, 0], ['Third Mainland', -1950, 0], ['Broad Street', 0, 0], ['Victoria Island', 470, 260], ['Lekki, Epe ›', 940, 2620]];
   private static readonly EAST: Array<[string, number]> = [['‹ Victoria Island', 560], ['Lekki Phase 1', 2620], ['Ikate', 4200], ['Chevron', 6950], ['Ajah', 10560], ['Sangotedo', 13160], ['Awoyaya', 14660], ['Lakowe', 17000], ['Bogije', 18300], ['Eleko', 20500], ['Free Zone', 25700], ['Refinery', 28330]];
 
   /**
@@ -867,7 +867,8 @@ export class WorldMapUI {
         const own = this.ownOption?.(canonicalDest) ?? null;
         const drive = this.driveOption?.(canonicalDest) ?? null;
         const listed = canonicalDest.transportAvailability.filter((t) => t.mode !== 'car');
-        const options = [...listed.filter((t) => t.mode === 'walk'), ...(drive ? [drive] : []), ...(own ? [own] : []), ...listed.filter((t) => t.mode !== 'walk')];
+        // (on foot only where there is a way on foot: nobody sets out across the lagoon)
+        const options = [...(way ? listed.filter((t) => t.mode === 'walk') : []), ...(drive ? [drive] : []), ...(own ? [own] : []), ...listed.filter((t) => t.mode !== 'walk')];
         actions.innerHTML = `
           <div class="sheet-label">What you can do here</div>
           <div class="sheet-chips">

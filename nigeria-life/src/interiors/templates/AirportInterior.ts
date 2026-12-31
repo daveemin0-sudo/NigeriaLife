@@ -123,7 +123,7 @@ export class AirportInterior {
       districtName: 'Ikeja Aviation Corridor',
       streetBuildingId: 'mma-airport',
       // The kerb of Murtala Muhammed, in Ikeja (see Landmarks)
-      streetEntrance: new THREE.Vector3(-53, 0, -6255.2),
+      streetEntrance: new THREE.Vector3(-53, 0, -5078.2),
       streetExitRotation: 0,
       interiorOrigin: origin,
       playerSpawnOffset: new THREE.Vector3(0, 0, 17),

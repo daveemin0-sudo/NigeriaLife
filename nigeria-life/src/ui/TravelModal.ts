@@ -41,8 +41,8 @@ export const LAGOS_DESTINATIONS: TravelDestination[] = [
   },
   {
     id: 'dest_oshodi',
-    name: 'Oshodi Interchange & Computer Village',
-    tagline: 'Bustling Commercial Mega-Market & Gadgets Hub',
+    name: 'Oshodi Interchange',
+    tagline: 'Danfos to everywhere, and the market under the bridge',
     fare: 2000,
     icon: '💻',
     travelTimeSeconds: 3,
