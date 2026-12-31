@@ -425,6 +425,7 @@ export function createPort(options: PortOptions): Landmark {
   life.person('Lasher', { outfitColor: 0xf97316 }, SHIP.x + 8.1, SHIP.z + 10.9, -1.9, 'reach', 5.12);
   life.person('Lasher', { outfitColor: 0xfacc15, skinTone: '#3f2718' }, SHIP.x + 8.1, SHIP.z - 3.4, -1.3, 'reach', 5.12);
   life.person('Second mate', { outfit: 'casual_tee', outfitColor: 0xf1f5f9, trousersColor: 0x111827, hat: undefined, skinTone: '#8a5a3a' }, SHIP.x + 7.7, SHIP.z - 35.4, 1.2, 'rest', 21.14);
+  life.driver({ skinTone: '#3f2718' });
   // Hands by the rice, and the drivers outside: talking, one with his head in an engine
   life.person('Docker', { outfitColor: 0xfacc15, trousersColor: 0x44403c }, 2.7, -34.3, -0.6, 'reach');
   const [first, , third] = waiting;

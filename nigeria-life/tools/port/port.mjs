@@ -117,7 +117,7 @@ function ship() {
   both((s) => { put('body', 'plain', new THREE.CylinderGeometry(0.6, 0.6, 1.4, 12).rotateZ(Math.PI / 2).translate(s * 5 - 2.2, 6, -52), 0x3f5a46); rail(m, [[s * 7.4, -56.3], [s * 8.2, -50], [s * 8.4, -44], [s * 8.45, -31]], 5.1); rail(m, [[s * 8.45, -30], [s * 8.45, 38]], 5.1); });
   rail(m, [[-7.4, -56.6], [7.4, -56.6]], 5.2);
   // Rust that runs from the scuppers and the anchors, tyres' rubs along the side
-  both((s) => { for (let i = 0; i < 16; i++) { const t = 0.12 + i * 0.045, f = at(t); put('body', 'plain', box(0.02, 0.8 + (i % 4) * 0.5, 0.16 + (i % 3) * 0.12, s * (f[1] + 0.012), 4.4 - (i % 4) * 0.25, f[0] + (i % 5) * 0.7, 0.004), i % 3 ? 0x5f3f33 : 0x3b4a58); } });
+  both((s) => { for (let i = 0; i < 16; i++) { const t = 0.12 + i * 0.045, f = at(t); put('body', 'plain', box(0.012, 0.8 + (i % 4) * 0.5, 0.05 + (i % 3) * 0.035, s * (f[1] - 0.002), 4.4 - (i % 4) * 0.25, f[0] + (i % 5) * 0.7, 0.003), i % 3 ? 0x43393a : 0x33475a); } });
   for (const [, ms] of m.parts) for (const [, list] of ms) for (const g of list) g.translate(0, 12, 0);
   shade(m.parts, { reach: 2.6, dusty: false });
   for (const [, ms] of m.parts) for (const [, list] of ms) for (const g of list) g.translate(0, -12, 0);

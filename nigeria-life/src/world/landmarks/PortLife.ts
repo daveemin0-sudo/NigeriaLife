@@ -144,6 +144,13 @@ export class PortLife {
     this.pose(0);
   }
 
+  /** Someone at the forklift's wheel */
+  public driver(look: Partial<HumanConfig>): void {
+    const f = new Figure(this.lift, `${this.o.id}-forklift`, 'Forklift driver', { gender: 'male', username: '', outfit: 'engineer_vest', outfitColor: 0xfacc15, trousersColor: 0x1f2937, hairstyle: 'short_crop', hat: 'hardhat', ...look } as HumanConfig, [0, -0.38], 0, 0);
+    f.pose('sit', 'reach', 1.08);
+    this.people.push(f);
+  }
+
   /** Whoever works here, once: `y` for those up on something */
   public person(name: string, look: Partial<HumanConfig>, x: number, z: number, yaw: number, arms: ArmPose, y = 0, legs: PoseState['legs'] = 'stand'): void {
     const f = new Figure(this.o.group, `${this.o.id}-${this.people.length}`, name, { gender: 'male', username: '', outfit: 'engineer_vest', outfitColor: 0xf97316, trousersColor: 0x1f2937, hairstyle: 'short_crop', hat: 'hardhat', skinTone: '#4a2e1c', ...look } as HumanConfig, [x, z], yaw, y);
