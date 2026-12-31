@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Bodies, type BodySource, type CarBody } from '../Bodies';
+import { Bodies, touchesCar, type BodySource, type CarBody } from '../Bodies';
 import type { CityPopulation } from '../population/CityPopulation';
 import { newCrew, Rescue, type Crew } from './Rescue';
 import type { RoadHooks } from './RescueWay';
@@ -82,6 +82,8 @@ interface Incident {
   /** Seconds to the next shout */
   shout: number;
   gathered: boolean;
+  /** Seconds to when they next look where they are standing */
+  look: number;
   /** The way the player came, oldest first (for the ambulance) */
   trail: Array<{ x: number; z: number }>;
   help: Rescue | null;
@@ -133,9 +135,10 @@ export class RoadAccidents {
     const who = crowd.knockDown(box, speed, y);
     if (!who) return false;
     this.hooks.thud();
+    this.mine = { halfWidth: box.halfWidth, halfLength: box.halfLength };
     const inc: Incident = {
       crowd, id: who.id, bad: who.bad, x: who.x, z: who.z, yaw: box.yaw, box: { ...box }, t: 0, asked: false,
-      settled: false, called: false, byPlayer: false, fled: false, shout: 0.5, gathered: false,
+      settled: false, called: false, byPlayer: false, fled: false, shout: 0.5, gathered: false, look: 0.4,
       trail: this.trail.slice(), help: null, over: false, log: [who.bad ? 'bad' : 'light'],
     };
     this.incidents.push(inc);
@@ -208,6 +211,15 @@ export class RoadAccidents {
     if (!inc.gathered && inc.t > 0.35) {
       inc.gathered = true;
       crowd.gatherRound(inc.id, inc.bad ? 8 : 5, inc.box);
+    }
+
+    // Nobody stands where a vehicle is, nor in the way of the ambulance and its crew
+    inc.look -= delta;
+    if (inc.gathered && inc.look <= 0) {
+      inc.look = 0.7;
+      const help = inc.help?.near ? inc.help : null;
+      const cars = Bodies.carsNear(inc.x, inc.z, 14).map((c) => ({ ...c }));
+      crowd.standBack(inc.id, (x, z) => !cars.some((c) => touchesCar(x, z, 0.45, c)) && (help?.leaves(x, z) ?? true), !!help);
     }
 
     // The driver is asked what they will do, once, while they are still there
@@ -409,11 +421,14 @@ export class RoadAccidents {
     if (inc.help) return;
     const line = inc.crowd.bodyLine(inc.id);
     if (!line) return;
+    // (it looks about for a place to stop before there is a `help` to leave out)
+    let itself: Rescue | null = null;
     const help = new Rescue(this.crewFor(), {
       ...this.hooks,
-      bodies: (x, z, range, out) => this.inTheWay(x, z, range, out, help),
+      bodies: (x, z, range, out) => this.inTheWay(x, z, range, out, itself),
       say: (x, z) => this.bubble(x, z, pick(LINES.medic), 2.2),
     }, { crowd: inc.crowd, id: inc.id, lying: { x: line.x, z: line.z, hx: line.hx, hz: line.hz, half: line.length / 2 }, box: inc.box, yaw: inc.yaw, bad: inc.bad, came: inc.trail });
+    itself = help;
     help.onHere = () => inc.log.push('ambulance here');
     help.onLoaded = () => this.takenIn(inc, help);
     this.group.add(...help.objects);
@@ -423,15 +438,20 @@ export class RoadAccidents {
   }
 
   /** What an ambulance has to go round or wait for: vehicles, people in the road, the player */
-  private inTheWay(x: number, z: number, range: number, out: CarBody[], but: Rescue): void {
+  private inTheWay(x: number, z: number, range: number, out: CarBody[], but: Rescue | null): void {
     this.unseen = but;
     for (const c of Bodies.carsNear(x, z, range)) out.push({ ...c });
     this.unseen = null;
     for (const p of Bodies.peopleNear(x, z, range)) if (this.hooks.canDrive(p.x, p.z)) out.push({ x: p.x, z: p.z, yaw: 0, halfWidth: p.r, halfLength: p.r });
     const me = this.hooks.player();
-    if (!this.hooks.driving() && Math.abs(me.x - x) < range && Math.abs(me.z - z) < range) out.push({ x: me.x, z: me.z, yaw: 0, halfWidth: 0.35, halfLength: 0.35 });
+    // (the player's own car, which is not among the others while they are in it)
+    const car = this.hooks.driving();
+    if (car) out.push({ x: car.x, z: car.z, yaw: car.yaw, ...this.mine });
+    else if (Math.abs(me.x - x) < range && Math.abs(me.z - z) < range) out.push({ x: me.x, z: me.z, yaw: 0, halfWidth: 0.35, halfLength: 0.35 });
   }
   private unseen: Rescue | null = null;
+  /** The size of the player's car, as it was when it last hit someone */
+  private mine = { halfWidth: 0.95, halfLength: 2.3 };
 
   /** A crew that is back, or one that has done and is out of the player's sight, or a new one */
   private crewFor(): Crew {
@@ -455,9 +475,11 @@ export class RoadAccidents {
       // The traffic stops for it as for anyone in the road
       const crowd = this.hooks.crowd();
       if (crowd) help.guard(crowd.onRoad);
-      if (!help.wailing) continue;
-      const cos = Math.cos(help.ambulance.group.rotation.y);
-      if (Math.abs(cos) > 0.7) this.sirens.push({ x: p.x, z: p.z, dir: cos > 0 ? 1 : -1 });
+      for (const car of [help.wailing && help.ambulance.group, help.chasing && help.police?.group]) {
+        if (!car) continue;
+        const cos = Math.cos(car.rotation.y);
+        if (Math.abs(cos) > 0.7) this.sirens.push({ x: car.position.x, z: car.position.z, dir: cos > 0 ? 1 : -1 });
+      }
     }
   }
 

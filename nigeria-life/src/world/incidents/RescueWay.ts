@@ -150,13 +150,14 @@ export function wayIn(hooks: RoadHooks, stop: Spot, yaw: number, came: readonly 
   // Over to where it stops, in the last thirty metres
   const end = pts[pts.length - 1];
   const across = (stop.x - end.x) * fz - (stop.z - end.z) * fx;
+  const run = THREE.MathUtils.clamp(Math.abs(across) * 4.5, 8, 20);
   let left = 0;
   const eased: Spot[] = [];
   for (let i = pts.length - 1; i >= 0; i--) {
     if (i < pts.length - 1) left += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
     const ahead = (pts[i].x - stop.x) * fx + (pts[i].z - stop.z) * fz;
     if (!eased.length && ahead > -9 && left < 14) continue;
-    const u = THREE.MathUtils.clamp(1 - (left - 13) / 20, 0, 1);
+    const u = THREE.MathUtils.clamp(1 - (left - 13) / run, 0, 1);
     const k = u * u * (3 - 2 * u);
     eased.unshift({ x: pts[i].x + fz * across * k, z: pts[i].z - fx * across * k });
   }
@@ -299,7 +300,10 @@ function finely(way: readonly Spot[]): Spot[] {
 /** Axles: how far ahead of the van's middle and behind it */
 const FRONT = 2.31;
 const REAR = 1.62;
-const SIDES = [0, -1.3, 1.3, -2.6, 2.6, -3.9, 3.9, -5.2, 5.2];
+const SIDES = [0, -0.35, 0.35, -0.75, 0.75, -1.3, 1.3, -1.7, 1.7, -2.1, 2.1, -2.6, 2.6, -3.9, 3.9, -5.2, 5.2];
+
+/** How far it is clear, when it is only against something beside it: on past that, slowly */
+const BESIDE = 0.5;
 
 /** At the wheel, along one way from end to end */
 export class RescueDriver {
@@ -319,11 +323,17 @@ export class RescueDriver {
   private lead = 0;
   private think = 0;
   private free = 30;
+  private close = 7.5;
+  private readonly frees: number[] = [];
   private held = 0;
+  /** What holds it up is a vehicle (as it was last looked at), not somebody on foot */
+  private stuck = false;
+  private met: CarBody | null = null;
+  private hold = Infinity;
+  /** How long it waits for that one to move */
+  public patience = 7;
   private readonly cars: CarBody[] = [];
-  /** Where it has been, for whoever follows it */
-  private readonly trail: Array<Spot & { at: number }> = [];
-
+  private readonly about: CarBody[] = [];
   private readonly hooks: RoadHooks;
   private readonly bodies: (x: number, z: number, range: number, out: CarBody[]) => void;
 
@@ -389,18 +399,30 @@ export class RescueDriver {
   }
 
   /** How far it could go with this much to the side before it met something (30 m at most); nowhere, if that is off the road */
-  private clear(off: number, reach: number): number {
+  private clear(off: number, reach: number, room = 1.14, road = true): number {
     // (nor where the rest of it would still be beside a barrier its nose has passed)
-    for (const d of [-2, 0, 2]) {
+    if (road) for (const d of [-2, 0, 2]) {
       const p = this.along(this.gone + d, off);
       if (off && this.total - this.gone > 14 && !this.hooks.canDrive(p.x, p.z)) return 0;
     }
-    for (let d = 1.5; d < reach; d += 1.5) {
+    // (from its tail on: it does not scrape along what is beside it either)
+    for (let d = -4.5; d < reach; d += 1.5) {
       const s = this.gone + d;
       const near = THREE.MathUtils.clamp((this.total - s) / 14, 0, 1);
       const p = this.along(Math.min(s + VAN_NOSE, this.total), off * near);
-      if (off && near > 0 && !this.hooks.canDrive(p.x + p.dz * Math.sign(off) * 0.9, p.z - p.dx * Math.sign(off) * 0.9)) return 0;
-      for (const c of this.cars) if (touchesCar(p.x, p.z, 1.2, c)) return d;
+      if (road && Math.abs(off) > 0.8 && near > 0 && !this.hooks.canDrive(p.x + p.dz * Math.sign(off) * 0.9, p.z - p.dx * Math.sign(off) * 0.9)) return 0;
+      for (const c of this.cars) {
+        const r = d < 1 ? 0.96 : room;
+        let hit = touchesCar(p.x, p.z, r, c);
+        // (and somebody coming across: where they will be by the time it gets there)
+        if (!hit && d > 0 && c.speed && Math.abs(Math.sin(c.yaw) * p.dx + Math.cos(c.yaw) * p.dz) < 0.5) {
+          const on = c.speed * Math.min(1.6, d / Math.max(3, this.speed));
+          hit = touchesCar(p.x - Math.sin(c.yaw) * on, p.z - Math.cos(c.yaw) * on, r, c);
+        }
+        if (!hit) continue;
+        this.met = c;
+        return d < 0 ? BESIDE : d;
+      }
     }
     return reach;
   }
@@ -425,15 +447,40 @@ export class RescueDriver {
       this.cars.length = 0;
       this.bodies(here.x, here.z, reach + 8, this.cars);
       let best = -Infinity;
-      for (const c of this.turning ? [0] : SIDES) {
-        const free = this.clear(c, reach);
-        const score = free - Math.abs(c) * 0.9 - Math.abs(c - this.want) * 0.7;
-        if (score > best) {
-          best = score;
-          this.want = c;
-          this.free = free;
+      let car: CarBody | null = null;
+      // (where there is no better way, squeezing by with a hand's breadth)
+      for (const room of [1.14, 1.04]) if (room > 1.1 || (this.free < reach * 0.8 && !this.turning)) {
+        const sides = this.turning ? [0] : SIDES;
+        this.frees.length = 0;
+        const by: Array<CarBody | null> = [];
+        for (const c of sides) {
+          this.met = null;
+          this.frees.push(this.clear(c, reach, room));
+          by.push(this.met);
+        }
+        for (const [i, c] of sides.entries()) {
+          const free = this.frees[i];
+          // (what is right beside it is not to be gone through to the other side of it)
+          if (sides.some((o, k) => this.frees[k] < 1 && k !== i && (o - this.off) * (c - this.off) > 0 && Math.abs(o - this.off) < Math.abs(c - this.off) && Math.abs(o - this.off) > 0.2)) continue;
+          const score = free - Math.abs(c) * 0.9 - Math.abs(c - this.want) * 0.7 - (room > 1.1 ? 0 : 1);
+          if (score > best) {
+            best = score;
+            this.want = c;
+            this.free = free;
+            car = by[i];
+          }
         }
       }
+      const by = car as CarBody | null;
+      this.stuck = !!by && by.halfWidth > 0.5 && this.free < reach;
+      // Somebody across its way who is coming the other way, or from the side: it keeps out of their lane till they have gone by
+      this.hold = Infinity;
+      if (by && this.stuck && !by.parked && Math.cos(by.yaw - this.yaw) < 0.5) for (let d = 0; d < this.free && this.hold === Infinity; d += 0.75) {
+        const p = this.along(this.gone + VAN_NOSE + d, this.off);
+        if (Math.abs((p.x - by.x) * Math.cos(by.yaw) - (p.z - by.z) * Math.sin(by.yaw)) < by.halfWidth + 1.4) this.hold = d;
+      }
+      // (and right in front, before it has got over that far)
+      this.close = Math.abs(this.want - this.off) > 0.15 ? this.clear(this.off, 7.5, 1.04, false) : 7.5;
     }
     const lateral = Math.min(1.9, this.speed * 0.32) * delta;
     const target = this.want * THREE.MathUtils.clamp((left - 5) / 12, 0, 1);
@@ -441,36 +488,132 @@ export class RescueDriver {
     // (its nose goes over a little before the rest of it, as the wheel is turned)
     const nose = THREE.MathUtils.clamp(target - this.off, -0.5, 0.5) * Math.min(1, this.speed / 5);
     this.lead += THREE.MathUtils.clamp(nose - this.lead, -1.1 * delta, 1.1 * delta);
-    if (this.free < reach) limit = Math.min(limit, Math.sqrt(2 * 4 * Math.max(0, this.free - 3)));
+    if (this.free < reach) limit = Math.min(limit, this.free === BESIDE ? 1.4 : Math.sqrt(2 * 4 * Math.max(0, this.free - 3)));
+    // (already in it: on, if it can)
+    if (this.hold > 0.7 && this.hold < reach) limit = Math.min(limit, Math.sqrt(2 * 4 * (this.hold - 0.7)));
+    if (this.close < 7.5) limit = Math.min(limit, Math.max(1.4, Math.sqrt(2 * 4 * Math.max(0, this.close - 1.5))));
     // Hemmed in for some time: it edges through, siren going, and they give way
     this.held = this.speed < 0.6 ? this.held + delta : Math.max(0, this.held - delta * 0.6);
-    if (left <= this.slack && this.held > 1.2) this.short = true;
-    else if (this.held > 2.5) limit = Math.max(limit, Math.min(top, 1.6));
+    if (left <= this.slack && this.held > 1.2 && this.speed < 0.3) this.short = true;
+    else if (this.held > (this.stuck ? this.patience : 2.5)) limit = Math.max(limit, Math.min(top, 1.6));
     this.speed += THREE.MathUtils.clamp(limit - this.speed, -7 * delta, 3.4 * delta);
     this.speed = Math.max(0, this.speed);
     const step = Math.min(left, this.speed * delta);
     this.gone += step;
     this.settle(step);
-    const last = this.trail[this.trail.length - 1];
-    if (!last || this.gone - last.at > 0.5) this.trail.push({ x: this.x, z: this.z, at: this.gone });
-    if (this.trail.length > 120) this.trail.shift();
     return step;
   }
 
-  /** Where someone following `back` metres behind is, and which way they face */
-  public behind(back: number): { x: number; z: number; yaw: number } {
-    const s = this.gone - back;
-    const spot = (d: number): Spot => {
-      const t = this.trail;
-      if (!t.length || d <= t[0].at) return this.along(d);
-      let i = t.length - 1;
-      while (i > 0 && t[i].at > d) i--;
-      const [a, b] = [t[i], t[i + 1] ?? { x: this.x, z: this.z, at: this.gone }];
-      const u = THREE.MathUtils.clamp((d - a.at) / (b.at - a.at || 1), 0, 1);
-      return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u };
-    };
-    const [f, r] = [spot(s + 1.5), spot(s - 1.5)];
-    return { x: (f.x + r.x) / 2, z: (f.z + r.z) / 2, yaw: Math.atan2(f.x - r.x, f.z - r.z) };
+  /** Is a vehicle there already more than half way by? (it is let go on, not held where it is against the ambulance) */
+  public goingBy(x: number, z: number): boolean {
+    return this.cars.some((b) => {
+      if (b.halfWidth < 0.5 || b.parked) return false;
+      const [bx, bz] = [Math.sin(b.yaw), Math.cos(b.yaw)];
+      const ahead = (x - b.x) * bx + (z - b.z) * bz;
+      return ahead < 0.4 && ahead > -b.halfLength - 0.6 && Math.abs((x - b.x) * bz - (z - b.z) * bx) < b.halfWidth + 0.3;
+    });
+  }
+
+  /** Where it is about to cut across the road (into another lane, over to a door): the traffic there must let it through */
+  public crossing(out: Spot[]): void {
+    if (this.arrived) return;
+    const [c, s] = [Math.cos(this.yaw), Math.sin(this.yaw)];
+    const from = out.length;
+    for (let d = 4; d <= 44 && this.gone + d < this.total + 3; d += 2) {
+      const p = this.along(this.gone + d, this.off);
+      if (Math.abs((p.x - this.x) * c - (p.z - this.z) * s) > 1.6) out.push({ x: p.x, z: p.z });
+    }
+    if (out.length === from) return;
+    // Whoever is in the way of it already is to drive on out of it: nothing holds them there
+    this.about.length = 0;
+    this.bodies(this.x, this.z, 60, this.about);
+    for (const b of this.about) {
+      if (b.halfWidth < 0.5) continue;
+      const [bx, bz] = [Math.sin(b.yaw), Math.cos(b.yaw)];
+      const ahead = (p: Spot) => (p.x - b.x) * bx + (p.z - b.z) * bz;
+      // (nor can someone coming fast stop in no distance)
+      const stops = ((b.speed ?? 0) * (b.speed ?? 0)) / 14 + 2;
+      const within = (p: Spot) => Math.abs((p.x - b.x) * bz - (p.z - b.z) * bx) < 1.8;
+      let inside = false;
+      for (let i = from; i < out.length && !inside; i++) inside = within(out[i]) && Math.abs(ahead(out[i])) < b.halfLength + stops;
+      if (inside) for (let i = out.length - 1; i >= from; i--) if (within(out[i]) && ahead(out[i]) > -b.halfLength - 0.5) out.splice(i, 1);
+    }
   }
 }
 const VAN_NOSE = 3.05;
+
+/** Whoever comes along behind the ambulance: over the same ground, keeping their distance, stopping for what is in the way */
+export class Follower {
+  public x = 0;
+  public z = 0;
+  public yaw = 0;
+  public speed: number;
+  /** Where the one in front has been, and how far along that this one is */
+  private readonly trail: Array<Spot & { at: number }> = [];
+  private at = 0;
+  private think = 0;
+  private free = Infinity;
+  private readonly cars: CarBody[] = [];
+
+  private readonly gap: number;
+  private readonly half: number;
+  private readonly bodies: (x: number, z: number, range: number, out: CarBody[]) => void;
+
+  constructor(lead: { x: number; z: number; yaw: number; speed: number }, gap: number, half: number, bodies: (x: number, z: number, range: number, out: CarBody[]) => void) {
+    this.gap = gap;
+    this.half = half;
+    this.bodies = bodies;
+    this.speed = lead.speed;
+    const [fx, fz] = [Math.sin(lead.yaw), Math.cos(lead.yaw)];
+    for (let back = gap + 4; back >= 0; back -= 2) this.trail.push({ x: lead.x - fx * back, z: lead.z - fz * back, at: gap + 4 - back });
+    this.at = 4;
+    this.settle();
+  }
+
+  private spot(d: number): Spot {
+    const t = this.trail;
+    let i = t.length - 2;
+    while (i > 0 && t[i].at > d) i--;
+    const [a, b] = [t[i], t[i + 1]];
+    const u = (d - a.at) / (b.at - a.at || 1);
+    return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u };
+  }
+
+  private settle(): void {
+    const [f, r] = [this.spot(this.at + 1.5), this.spot(this.at - 1.5)];
+    this.x = (f.x + r.x) / 2;
+    this.z = (f.z + r.z) / 2;
+    this.yaw = Math.atan2(f.x - r.x, f.z - r.z);
+  }
+
+  /** On after the one in front, who is at (x, z) going at `pace` */
+  public follow(delta: number, x: number, z: number, pace: number): void {
+    const t = this.trail;
+    const last = t[t.length - 1];
+    const on = Math.hypot(x - last.x, z - last.z);
+    if (on > 0.5) t.push({ x, z, at: last.at + on });
+    while (t.length > 500 && t[2].at < this.at - 4) t.shift();
+    const room = t[t.length - 1].at - this.gap - this.at;
+    let limit = THREE.MathUtils.clamp(pace + room * 0.7, 0, 18);
+    this.think -= delta;
+    if (this.think <= 0) {
+      this.think = 0.2;
+      this.free = Infinity;
+      if (this.speed > 0.1 || room > 0.3) {
+        this.cars.length = 0;
+        const reach = 6 + this.speed * 1.6;
+        this.bodies(this.x, this.z, reach + 8, this.cars);
+        for (let d = 0.6; d < reach && this.free === Infinity; d += 0.8) {
+          const p = this.spot(this.at + this.half + d);
+          if (this.cars.some((c) => touchesCar(p.x, p.z, 0.95, c))) this.free = d;
+        }
+      }
+    }
+    limit = Math.min(limit, Math.sqrt(2 * 5 * Math.max(0, this.free - 1.6)));
+    this.speed = Math.max(0, this.speed + THREE.MathUtils.clamp(limit - this.speed, -8 * delta, 3.6 * delta));
+    if (this.speed < 0.02) return;
+    this.free -= this.speed * delta;
+    this.at = Math.min(this.at + this.speed * delta, t[t.length - 1].at);
+    this.settle();
+  }
+}

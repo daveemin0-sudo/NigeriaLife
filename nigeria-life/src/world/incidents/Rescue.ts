@@ -4,7 +4,7 @@ import type { CityPopulation } from '../population/CityPopulation';
 import { convoyCar, type ConvoyCar } from '../convoy/Convoys';
 import type { SkinnedAnimState, StreetLook } from '../../graphics/people/SkinnedCharacter';
 import { Ambulance, Lamps, Arms, between, Medic, smooth, Stretcher, turnTo, VAN } from './Ambulance';
-import { approach, roadAt, type Leg, RescueDriver, wayIn, wayOut, type Hospital, type RoadHooks, type Spot } from './RescueWay';
+import { approach, Follower, roadAt, type Leg, RescueDriver, wayIn, wayOut, type Hospital, type RoadHooks, type Spot } from './RescueWay';
 
 /**
  * An ambulance's call, from the road in to the hospital's door. It comes along the road and stops just
@@ -128,6 +128,7 @@ export class Rescue {
     this.px = o.lying.hz * side;
     this.pz = -o.lying.hx * side;
     this.driver = new RescueDriver(wayIn(hooks, stop, this.yaw, o.came), hooks, hooks.bodies, 11);
+    if (this.police) this.tail = new Follower(this.driver, POLICE, this.police.length / 2, hooks.bodies);
     crew.stretcher.group.visible = false;
     crew.stretcher.cover(0);
     crew.ambulance.open(0);
@@ -145,19 +146,33 @@ export class Rescue {
     const side = Math.sign(me - car) || 1;
     const ahead = Math.abs(lying.hx * fx + lying.hz * fz) * lying.half + 0.35 + 3.1 + VAN.half;
     const spot = (more: number, lane: number) => ({ x: lying.x + fx * (ahead + more) + fz * (lane - me), z: lying.z + fz * (ahead + more) - fx * (lane - me) });
-    const free = (p: Spot) => {
-      for (let back = -3; back <= 15; back += 3) {
+    // Nor against a parked car, nor with one between it and them
+    const near: CarBody[] = [];
+    this.hooks.bodies(lying.x + fx * 6, lying.z + fz * 6, 26, near);
+    const parked = near.filter((c) => c.parked && c.halfWidth > 0.5);
+    // (as far back as past the player's car)
+    const past = Math.max(15, ahead + (lying.x - box.x) * fx + (lying.z - box.z) * fz + box.halfLength + 3);
+    const free = (p: Spot, clear: boolean) => {
+      for (let back = -4.5; back <= past; back += 1.5) {
         const [x, z] = [p.x - fx * back, p.z - fz * back];
-        if (!this.hooks.canDrive(x, z) || touchesCar(x, z, 1.05, box)) return false;
+        if (!this.hooks.canDrive(x, z) || touchesCar(x, z, 1.05, box) || (clear && parked.some((c) => touchesCar(x, z, 1.04, c)))) return false;
       }
       return true;
     };
-    for (const more of [0, 2.5, 5]) for (const lane of [me + side * 2.2, me + side * 3, car - side * (box.halfWidth + 1.9), me - side * 2.2, me - side * 3, me + side * 3.8]) {
+    // On its own side of the road if it can, not across the way of those coming the other way
+    const road = roadAt(this.hooks.roads() ?? [], lying.x, lying.z, yaw);
+    // (at a crossing, the road it is coming along)
+    const axis = Math.abs(fz) > 0.7 ? 'z' : 'x';
+    const own = (this.hooks.roads() ?? []).find((r) => r.kind === 'carriageway' && r.axis === axis && lying.x > r.minX && lying.x < r.maxX && lying.z > r.minZ && lying.z < r.maxZ) ?? road;
+    const middle = own?.axis === axis ? across((own.minX + own.maxX) / 2, (own.minZ + own.maxZ) / 2) : Infinity;
+    const lanes = [me + side * 2.2, me + side * 3, car - side * (box.halfWidth + 1.9), me + side * 1.8, me - side * 1.8, me - side * 2.2, me - side * 3, me + side * 3.8];
+    lanes.sort((a, b) => Number(a > middle - 1) - Number(b > middle - 1));
+    // (in a street with no such place: against a parked car sooner than the player's)
+    for (const clear of [true, false]) for (const more of [0, 2.5, 5, 8]) for (const lane of lanes) {
       const p = spot(more, lane);
-      if (free(p)) return p;
+      if (free(p, clear)) return p;
     }
     // Nowhere quite clear: in the road all the same, never off it
-    const road = roadAt(this.hooks.roads() ?? [], lying.x, lying.z, yaw);
     const p = spot(0, me + side * 2.2);
     return road ? { x: THREE.MathUtils.clamp(p.x, road.minX + 1.3, road.maxX - 1.3), z: THREE.MathUtils.clamp(p.z, road.minZ + 1.3, road.maxZ - 1.3) } : p;
   }
@@ -173,7 +188,7 @@ export class Rescue {
     const p = this.ambulance.group;
     out.push({ x: p.position.x, z: p.position.z, yaw: p.rotation.y, halfWidth: VAN.wide, halfLength: VAN.half, parked: still, speed: still ? 0 : this.driver.speed });
     const c = this.police;
-    if (c) out.push({ x: c.group.position.x, z: c.group.position.z, yaw: c.group.rotation.y, halfWidth: 1, halfLength: c.length / 2, parked: still, speed: still ? 0 : this.driver.speed });
+    if (c) out.push({ x: c.group.position.x, z: c.group.position.z, yaw: c.group.rotation.y, halfWidth: 1, halfLength: c.length / 2, parked: !this.policeSpeed, speed: this.policeSpeed });
   }
 
   /** Where the traffic must not come: the van, the police, and the crew at work in the road (added to `out`) */
@@ -181,13 +196,20 @@ export class Rescue {
     for (const c of [this.ambulance, this.police]) {
       if (!c) continue;
       const { position: p, rotation: r } = c.group;
-      for (const d of [-0.8, -0.3, 0.3, 0.8]) out.push({ x: p.x + Math.sin(r.y) * d * (c.length / 2), z: p.z + Math.cos(r.y) * d * (c.length / 2) });
+      for (const d of [-0.98, -0.34, 0.34, 0.98]) {
+        const at = { x: p.x + Math.sin(r.y) * d * (c.length / 2), z: p.z + Math.cos(r.y) * d * (c.length / 2) };
+        if (this.stage === 'stopped' || this.stage === 'arrived' || !this.driver.goingBy(at.x, at.z)) out.push(at);
+      }
     }
+    // Nor where it is about to cut across
+    if (this.stage === 'coming' || this.stage === 'leaving') this.driver.crossing(out);
+    this.escort?.driver?.crossing(out);
     // Room behind it for the crew to work: whoever comes up behind stops well short
     if (this.stage === 'stopped' || (this.stage === 'coming' && this.driver.total - this.driver.gone < 30)) {
-      const end = this.stage === 'stopped' ? this.ambulance.group.position : this.driver.end;
+      const here = this.stage === 'stopped';
+      const end = here ? this.ambulance.group.position : this.driver.end;
       const [fx, fz] = [Math.sin(this.yaw), Math.cos(this.yaw)];
-      for (const back of [7, 10.5]) for (const side of [-1.2, 1.2]) out.push({ x: end.x - fx * back + fz * side, z: end.z - fz * back - fx * side });
+      for (const back of [7, 10.5]) for (const side of here ? [-1.2, 1.2] : [0]) out.push({ x: end.x - fx * back + fz * side, z: end.z - fz * back - fx * side });
     }
     if (this.stage !== 'stopped' && this.stage !== 'arrived') return;
     for (const m of this.medics) if (m.holder.visible) out.push({ x: m.x, z: m.z });
@@ -200,8 +222,20 @@ export class Rescue {
     return (this.stage === 'coming' || this.stage === 'leaving') && this.driver.speed > 0.5;
   }
 
+  /** How fast the police car is going (nought where it stands) */
+  private get policeSpeed(): number {
+    const v = this.escort ? this.escort.driver?.speed ?? 0 : this.tail?.speed ?? 0;
+    return v > 0.4 ? v : 0;
+  }
+  /** Is its siren going (for the traffic to stay over till it is past too)? */
+  public get chasing(): boolean {
+    return !!this.police && this.policeSpeed > 0.5;
+  }
+
   public update(delta: number): void {
     this.t += delta;
+    // (the police come up behind, after it has stopped too)
+    if (this.stage !== 'gone') this.followOn(delta);
     const night = this.hooks.night();
     this.ambulance.lamps.show(night, this.stage !== 'arrived');
     if (this.police) this.crew.policeLamps.show(night, this.stage !== 'arrived');
@@ -210,7 +244,6 @@ export class Rescue {
       this.ambulance.roll(moved, this.driver.steer);
       this.placeCars();
       if (this.stage === 'leaving') this.escortOn(delta);
-      if (this.stage === 'coming' && this.t > 0.5) this.makeRoom();
       if (this.stage === 'leaving') this.aboard();
       if (!this.driver.arrived) return;
       const on = this.legs.shift();
@@ -241,10 +274,21 @@ export class Rescue {
     for (const m of this.medics) m.act(0, false);
   }
 
+  /** The way out to a hospital, not turning through the cars parked there if there is one that does not */
+  private wayFrom(at: Spot, yaw: number): ReturnType<typeof wayOut> {
+    const near: CarBody[] = [];
+    this.hooks.bodies(at.x, at.z, 70, near);
+    const still = near.filter((c) => (c.parked || !c.speed) && c.halfWidth > 0.5 && c.shoved === undefined);
+    const out = wayOut({ ...this.hooks, canDrive: (x, z) => this.hooks.canDrive(x, z) && !still.some((c) => touchesCar(x, z, 1.1, c)) }, at, yaw);
+    return out.hospital ? out : wayOut(this.hooks, at, yaw);
+  }
+
   /** The way out still to drive, after the stretch it is on */
   private legs: Array<Spot[] | Leg> = [];
   private at(way: Spot[] | Leg): RescueDriver {
-    return new RescueDriver(way, this.hooks, this.hooks.bodies, 0, 10);
+    const driver = new RescueDriver(way, this.hooks, this.hooks.bodies, 0, 10);
+    driver.patience = 15;
+    return driver;
   }
 
   /** The police car, where it cannot simply follow: its own way, begun once the van is past it */
@@ -263,42 +307,42 @@ export class Rescue {
     police.group.rotation.y = d.yaw;
   }
 
+  private tail: Follower | null = null;
+  private followOn(delta: number): void {
+    const { tail, police, hooks } = this;
+    if (!tail || !police || this.escort) return;
+    const p = this.ambulance.group.position;
+    tail.follow(delta, p.x, p.z, this.stage === 'coming' || this.stage === 'leaving' ? this.driver.speed : 0);
+    police.group.position.set(tail.x, hooks.ground(tail.x, tail.z), tail.z);
+    police.group.rotation.y = tail.yaw;
+  }
+
   private placeCars(): void {
-    const { driver, ambulance, police, hooks } = this;
+    const { driver, ambulance, hooks } = this;
     ambulance.group.position.set(driver.x, hooks.ground(driver.x, driver.z), driver.z);
     ambulance.group.rotation.y = driver.yaw;
-    if (!police || this.escort) return;
-    const p = driver.behind(POLICE);
-    police.group.position.set(p.x, hooks.ground(p.x, p.z), p.z);
-    police.group.rotation.y = p.yaw;
   }
 
-  private room = 0;
-  /** The people round them out of the way of the van, and of the crew's work between its doors and them */
-  private makeRoom(): void {
-    const left = this.driver.total - this.driver.gone;
-    if (this.room > 0 || left > 45) return;
-    this.room = 1;
+  /** Near enough that the people round them have to make way for the van, and for the crew's work between its doors and them */
+  public get near(): boolean {
+    return this.stage === 'stopped' || (this.stage === 'coming' && this.t > 0.5 && this.driver.total - this.driver.gone < 45);
+  }
+
+  /** May someone looking on stand there? */
+  public leaves(x: number, z: number): boolean {
     const [fx, fz] = [Math.sin(this.yaw), Math.cos(this.yaw)];
     const { lying, px, pz } = this;
-    const stop = { x: this.driver.x, z: this.driver.z };
-    const end = this.stopSpot();
-    this.crowd.standBack(this.id, (x, z) => {
-      // The van's way in, the last stretch of it, and where it stands
-      const [ax, az] = [x - end.x, z - end.z];
-      const along = ax * fx + az * fz;
-      if (Math.abs(ax * fz - az * fx) < 1.75 && along < 4 && along > -Math.hypot(stop.x - end.x, stop.z - end.z)) return false;
-      // Round the person, the stretcher beside them, and between there and the doors
-      const [bx, bz] = [x - lying.x, z - lying.z];
-      const up = bx * lying.hx + bz * lying.hz;
-      const out = bx * px + bz * pz;
-      if (Math.abs(up) < lying.half + 1.3 && out > -1.45 && out < BESIDE + 1.1) return false;
-      return !(along < -VAN.half && along > -VAN.half - 6 && Math.abs(ax * fz - az * fx) < 1.6);
-    });
-  }
-
-  private stopSpot(): Spot {
-    return this.driver.end;
+    const end = this.driver.end;
+    // The van's way in, the last stretch of it, and where it stands
+    const [ax, az] = [x - end.x, z - end.z];
+    const along = ax * fx + az * fz;
+    if (Math.abs(ax * fz - az * fx) < 1.75 && along < 4 && along > (this.stage === 'coming' ? -46 : -VAN.half)) return false;
+    // Round the person, the stretcher beside them, and between there and the doors
+    const [bx, bz] = [x - lying.x, z - lying.z];
+    const up = bx * lying.hx + bz * lying.hz;
+    const out = bx * px + bz * pz;
+    if (Math.abs(up) < lying.half + 1.3 && out > -1.45 && out < BESIDE + 1.1) return false;
+    return !(along < -VAN.half && along > -VAN.half - 6 && Math.abs(ax * fz - az * fx) < 1.6);
   }
 
   private next(step: Step): void {
@@ -607,14 +651,14 @@ export class Rescue {
         crew.stretcher.group.visible = false;
         this.loaded = true;
         this.onLoaded?.();
-        const out = wayOut(this.hooks, { x: ambulance.group.position.x, z: ambulance.group.position.z }, this.yaw);
+        const out = this.wayFrom({ x: ambulance.group.position.x, z: ambulance.group.position.z }, this.yaw);
         this.hospital = out.hospital;
         this.legs = [...out.turn, out.way];
         this.driver = this.at(this.legs.shift()!);
         // (it turns round in the road: the police car waits its turn, and does the same)
         if (out.turn.length && this.police) {
           const { x, z } = this.police.group.position;
-          const theirs = wayOut(this.hooks, { x, z }, this.police.group.rotation.y);
+          const theirs = this.wayFrom({ x, z }, this.police.group.rotation.y);
           this.escort = { legs: [...theirs.turn, theirs.way], driver: null };
         }
         this.stage = 'leaving';

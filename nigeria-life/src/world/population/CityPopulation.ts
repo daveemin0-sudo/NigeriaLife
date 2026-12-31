@@ -2940,6 +2940,8 @@ export class CityPopulation {
         const z = at.z + Math.cos(angle) * r;
         if (keepOut && inCar(x, z, keepOut, 0.45, 0)) continue;
         if (solids?.at(x, z, 0.3)) continue;
+        // (nor in somebody else's place)
+        if ([...this.involved].some((b) => b.watch && Math.hypot(b.watch.x - x, b.watch.z - z) < 0.7)) continue;
         spot = { x, z };
       }
       if (!spot) continue;
@@ -2966,19 +2968,21 @@ export class CityPopulation {
 
   /** Everyone round someone knocked down goes back on their way (the ambulance has gone, or they are up) */
   public disperse(id: number): void {
-    for (const a of this.involved) if (a.watch?.of === id && a.watch.phase !== 'back') a.watch.phase = 'back';
+    for (const a of this.involved) if (a.watch?.of === id && a.watch.phase !== 'back') {
+      a.watch.phase = 'back';
+      a.watch.left = 40;
+    }
   }
 
   /**
    * Those looking give the ambulance and its crew room: whoever stands where they may not (`free`) finds
-   * another place round them, a little further back, and nobody stays down on one knee.
+   * another place round them, a little further back. `up`: nobody stays down on one knee.
    */
-  public standBack(id: number, free: (x: number, z: number) => boolean): void {
+  public standBack(id: number, free: (x: number, z: number) => boolean, up: boolean): void {
     const solids = this.solids?.();
     for (const a of this.involved) {
       const w = a.watch;
-      if (!w || w.of !== id || w.phase === 'back' || (!w.kneel && free(w.x, w.z))) continue;
-      w.kneel = false;
+      if (!w || w.of !== id || w.phase === 'back' || ((!up || !w.kneel) && free(w.x, w.z))) continue;
       let best: { x: number; z: number; d: number } | null = null;
       for (let k = 0; k < 24; k++) {
         const angle = (k / 12) * Math.PI * 2 + hash01(a.id, 130);
@@ -2989,7 +2993,9 @@ export class CityPopulation {
         if ([...this.involved].some((b) => b !== a && b.watch && Math.hypot(b.watch.x - x, b.watch.z - z) < 0.6)) continue;
         best = { x, z, d };
       }
-      if (best) [w.x, w.z] = [best.x, best.z];
+      if (!best) continue;
+      [w.x, w.z] = [best.x, best.z];
+      w.kneel = false;
       w.phase = 'go';
     }
   }
@@ -3130,9 +3136,33 @@ export class CityPopulation {
       } else this.endWatch(a);
       return;
     }
-    a.x += (dx / dist) * step;
-    a.z += (dz / dist) * step;
-    a.yaw = Math.atan2(dx, dz);
+    const [wx, wz] = w.left > 0 ? this.roundCars(a, dx / dist, dz / dist, tx, tz) : [dx / dist, dz / dist];
+    a.x += wx * step;
+    a.z += wz * step;
+    a.yaw += Math.atan2(Math.sin(Math.atan2(wx, wz) - a.yaw), Math.cos(Math.atan2(wx, wz) - a.yaw)) * Math.min(1, delta * 9);
+  }
+
+  /** The way on for someone walking toward (tx, tz): along the side of a vehicle in the way to the end of it, never through it */
+  private roundCars(a: Agent, dx: number, dz: number, tx: number, tz: number): [number, number] {
+    for (const car of Bodies.carsNear(a.x, a.z, 5)) {
+      if (!inCar(a.x + dx * 0.35, a.z + dz * 0.35, car, 0.3, 0) || inCar(tx, tz, car, 0.3, 0)) continue;
+      const [c, s] = [Math.cos(car.yaw), Math.sin(car.yaw)];
+      const side = (x: number, z: number) => (x - car.x) * c - (z - car.z) * s;
+      const along = (x: number, z: number) => (x - car.x) * s + (z - car.z) * c;
+      const [mine, up] = [side(a.x, a.z), along(a.x, a.z)];
+      // Beside it: to whichever end of it is less far round; at an end of it: across to the nearer corner. A little away from it too
+      if (Math.abs(mine) - car.halfWidth > Math.abs(up) - car.halfLength) {
+        const on = up + along(tx, tz) >= 0 ? 1 : -1;
+        const off = Math.abs(mine) < car.halfWidth + 0.3 ? Math.sign(mine) * 0.6 : 0;
+        const l = Math.hypot(1, off);
+        return [(s * on + c * off) / l, (c * on - s * off) / l];
+      }
+      const on = mine + side(tx, tz) >= 0 ? 1 : -1;
+      const off = Math.abs(up) < car.halfLength + 0.3 ? Math.sign(up) * 0.6 : 0;
+      const l = Math.hypot(1, off);
+      return [(c * on + s * off) / l, (-s * on + c * off) / l];
+    }
+    return [dx, dz];
   }
 
   /** The people within `range` of a point, as circles on the ground, for whoever must not walk or drive through them */
