@@ -2719,7 +2719,11 @@ export class Game {
         const v = this.player.isDriving ? this.player.currentVehicle : null;
         return v ? { x: v.mesh.position.x, z: v.mesh.position.z, yaw: v.mesh.rotation.y } : null;
       },
-      canStand: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && !(this.solidsHere()?.at(x, z, 1.1) ?? false),
+      canDrive: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && !(this.solidsHere()?.at(x, z, 1.1) ?? false) && !this.onMedian(x, z),
+      roads: () => DrivableVehicle.roads?.() ?? null,
+      divided: () => this.barrier(),
+      night: () => DrivableVehicle.night(),
+      hospitals: () => this.world.interactiveObjects.filter((o) => /^(hospital|healthcare)/i.test(o.category)).map((o) => ({ name: o.name, x: o.interactionPoint.x, z: o.interactionPoint.z })),
       ground: (x, z) => DrivableVehicle.ground?.(x, z, 0) ?? 0,
       toast: (text, kind, ms) => showGameToast(text, kind, ms),
       ask: (o) => this.hud.showDialogueModal({ speakerName: o.who, speakerRole: o.role, speakerAvatar: o.avatar, dialogueText: o.text, choices: o.choices, scene: true, soundType: 'medical' }),
@@ -3055,6 +3059,15 @@ export class Game {
         showGameToast(`${names} already ${carried.stayed.length === 1 ? 'has' : 'have'} an owner on this server, so ${carried.stayed.length === 1 ? 'it stays' : 'they stay'} in this browser.`, 'warning', 6400);
       }
     });
+  }
+
+  /** On the raised middle of an avenue there, where no ambulance drives */
+  private onMedian(x: number, z: number): boolean {
+    return [...this.medians().near({ minX: x, maxX: x, minZ: z, maxZ: z })].some((r) => x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ && z < r.maxZ);
+  }
+  /** The long road and the gaps in its barrier, for an ambulance to turn through */
+  private barrier() {
+    return this.world.cityManager.currentCityId === 'lagos' ? { from: EXPRESS.from, to: EXPRESS.junction, half: EXPRESS.half, gaps: EXPRESS.uTurns, ring: { z: EXPRESS.ring.z, r: (EXPRESS.ring.island + EXPRESS.ring.road) / 2 } } : null;
   }
 
   /** What stands on the ground in a city: the full survey for Lagos, the landmarks for the others. */
