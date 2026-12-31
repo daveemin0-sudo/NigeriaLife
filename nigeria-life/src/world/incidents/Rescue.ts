@@ -4,7 +4,7 @@ import type { CityPopulation } from '../population/CityPopulation';
 import { convoyCar, type ConvoyCar } from '../convoy/Convoys';
 import type { SkinnedAnimState, StreetLook } from '../../graphics/people/SkinnedCharacter';
 import { Ambulance, Arms, between, Medic, smooth, Stretcher, turnTo, VAN } from './Ambulance';
-import { approach, roadAt, RescueDriver, wayIn, wayOut, type Hospital, type RoadHooks, type Spot } from './RescueWay';
+import { approach, roadAt, type Leg, RescueDriver, wayIn, wayOut, type Hospital, type RoadHooks, type Spot } from './RescueWay';
 
 /**
  * An ambulance's call, from the road in to the hospital's door. It comes along the road and stops just
@@ -198,9 +198,15 @@ export class Rescue {
       const moved = this.driver.drive(delta, this.stage === 'coming' ? 14 : 16.5);
       this.ambulance.roll(moved, this.driver.steer);
       this.placeCars();
+      if (this.stage === 'leaving') this.escortOn(delta);
       if (this.stage === 'coming' && this.t > 0.5) this.makeRoom();
       if (this.stage === 'leaving') this.aboard();
       if (!this.driver.arrived) return;
+      const on = this.legs.shift();
+      if (on) {
+        this.driver = this.at(on);
+        return;
+      }
       this.yaw = this.driver.yaw;
       this.stage = this.stage === 'coming' ? 'stopped' : 'arrived';
       this.t = 0;
@@ -224,11 +230,33 @@ export class Rescue {
     for (const m of this.medics) m.act(0, false);
   }
 
+  /** The way out still to drive, after the stretch it is on */
+  private legs: Array<Spot[] | Leg> = [];
+  private at(way: Spot[] | Leg): RescueDriver {
+    return new RescueDriver(way, this.hooks, this.hooks.bodies, 0, 10);
+  }
+
+  /** The police car, where it cannot simply follow: its own way, begun once the van is past it */
+  private escort: { legs: Array<Spot[] | Leg>; driver: RescueDriver | null } | null = null;
+  private escortOn(delta: number): void {
+    const { escort, police } = this;
+    if (!escort || !police || this.legs.length || this.driver.gone < 26) return;
+    if (!escort.driver || escort.driver.arrived) {
+      const on = escort.legs.shift();
+      if (!on) return;
+      escort.driver = this.at(on);
+    }
+    const d = escort.driver;
+    d.drive(delta, 13);
+    police.group.position.set(d.x, this.hooks.ground(d.x, d.z), d.z);
+    police.group.rotation.y = d.yaw;
+  }
+
   private placeCars(): void {
     const { driver, ambulance, police, hooks } = this;
     ambulance.group.position.set(driver.x, hooks.ground(driver.x, driver.z), driver.z);
     ambulance.group.rotation.y = driver.yaw;
-    if (!police) return;
+    if (!police || this.escort) return;
     const p = driver.behind(POLICE);
     police.group.position.set(p.x, hooks.ground(p.x, p.z), p.z);
     police.group.rotation.y = p.yaw;
@@ -562,7 +590,14 @@ export class Rescue {
         this.onLoaded?.();
         const out = wayOut(this.hooks, { x: ambulance.group.position.x, z: ambulance.group.position.z }, this.yaw);
         this.hospital = out.hospital;
-        this.driver = new RescueDriver(out.way, this.hooks, this.hooks.bodies, 0, 10);
+        this.legs = [...out.turn, out.way];
+        this.driver = this.at(this.legs.shift()!);
+        // (it turns round in the road: the police car waits its turn, and does the same)
+        if (out.turn.length && this.police) {
+          const { x, z } = this.police.group.position;
+          const theirs = wayOut(this.hooks, { x, z }, this.police.group.rotation.y);
+          this.escort = { legs: [...theirs.turn, theirs.way], driver: null };
+        }
         this.stage = 'leaving';
         this.t = 0;
         break;

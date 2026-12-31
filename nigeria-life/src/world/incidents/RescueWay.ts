@@ -110,8 +110,19 @@ export function approach(hooks: RoadHooks, at: Spot, yaw: number): number {
   const along = alongRoad(hooks, at.x, at.z, yaw);
   const lane = laneBeside(hooks, at, along);
   if (lane && runUp(hooks, lane, along) >= 60) return along;
-  return fromHospital(hooks, at)?.yaw ?? along;
+  const led = fromHospital(hooks, at)?.yaw;
+  if (led !== undefined) return led;
+  // (no way there: from whichever side there is more road)
+  const other = laneBeside(hooks, at, along + Math.PI);
+  return lane && other && runUp(hooks, other, along + Math.PI) > runUp(hooks, lane, along) ? turnedRound(along) : along;
 }
+const turnedRound = (yaw: number) => (yaw > 0 ? yaw - Math.PI : yaw + Math.PI);
+
+/** A way without its first points, up to the first that `ahead` is true of */
+const after = <P extends Spot>(way: readonly P[], ahead: (p: P) => boolean): P[] => {
+  const i = way.findIndex(ahead);
+  return way.slice(i < 0 ? -1 : i);
+};
 
 /**
  * The way in to `stop`, heading `yaw` there: along the road from as far back as it runs straight, on from the
@@ -144,7 +155,7 @@ export function wayIn(hooks: RoadHooks, stop: Spot, yaw: number, came: readonly 
   for (let i = pts.length - 1; i >= 0; i--) {
     if (i < pts.length - 1) left += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
     const ahead = (pts[i].x - stop.x) * fx + (pts[i].z - stop.z) * fz;
-    if (ahead > -9) continue;
+    if (!eased.length && ahead > -9 && left < 14) continue;
     const u = THREE.MathUtils.clamp(1 - (left - 13) / 20, 0, 1);
     const k = u * u * (3 - 2 * u);
     eased.unshift({ x: pts[i].x + fz * across * k, z: pts[i].z - fx * across * k });
@@ -153,8 +164,16 @@ export function wayIn(hooks: RoadHooks, stop: Spot, yaw: number, came: readonly 
   return eased;
 }
 
+/** A stretch driven one way: forward, or in reverse */
+export interface Leg {
+  way: Spot[];
+  back: boolean;
+}
+
 export interface WayOut {
   way: Spot[];
+  /** First, in a road too narrow to come round in: forward across it, back, and the way leads on from there */
+  turn: Array<Spot[] | Leg>;
   /** The hospital at the end of it, and which way the van faces when it has stopped there; null: only away along the road */
   hospital: (Hospital & { yaw: number }) | null;
 }
@@ -178,36 +197,72 @@ export function wayOut(hooks: RoadHooks, from: Spot, yaw: number): WayOut {
       if (!lane) break;
       const first = lane.find((q) => Math.hypot(q.x - lane[0].x, q.z - lane[0].z) > 3) ?? lane[lane.length - 1];
       const l = Math.hypot(first.x - lane[0].x, first.z - lane[0].z) || 1;
-      if (((first.x - lane[0].x) * fx + (first.z - lane[0].z) * fz) / l > -0.3) return arriving(hooks, [from, ...lane.filter((q) => beyond(q, 7))], h);
+      if (((first.x - lane[0].x) * fx + (first.z - lane[0].z) * fz) / l > -0.3) return arriving(hooks, [from, on(3), on(6), ...after(lane, (q) => beyond(q, 10))], h);
     }
     // It has to go back the way it came: on to the first place where it can turn right round (across the road, or
     // through a gap in the middle of it)
-    for (let a = 5; a < 900 && hooks.canDrive(on(a).x, on(a).z); a += 5) {
+    // Turned round, from the lane going back
+    const homeward = (p: Spot): Spot[] | null => {
+      const start = laneBeside(hooks, p, yaw + Math.PI) ?? p;
+      const home = laneWay(hooks, start, h);
+      return home && [start, ...after(home, (q) => (q.x - start.x) * fx + (q.z - start.z) * fz < -4 || Math.hypot(q.x - start.x, q.z - start.z) > 12)];
+    };
+    const shut = !clearAcross(hooks, from, yaw);
+    for (const wide of shut ? [9, 7, 5] : [9, 7.5]) for (let a = 5; a < (shut ? 900 : 60) && hooks.canDrive(on(a).x, on(a).z); a += 3) {
       const mid = on(a);
-      const over = laneBeside(hooks, mid, yaw + Math.PI);
-      if (!over) break;
-      const gap = (over.x - mid.x) * fz - (over.z - mid.z) * fx;
       const round: Spot[] = [];
-      for (let i = 0; i <= 6; i++) {
-        const t = (i / 6) * Math.PI;
-        const across = (gap * (1 - Math.cos(t))) / 2;
-        const out = Math.sin(t) * Math.max(3.4, Math.abs(gap) / 2);
+      for (let i = 0; i <= 8; i++) {
+        const t = (i / 8) * Math.PI;
+        const across = (wide * (1 - Math.cos(t))) / 2;
+        const out = (Math.sin(t) * wide) / 2;
         round.push({ x: mid.x + fz * across + fx * out, z: mid.z - fx * across + fz * out });
       }
-      if (Math.abs(gap) < 2 || !round.every((p) => hooks.canDrive(p.x, p.z))) continue;
-      const home = laneWay(hooks, over, h);
+      if (![...round, { x: mid.x + fz * (wide + 1), z: mid.z - fx * (wide + 1) }].every((p) => hooks.canDrive(p.x, p.z))) continue;
+      const home = homeward(on(a - 16));
       if (!home) break;
-      return arriving(hooks, [from, ...(a > 6 ? [on(a - 4)] : []), ...round, ...home.filter((q) => (q.x - mid.x) * fx + (q.z - mid.z) * fz < -5 || Math.hypot(q.x - mid.x, q.z - mid.z) > 20)], h);
+      return arriving(hooks, [from, ...(a > 6 ? [on(a - 4)] : []), ...round, ...home], h);
+    }
+    // Too narrow for that, as a street or a close is: turned where it stands, across the road and back
+    for (const ahead of [0, 8, 16, 26, 40]) for (const side of [1, -1] as const) {
+      const { turn, end } = threePoint(on(ahead), yaw, side);
+      if (!hooks.canDrive(on(ahead).x, on(ahead).z) || !turn.every((leg) => leg.way.every((p, i) => i % 4 || hooks.canDrive(p.x, p.z)))) continue;
+      const home = homeward({ x: end.x - fx * 12, z: end.z - fz * 12 });
+      if (home) return { ...arriving(hooks, [end, ...home], h), turn: ahead ? [[from, on(ahead / 2), on(ahead)], ...turn] : turn };
     }
   }
   const way = [from];
-  for (let d = 6; d < 420; d += 6) {
+  for (let d = 6; d < 2400; d += 6) {
     const p = on(d);
     if (!hooks.canDrive(p.x, p.z)) break;
     way.push(p);
   }
   if (way.length === 1) way.push(on(3));
-  return { way, hospital: null };
+  return { way, turn: [], hospital: null };
+}
+
+/** Can it cross the middle of the road there? (no median or barrier along it) */
+const clearAcross = (hooks: RoadHooks, p: Spot, yaw: number): boolean => [1.5, 2.5, 3.5].every((d) => hooks.canDrive(p.x + Math.cos(yaw) * d, p.z - Math.sin(yaw) * d));
+
+/** A turn in the road where it stands: forward to the left (`side` 1), back to the right, and forward to face the other way; or the other way about */
+function threePoint(from: Spot, yaw: number, side: 1 | -1): { turn: Leg[]; end: Spot } {
+  let { x, z } = from;
+  let h = yaw;
+  const go = (parts: ReadonlyArray<readonly [length: number, turn: number]>, back: boolean): Leg => {
+    const way: Spot[] = [{ x, z }];
+    for (const [length, turn] of parts) {
+      const n = Math.ceil(length / 0.25);
+      for (let i = 0; i < n; i++) {
+        h += (side * turn) / n / 2;
+        x += (Math.sin(h) * length * (back ? -1 : 1)) / n;
+        z += (Math.cos(h) * length * (back ? -1 : 1)) / n;
+        h += (side * turn) / n / 2;
+        way.push({ x, z });
+      }
+    }
+    return { way, back };
+  };
+  const turn = [go([[1, 0], [5.9, 1.3], [0.6, 0]], false), go([[0.5, 0], [3.2, 0.72], [0.5, 0]], true), go([[0.5, 0], [5.1, Math.PI - 2.02], [2, 0]], false)];
+  return { turn, end: { x, z } };
 }
 
 /** The end of the way: over to the side of the road the hospital is on, stopped with its back doors by the way in */
@@ -224,8 +279,9 @@ function arriving(hooks: RoadHooks, way: Spot[], h: Hospital): WayOut {
   while (over < Math.abs(toDoor) - 2.4 && over < 14 && hooks.canDrive(end.x + dz * side * (over + 1.6), end.z - dx * side * (over + 1.6))) over += 0.4;
   const along = (h.x - end.x) * dx + (h.z - end.z) * dz + 5.4;
   const at = (back: number, k: number) => ({ x: end.x + dx * (along - back) + dz * side * over * k, z: end.z + dz * (along - back) - dx * side * over * k });
-  const kept = way.filter((p) => p === way[0] || (p.x - end.x) * dx + (p.z - end.z) * dz < along - 26 || Math.abs((p.x - end.x) * dz - (p.z - end.z) * dx) > 12);
-  return { way: [...kept, at(24, 0), at(18, 0.25), at(12, 0.8), at(7, 1), at(0, 1)], hospital: { ...h, yaw: Math.atan2(dx, dz) } };
+  const kept = [...way];
+  while (kept.length > 1 && (kept[kept.length - 1].x - end.x) * dx + (kept[kept.length - 1].z - end.z) * dz > along - 26) kept.pop();
+  return { way: [...kept, at(24, 0), at(18, 0.25), at(12, 0.8), at(7, 1), at(0, 1)], turn: [], hospital: { ...h, yaw: Math.atan2(dx, dz) } };
 }
 
 /** Points a metre apart along a way, its corners rounded */
@@ -270,17 +326,19 @@ export class RescueDriver {
   private readonly hooks: RoadHooks;
   private readonly bodies: (x: number, z: number, range: number, out: CarBody[]) => void;
 
-  constructor(way: readonly Spot[], hooks: RoadHooks, bodies: (x: number, z: number, range: number, out: CarBody[]) => void, speed = 0, slack = 2) {
+  constructor(way: readonly Spot[] | Leg, hooks: RoadHooks, bodies: (x: number, z: number, range: number, out: CarBody[]) => void, speed = 0, slack = 2) {
+    this.turning = 'way' in way;
+    this.back = 'way' in way && way.back;
     this.hooks = hooks;
     this.bodies = bodies;
     this.speed = speed;
     this.slack = slack;
-    this.pts = finely(way);
+    this.pts = 'way' in way ? way.way : finely(way);
     for (let i = 1; i < this.pts.length; i++) this.marks.push(this.marks[i - 1] + Math.hypot(this.pts[i].x - this.pts[i - 1].x, this.pts[i].z - this.pts[i - 1].z));
     this.total = this.marks[this.marks.length - 1];
     this.x = this.pts[0].x;
     this.z = this.pts[0].z;
-    this.yaw = Math.atan2(this.pts[1].x - this.x, this.pts[1].z - this.z);
+    this.yaw = Math.atan2(this.pts[1].x - this.x, this.pts[1].z - this.z) + (this.back ? Math.PI : 0);
     this.settle(0);
   }
 
@@ -295,6 +353,10 @@ export class RescueDriver {
   /** Stopped as near the end as something standing there lets it (within `slack` metres of it) */
   private short = false;
   private readonly slack: number;
+  /** In reverse */
+  private readonly back: boolean;
+  /** One stretch of a turn in the road: exactly along its line, slowly */
+  private readonly turning: boolean;
 
   /** The point `s` metres along (on past either end in a straight line), `off` to its side */
   private along(s: number, off = 0): Spot & { dx: number; dz: number } {
@@ -316,15 +378,15 @@ export class RescueDriver {
   private settle(moved: number): void {
     // (to the side it is moving over to a little sooner at the front)
     const lead = THREE.MathUtils.clamp(this.want - this.off, -0.5, 0.5) * Math.min(1, this.speed / 5);
-    const f = this.along(this.gone + FRONT, this.off + lead);
-    const r = this.along(this.gone - REAR, this.off);
+    const f = this.along(this.gone + (this.back ? -FRONT : FRONT), this.off + lead);
+    const r = this.along(this.gone + (this.back ? REAR : -REAR), this.off);
     const yaw = Math.atan2(f.x - r.x, f.z - r.z);
     const u = REAR / (FRONT + REAR);
     const turned = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw));
     this.yaw = yaw;
     this.x = r.x + (f.x - r.x) * u;
     this.z = r.z + (f.z - r.z) * u;
-    if (moved > 0.001) this.steer += (THREE.MathUtils.clamp(Math.atan((turned / moved) * (FRONT + REAR)), -0.6, 0.6) - this.steer) * 0.25;
+    if (moved > 0.001) this.steer += (THREE.MathUtils.clamp(Math.atan(((this.back ? -turned : turned) / moved) * (FRONT + REAR)), -0.6, 0.6) - this.steer) * 0.25;
   }
 
   /** How far it could go with this much to the side before it met something (30 m at most) */
@@ -343,7 +405,7 @@ export class RescueDriver {
   public drive(delta: number, top: number): number {
     const left = this.total - this.gone;
     // Bends: no faster than it can take what is coming
-    let limit = Math.min(top, Math.sqrt(2 * 2.6 * Math.max(0, left)) + 0.35);
+    let limit = Math.min(this.turning ? 2.6 : top, Math.sqrt(2 * 2.6 * Math.max(0, left)) + 0.35);
     const here = this.along(this.gone + FRONT);
     for (let d = 4; d <= 36 && this.gone + d < this.total; d += 4) {
       const p = this.along(this.gone + d);
@@ -359,7 +421,7 @@ export class RescueDriver {
       this.cars.length = 0;
       this.bodies(here.x, here.z, reach + 8, this.cars);
       let best = -Infinity;
-      for (const c of SIDES) {
+      for (const c of this.turning ? [0] : SIDES) {
         const free = this.clear(c, reach);
         const score = free - Math.abs(c) * 0.9 - Math.abs(c - this.want) * 0.7;
         if (score > best) {
