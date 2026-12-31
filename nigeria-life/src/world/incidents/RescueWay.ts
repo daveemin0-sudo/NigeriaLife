@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Zone } from '../plan/CityPlan';
 import { AutoDrive, type Divided } from '../AutoDrive';
 import { touchesCar, type CarBody } from '../Bodies';
-import { driveRoute } from '../RouteGuide';
+import { driveRoute } from '../Streets';
 import { roadUnder } from '../VehicleHandling';
 
 /**
