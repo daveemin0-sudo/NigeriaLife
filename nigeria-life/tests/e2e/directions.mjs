@@ -113,7 +113,7 @@ export async function run(browser, check) {
     const g = window.game;
     const D = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
     const L = { n: 'w', w: 's', s: 'e', e: 'n' }, R = { n: 'e', e: 's', s: 'w', w: 'n' };
-    const SIDE = ['Allen Avenue', 'Obafemi Awolowo Way'];
+    const SIDE = ['Allen Avenue', 'Obafemi Awolowo Way', 'Funsho Williams Avenue'];
     const roads = g.world.vehicles.drivableVehicles[0].constructor.roads().filter((r) => r.kind === 'carriageway');
     const wrong = [];
     let rows = 0;

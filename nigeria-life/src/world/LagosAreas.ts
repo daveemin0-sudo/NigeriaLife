@@ -1,7 +1,15 @@
 import { LEKKI, midway } from './lekki/LekkiLayout';
+import { MAINLAND_AREAS } from './mainland/MainlandLayout';
 
 /** On the road to Epe, a little past where the side street near `x` comes in */
 const onRoad = (x: number) => ({ x: midway(x) + 30, z: LEKKI.z });
+
+/** An area of the mainland, half way up its stretch of the road */
+function upTheRoad(id: string, icon: string): Array<{ id: string; name: string; icon: string; x: number; z: number }> {
+  const i = MAINLAND_AREAS.findIndex((a) => a.id === id);
+  if (i < 1) return [];
+  return [{ id: `area-${id}`, name: MAINLAND_AREAS[i].name.replace(/ Road$/, ''), icon, x: 5, z: -(MAINLAND_AREAS[i - 1].to + MAINLAND_AREAS[i].to) / 2 }];
+}
 
 /**
  * The parts of Lagos a driver asks for by name, each at a spot on one of its streets: for "Where
@@ -20,7 +28,12 @@ export const LAGOS_AREAS: Array<{ id: string; name: string; icon: string; x: num
   { id: 'area-sangotedo', name: 'Sangotedo', icon: '🏪', ...onRoad(13020), in: [12600, 14000, -290, 735] },
   { id: 'area-eleko', name: 'Eleko', icon: '🏖️', ...onRoad(20500), in: [20000, 21100, -290, 735] },
   { id: 'area-refinery', name: 'Dangote Refinery', icon: '🏭', x: LEKKI.to - 60, z: LEKKI.z },
-  { id: 'area-ikeja', name: 'Ikeja', icon: '🏬', x: 5, z: -4500 },
+  ...upTheRoad('yaba', '🎓'),
+  ...upTheRoad('mushin', '🏘️'),
+  ...upTheRoad('oshodi', '🚌'),
+  ...upTheRoad('airport', '✈️'),
+  ...upTheRoad('ikeja', '🏬'),
+  ...upTheRoad('agege', '🍞'),
 ];
 
 /** Doors on the street that can be gone to, by the id of the thing that is pressed there (not the people, the cars or the things inside homes) */

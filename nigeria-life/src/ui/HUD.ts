@@ -106,7 +106,7 @@ const LANDMARK_STREET_SPOTS: Record<string, string> = {
   national_stadium: 'surulere-stadium',
   apapa_port: 'apapa-port',
   nike_art_gallery: 'nike-art-gallery',
-  computer_village: 'cv-plaza',
+  computer_village: 'computer-village',
   cchub_yaba: 'yaba-cchub',
   lekki_bridge: 'lekki-bridge',
   eko_atlantic_tower: 'vi-tower',
@@ -1807,8 +1807,8 @@ export class HUD {
       (obj.id === 'mama-put' && b.id === 'biz_mama_put') ||
       (obj.id === 'bet-shop' && b.id === 'biz_bet9ja') ||
       (obj.id === 'yaba-cchub' && b.id === 'biz_yaba_cchub') ||
-      ((obj.id === 'cv-plaza' || obj.id === 'slot-gadgets') && b.id === 'biz_otigba_gadgets') ||
-      (obj.id === 'amala-shitta' && b.id === 'biz_surulere_buka') ||
+      ((obj.id === 'phone-plaza' || obj.id === 'slot-gadgets') && b.id === 'biz_otigba_gadgets') ||
+      (obj.id === 'iya-moria-buka' && b.id === 'biz_surulere_buka') ||
       ((obj.id === 'vi-lounge' || obj.id === 'quilox-club') && b.id === 'biz_quilox') ||
       (obj.id === 'pharmacy' && b.id === 'biz_lekki_clinic') ||
       (obj.id === 'mechanic' && b.id === 'biz_gods_grace_mechanic') ||
@@ -1957,13 +1957,13 @@ export class HUD {
     } else if (obj.id === 'vi-lounge' || obj.id === 'quilox-club') {
       btnEl.textContent = '🍾 Order Dom Pérignon & VIP Table with Sparklers (₦25,000)';
       bizBtn.style.display = 'none';
-    } else if (obj.id === 'amala-shitta') {
+    } else if (obj.id === 'iya-moria-buka') {
       btnEl.textContent = '🍲 Order Hot Amala Dudu + Abula & Goat Meat (₦2,000)';
       bizBtn.style.display = 'none';
     } else if (obj.id === 'nepa-generator') {
       btnEl.textContent = '⚡ Pull Starter Cord & Pour ₦1,200 Fuel ("UP NEPA!")';
       bizBtn.style.display = 'none';
-    } else if (obj.id === 'cv-plaza') {
+    } else if (obj.id === 'phone-plaza') {
       btnEl.textContent = '🔌 Buy 20,000mAh Power Bank & Cable (₦5,000)';
       bizBtn.style.display = 'none';
     } else if (obj.id === 'lekki-bridge') {
@@ -3844,14 +3844,14 @@ export class HUD {
           dialogueText: 'Need ₦25,000 cash for Quilox VIP Table & champagne! Go to the ATM to withdraw funds.',
         });
       }
-    } else if (id === 'amala-shitta') {
+    } else if (id === 'iya-moria-buka') {
       const success = this.backend.spendCash(2000, 'Hot Amala Dudu + Abula & Goat Meat', 'FOOD_PURCHASE');
       if (success) {
         this.backend.consumeFood('Hot Amala Dudu & Goat Meat', 85, 60, 30);
         this.backend.addStreetCred(15);
         this.backend.addItem({
           id: `amala_takeaway_${Date.now()}`,
-          name: 'Amala Shitta Takeaway Wrap',
+          name: 'Amala Takeaway Wrap',
           category: 'food',
           icon: '🍲',
           description: 'Steaming hot yam flour amala with ewedu, gbegiri, and spicy goat meat.',
@@ -3860,16 +3860,16 @@ export class HUD {
           energyRestore: 60,
         });
         this.showDialogueModal({
-          speakerName: 'Iya Amala Shitta',
+          speakerName: 'Iya Moria',
           speakerRole: 'Traditional Buka Matron',
           speakerAvatar: '🍲',
           soundType: 'cheer',
           dialogueText: 'OYA CHOP AMALA! Steaming hot Amala Dudu served with yellow Gbegiri, green Ewedu & tender Goat Meat! 100% Energy restored!',
-          rewards: { energy: 100, streetCred: 15, item: { name: 'Amala Shitta Takeaway Wrap', icon: '🍲' } },
+          rewards: { energy: 100, streetCred: 15, item: { name: 'Amala Takeaway Wrap', icon: '🍲' } },
         });
       } else {
         this.showDialogueModal({
-          speakerName: 'Amala Shitta Cashier',
+          speakerName: 'Buka Cashier',
           speakerRole: 'Buka Counter',
           speakerAvatar: '⚠️',
           dialogueText: 'Need ₦2,000 cash for hot Amala & Goat Meat platter!',
@@ -3896,13 +3896,13 @@ export class HUD {
           dialogueText: 'Need ₦1,200 cash for 5 litres of generator petrol!',
         });
       }
-    } else if (id === 'cv-plaza') {
-      const success = this.backend.spendCash(5000, 'Otigba 20,000mAh Power Bank');
+    } else if (id === 'phone-plaza') {
+      const success = this.backend.spendCash(5000, '20,000mAh Power Bank');
       if (success) {
         this.backend.addStreetCred(10);
         this.backend.addItem({
           id: `powerbank_${Date.now()}`,
-          name: 'Otigba 20,000mAh Fast Power Bank',
+          name: '20,000mAh Fast Power Bank',
           category: 'tool',
           icon: '🔋',
           description: 'Heavy-duty power bank with fast-charging cables for uninterrupted Lagos hustle.',
@@ -3910,17 +3910,17 @@ export class HUD {
           usable: false,
         });
         this.showDialogueModal({
-          speakerName: 'Otigba Gadget Vendor',
-          speakerRole: 'Computer Village Plaza',
+          speakerName: 'Phone Plaza Vendor',
+          speakerRole: 'Azikiwe Phone Plaza',
           speakerAvatar: '🔋',
           soundType: 'tech',
           dialogueText: '20,000mAh Power Bank tested and packed! Added to your bag. Never get stranded on 1% battery again!',
-          rewards: { streetCred: 10, item: { name: 'Otigba 20,000mAh Fast Power Bank', icon: '🔋', category: 'tool' } },
+          rewards: { streetCred: 10, item: { name: '20,000mAh Fast Power Bank', icon: '🔋', category: 'tool' } },
         });
       } else {
         this.showDialogueModal({
-          speakerName: 'Computer Village Vendor',
-          speakerRole: 'Otigba Plaza',
+          speakerName: 'Phone Plaza Vendor',
+          speakerRole: 'Azikiwe Phone Plaza',
           speakerAvatar: '⚠️',
           dialogueText: 'Need ₦5,000 cash for the 20,000mAh fast-charge power bank!',
         });

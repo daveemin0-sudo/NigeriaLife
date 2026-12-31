@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Obstruction, Zone } from '../plan/CityPlan';
 import { LAGOS_AREAS } from '../LagosAreas';
+import { SIDE_ROADS } from '../expressway/layout';
 import { LEKKI, midway } from '../lekki/LekkiLayout';
 import { metresTo, roadAt, streetLabel } from '../Streets';
 
@@ -47,11 +48,8 @@ export const SIGNED: Junction[] = [
   ...[1890, 6700, 10270, 20500].map((x) => ({ x: midway(x), z: LEKKI.z, from: 'ew' })),
 ];
 
-/** Signs for the side streets of the long road, on the right of the traffic they are for: [z, the way it goes, the street, what lies straight on] */
-const SIDE_SIGNS: Array<[number, 'n' | 's', string, string]> = [
-  [-4560, 'n', 'Allen Avenue', 'Oshodi · Airport'],
-  [-5710, 's', 'Obafemi Awolowo Way', 'Oshodi · Broad Street'],
-];
+/** How far before a side street of the long road its sign stands, on the right of the traffic on its side */
+const SIDE_BACK = 60;
 
 const WAY: Record<string, { x: number; z: number; yaw: number }> = {
   n: { x: 0, z: -1, yaw: Math.PI },
@@ -125,9 +123,14 @@ export function signsFor(roads: readonly Zone[]): Sign[] {
       signs.push({ ...mid, heading, half: (road.axis === 'z' ? road.maxX - road.minX : road.maxZ - road.minZ) / 2, back, rows });
     }
   }
-  for (const [z, heading, name, on] of SIDE_SIGNS) {
+  for (const side of SIDE_ROADS) {
+    // Those on the east side are for the traffic going north, on the west for the traffic coming south
+    const heading = side.side > 0 ? 'n' : 's';
+    const z = side.z + (heading === 'n' ? SIDE_BACK : -SIDE_BACK);
     const road = roadAt(roads, 0, z, 0);
-    if (road) signs.push({ x: (road.minX + road.maxX) / 2, z, heading, half: (road.maxX - road.minX) / 2, back: BACK, rows: [{ turn: 'right', text: name }, { turn: 'straight', text: on }] });
+    if (!road) continue;
+    const ahead = areas.filter((a) => Math.abs(a.x) < 30 && (heading === 'n' ? a.z < side.z - 100 : a.z > side.z + 100)).sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z)).slice(0, 2).map((a) => a.name);
+    signs.push({ x: (road.minX + road.maxX) / 2, z, heading, half: (road.maxX - road.minX) / 2, back: SIDE_BACK, rows: [{ turn: 'right', text: side.name }, { turn: 'straight', text: ahead.join(' · ') }] });
   }
   return signs;
 }

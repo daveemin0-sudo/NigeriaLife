@@ -1,4 +1,5 @@
 import type { ArmPose } from '../interactions/Poses';
+import { CCHUB_DOOR } from '../world/mainland/MainlandLayout';
 import type { BackendService } from '../backend/BackendService';
 import { OnlineAccount } from '../online/OnlineAccount';
 import { showGameToast } from '../ui/GameToast';
@@ -58,7 +59,7 @@ export const CAREER_POSTS: Record<string, CareerPost> = {
     tasks: ['Taking a deposit at the window', 'Running the notes through the counter', 'Printing the receipt'],
   },
   job_software_dev: {
-    outdoor: { x: -10, z: -25, radius: 30 },
+    outdoor: { ...CCHUB_DOOR, radius: 30 },
     trade: 'Software Engineering',
     boss: 'the floor lead',
     tasks: ['Writing a payment service', 'Reading a failing test', 'Pushing the fix'],

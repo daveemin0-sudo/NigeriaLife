@@ -2608,7 +2608,7 @@ export class Game {
     this.world.cityPopulation.solids = () => this.solidsHere();
     // Broad Street patrol NPCs use the same Solids so they slide along walls and props
     this.world.npcs.solids = () => this.solidsHere();
-    this.player.wayfinder = (fromX, fromZ, toX, toZ) => this.waysHere()?.route(fromX, fromZ, toX, toZ) ?? null;
+    this.player.wayfinder = (fromX, fromZ, toX, toZ) => this.wayOn(fromX, fromZ, toX, toZ);
     this.player.footbridge = () => this.world.cityManager.currentCityId === 'lagos';
     this.player.pavements = () => this.world.cityManager.currentCityId === 'lagos' && !this.world.interiorManager.isPlayerInside() && !this.world.interiorManager.busy;
     // Cars and bikes stand on Lagos's pavements and forecourts too (the other cities' ground is level)
@@ -4328,19 +4328,48 @@ export class Game {
     const parked = cars.filter((car) => car.parked).map((car) => ({ ...car }));
     for (const group of this.world.vehicles.parkedVehicles) parked.push({ ...bodyOf(group, { x: 0, z: 0, yaw: 0, halfWidth: 0, halfLength: 0 }) });
     parked.push(...this.standingCars());
-    return parked.map((car, index) => {
-      const c = Math.abs(Math.cos(car.yaw));
-      const s = Math.abs(Math.sin(car.yaw));
-      const hx = car.halfWidth * c + car.halfLength * s;
-      const hz = car.halfWidth * s + car.halfLength * c;
-      return { owner: `Parked car #${index}`, structure: false, height: 1.5, minX: car.x - hx, maxX: car.x + hx, minZ: car.z - hz, maxZ: car.z + hz };
-    });
+    return parked.map((car, index) => ({ ...this.groundOfCar(car), owner: `Parked car #${index}` }));
+  }
+
+  /** The ground a car takes, as a rectangle */
+  private groundOfCar(car: CarBody): Obstruction {
+    const c = Math.abs(Math.cos(car.yaw));
+    const s = Math.abs(Math.sin(car.yaw));
+    const hx = car.halfWidth * c + car.halfLength * s;
+    const hz = car.halfWidth * s + car.halfLength * c;
+    return { owner: 'Parked car', structure: false, height: 1.5, minX: car.x - hx, maxX: car.x + hx, minZ: car.z - hz, maxZ: car.z + hz };
   }
 
   /** The way on foot from where the player stands to a point in the city they are in. */
   public wayTo(x: number, z: number): Way | null {
     const from = this.player.position;
-    return this.waysHere()?.route(from.x, from.z, x, z) ?? null;
+    return this.wayOn(from.x, from.z, x, z);
+  }
+
+  /** The ground about somebody walking in a part of Lagos away from Broad Street, and when it was looked over */
+  private waysAbout: { ways: Wayfinder; x: number; z: number; at: number; solids: number } | null = null;
+
+  /**
+   * A way on foot. The middle of Lagos is mapped once; everywhere else (Victoria Island, Ikoyi, Lekki, the
+   * mainland) the hundred metres round whoever is walking are looked over as they set off, and kept a moment.
+   */
+  public wayOn(fromX: number, fromZ: number, toX: number, toZ: number): Way | null {
+    const near = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) < 158;
+    if (this.world.cityManager.currentCityId !== 'lagos' || (near(fromX, fromZ) && near(toX, toZ))) return this.waysHere()?.route(fromX, fromZ, toX, toZ) ?? null;
+    const solids = this.solidsHere();
+    const REACH = 110;
+    if (!solids || Math.max(Math.abs(toX - fromX), Math.abs(toZ - fromZ)) > REACH - 6) return null;
+    let about = this.waysAbout;
+    const inIt = (x: number, z: number, edge: number) => about && Math.abs(x - about.x) < REACH - edge && Math.abs(z - about.z) < REACH - edge;
+    if (!about || !inIt(fromX, fromZ, 25) || !inIt(toX, toZ, 6) || solids.count !== about.solids || performance.now() - about.at > 8000) {
+      const ground = { minX: fromX - REACH, maxX: fromX + REACH, minZ: fromZ - REACH, maxZ: fromZ + REACH, cell: 0.5 };
+      const here = (r: { minX: number; maxX: number; minZ: number; maxZ: number }) => r.maxX > ground.minX && r.minX < ground.maxX && r.maxZ > ground.minZ && r.minZ < ground.maxZ;
+      const cars: CarBody[] = [];
+      this.world.trafficSpawner.cars(fromX, fromZ, REACH, cars);
+      const standing = [...cars.filter((car) => car.parked), ...this.standingCars()].map((car) => this.groundOfCar(car));
+      about = this.waysAbout = { ways: new Wayfinder(new Solids([...solids.all.filter(here).map((r) => ({ ...r, owner: '', structure: !!r.wall, height: r.wall ? 4 : 1.5 })), ...standing.filter(here)]), zonesFor('lagos').filter(here), NO_CROSSING, ground), x: fromX, z: fromZ, at: performance.now(), solids: solids.count };
+    }
+    return about.ways.route(fromX, fromZ, toX, toZ);
   }
 
   /**

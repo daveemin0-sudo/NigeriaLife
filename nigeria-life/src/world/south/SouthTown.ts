@@ -39,6 +39,8 @@ function keepOut(): Rect[] {
  * ordinary buildings of Broad Street now
  */
 export const INFILL: Body[] = [
+  // Where the CcHub and the university's gate stood on Broad Street before they went to Yaba
+  { kind: 'commercial', floors: 5, height: 17, minX: -29, maxX: -15.5, minZ: -30.5, maxZ: -17.5, front: { dx: 1, dz: 0 } },
   { kind: 'commercial', floors: 5, height: 17, minX: 17.4, maxX: 30.4, minZ: 97, maxZ: 109, front: { dx: -1, dz: 0 } },
   { kind: 'tower', floors: 9, height: 32.4, minX: -32, maxX: -18, minZ: 88, maxZ: 102, front: { dx: 1, dz: 0 } },
 ];
