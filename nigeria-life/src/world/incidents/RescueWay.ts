@@ -316,6 +316,7 @@ export class RescueDriver {
   /** How far to the side of its line it is, and wants to be */
   private off = 0;
   private want = 0;
+  private lead = 0;
   private think = 0;
   private free = 30;
   private held = 0;
@@ -376,9 +377,7 @@ export class RescueDriver {
 
   /** Set on its axles: each on the line, so that it cuts its corners as a long van does */
   private settle(moved: number): void {
-    // (to the side it is moving over to a little sooner at the front)
-    const lead = THREE.MathUtils.clamp(this.want - this.off, -0.5, 0.5) * Math.min(1, this.speed / 5);
-    const f = this.along(this.gone + (this.back ? -FRONT : FRONT), this.off + lead);
+    const f = this.along(this.gone + (this.back ? -FRONT : FRONT), this.off + this.lead);
     const r = this.along(this.gone + (this.back ? REAR : -REAR), this.off);
     const yaw = Math.atan2(f.x - r.x, f.z - r.z);
     const u = REAR / (FRONT + REAR);
@@ -389,13 +388,18 @@ export class RescueDriver {
     if (moved > 0.001) this.steer += (THREE.MathUtils.clamp(Math.atan(((this.back ? -turned : turned) / moved) * (FRONT + REAR)), -0.6, 0.6) - this.steer) * 0.25;
   }
 
-  /** How far it could go with this much to the side before it met something (30 m at most) */
+  /** How far it could go with this much to the side before it met something (30 m at most); nowhere, if that is off the road */
   private clear(off: number, reach: number): number {
+    // (nor where the rest of it would still be beside a barrier its nose has passed)
+    for (const d of [-2, 0, 2]) {
+      const p = this.along(this.gone + d, off);
+      if (off && this.total - this.gone > 14 && !this.hooks.canDrive(p.x, p.z)) return 0;
+    }
     for (let d = 1.5; d < reach; d += 1.5) {
       const s = this.gone + d;
       const near = THREE.MathUtils.clamp((this.total - s) / 14, 0, 1);
       const p = this.along(Math.min(s + VAN_NOSE, this.total), off * near);
-      if (off && near > 0 && !this.hooks.canDrive(p.x + p.dz * Math.sign(off) * 0.9, p.z - p.dx * Math.sign(off) * 0.9)) return d;
+      if (off && near > 0 && !this.hooks.canDrive(p.x + p.dz * Math.sign(off) * 0.9, p.z - p.dx * Math.sign(off) * 0.9)) return 0;
       for (const c of this.cars) if (touchesCar(p.x, p.z, 1.2, c)) return d;
     }
     return reach;
@@ -434,6 +438,9 @@ export class RescueDriver {
     const lateral = Math.min(1.9, this.speed * 0.32) * delta;
     const target = this.want * THREE.MathUtils.clamp((left - 5) / 12, 0, 1);
     this.off += THREE.MathUtils.clamp(target - this.off, -lateral, lateral);
+    // (its nose goes over a little before the rest of it, as the wheel is turned)
+    const nose = THREE.MathUtils.clamp(target - this.off, -0.5, 0.5) * Math.min(1, this.speed / 5);
+    this.lead += THREE.MathUtils.clamp(nose - this.lead, -1.1 * delta, 1.1 * delta);
     if (this.free < reach) limit = Math.min(limit, Math.sqrt(2 * 4 * Math.max(0, this.free - 3)));
     // Hemmed in for some time: it edges through, siren going, and they give way
     this.held = this.speed < 0.6 ? this.held + delta : Math.max(0, this.held - delta * 0.6);

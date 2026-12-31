@@ -308,9 +308,17 @@ export class Rescue {
   }
 
   /** The stretcher set down where it now is; `inside`: going in or out of the van, on its line */
+  /** The ground there as wheels and feet take it: up a kerb over `reach` metres to either side, not all at once */
+  private eased(x: number, z: number, reach: number): number {
+    const [fx, fz] = [Math.sin(this.syaw), Math.cos(this.syaw)];
+    let sum = 0;
+    for (let i = -4; i <= 4; i++) sum += this.hooks.ground(x + (fx * reach * i) / 4, z + (fz * reach * i) / 4);
+    return sum / 9;
+  }
+
   private setStretcher(delta: number, inside: number | null = null): void {
     const { stretcher } = this.crew;
-    const y = inside === null ? this.hooks.ground(this.sx, this.sz) : this.ambulance.group.position.y;
+    const y = inside === null ? this.eased(this.sx, this.sz, 0.9) : this.ambulance.group.position.y;
     stretcher.group.visible = true;
     stretcher.place(this.sx, y, this.sz, this.syaw, this.su, inside === null ? undefined : (z) => inside + z - VAN.sill);
     if (this.carried) this.lay(delta);
@@ -378,7 +386,7 @@ export class Rescue {
   private with(m: Medic, along: number, facing: number, speed: number, across = 0): void {
     const c = Math.cos(this.syaw), s = Math.sin(this.syaw);
     const [x, z] = [this.sx + s * along + c * across, this.sz + c * along - s * across];
-    m.stand(x, this.hooks.ground(x, z), z, this.syaw + facing, speed > 0.12 ? 'walk' : 'idle', speed);
+    m.stand(x, this.eased(x, z, 0.35), z, this.syaw + facing, speed > 0.12 ? 'walk' : 'idle', speed);
   }
 
   private work(delta: number): void {

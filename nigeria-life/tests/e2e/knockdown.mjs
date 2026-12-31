@@ -82,10 +82,11 @@ const watch = (page) => page.evaluate(() => {
   const g = window.game;
   const w = (window.__watch = { shutAndOut: 0, step: 0, lift: 0, van: 0, offRoad: 0, driven: 0, turned: 0, doors: 0, last: null, lastVan: null, stages: [], hospital: null });
   const update = g.accidents.update;
+  window.__inc = g.accidents.incidents[0];
   g.accidents.update = function (delta) {
     update.call(this, delta);
     const help = this.calls[0];
-    if (!help) return;
+    if (!help || delta <= 0) return;
     const key = help.stage === 'stopped' || help.stage === 'arrived' ? `${help.stage}:${help.step}` : help.stage;
     if (w.stages[w.stages.length - 1] !== key) w.stages.push(key);
     w.hospital = help.hospital?.name ?? w.hospital;
@@ -98,16 +99,16 @@ const watch = (page) => page.evaluate(() => {
     if (s.visible && behind < -2.2 && help.ambulance.doorsOpen < 0.6) w.shutAndOut++;
     if (c && (c.state === 'lying' || c.state === 'carried')) {
       if (w.last && help.stage !== 'leaving') {
-        w.step = Math.max(w.step, Math.hypot(c.x - w.last.x, c.z - w.last.z));
-        w.lift = Math.max(w.lift, Math.abs(c.y - w.last.y));
+        w.step = Math.max(w.step, Math.hypot(c.x - w.last.x, c.z - w.last.z) / delta);
+        w.lift = Math.max(w.lift, Math.abs(c.y - w.last.y) / delta);
       }
       w.last = { x: c.x, y: c.y, z: c.z };
     }
     if (help.stage === 'coming' || help.stage === 'leaving') {
       const { x, z } = van.position;
       if (w.lastVan) {
-        w.van = Math.max(w.van, Math.hypot(x - w.lastVan.x, z - w.lastVan.z));
-        w.turned = Math.max(w.turned, Math.abs(Math.atan2(Math.sin(van.rotation.y - w.lastVan.yaw), Math.cos(van.rotation.y - w.lastVan.yaw))));
+        w.van = Math.max(w.van, Math.hypot(x - w.lastVan.x, z - w.lastVan.z) / delta);
+        w.turned = Math.max(w.turned, Math.abs(Math.atan2(Math.sin(van.rotation.y - w.lastVan.yaw), Math.cos(van.rotation.y - w.lastVan.yaw))) / delta);
         if (help.stage === 'leaving') w.driven += Math.hypot(x - w.lastVan.x, z - w.lastVan.z);
       }
       w.lastVan = { x, z, yaw: van.rotation.y };
@@ -121,7 +122,8 @@ export async function run(browser, check) {
   const ctx = await newPlayer(browser);
   const { page, log } = await open(ctx);
   await closeDialogs(page);
-  await page.evaluate(() => { const be = window.game.hud.backend; be.data.bank.balance += 2_000_000; be.saveData(); });
+  // (nothing here is looked at: played without drawing, which a slow machine gets through in time)
+  await page.evaluate(() => { window.game.render = () => {}; const be = window.game.hud.backend; be.data.bank.balance += 2_000_000; be.saveData(); });
 
   // ------------------------------------------------------------------ A bad knock: down, the crowd, the ambulance
   const hit = await knock(page, 9);
@@ -155,11 +157,12 @@ export async function run(browser, check) {
   const carried = await playUntil(page, () => { const c = window.game.world.cityPopulation.casualty(window.__victim); return (c?.state === 'carried' && c.y > 0.5) || null; }, 45);
   const work = await scene(page);
   check('knockdown: the paramedics bring a stretcher and lift them onto it', !!carried && work.stretcher && work.medics === 2 && work.cas?.y > 0.5, work);
-  const away = await playUntil(page, () => (window.game.accidents.incidents[0]?.log ?? []).includes('taken away') || null, 45);
+  const away = await playUntil(page, () => window.__inc.log.includes('taken away') || null, 45);
   const after = await money(page);
   const gone = await scene(page);
+  const billed = await page.evaluate(() => window.__inc.log.includes('bill paid'));
   check('knockdown: they are put in the ambulance and taken away, and the driver pays the hospital bill (₦65,000)',
-    !!away && gone.cas?.state === 'carried' && before.total - after.total === 65_000 && gone.log.includes('bill paid'), { gone, paid: before.total - after.total });
+    !!away && gone.cas?.state === 'carried' && before.total - after.total === 65_000 && billed, { gone, billed, paid: before.total - after.total });
   const done = await playUntil(page, () => (window.game.accidents.incidents.length === 0 ? true : null), 40);
   const crowdBack = await page.evaluate(() => window.game.world.cityPopulation.watchersOf(window.__victim).filter((w) => w.here).length);
   check('knockdown: the ambulance drives off, and the people go back to what they were doing', !!done && crowdBack === 0, { done, crowdBack });
@@ -167,9 +170,9 @@ export async function run(browser, check) {
   const seen = await page.evaluate(() => { const { last, lastVan, ...rest } = window.__watch; return rest; });
   check('knockdown: the back doors are open before the stretcher comes out, and it all goes in order', seen.doors > 0.95 && seen.shutAndOut === 0
     && ['coming', 'stopped:open', 'stopped:out', 'stopped:over', 'stopped:kneel', 'stopped:see', 'stopped:lift', 'stopped:raise', 'stopped:cover', 'stopped:back', 'stopped:in', 'stopped:climb', 'stopped:shut', 'leaving'].every((s, i) => seen.stages[i] === s), seen);
-  check('knockdown: they are carried, never jump: no frame moves them more than a hand\'s breadth', seen.step < 0.12 && seen.lift < 0.08, { step: seen.step, lift: seen.lift });
+  check('knockdown: they are carried, never jump: they go no faster than a brisk walk, and are lifted gently', seen.step < 2.4 && seen.lift < 1.2, { step: seen.step, lift: seen.lift });
   check('knockdown: the ambulance keeps to the road, all the way to a hospital, and they are wheeled in there',
-    !!delivered && /hospital/i.test(seen.hospital ?? '') && seen.driven > 40 && seen.offRoad === 0 && seen.van < 1 && seen.turned < 0.12 && seen.stages.includes('arrived:ward'), seen);
+    !!delivered && /hospital/i.test(seen.hospital ?? '') && seen.driven > 40 && seen.offRoad === 0 && seen.van < 19 && seen.turned < 1.4 && seen.stages.includes('arrived:ward'), seen);
 
   // ------------------------------------------------------------------ The next call: the same crew goes out again (nothing new built)
   await closeDialogs(page);
