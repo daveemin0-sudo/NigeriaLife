@@ -1,0 +1,70 @@
+/* Words over the head of someone met in the street, and what can be said back (src/social/street) */
+.street-words {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-hud-active-interaction, 60);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(236px, 64vw);
+  padding: 7px 12px 8px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #1c1917;
+  font: 600 14px/1.28 var(--nl-font, system-ui, sans-serif);
+  text-wrap: pretty;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.16s;
+}
+.street-words.on { opacity: 1; visibility: visible; }
+.street-words.away { opacity: 0; }
+.street-words::after {
+  content: '';
+  position: absolute;
+  left: var(--tip, 50%);
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 0 0 3px 0;
+}
+.street-words b { display: block; font-size: 12px; font-weight: 700; color: #15803d; }
+.street-words b:empty { display: none; }
+.street-answers {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-hud-active-interaction, 60);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
+  transition: opacity 0.16s, transform 0.16s;
+  pointer-events: none;
+}
+.street-answers.on { opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
+.street-answers button {
+  min-height: 42px;
+  max-width: min(58vw, 250px);
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #16a34a;
+  color: #fff;
+  font: 700 14px/1.2 var(--nl-font, system-ui, sans-serif);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.street-answers button.bye { background: rgba(255, 255, 255, 0.94); color: #1c1917; }
+.street-answers button:active { transform: scale(0.96); }
+body.ui-modal-open .street-words, body.ui-modal-open .street-answers { display: none; }
+@media (min-width: 900px) and (pointer: fine) { .street-answers { right: 50%; bottom: 190px; transform: translateX(50%); align-items: center; } .street-answers.on { transform: translateX(50%); } }
+@media (max-height: 460px) { .street-answers { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); gap: 6px; } .street-answers button { min-height: 38px; padding: 7px 14px; } }

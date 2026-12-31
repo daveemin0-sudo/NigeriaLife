@@ -3,6 +3,11 @@ import { SoundEngine } from '../audio/SoundEngine';
 import { BackendService } from '../backend/BackendService';
 import { settleGig } from '../online/checkedEarn';
 import { showGameToast } from '../ui/GameToast';
+
+/** News of the street: not while the player is talking with someone, whose words it would be written over */
+const streetNews: typeof showGameToast = (...news) => {
+  if (!document.body.classList.contains('street-talking')) showGameToast(...news);
+};
 import type { Roads } from './Roads';
 import type { Districts } from './Districts';
 import type { CityDensityManager } from './density/CityDensityManager';
@@ -108,15 +113,15 @@ export class LagosStreetLifeSystem {
       this.densityRef.setNightLighting('morning'); // Shuts down window emissives
     }
 
-    if (walkedInto) showGameToast(`🕯️ No NEPA light in ${walkedInto} right now. Generators are humming.`, 'info', 3500);
-    else showGameToast(`⚡ NEPA has struck${this.areaNow ? ` in ${this.areaName}` : ''}! "Ahhhh! NEPA na bastard! Who off light?!"`, 'warning', 4500);
+    if (walkedInto) streetNews(`🕯️ No NEPA light in ${walkedInto} right now. Generators are humming.`, 'info', 3500);
+    else streetNews(`⚡ NEPA has struck${this.areaNow ? ` in ${this.areaName}` : ''}! "Ahhhh! NEPA na bastard! Who off light?!"`, 'warning', 4500);
 
     // 4. After 2.5 seconds, private shop generators cough and kick in
     setTimeout(() => {
       if (!this.isNepaOn) {
         this.isGeneratorRunning = true;
         SoundEngine.getInstance().playGeneratorPull();
-        showGameToast('💨 "I pass my neighbor" Tiger generator roaring to life outside Bet9ja!', 'info', 3500);
+        streetNews('💨 "I pass my neighbor" Tiger generator roaring to life outside Bet9ja!', 'info', 3500);
       }
     }, 2400);
   }
@@ -144,7 +149,7 @@ export class LagosStreetLifeSystem {
       this.districtsRef.setNightLighting(period);
     }
 
-    if (!walkedInto) showGameToast(`🎉 UP NEPAAAA! Light don come back${this.areaNow ? ` in ${this.areaName}` : ''}! The whole street is rejoicing!`, 'success', 5000);
+    if (!walkedInto) streetNews(`🎉 UP NEPAAAA! Light don come back${this.areaNow ? ` in ${this.areaName}` : ''}! The whole street is rejoicing!`, 'success', 5000);
   }
 
   private areaName = '';
@@ -191,7 +196,7 @@ export class LagosStreetLifeSystem {
   public triggerConductorShout(customPhrase?: string): string {
     const phrase = customPhrase || this.conductorPhrases[Math.floor(Math.random() * this.conductorPhrases.length)];
     SoundEngine.getInstance().playConductorSlap();
-    showGameToast(`📢 Conductor: "${phrase}"`, 'info', 3200);
+    streetNews(`📢 Conductor: "${phrase}"`, 'info', 3200);
     return phrase;
   }
 

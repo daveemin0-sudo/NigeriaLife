@@ -176,6 +176,8 @@ import { MARINA } from '../world/expressway/Roadside';
 import { FurnitureThumbs } from '../ui/FurnitureThumbs';
 import { DriveControls } from '../ui/DriveControls';
 import { StreetAmbience } from '../audio/StreetAmbience';
+import { gestureToward } from '../interactions/Social';
+import { StreetTalk } from '../social/street/StreetTalk';
 import { CROSS_STREET_Z, MAIN_CORRIDOR_HALF, MAIN_ROAD, groundAt, onWater } from '../world/density/StreetLayout';
 import { loadPerson, loadSelf } from '../graphics/people/real/RealPerson';
 import { applyStreetLook, garmentMaterialsKept, loadSkinnedCharacter, playerGarments } from '../graphics/people/SkinnedCharacter';
@@ -942,6 +944,50 @@ export class Game {
       enter: (object) => this.hud.enterPlaceHere(object),
     });
     this.input.enterHere = enterHere;
+
+    // 9d-3. A word with whoever is walking past
+    this.cameraManager.leaves = (x, z) => this.world.realStreet.greens.some((t) => Math.abs(t.x - x) < 2.4 && Math.abs(t.z - z) < 2.4);
+    this.world.streetAnimals.onFlush = (birds) => SoundEngine.getInstance().playFlutter(birds);
+    this.streetTalk = this.input.streetTalk = new StreetTalk({
+      crowd: this.world.cityPopulation,
+      camera: this.cameraManager.camera,
+      free: () => {
+        const actor = this.player.actor;
+        return !this.player.isDriving && !actor.hold && !(actor.sequence && !actor.sequence.interruptible) && this.hud.currentNavMode !== 'map' && !this.world.interiorManager.isPlayerInside()
+          && this.world.cityManager.currentCityId === 'lagos' && this.whereabouts() !== 'transit' && !UIStateManager.getInstance().isAnyModalOpen();
+      },
+      taken: () => !!this.player.actor.sequence || Talk.cardOn() !== null,
+      player: () => ({ x: this.player.position.x, y: this.player.position.y, z: this.player.position.z, yaw: this.player.mesh.rotation.y, moving: this.player.isMoving }),
+      face: (x, z, begin) => {
+        const at = this.player.position, turn = Math.atan2(x - at.x, z - at.z) - this.player.mesh.rotation.y;
+        this.player.mesh.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.2;
+        if (begin) this.cameraManager.lookPast(at, x, z);
+      },
+      walkTo: (x, z, then) => {
+        if (this.player.actor.scripted && InteractionDirector.get().interrupt(this.player.actor) === 'locked') return;
+        this.player.setDestination(new THREE.Vector3(x, 0, z), then);
+      },
+      closer: (on) => this.cameraManager.talkView(on),
+      greetWith: (x, z) => void gestureToward('greet', this.player.actor, new THREE.Vector3(x, 0, z)),
+      pat: (owner) => {
+        // Down to a dog or a cat on the ground, which comes up to the hand; a hand out to a cat in somebody's arms
+        const animals = this.world.streetAnimals, at = animals.petOf(owner) ?? this.world.cityPopulation.whereIs(owner);
+        if (!at) return;
+        const low = !!animals.petOf(owner);
+        animals.come(owner, 4.5);
+        InteractionDirector.get().perform({ id: 'pat', actor: this.player.actor, target: new THREE.Vector3(at.x, 0, at.z), animation: low ? { legs: 'kneel', arms: 'reach' } : { arms: 'reach' }, seconds: low ? 3.4 : 1.8 });
+      },
+      notice: (owner, seconds) => this.world.streetAnimals.notice(owner, seconds),
+      say: (text, woman, id) => StreetAmbience.get().tell(text, woman, id),
+      hush: () => StreetAmbience.get().hush(),
+      company: (by) => BackendService.getInstance().modifyNeed('social', by),
+      raining: () => this.world.weather.curRainIntensity > 0.15,
+      places: () => this.world.interactiveObjects,
+      number: (id, text) => {
+        BackendService.getInstance().addMessage(id, { from: 'them', text, at: this.world.skyEnvironment.getFormattedTimeString() }, true);
+        showGameToast('📱 Number saved in your Contacts.', 'success', 2600);
+      },
+    });
     this.input.onEnterFromCar = (ground) => {
       this.exitVehicle();
       ground.go();
@@ -3791,6 +3837,8 @@ export class Game {
   }
 
   private ambienceClock: number | undefined;
+  /** Talking to people in the street */
+  public streetTalk: StreetTalk | null = null;
   public fleetSheet!: FleetSheet;
   public profileSheet!: ProfileSheet;
   public stateHouse!: StateHouseSheet;
@@ -5515,6 +5563,9 @@ export class Game {
     const driven = this.player.isDriving ? this.player.currentVehicle : null;
     if (driven) avoid.push({ x: driven.mesh.position.x, z: driven.mesh.position.z, r: 2.4 });
     else if (!this.world.interiorManager.isPlayerInside()) avoid.push({ x: this.player.position.x, z: this.player.position.z, r: 0.35 });
+    // And round whoever the player has stopped
+    const held = this.streetTalk?.talkingAt();
+    if (held) avoid.push({ x: held.x, z: held.z, r: 0.3 });
     const cityNow = this.world.cityManager.currentCityId;
     const books = BackendService.getInstance().getData().businesses;
     const stamp = `${cityNow}:${books.filter((b) => b.owned && b.id.startsWith('reg_')).map((b) => b.id).join(',')}`;
@@ -5531,6 +5582,7 @@ export class Game {
       this.viewPicker.update();
     }
     this.world.agamas.update(delta, this.player.position);
+    this.streetTalk?.update(delta);
     if (!this.world.interiorManager.isPlayerInside()) this.world.lagoon.update(delta, this.player.position);
     this.world.expressway.redLine.update(delta, this.player.position, !this.world.interiorManager.isPlayerInside() && this.world.cityManager.currentCityId === 'lagos');
     this.lifeTimer -= delta;
