@@ -55,7 +55,9 @@ export function openLongRoad(road: Expressway, blocks: RealBlocks, pics: StreetP
     const g = new Ground();
     layExpress(g, { half: EXPRESS.half, median: EXPRESS.median, lanes: EXPRESS.lanes, z0: p.z0, z1: p.z1, walks: p.walks, bays: p.bays, medians: p.medians });
     const out: THREE.Object3D[] = [mesh(g, 'real road')];
-    if (!p.water) out.push(land(520, p.z1 - p.z0, 0, (p.z0 + p.z1) / 2));
+    // (on Lagos Island as far west as the harbour)
+    const west = p.z0 > EXPRESS.lagoonTo - 60 ? -160 : -260;
+    if (!p.water) out.push(land(260 - west, p.z1 - p.z0, (260 + west) / 2, (p.z0 + p.z1) / 2));
     return out;
   };
   road.goReal({

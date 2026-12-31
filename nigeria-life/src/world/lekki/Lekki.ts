@@ -1,13 +1,11 @@
 import * as THREE from 'three';
-import { Builder, dropBoards, signBoard } from '../kit/ArchKit';
+import { Builder, signBoard } from '../kit/ArchKit';
 import { surf, waterSheet } from '../../graphics/Water';
-import { forgetAtNight } from '../street/NightGlow';
 import { openGround } from '../../materials/OpenGround';
 import { seededRandom } from '../../graphics/MeshBaker';
 import { markStillGroup } from '../../graphics/StillMatrices';
 import { addPavement, addWater, addWayOverWater } from '../density/StreetLayout';
 import type { Rect } from '../plan/CityPlan';
-import type { Solid, Solids, Standing } from '../plan/Solids';
 import { between, junctionsOf, strip, type GridRoad } from '../plan/GridRoads';
 import { areaThings, type AreaThings } from './AreaLooks';
 import type { Paint } from '../street/real/RealBlocks';
@@ -15,7 +13,8 @@ import type { InteractiveObject } from '../World';
 import { ROADSIDE } from '../expressway/layout';
 import { placeGround } from '../expressway/PlaceFrame';
 import { Quarter, QUARTER_STYLE, SIGHT, type GroundLaid } from '../quarters/Quarter';
-import { growTown, overlaps, streetGround, type StreetLook, type Town } from '../quarters/Grow';
+import { InLengths } from '../quarters/InLengths';
+import { growTown, overlaps, streetGround, trimLanes, type StreetLook, type Town } from '../quarters/Grow';
 import { plotRect, plotsAlong, type Plot } from '../quarters/Plots';
 import { SOUTH_WATER } from '../south/SouthLayout';
 import { GALLERY, LEKKI, LEKKI_AREAS, LEKKI_BEACH, LEKKI_LINK, LEKKI_NORTH, LEKKI_ROADS, LEKKI_SITES, LEKKI_TURN, LENGTH, LENGTHS, LINK_BRIDGE, NARROWS, TOLL_X, areaAt, isMain, lengthOf, northShore } from './LekkiLayout';
@@ -64,37 +63,6 @@ const groundOf = (i: number): 'town' | 'lawn' => {
 /** From here to the lagoon, and from here to the sand, it is bush and coconuts */
 const NORTH_BUSH = -56;
 const SOUTH_BUSH = 622;
-
-/** Lanes between the rows of houses only where there are houses on them, as far as the first and the last, or to the street they come from */
-function trimLanes(town: Town, roads: readonly GridRoad[], x0: number, x1: number): void {
-  const rows = new Map<number, Rect[]>();
-  for (const r of town.lanes) rows.set(r.minZ, [...(rows.get(r.minZ) ?? []), r]);
-  const streets = roads.filter((r) => r.axis === 'z');
-  town.lanes = [];
-  for (const row of rows.values()) {
-    row.sort((a, b) => a.minX - b.minX);
-    const runs: Rect[] = [];
-    for (const r of row) {
-      const last = runs[runs.length - 1];
-      if (last && r.minX - last.maxX < 0.5) last.maxX = r.maxX;
-      else runs.push({ ...r });
-    }
-    for (const run of runs) {
-      const homes = town.bodies.filter((h) => h.maxX > run.minX && h.minX < run.maxX && h.maxZ > run.minZ - 9 && h.minZ < run.maxZ + 9);
-      if (homes.length < 3 || homes.length < (run.maxX - run.minX) / 34) continue;
-      let [a, b] = [Math.min(...homes.map((h) => h.minX)) - 1, Math.max(...homes.map((h) => h.maxX)) + 1];
-      // On to the street at either end of it, or into the next length
-      for (const st of streets) if (run.minZ > st.from - 4 && run.maxZ < st.to + 4) {
-        const edge = st.halfRoad + st.walk;
-        if (Math.abs(run.minX - st.fixed - edge) < 14) a = st.fixed + edge;
-        if (Math.abs(st.fixed - edge - run.maxX) < 14) b = st.fixed - edge;
-      }
-      if (run.minX - x0 < 13) a = x0;
-      if (x1 - run.maxX < 13) b = x1;
-      for (let x = a; x < b - 0.5; x += 8) town.lanes.push({ minX: x, maxX: Math.min(b, x + 8), minZ: run.minZ, maxZ: run.maxZ });
-    }
-  }
-}
 
 /** The ends of the side streets that lead nowhere: a barrier stands across them */
 export function deadEnds(roads: readonly GridRoad[]): Array<{ road: GridRoad; at: number }> {
@@ -534,25 +502,11 @@ export class LekkiGate extends Quarter {
   }
 }
 
-/** How the photographs are put on a length, and taken off again (street/real/RealStreet) */
-export interface Dresser<T> {
-  open(quarter: Quarter, seed: number, paint?: Paint): Promise<T | null>;
-  close(it: T): void;
-}
-
-interface There<T> { quarter: LekkiLength; worn: Promise<T | null> | null }
-
-export class LekkiRoad<T> {
-  public readonly group = new THREE.Group();
-  public dresser: Dresser<T> | null = null;
-  /** Changes whenever a length comes or goes */
-  public version = 0;
-  private readonly there = new Map<number, There<T>>();
-  /** The one being made: planned, then built a step a frame */
-  private making: { i: number; plan?: LengthPlan; quarter?: LekkiLength } | null = null;
-  private held: { in: Solids; of: Map<LekkiLength, Solid[]> } | null = null;
+export class LekkiRoad<T> extends InLengths<T, LengthPlan, LekkiLength> {
+  protected readonly count = LENGTHS;
 
   constructor() {
+    super();
     this.group.name = 'the road to Epe';
     // The heights of the pavements and the edges of the water, for the whole road at once: a few numbers each
     for (const roads of LEKKI_ROADS) {
@@ -571,76 +525,23 @@ export class LekkiRoad<T> {
     addWayOverWater(L.shoreWest - 1, L.shoreEast + 1, L.z - L.half - L.walk, L.z + L.half + L.walk);
   }
 
-  public get lengths(): LekkiLength[] {
-    return [...this.there.values()].map((l) => l.quarter);
+  protected off(i: number, pos: { x: number }): number {
+    return Math.max(LEKKI.from + i * LENGTH - pos.x, pos.x - LEKKI.from - (i + 1) * LENGTH, 0);
   }
 
-  public update(pos: { x: number; z: number }): void {
-    // How far from the player a length begins; those that are in it are 0 m off
-    const off = (i: number) => Math.max(LEKKI.from + i * LENGTH - pos.x, pos.x - LEKKI.from - (i + 1) * LENGTH, 0);
-    for (const [i, l] of this.there) if (off(i) > SIGHT + 200) this.remove(i, l);
-    // One length a time, the nearest first, a step of it a frame, unless the player stands at it
-    const mine = lengthOf(pos.x);
-    const missing = () => {
-      for (let d = 0; d < 4; d++) for (const i of [mine + d, mine - d]) if (i >= 0 && i < LENGTHS && !this.there.has(i) && off(i) < SIGHT + 60) return i;
-      return -1;
-    };
-    // (set down there by a ride: every length right round them at once)
-    let now = true;
-    for (let next = missing(); next >= 0 && now; next = missing()) {
-      now = off(next) < 90;
-      do {
-        if (this.making?.i !== next) this.making = { i: next, plan: planLength(next) };
-        else if (!this.making.quarter) this.making.quarter = new LekkiLength(this.making.plan!, !this.dresser);
-        else if (this.making.quarter.build()) {
-          this.add(next, this.making.quarter);
-          this.making = null;
-        }
-      } while (now && this.making);
-    }
-    for (const [i, l] of this.there) {
-      // (those that were there before the photographs had come wear them now)
-      if (!l.worn && this.dresser) l.worn = this.dresser.open(l.quarter, 500 + i, paintOf(i));
-      l.quarter.update(pos);
-    }
+  protected nearest(pos: { x: number }): number {
+    return lengthOf(pos.x);
   }
 
-  private add(i: number, quarter: LekkiLength): void {
-    this.group.add(quarter.group);
-    this.there.set(i, { quarter, worn: null });
-    this.version++;
+  protected plan(i: number): LengthPlan {
+    return planLength(i);
   }
 
-  private remove(i: number, l: There<T>): void {
-    this.there.delete(i);
-    this.version++;
-    this.group.remove(l.quarter.group);
-    void (l.worn ?? Promise.resolve(null)).then((it) => {
-      if (it) this.dresser!.close(it);
-      forgetAtNight(l.quarter.group);
-      dropBoards(l.quarter.group);
-      l.quarter.group.traverse((o) => {
-        const mesh = o as THREE.InstancedMesh;
-        if (mesh.isInstancedMesh) mesh.dispose();
-        mesh.geometry?.dispose();
-      });
-    });
+  protected begin(plan: LengthPlan, plain: boolean): LekkiLength {
+    return new LekkiLength(plan, plain);
   }
 
-  /** What stands in the lengths there now, put among the city's solids; and what has gone, taken out */
-  public keep(solids: Solids): void {
-    if (this.held?.in !== solids) this.held = { in: solids, of: new Map() };
-    const { of } = this.held;
-    const now = new Set(this.lengths);
-    for (const [length, list] of of) if (!now.has(length)) {
-      solids.take(list);
-      of.delete(length);
-    }
-    for (const length of now) if (!of.has(length)) of.set(length, solids.add(length.obstructions as Standing[]));
-  }
-
-  /** The dropped kerbs of the lengths there now */
-  public mouths(): Rect[] {
-    return this.lengths.flatMap((l) => l.mouths());
+  protected paint(i: number): { seed: number; paint?: Paint } {
+    return { seed: 500 + i, paint: paintOf(i) };
   }
 }

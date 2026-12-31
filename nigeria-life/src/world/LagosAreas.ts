@@ -1,5 +1,6 @@
 import { LEKKI, midway } from './lekki/LekkiLayout';
 import { MAINLAND_AREAS } from './mainland/MainlandLayout';
+import { WEST, WEST_LAND } from './west/WestLayout';
 
 /** On the road to Epe, a little past where the side street near `x` comes in */
 const onRoad = (x: number) => ({ x: midway(x) + 30, z: LEKKI.z });
@@ -28,6 +29,8 @@ export const LAGOS_AREAS: Array<{ id: string; name: string; icon: string; x: num
   { id: 'area-sangotedo', name: 'Sangotedo', icon: '🏪', ...onRoad(13020), in: [12600, 14000, -290, 735] },
   { id: 'area-eleko', name: 'Eleko', icon: '🏖️', ...onRoad(20500), in: [20000, 21100, -290, 735] },
   { id: 'area-refinery', name: 'Dangote Refinery', icon: '🏭', x: LEKKI.to - 60, z: LEKKI.z },
+  { id: 'area-apapa', name: 'Apapa', icon: '🚢', x: WEST.x, z: 120, in: [-1000, WEST_LAND.shore, -20, 270] },
+  { id: 'area-surulere', name: 'Surulere', icon: '🏟️', x: WEST.x, z: -3300, in: [-1000, -40, -3857, -2900] },
   ...upTheRoad('yaba', '🎓'),
   ...upTheRoad('mushin', '🏘️'),
   ...upTheRoad('oshodi', '🚌'),

@@ -1,6 +1,7 @@
 import { EXPRESS } from '../world/expressway/layout';
 import { SOUTH_LAND } from '../world/south/SouthLayout';
 import { BANANA, FALOMO_BRIDGE, IKOYI_LAND } from '../world/ikoyi/IkoyiLayout';
+import { EKO_ROAD, WEST, WEST_LAND } from '../world/west/WestLayout';
 import { LEKKI, LEKKI_BEACH, LEKKI_LINK, LEKKI_NORTH } from '../world/lekki/LekkiLayout';
 
 /**
@@ -16,7 +17,8 @@ const Z = (z: number): number => (z < -1300 ? 300 + (z + 1300) * 0.0445 : 300 + 
 
 const PLACES: Array<[name: string, x: number, z: number, side: 'l' | 'r' | 'u' | 'd' | 'U' | 'D', big?: boolean]> = [
   ['Agege', 0, -6700, 'r'], ['Ikeja', 0, -6000, 'r', true], ['Airport', 0, -5085, 'r', true], ['Oshodi', 0, -4800, 'l'], ['Mushin', 0, -4250, 'r'], ['Yaba', 0, -3470, 'r'], ['Third Mainland Bridge', 0, -1950, 'r'],
-  ['Broad Street', 0, 0, 'l', true], ['Ikoyi', 480, -180, 'u', true], ['Banana Island', BANANA.x, BANANA.z, 'u'], ['Victoria Island', 560, 316, 'd', true], ['Eko Atlantic', 120, 818, 'd'],
+  ['Surulere', WEST.x, -3300, 'r'], ['Eko Bridge', -295, EKO_ROAD.fixed, 'u'], ['Apapa', WEST.x, 130, 'r', true],
+  ['Broad Street', 0, 0, 'd', true], ['Ikoyi', 480, -180, 'u', true], ['Banana Island', BANANA.x, BANANA.z, 'u'], ['Victoria Island', 560, 316, 'd', true], ['Eko Atlantic', 120, 818, 'd'],
   ['Lekki Phase 1', 2620, 316, 'U'], ['Chevron', 6950, 316, 'd'], ['Ajah', 10560, 316, 'u', true], ['Sangotedo', 13160, 316, 'D'], ['Awoyaya', 14660, 316, 'U'], ['Eleko', 20500, 316, 'd'], ['Free Zone', 25730, 316, 'u'], ['Refinery', 28330, 316, 'D', true],
 ];
 
@@ -37,12 +39,13 @@ function drawing(at: { x: number; z: number }, me: { x: number; z: number } | nu
   const spot = (p: { x: number; z: number }, inner: string) => `<g transform="translate(${X(p.x)} ${Z(p.z)})">${inner}</g>`;
   return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
     <rect width="${W}" height="${H}" fill="#a9d6e5"/>
-    ${land(-440, 1900, EXPRESS.from, EXPRESS.lagoonFrom, 10)}
-    ${land(-440, 130, EXPRESS.lagoonTo, 160)}
+    ${land(-840, 1900, EXPRESS.from, EXPRESS.lagoonFrom, 10)}${land(-840, WEST_LAND.shore, EXPRESS.lagoonFrom - 300, WEST_LAND.south)}
+    ${land(-160, 130, EXPRESS.lagoonTo, 160)}
     ${land(IKOYI_LAND.minX, IKOYI_LAND.maxX, IKOYI_LAND.minZ, IKOYI_LAND.maxZ)}
     <ellipse cx="${X(BANANA.x)}" cy="${Z(BANANA.z)}" rx="24" ry="11" fill="#e9e4d3" stroke="#cfc8b0"/>
     ${south}${land(1080, LEKKI.to + 700, LEKKI_NORTH, LEKKI_BEACH.surf, 6)}
     <text x="214" y="236" class="whole-water">Lagos Lagoon</text><text x="214" y="545" class="whole-water">Atlantic Ocean</text>
+    ${road([[0, -3720], [WEST.x, -3720], [WEST.x, 240]], 2.6)}${road([[WEST.x, -62], [0, -62]], 2.6)}
     ${road([[60, 0], [480, -64], [LEKKI_LINK.to, LEKKI_LINK.fixed]], 2.6)}${road([[FALOMO_BRIDGE.x, -600], [FALOMO_BRIDGE.x, 620]], 2.6)}
     ${road([[0, EXPRESS.from + 20], [0, 780]])}${road([[0, 316], [LEKKI.to, 316]])}
     ${names}

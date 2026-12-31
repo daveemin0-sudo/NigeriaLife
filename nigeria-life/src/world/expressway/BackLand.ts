@@ -95,7 +95,7 @@ export function backLand(): { bodies: Body[]; trees: Array<{ tree: TreeAt; at: T
         x += wide + (rand() < 0.15 ? 6 : 0.8);
       }
     });
-    for (let z = r.z - 20; z < r.z + 14; z += 12) add(start + r.length + 8, start + r.length + 20, z, z + 11, { dx: -r.side, dz: 0 }, 3);
+    if (!r.goesOn) for (let z = r.z - 20; z < r.z + 14; z += 12) add(start + r.length + 8, start + r.length + 20, z, z + 11, { dx: -r.side, dz: 0 }, 3);
     for (const e of [-1, 1]) for (let x = start + 26; x < start + r.length; x += 24 + rand() * 20) {
       const tree: TreeAt = { kind: rand() < 0.3 ? 'palm' : 'almond', x: 0, z: 0, size: 0.8 + rand() * 0.4 };
       const z = r.z + e * 42;

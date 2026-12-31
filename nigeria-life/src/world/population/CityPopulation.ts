@@ -9,6 +9,7 @@ import type { StreetSpot, WalkRun } from '../density/CityFabric';
 import { CROSS_STREET_Z, EXPRESS_BRIDGES, MAIN_JUNCTION_GAPS, MAIN_ROAD, frontAt, groundAt, isInJunctionGap } from '../density/StreetLayout';
 import { EXPRESS, ROADSIDE, SIDE_ROADS, SIDE_WALK } from '../expressway/layout';
 import { LEKKI_WALKS } from '../lekki/LekkiLayout';
+import { WEST_WALKS } from '../west/WestLayout';
 import { MARKET_KEEPERS } from '../lekki/Markets';
 import { STATIONS } from '../expressway/RedLine';
 import { isAbroad } from '../StreetLife';
@@ -414,7 +415,8 @@ const LAGOS_CROWD: CrowdPlan = {
       const [a, b] = [p.side * (front + 0.8), p.side * (front + p.depth * 0.55)];
       return { minX: Math.min(a, b), maxX: Math.max(a, b), z: p.z, long: p.length * 0.9, people: CROWDS[p.id] };
     }),
-    further: { from: 1150, runs: LEKKI_WALKS, stalls: MARKET_KEEPERS },
+    // (the road to Epe; Eko Bridge, and the avenue west of the harbour)
+    further: { at: (x, z) => x > 1150 || x < -252 || (x < -175 && z > -700), runs: [...LEKKI_WALKS, ...WEST_WALKS], stalls: MARKET_KEEPERS },
   },
 };
 
@@ -433,7 +435,7 @@ export interface Roadwalk {
   /** Streets that leave the road: which side, where, how far they run, and their pavement either side of the middle */
   streets: ReadonlyArray<{ side: number; z: number; from: number; to: number; near: number; far: number }>;
   /** Another long road's pavements (the one to Epe): past `from` along x the same people are met on those */
-  further?: { from: number; runs: ReadonlyArray<WalkRun & { every: number }>; /** Where whoever keeps a market stall there stands, and which way they look */ stalls: ReadonlyArray<{ x: number; z: number; yaw: number }> };
+  further?: { /** Is this spot out there? */ at: (x: number, z: number) => boolean; runs: ReadonlyArray<WalkRun & { every: number }>; /** Where whoever keeps a market stall there stands, and which way they look */ stalls: ReadonlyArray<{ x: number; z: number; yaw: number }> };
 }
 
 /** The shapes of the crowd's looks, baked once (by Lagos's crowd, the first) and shared by every city's */
@@ -1075,7 +1077,7 @@ export class CityPopulation {
     // (carried off in one go, by a cab ride or a game opened there, and not on foot or by car)
     const carried = Math.hypot(focus.x - this.focusWas.x, focus.z - this.focusWas.z) > 90;
     this.focusWas.copy(focus);
-    if (road.further && focus.x > road.further.from) return this.keepFurther(focus, road.further, carried);
+    if (road.further?.at(focus.x, focus.z)) return this.keepFurther(focus, road.further, carried);
     const reach = this.drawDistance + 24;
     const going = Math.sign(focus.z - this.roamFrom) || 1;
     if (Math.abs(focus.z - this.roamFrom) > 1) this.roamFrom = focus.z;

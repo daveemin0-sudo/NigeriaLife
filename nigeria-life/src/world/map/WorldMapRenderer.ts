@@ -1,6 +1,7 @@
 import { strip } from '../plan/GridRoads';
 import type { Rect } from '../plan/CityPlan';
 import { LEKKI, LEKKI_AREAS, LEKKI_BEACH, LEKKI_LINK, LEKKI_NORTH, LEKKI_ROADS, NARROWS } from '../lekki/LekkiLayout';
+import { EKO_ROAD, WEST, WEST_AREAS, WEST_ASHORE, WEST_LAND, WEST_ROADS } from '../west/WestLayout';
 import * as THREE from 'three';
 import { WorldDataManager } from '../data/WorldDataManager';
 import { WorldMapPrefabs } from './WorldMapPrefabs';
@@ -675,12 +676,13 @@ export class WorldMapRenderer {
     ocean.position.set(14_000, -0.35, 1112);
     this.cityContentGroup.add(ocean);
     this.chartLekki();
+    this.chartWest();
     // Names on the water and the land, big enough to read from high up
     this.addWaterLabel('ATLANTIC OCEAN', 640, 0.5, 860, 330, 82, '#e0f2fe');
     this.addWaterLabel('FIVE COWRIES CREEK', 330, 0.5, 224, 260, 48, '#e0f2fe');
-    this.addWaterLabel('LAGOS HARBOUR', -330, 0.5, 60, 190, 48, '#e0f2fe');
+    this.addWaterLabel('LAGOS HARBOUR', -295, 0.5, 110, 190, 48, '#e0f2fe');
     this.addWaterLabel('LAGOS LAGOON', 320, 0.5, -1950, 300, 75, '#e0f2fe');
-    this.addWaterLabel('LAGOS LAGOON', -320, 0.5, -1650, 300, 75, '#e0f2fe');
+    this.addWaterLabel('LAGOS LAGOON', -225, 0.5, -1650, 300, 75, '#e0f2fe');
     this.addWaterLabel('THIRD MAINLAND BRIDGE', -150, 0.5, -2250, 230, 40, '#fef9c3');
     this.addWaterLabel('BANANA ISLAND', 770, 16, -1015, 230, 44, '#fefce8');
     for (const [street, x, z] of [['AWOLOWO ROAD', 190, -62], ['BOURDILLON ROAD', 570, -62], ['ALFRED REWANE ROAD', 262, -400], ['GERRARD ROAD', 560, -300], ['OSBORNE ROAD', 640, -560], ['OZUMBA MBADIWE AVENUE', 480, 316], ['ADEOLA ODEKU STREET', 130, 470], ['ADETOKUNBO ADEMOLA STREET', 380, 640], ['AKIN ADESOLA STREET', 262, 555], ['EKO BOULEVARD', 250, 790]] as Array<[string, number, number]>) {
@@ -718,6 +720,23 @@ export class WorldMapRenderer {
       this.addWaterLabel('LEKKI-EPE EXPRESSWAY', a.from + 200, 12, LEKKI.z, 100, 13, '#fef9c3');
     }
     for (const r of LEKKI_ROADS.flat()) if (r.axis === 'z' || r.id.startsWith('admiralty-way')) this.addWaterLabel(r.name.toUpperCase(), r.axis === 'z' ? r.fixed : (r.from + r.to) / 2, 12, r.axis === 'x' ? r.fixed : Math.abs(r.from - LEKKI.z) > Math.abs(r.to - LEKKI.z) ? (r.from + LEKKI.z) / 2 : (r.to + LEKKI.z) / 2, Math.max(52, r.name.length * 3.75), 13, '#fef9c3');
+  }
+
+  /** The west in the same way: Apapa, and the avenue from Ijora up to Surulere */
+  private chartWest(): void {
+    const flat = (colour: number, y: number, rects: Rect[]) => {
+      const at: number[] = [];
+      for (const r of rects) at.push(r.minX, y, r.minZ, r.minX, y, r.maxZ, r.maxX, y, r.maxZ, r.minX, y, r.minZ, r.maxX, y, r.maxZ, r.maxX, y, r.minZ);
+      this.cityContentGroup.add(new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)), new THREE.MeshBasicMaterial({ color: colour })));
+    };
+    flat(0x9b8f80, -0.3, [{ minX: WEST_LAND.minX - 320, maxX: WEST_LAND.shore, minZ: WEST.north, maxZ: WEST_LAND.south }, { minX: WEST_LAND.shore, maxX: -150, minZ: WEST.north, maxZ: WEST_ASHORE }]);
+    flat(0x3f444c, -0.2, [...WEST_ROADS.flat(), EKO_ROAD].map((r) => strip(r, r.from, r.to, -r.halfRoad, r.halfRoad)));
+    this.addWaterLabel('EKO BRIDGE', -295, 14, -98, 150, 30, '#fef9c3');
+    WEST_AREAS.forEach((a, i) => {
+      const from = WEST_AREAS[i - 1]?.to ?? WEST.north;
+      for (let z = from + Math.min(200, (a.to - from) / 2); z < a.to - 40; z += 480) this.addWaterLabel(a.name.toUpperCase(), WEST.x + 95, 16, z, Math.max(110, a.name.length * 14), 29, '#fefce8');
+    });
+    for (const r of WEST_ROADS.flat()) if (r.axis === 'x' && r.id !== 'ijora-causeway') this.addWaterLabel(r.name.toUpperCase(), r.from < WEST.x - 50 ? WEST.x - 110 : (r.from + r.to) / 2, 12, r.fixed, Math.max(52, r.name.length * 3.75), 13, '#fef9c3');
   }
 
   private buildLagosRoadsAndBridges(): void {

@@ -10,7 +10,7 @@ SUITES.push('realstreet', 'directions');
 const wanted = process.argv.slice(2);
 SUITES.push('moneyrun');
 SUITES.push('streettalk');
-SUITES.push('lagosmove', 'victoria', 'ikoyi', 'lekki', 'mainland');
+SUITES.push('lagosmove', 'victoria', 'ikoyi', 'lekki', 'mainland', 'west');
 const unknown = wanted.filter((name) => !SUITES.includes(name));
 if (unknown.length) {
   console.error(`Unknown suite: ${unknown.join(', ')}. Choose from: ${SUITES.join(', ')}`);
