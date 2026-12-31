@@ -471,6 +471,8 @@ export function createPort(options: PortOptions): Landmark {
   /** The crane's and the tractor's own clock: it stands still while they wait */
   let work = 0;
   const who = new THREE.Vector3();
+  /** How many seconds more the lorry at the bay waits for someone in its way, on this run */
+  let lorryPatience = 12;
   const standsBefore = (o: THREE.Object3D, p: THREE.Vector3): boolean => {
     const [dx, dz, c, s] = [p.x - o.position.x, p.z - o.position.z, Math.cos(o.rotation.y), Math.sin(o.rotation.y)];
     const ahead = dx * c - dz * s;
@@ -582,8 +584,11 @@ export function createPort(options: PortOptions): Landmark {
       }
 
       // The lorry: away when loaded, and another in its place a while later
+      // (it waits for whoever is in its way as well, though not for ever: then it noses on, and they step aside)
+      const held = bay !== 'away' && !!player && lorryPatience > 0 && standsBefore(lorry, who);
+      if (held) lorryPatience -= delta;
       if (bay === 'leaving') {
-        bayClock += delta;
+        if (!held) bayClock += delta;
         wayOut.place(lorry, bayClock * 6);
         if (bayClock * 6 >= wayOut.length) {
           bay = 'away';
@@ -596,14 +601,16 @@ export function createPort(options: PortOptions): Landmark {
         if (bayClock > 20) {
           bay = 'arriving';
           bayClock = 0;
+          lorryPatience = 12;
           lorry.visible = true;
           lorry.rotation.y = Math.PI;
         }
       } else if (bay === 'arriving') {
-        bayClock += delta;
+        if (!held) bayClock += delta;
         wayIn.place(lorry, bayClock * 6);
         if (bayClock * 6 >= wayIn.length) {
           bay = 'ready';
+          lorryPatience = 12;
           lorry.position.set(BAY_X, 0, BAY_Z);
           lorry.rotation.y = 0;
         }
