@@ -72,11 +72,12 @@ export async function run(browser, check) {
   check('the airport is fenced off from the street: the fence is solid, the pavement in front of it is not', found.airside.fence && !found.airside.street, found.airside);
 
   // ------------------------------------------------------------------ Walking it
-  await put(page, 10, 0);
-  const toSeat = await follow(page, -60, 20);
+  await put(page, -13.4, -3745);
+  await advance(page, 1);
+  const toSeat = await follow(page, -62, -3750);
   const seat = toSeat[toSeat.length - 1];
-  check('sent from the east pavement to a spot inside the stadium, the player walks there by the gate, never inside a wall on the way',
-    Math.hypot(seat.x + 60, seat.z - 20) < 0.5 && toSeat.every((s) => !s.inside) && toSeat.some((s) => s.x < -42 && s.x > -54 && Math.abs(s.z - 5) < 4), { seat, steps: toSeat.length, inside: toSeat.filter((s) => s.inside).length, last: toSeat.slice(-4) });
+  check('sent from Ikorodu Road to a spot inside the stadium, the player walks there by the gate, never inside a wall on the way',
+    Math.hypot(seat.x + 62, seat.z + 3750) < 0.5 && toSeat.every((s) => !s.inside) && toSeat.some((s) => s.x < -34 && s.x > -46 && Math.abs(s.z + 3763) < 4), { seat, steps: toSeat.length, inside: toSeat.filter((s) => s.inside).length, last: toSeat.slice(-4) });
 
   // To (10, 106): clear of the decks (a spot under one is taken for the footbridge itself, walked to straight)
   await put(page, 10, -100);
@@ -177,7 +178,8 @@ export async function run(browser, check) {
   // ------------------------------------------------------------------ A district, and a place with no inside
   await page.click('#nav-btn-map');
   await wait(1800);
-  const outside = await at(page);
+  // (from inside the hospital they set off from its door)
+  const outside = inHospital ? { x: 8.8, z: 75 } : await at(page);
   await page.evaluate(() => [...document.querySelectorAll('.district-chip-btn')].find((b) => /Surulere/.test(b.textContent))?.click());
   await wait(500);
   await page.evaluate(() => document.getElementById('btn-card-travel-dest')?.click());
