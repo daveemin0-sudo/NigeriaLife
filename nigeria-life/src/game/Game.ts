@@ -212,7 +212,7 @@ import { OnlineAccount } from '../online/OnlineAccount';
 import { CloudSyncService } from '../backend/CloudSyncService';
 import { Qualifications } from '../life/Qualifications';
 import { Wayfinder, type Way } from '../world/plan/Wayfinder';
-import { AutoDrive, type Divided } from '../world/AutoDrive';
+import { AutoDrive } from '../world/AutoDrive';
 import { TrafficSpawner, contactShadowGeometry, contactShadowMaterial } from '../world/traffic/TrafficSpawner';
 import { DrivableVehicle } from '../world/DrivableVehicle';
 import { TyreMarks } from '../world/vehicles/TyreMarks';
@@ -2664,7 +2664,7 @@ export class Game {
       },
       canDrive: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && !(this.solidsHere()?.at(x, z, 1.1) ?? false) && !this.onMedian(x, z),
       roads: () => DrivableVehicle.roads?.() ?? null,
-      divided: () => this.dividedRoad(),
+      divided: () => this.barrier(),
       night: () => DrivableVehicle.night(),
       hospitals: () => this.world.interactiveObjects.filter((o) => /^(hospital|healthcare)/i.test(o.category)).map((o) => ({ name: o.name, x: o.interactionPoint.x, z: o.interactionPoint.z })),
       ground: (x, z) => DrivableVehicle.ground?.(x, z, 0) ?? 0,
@@ -2999,6 +2999,15 @@ export class Game {
         showGameToast(`${names} already ${carried.stayed.length === 1 ? 'has' : 'have'} an owner on this server, so ${carried.stayed.length === 1 ? 'it stays' : 'they stay'} in this browser.`, 'warning', 6400);
       }
     });
+  }
+
+  /** On the raised middle of an avenue there, where no ambulance drives */
+  private onMedian(x: number, z: number): boolean {
+    return [...this.medians().near({ minX: x, maxX: x, minZ: z, maxZ: z })].some((r) => x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ && z < r.maxZ);
+  }
+  /** The long road and the gaps in its barrier, for an ambulance to turn through */
+  private barrier() {
+    return this.world.cityManager.currentCityId === 'lagos' ? { from: EXPRESS.from, to: EXPRESS.junction, half: EXPRESS.half, gaps: EXPRESS.uTurns, ring: { z: EXPRESS.ring.z, r: (EXPRESS.ring.island + EXPRESS.ring.road) / 2 } } : null;
   }
 
   /** What stands on the ground in a city: the full survey for Lagos, the landmarks for the others. */
@@ -5101,8 +5110,8 @@ export class Game {
         // People on the pavement are not in its way
         for (const p of Bodies.peopleNear(x, z, range)) if (DrivableVehicle.onRoad?.(p.x, p.z) ?? true) out.push({ x: p.x, z: p.z, yaw: 0, halfWidth: p.r, halfLength: p.r });
       },
-      onRoad: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && !this.onMedian(x, z),
-      divided: () => this.dividedRoad(),
+      onRoad: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && ![...this.medians().near({ minX: x, maxX: x, minZ: z, maxZ: z })].some((r) => x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ && z < r.maxZ),
+      divided: () => (this.world.cityManager.currentCityId === 'lagos' ? { from: EXPRESS.from, to: EXPRESS.junction, half: EXPRESS.half, gaps: EXPRESS.uTurns, ring: { z: EXPRESS.ring.z, r: (EXPRESS.ring.island + EXPRESS.ring.road) / 2 } } : null),
       limitAt: (x, z) => {
         const point = this.world.cityManager.currentCityId === 'lagos' ? this.world.interactiveObjects.find((o) => o.id === 'street-checkpoint')?.interactionPoint : null;
         return point && Math.hypot(x - point.x, z - point.z) < 45 ? 8.5 : Infinity;
@@ -5122,14 +5131,6 @@ export class Game {
     const city = this.world.cityManager.currentCityId;
     if (this.raised?.city !== city) this.raised = { city, medians: new RectIndex([city === 'lagos' ? [...IKOYI_ROADS, ...SOUTH_ROADS] : city === 'abuja' ? ABUJA_ROADS : [], ...(city === 'lagos' ? LEKKI_ROADS : [])].flatMap(mediansOf)) };
     return this.raised.medians;
-  }
-
-  private onMedian(x: number, z: number): boolean {
-    return [...this.medians().near({ minX: x, maxX: x, minZ: z, maxZ: z })].some((r) => x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ && z < r.maxZ);
-  }
-  /** The long road and its barrier, for whoever drives themselves along it */
-  private dividedRoad(): Divided | null {
-    return this.world.cityManager.currentCityId === 'lagos' ? { from: EXPRESS.from, to: EXPRESS.junction, half: EXPRESS.half, gaps: EXPRESS.uTurns, ring: { z: EXPRESS.ring.z, r: (EXPRESS.ring.island + EXPRESS.ring.road) / 2 } } : null;
   }
 
   /** The soft dark patch on the road under the car being driven (see contactShadowTexture) */
