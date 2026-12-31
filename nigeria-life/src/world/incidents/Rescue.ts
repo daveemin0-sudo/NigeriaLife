@@ -133,6 +133,7 @@ export class Rescue {
     this.px = o.lying.hz * side;
     this.pz = -o.lying.hx * side;
     this.driver = new RescueDriver(wayIn(hooks, stop, this.yaw, o.came), hooks, hooks.bodies, 11);
+    this.driver.awaited = true;
     if (this.police) this.tail = new Follower(this.driver, POLICE, this.police.length / 2, hooks.bodies);
     crew.stretcher.group.visible = false;
     crew.stretcher.cover(0);

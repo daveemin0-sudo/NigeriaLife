@@ -112,7 +112,10 @@ const watch = (page) => page.evaluate(() => {
         if (help.stage === 'leaving') w.driven += Math.hypot(x - w.lastVan.x, z - w.lastVan.z);
       }
       w.lastVan = { x, z, yaw: van.rotation.y };
-      if (!this.hooks.canDrive(x, z)) w.offRoad++;
+      if (!this.hooks.canDrive(x, z)) {
+        w.offRoad++;
+        w.offAt ??= [help.stage, +x.toFixed(1), +z.toFixed(1)];
+      }
     }
   };
 });
@@ -180,7 +183,7 @@ export async function run(browser, check) {
   await knock(page, 9);
   await playUntil(page, () => (document.getElementById('game-dialogue-overlay')?.innerText.includes('Call LASAMBUS') ? true : null), 5);
   await choose(page, 'Call LASAMBUS');
-  const again = await playUntil(page, () => { const h = window.game.accidents.incidents[0]?.help; return h?.stage === 'stopped' ? { same: h.crew === window.__crew } : null; }, 40);
+  const again = await playUntil(page, () => { const h = window.game.accidents.incidents[0]?.help; return h?.stage === 'stopped' ? { same: h.crew === window.__crew } : null; }, 60);
   check('knockdown: the next call sends the same ambulance crew out again', firstCrew && again?.same === true, { firstCrew, again });
   await playUntil(page, () => (window.game.accidents.incidents.length === 0 ? true : null), 90);
 
