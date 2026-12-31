@@ -13,8 +13,10 @@ const CAR = { maxSpeed: 30, reverseSpeed: 6, acceleration: 18, braking: 20, fric
 /** How much of the way is seen at each end, metres */
 const LEAVING = 90;
 const COMING = 75;
-/** The longest either end may take (held at a light, in a go-slow), seconds */
+/** The longest either end may take, seconds */
 const PATIENCE = 14;
+/** Held up in one place this long, the wait is skipped, seconds */
+const HELD = 5;
 const FADE = 0.35;
 
 export interface CityRideHooks extends AutoHooks {
@@ -49,6 +51,7 @@ export class CityRide {
   private auto: AutoDrive;
   private clock = 0;
   private gone = 0;
+  private held = 0;
   private readonly hooks: CityRideHooks;
   private readonly kind: HandlingKind;
   private readonly size: { w: number; l: number };
@@ -64,14 +67,24 @@ export class CityRide {
     this.setOut(first);
   }
 
-  /** Null where the city's roads do not join the two places, or they are too near for a ride to be seen */
+  /** Null where no road of the city joins the two places */
   public static plan(hooks: CityRideHooks, a: { x: number; z: number }, b: { x: number; z: number }, kind: HandlingKind, size: { w: number; l: number }): CityRide | null {
     const roads = hooks.roads();
-    const way = roads && driveRoute(roads, a, b);
-    if (!way || lengthOf(way) < 30) return null;
+    // (a gate that no road reaches, as the port's: along the main road, to where it is nearest)
+    const way = roads && (driveRoute(roads, a, b) ?? driveRoute(roads, a, { x: 0, z: b.z }));
+    if (!way || way.length < 2) return null;
+    // It was waved down from the pavement, on the side it is going: it does not begin by crossing the road
+    if (way.length > 2 && way[0].distanceTo(way[1]) < 16) way.shift();
     const [start, end] = [way[0], way[way.length - 1]];
     const road = hooks.divided?.();
     const across = (p: THREE.Vector3) => !!road && Math.abs(p.x) <= road.half && p.z > road.from && p.z < road.to;
+    // Next door: it is seen coming down the road to there, from as far back as the road runs
+    if (lengthOf(way) < 40) {
+      const end = way[way.length - 1];
+      const ahead = lengthOf(way) > 3 ? end.clone().sub(way[0]).setY(0).normalize() : new THREE.Vector3(0, 0, b.x < end.x ? 1 : -1);
+      const back = [COMING, 50, 30, 15].map((m) => end.clone().addScaledVector(ahead, -m)).find((p) => hooks.onRoad?.(p.x, p.z) ?? true);
+      if (back) return new CityRide(hooks, [back, end, new THREE.Vector3(b.x, 0, b.z)], null, kind, size);
+    }
     // On the right of a road that cannot be crossed: it leaves the way its own side runs, and comes to the door on the door's side
     const runs = (x: number) => (x < 0 ? 1 : -1);
     const door = new THREE.Vector3(b.x, 0, b.z);
@@ -91,7 +104,7 @@ export class CityRide {
     this.auto.take(way, this.at);
     if (this.auto.start) this.at.copy(this.auto.start);
     this.speed = 5;
-    this.wheel = this.clock = this.gone = 0;
+    this.wheel = this.clock = this.gone = this.held = 0;
   }
 
   public step(delta: number): void {
@@ -112,8 +125,9 @@ export class CityRide {
     this.at.x += Math.sin(this.yaw) * this.speed * delta;
     this.at.z += Math.cos(this.yaw) * this.speed * delta;
     this.gone += this.speed * delta;
+    this.held = this.speed < 0.6 ? this.held + delta : 0;
     if (this.last) {
-      if (this.gone > LEAVING || this.clock > PATIENCE || !p) this.dark = Math.min(1, this.dark + delta / FADE);
+      if (this.gone > LEAVING || this.clock > PATIENCE || this.held > HELD || !p) this.dark = Math.min(1, this.dark + delta / FADE);
       if (this.dark >= 1) {
         const way = this.last;
         this.last = null;
@@ -123,6 +137,6 @@ export class CityRide {
     }
     // (the street there has a moment to come up before it is seen)
     if (this.dark > 0 && this.clock > 0.6) this.dark = Math.max(0, this.dark - delta / FADE);
-    if (!p || this.clock > PATIENCE + 6) this.done = true;
+    if (!p || this.clock > PATIENCE + 6 || this.held > HELD) this.done = true;
   }
 }
