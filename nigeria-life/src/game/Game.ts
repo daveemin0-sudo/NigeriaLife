@@ -679,6 +679,8 @@ export class Game {
     this.scene.add(this.roadRideExperience.group);
     this.scene.add(this.rideAtKerb.group);
     this.rideAtKerb.poseDriver = (delta) => this.roadRideExperience.poseDriver(delta);
+    this.rideAtKerb.traffic = (x, z, range, out) => this.world.trafficSpawner.cars(x, z, range, out);
+    this.rideAtKerb.makeRoom = (x, z, yaw, half) => this.world.trafficSpawner.makeRoom(x, z, yaw, half);
     this.rideBar = new RideBar(this.rides);
     // The player rides as themselves: their own figure sits in the back, or behind the okada man
     this.roadRideExperience.passengerLook = () => createHumanForConfig(this.player.config);
@@ -5433,6 +5435,7 @@ export class Game {
     // Drivers on the way, riders with orders, replies to messages
     this.rides.update(delta);
     this.rideAtKerb.update(delta);
+    this.world.trafficSpawner.guest = this.rideAtKerb.body;
     this.rideBar?.update();
 
     // Building work goes on by the world's clock whoever is playing: once a second, show how far it has got,

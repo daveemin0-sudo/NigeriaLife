@@ -493,6 +493,8 @@ export class TrafficSpawner {
   public nightLights = 0;
   /** The player's size on the road: on foot, or the vehicle they are driving (set by the world each frame) */
   /** Everyone on foot out on a carriageway (the crowd's own list): drivers stop short of them */
+  /** A vehicle on these lanes that is not the traffic's own (the cab somebody called, pulling in for them): kept behind, or gone round */
+  public guest: CarBody | null = null;
   public walkers: ReadonlyArray<{ x: number; z: number }> = [];
   /** Vehicles going round a U-turn from one lane into another, `t` of the way round */
   private readonly turning: Array<{ car: Car; lane: Lane; t: number; x: number; z: number; yaw: number; unseen: boolean }> = [];
@@ -1642,6 +1644,21 @@ export class TrafficSpawner {
         if (Math.abs(across - lane.fixed) < (yields ? 1.2 : (lane.axis === 'z' ? playerX : playerZ) + 1.05)) playerU = (lane.axis === 'z' ? playerPos.z : playerPos.x) * lane.dir;
       }
 
+      // The cab that was called, where it takes up this lane
+      const { guest } = this;
+      let guestU = Infinity;
+      let guestLong = 0;
+      let guestWide = 0;
+      let guestOff = Infinity;
+      if (guest) {
+        const [cos, sin] = [Math.abs(Math.cos(guest.yaw)), Math.abs(Math.sin(guest.yaw))];
+        const along = lane.axis === 'z';
+        guestLong = along ? cos * guest.halfLength + sin * guest.halfWidth : cos * guest.halfWidth + sin * guest.halfLength;
+        guestWide = along ? cos * guest.halfWidth + sin * guest.halfLength : cos * guest.halfLength + sin * guest.halfWidth;
+        guestOff = (along ? guest.x : guest.z) - lane.fixed;
+        guestU = (along ? guest.z : guest.x) * lane.dir;
+      }
+
       // Where the player is along this lane (for the far cars, stepped only now and then)
       const playerAlong = playerPos ? (lane.axis === 'z' ? playerPos.z : playerPos.x) * lane.dir : 0;
       const laneFar = !!playerPos && Math.abs(lane.fixed - (lane.axis === 'z' ? playerPos.x : playerPos.z)) > this.drawDistance + 5;
@@ -1664,6 +1681,9 @@ export class TrafficSpawner {
         // Furthest point this car may reach: behind its leader, the player, or a red stop line
         let limit = leaderRear - 1.8 - car.length / 2;
         if (car.u + car.length / 2 <= playerU) limit = Math.min(limit, playerU - playerLong - 1.2 - car.length / 2);
+        // Behind the cab that is setting down or picking up in this lane
+        const cab = Math.abs(guestOff - (car.off ?? 0)) < guestWide + this.batches[car.kind].width / 2 + 0.12 ? guestU - guestLong - car.u - car.length / 2 : Infinity;
+        if (cab > -1.5) limit = Math.min(limit, car.u + cab - 1.3);
         // A vehicle turning across the lane ahead: wait short of it
         for (const t of this.turning) {
           if (t.car === car || t.unseen) continue;
@@ -1757,6 +1777,9 @@ export class TrafficSpawner {
           const slower = lane.cars[ci - 1];
           if (slower && slower.v < cruise * 0.82 && leaderRear - car.u - car.length / 2 < 9 + car.v * 1.4) moved.push({ car, lane, why: 'pass' });
         }
+
+        // ... and round the cab standing at the kerb, rather than wait for whoever called it
+        if (cab > 0 && cab < 6 + car.v * 2 && nearby && !car.settle && !car.off && car.v > 0.8 && changing(lane)) moved.push({ car, lane, why: 'pass' });
 
         // A siren coming up behind: over to the edge and slow, till it has gone past
         let yielding = false;
