@@ -22,6 +22,7 @@ import { installStillMatrices } from './graphics/StillMatrices';
 import { startTheme } from './ui/theme/Theme';
 import { TitleScreen } from './ui/TitleScreen';
 import { BackendService } from './backend/BackendService';
+import { NineKeys } from './story/NineKeys';
 import { installSafeInsets } from './ui/SafeInsets';
 
 // How long each part of starting takes on this device: shown in Settings, under Graphics
@@ -152,8 +153,9 @@ void Promise.all([fontsReady, peopleReady, carsReady]).then(async () => {
             fresh: isFreshLife(game.firstStepsHost()),
           };
         },
-        // In the world for the first time: the first five minutes
-        closed: () => game.startFirstSteps(),
+        // Into the story if they asked for it; else, in the world for the first time, the first five minutes
+        closed: (story) => { if (!story || !game.startStory()) game.startFirstSteps(); },
+        story: () => (game.canStartStory() ? NineKeys.progress() : null),
         canSignIn: () => game.modules.OnlineAccount.get()?.account?.kind === 'guest',
         signIn: () => game.openSignIn('login'),
         drift: (delta) => game.cameraManager.rotate(delta * 0.1),

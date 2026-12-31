@@ -487,6 +487,8 @@ export class TrafficSpawner {
   public vehicleCount = 0;
   /** The share of the day's moving traffic that is on the road at this hour. Parked vehicles stay parked. */
   public abroad = 1;
+  /** How much of its open-road speed the traffic going south uses (1 as usual, 0: at town speed there too, to be overtaken) */
+  public hurry = 1;
   /** How far from the player moving traffic is drawn (GraphicsQuality may tighten this) */
   public drawDistance = DRAW_DISTANCE;
   /** Instances written last frame (moving + parked, in draw range) */
@@ -1003,7 +1005,7 @@ export class TrafficSpawner {
     const past = lane.roves ? u * lane.dir - 1400 : Math.abs(u) - (MAIN_ROAD.zMax + 20);
     if (past <= 0) return 1;
     const heavy = TONNES[this.batches[kind].spec.kind] > 10 || this.batches[kind].spec.kind === 'keke';
-    return 1 + (heavy ? 0.5 : 0.95) * Math.min(1, past / 170);
+    return 1 + (heavy ? 0.5 : 0.95) * Math.min(1, past / 170) * (lane.axis === 'z' && lane.dir > 0 ? this.hurry : 1);
   }
 
   /** How common a kind is here: Lagos's share, times this city's mix */
@@ -1147,6 +1149,40 @@ export class TrafficSpawner {
     // (even at the worst hour a stretch of the bridge opens up now and then)
     const full = rush * (water ? 0.35 + 0.55 * wave : 0.55 + 0.35 * ripple);
     return THREE.MathUtils.clamp(Math.max(day, jam, full) * (0.3 + 0.7 * this.abroad), 0.06, 1);
+  }
+
+  /** Empties a stretch of one lane of the open road at once: the vehicles there wait off it with the rest (for a scene, before it is seen) */
+  public clearStretch(fixed: number, from: number, to: number): void {
+    for (const lane of this.lanes) {
+      if (!lane.far || lane.fixed !== fixed) continue;
+      const kept = lane.cars.filter((car) => car.u * lane.dir < from || car.u * lane.dir > to || !lane.far!(car.u));
+      if (kept.length === lane.cars.length) continue;
+      const stay = new Set(kept);
+      this.resting.push(...lane.cars.filter((car) => !stay.has(car)));
+      lane.cars.splice(0, lane.cars.length, ...kept);
+    }
+  }
+
+  /**
+   * Room to get through on a stretch of the open road, for somebody in a hurry (a chase): vehicles in one lane well
+   * apart, and `open` lanes always open beside the others. Those over the number wait off the road with the rest.
+   */
+  public thinStretch(dir: 1 | -1, from: number, to: number, room = 14, open = 1): void {
+    const lanes = this.lanes.filter((l) => l.far && l.axis === 'z' && l.dir === dir);
+    const all = lanes.flatMap((lane) => lane.cars.filter((c) => { const z = c.u * dir; return z >= from && z <= to && lane.far!(c.u); }).map((car) => ({ lane, car }))).sort((a, b) => a.car.u - b.car.u);
+    const stay: typeof all = [];
+    for (const it of all) {
+      const near = stay.filter((o) => Math.abs(o.car.u - it.car.u) < room + (o.car.length + it.car.length) / 2);
+      if (near.some((o) => o.lane === it.lane) || new Set(near.map((o) => o.lane)).size >= Math.max(1, lanes.length - open)) {
+        it.lane.cars.splice(it.lane.cars.indexOf(it.car), 1);
+        this.resting.push(it.car);
+      } else stay.push(it);
+    }
+  }
+
+  /** Who is out is settled again for everybody at once, near the player too (for a scene, before it is seen) */
+  public recount(): void {
+    for (const lane of this.lanes) for (const car of lane.cars) car.shown = undefined;
   }
 
   /** Brings vehicles onto the open road, or takes them off it, a few at a time and always out of the player's sight */

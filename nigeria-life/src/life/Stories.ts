@@ -475,6 +475,8 @@ export interface StoryHooks {
   warm(id: string, name: string, by: number): void;
   /** The name of a place, by its key */
   placeName(key: string): string;
+  /** Nine Keys, the big one: played from a mission on (false where it cannot be played now) */
+  nineKeys?(from?: number): boolean;
 }
 
 /** Where the person waits in a room: a little way in from the door, on the right */

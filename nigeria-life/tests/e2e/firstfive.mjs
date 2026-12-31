@@ -174,8 +174,8 @@ export async function run(browser, check) {
     const a = await desk(browser);
     const guest = await a.until(a.online, 30);
     const firstTitle = await a.until(async () => { const t = await a.title(); return t.buttons.includes('I already have an account') ? t : null; }, 15) ?? await a.title();
-    check('firstfive: a first visit on a game server is a guest, welcomed with "Start your life" and, beside it, "I already have an account"',
-      guest?.kind === 'guest' && /Welcome/.test(firstTitle.text) && firstTitle.buttons.includes('Start your life') && firstTitle.buttons.includes('I already have an account'), { guest: guest?.kind, firstTitle });
+    check('firstfive: a first visit on a game server is a guest, offered the story ("Enter Lagos"), a way past it and, beside them, "I already have an account"',
+      guest?.kind === 'guest' && /paid for a room in Lagos/.test(firstTitle.text) && firstTitle.buttons.includes('Enter Lagos') && firstTitle.buttons.includes('Skip the story') && firstTitle.buttons.includes('I already have an account'), { guest: guest?.kind, firstTitle });
     const startMe = await api('/me', guest?.token);
     await a.click('#title-continue');
     const first = await a.stepIs('move', 15);

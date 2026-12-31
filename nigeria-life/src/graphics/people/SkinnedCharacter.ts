@@ -299,8 +299,8 @@ export function playerGarments(cfg: CharacterConfig): { top: string; bottom: str
 }
 
 /** Dresses a skinned model as a street person looks (their outfit style and colours) */
-export function applyStreetLook(scene: THREE.Object3D, look: StreetLook, id?: number): void {
-  if (wearLook(scene, look, id)) return;
+export function applyStreetLook(scene: THREE.Object3D, look: StreetLook, id?: number, face?: string): void {
+  if (wearLook(scene, look, id, face)) return;
   applyGarments(scene, streetGarments(look), look.gender);
 }
 

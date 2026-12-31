@@ -1,6 +1,7 @@
 import type { PhoneApp } from '../PhoneApp';
 import { esc } from '../../ui/kit/html';
 import { Stories, STORYLINES } from '../../life/Stories';
+import { NineKeys } from '../../story/NineKeys';
 
 /**
  * Stories on the phone: the five storylines, where each one is, the person waiting now with the
@@ -20,6 +21,23 @@ export const storiesApp: PhoneApp = {
 
   render(_host, route) {
     const stories = Stories.get();
+    const keys = NineKeys.progress();
+    if (route === 'nine') {
+      const star = ['wheel', 'gate', 'tail'];
+      return {
+        title: 'Nine Keys',
+        body: `
+          <div class="nl-hero nl-hero--indigo"><div class="nl-hero-label">Chapter 1 · Enter With Your Change</div><div class="nl-hero-title">🔑 Nine Keys</div><div class="nl-hero-sub">Chief Sure-Deal sold one house to nine people. You hold the ninth key.</div></div>
+          <button class="nl-btn nl-btn--primary nl-btn--block" data-act="nine" data-arg="${keys.done ? 0 : keys.at}" id="nine-play">▶ ${keys.done ? 'Play it again' : keys.at ? `Continue: ${esc(keys.next)}` : 'Start'}</button>
+          <div class="nl-section">Missions</div>
+          <div class="nl-list" id="nine-missions">${keys.titles.map((t, n) => {
+            const got = keys.at > n;
+            const stars = '⭐'.repeat(keys.stars[star[n]] ?? 0);
+            return `<button class="nl-row" ${got || keys.at === n ? `data-act="nine" data-arg="${n}"` : 'disabled'}><span class="nl-row-icon">${got ? '✅' : keys.at === n ? '▶' : '🔒'}</span><span class="nl-row-text"><span class="nl-row-title">${n + 1}. ${esc(t)}</span><span class="nl-row-sub">${got ? `${stars} Play it again` : keys.at === n ? 'Next' : 'Locked'}</span></span></button>`;
+          }).join('')}</div>
+          <div class="nl-note">Chapter 2, The Name on the Paper, is being written.</div>`,
+      };
+    }
     if (route.startsWith('s:')) {
       const l = stories.line(route.slice(2));
       if (!l) return { title: 'Stories', body: '' };
@@ -50,6 +68,8 @@ export const storiesApp: PhoneApp = {
       title: 'Stories',
       body: `
         <div class="nl-hero nl-hero--indigo"><div class="nl-hero-label">Stories</div><div class="nl-hero-value">${STORYLINES.filter((l) => stories.status(l) === 'done').length}/${STORYLINES.length} complete</div><div class="nl-hero-sub">Episodes out in Lagos. Your answers change how they end.</div></div>
+        <button class="nl-card" data-act="open-nine" id="nine-open" style="display:block;width:100%;text-align:left"><div class="nl-card-title">🔑 Nine Keys</div><div class="nl-card-line">${keys.done ? 'Chapter 1 complete. Play any mission again.' : keys.at ? `Mission ${keys.at + 1} of ${keys.of}: ${esc(keys.next)}` : 'One house, sold to nine people. A chase, a crowd and a man in a black jeep.'}</div></button>
+        <div class="nl-section">Visits</div>
         <div class="nl-list" id="story-list">${STORYLINES.map((l) => {
           const st = stories.status(l);
           const save = stories.state(l.id);
@@ -63,6 +83,10 @@ export const storiesApp: PhoneApp = {
     const arg = el.dataset.arg ?? '';
     const s = Stories.get();
     if (action === 'open') host.go(`s:${arg}`);
+    else if (action === 'open-nine') host.go('nine');
+    else if (action === 'nine') {
+      if (!s.hooks?.nineKeys?.(Number(arg) || 0)) host.say('The story starts on the streets of Lagos: step outside, and out of your car, first.', 'bad');
+    }
     else if (action === 'start' || action === 'call') {
       host.close();
       if (action === 'start') s.start(arg);
