@@ -164,7 +164,7 @@ function gantry(q: Quarter, z: number, dir: 1 | -1, lines: string[], solid: (r: 
 }
 
 /** The green along the island's side of the harbour, between the last houses and the rail: north and south of the bridge */
-const GREEN: Array<[number, number]> = [[-1285, EKO_BRIDGE.z - 14], [EKO_BRIDGE.z + 14, 157]];
+const GREEN: Array<[number, number]> = [[-1285, EKO_BRIDGE.z - 10.8], [EKO_BRIDGE.z + 10.8, 157]];
 function watersideTrees(): Town['trees'] {
   const rand = seededRandom(1331);
   const trees: Town['trees'] = [];

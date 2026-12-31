@@ -1774,7 +1774,7 @@ export class TrafficSpawner {
           const length = turnsFor(lane);
           const busy = this.turning.some((t) => t.lane === lane && t.t * length < (lead.length + t.car.length) / 2 + 2.5);
           // (out of sight they are stepped a few frames at a time, and nobody sees who goes first: only the queue has to move)
-          const far = !!playerPos && Math.hypot(lane.bend ? lane.bend.p[0] - playerPos.x : 0, lane.bend ? lane.bend.p[1] - playerPos.z : 0) > this.drawDistance + 40;
+          const far = !!playerPos && !!lane.roves && !!lane.bend && Math.hypot(lane.bend.p[0] - playerPos.x, lane.bend.p[1] - playerPos.z) > this.drawDistance + 40;
           if (busy || (lane.bend && !far && !this.wayClear(lane, lead, delta))) {
             lead.u = lane.uMax;
             lead.v = 0;

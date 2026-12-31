@@ -868,10 +868,12 @@ export class World {
     if (playerPos && this.scene.fog) {
       const haze = (this.scene.fog as THREE.FogExp2).color;
       const sky = this.expressway.skyline;
-      const south = playerPos.z > CREEK_BRIDGE.from;
-      sky.group.visible = south || playerPos.z < -172;
+      // (from the harbour's edge west, Apapa and Surulere go on past what is drawn)
+      const west = playerPos.x < -125;
+      const south = playerPos.z > CREEK_BRIDGE.from && !west;
+      sky.group.visible = south || west || playerPos.z < -172;
       if (south) sky.overWater(haze);
-      else if (sky.group.visible) sky.update(playerPos.z, haze);
+      else if (sky.group.visible) sky.update(west && playerPos.x > -1100 ? 0 : playerPos.z, haze);
       skyOnWater(haze);
     }
 

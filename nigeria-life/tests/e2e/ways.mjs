@@ -180,7 +180,15 @@ export async function run(browser, check) {
   await wait(1800);
   // (from inside the hospital they set off from its door)
   const outside = inHospital ? { x: 8.8, z: 75 } : await at(page);
+  // Surulere is over the lagoon: that is said, and nobody sets off
   await page.evaluate(() => [...document.querySelectorAll('.district-chip-btn')].find((b) => /Surulere/.test(b.textContent))?.click());
+  await wait(500);
+  await page.evaluate(() => document.getElementById('btn-card-travel-dest')?.click());
+  await wait(300);
+  const over = await page.evaluate(() => ({ moving: window.game.player.isMoving, said: document.body.textContent.includes('too far to walk') }));
+  check('a district too far to walk to is not set off for, and the player is told so', !over.moving && over.said, over);
+  if (!(await page.evaluate(() => window.game.world.worldMap.isActive))) { await page.click('#nav-btn-map'); await wait(1800); }
+  await page.evaluate(() => [...document.querySelectorAll('.district-chip-btn')].find((b) => /Ikoyi/.test(b.textContent))?.click());
   await wait(500);
   await page.evaluate(() => document.getElementById('btn-card-travel-dest')?.click());
   await wait(500);
