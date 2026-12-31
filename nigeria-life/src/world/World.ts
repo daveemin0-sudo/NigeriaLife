@@ -52,6 +52,7 @@ import type { MotorParkLandmark } from './landmarks/MotorPark';
 import { DecemberLights } from './street/DecemberLights';
 import { wireStallTrade } from './street/StallTrade';
 import { wireMoneyRun } from '../games/MoneyRun';
+import { RoadSigns } from './street/RoadSigns';
 import { lagosZones, obstructionsUnder, obstructionsOf, validatePlan, type Obstruction, type PlanInput, type Violation } from './plan/CityPlan';
 import { DestinationRegistry } from '../destinations/DestinationRegistry';
 import { LAGOS_PLOTS } from '../realestate/PlotCatalogue';
@@ -370,6 +371,11 @@ export class World {
     this.scene.add(this.realStreet.group);
     this.builtByPlayers.push(() => this.realStreet.obstructions());
 
+    // The green signs over the road before the big junctions
+    this.roadSigns = new RoadSigns(lagosZones());
+    this.scene.add(this.roadSigns.group);
+    this.builtByPlayers.push(() => this.roadSigns.obstructions());
+
     // 10. Multi-City Nigerian Architecture Manager (Lagos, Abuja FCT, etc.)
     this.cityManager = new CityManager(this.scene);
     this.cityManager.registerSunLight(this.sunLight);
@@ -388,6 +394,7 @@ export class World {
       this.atmosphere.group,
       this.groundMesh,
       this.realStreet.group,
+      this.roadSigns.group,
       this.expressway.group,
     ]);
     // Rooms are behind doors in every city: they are not part of Lagos, and are not put away with it
@@ -479,6 +486,7 @@ export class World {
     }
   }
 
+  public roadSigns!: RoadSigns;
   public realStreet: RealStreet;
   /** Fetches the real Broad Street and puts it in. Whatever goes wrong, the drawn one is still there */
   public openRealStreet(detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): void {
@@ -790,6 +798,7 @@ export class World {
     }
     if (!inside && this.roads.group.visible) this.realStreet.update(this.sunLight, hour, this.worldMap.showingRealWorld ? new THREE.Vector3(this.worldMap.focus.x, 0, this.worldMap.focus.z) : playerPos);
     else leaveTheStreet();
+    if (!inside && playerPos) this.roadSigns.update(delta, playerPos);
     // On the real street the air is as hazy as it is there, and what lies past its ends is seen through it
     const near = this.realStreet.ready && this.realStreet.group.visible && playerPos && !inside
       ? 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(playerPos.x) - 14, STRETCH.from - playerPos.z, playerPos.z - STRETCH.to), 0, 45)

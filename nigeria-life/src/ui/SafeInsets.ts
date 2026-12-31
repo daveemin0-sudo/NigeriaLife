@@ -65,11 +65,10 @@ export function readSafeInsets(): {
     : 0;
   const transitBottom = Math.max(bottom, touchFloor);
 
-  // Real iPhones report a large safe-area under the Dynamic Island / notch. Desktop phone
-  // previews and some WebViews report 0 — still keep the clock/money clear of that chrome.
-  let top = Math.max(0, Math.round(safeTop));
-  const narrow = Math.min(window.innerWidth, window.innerHeight) <= 500;
-  if (isTouchLike() && narrow && top < 44) top = 47;
+  // What the phone itself reports, and no more: a page in the browser already starts under the clock and
+  // the notch, and one opened full screen is told how deep they are. (A made-up 47 px here pushed the
+  // money, the needs and every button a third of the way down the screen of an Android phone.)
+  const top = Math.max(0, Math.round(safeTop));
 
   return {
     top,

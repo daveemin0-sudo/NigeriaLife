@@ -1,0 +1,458 @@
+/* =============================================================================================
+   A CLEAR VIEW. Loaded last. On a phone the street is what the screen is for: the money, the needs
+   and the buttons are one slim card at the very top with one row under it, and at the wheel there
+   is the street's name, the next turn, a few small round buttons, a round steering wheel and two
+   round pedals. Anything said while driving is a line of plain words, never a card.
+
+   From the top (upright):  4 the card (57 high) · 64 quest, menu, street · 104 streak, chat · 144 on
+   ============================================================================================= */
+
+/* ------------------------------------------------------------- What to do next, on every screen */
+.route-guide { gap: 10px; padding: 7px 8px 7px 12px; border-radius: 18px; max-width: min(420px, calc(100vw - 32px)); }
+.route-guide .rg-turn { flex: none; display: flex; flex-direction: column; align-items: center; min-width: 40px; }
+.route-guide .rg-turn svg { width: 26px; height: 26px; display: block; }
+.route-guide .rg-turn b { font: 800 11.5px/1.1 var(--nl-font); white-space: nowrap; }
+.route-guide .rg-text strong { font-size: 15px; line-height: 1.2; }
+.route-guide .rg-text em { line-height: 1.25; }
+.route-guide .rg-text em:empty, .route-guide .rg-turn b:empty { display: none; }
+.route-guide .rg-text .rg-trip { font-size: 11px; opacity: 0.78; }
+
+/* The seller at the window: words, with what can be bought underlined */
+.drive-seller, .drive-seller-desk {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: #fff;
+  font: 600 13px/1.2 var(--nl-font);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.6);
+}
+.drive-seller[hidden], .drive-seller-desk[hidden] { display: none !important; }
+.drive-seller-desk { margin-top: 6px; }
+:is(.drive-seller, .drive-seller-desk) button {
+  min-height: 36px;
+  padding: 0 7px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-shadow: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+:is(.drive-seller, .drive-seller-desk) button[aria-label] { min-width: 36px; text-decoration: none; opacity: 0.85; }
+:is(.drive-seller, .drive-seller-desk).is-told button { display: none; }
+.drive-seller.is-told { min-height: 36px; }
+.driving-hud-panel { flex-wrap: wrap; }
+/* (on the dark dial the street's name was dark on dark) */
+.speedo-box .speedo-area { color: #e2e8f0; opacity: 1; }
+
+/* "Where to?" */
+@media (pointer: coarse) {
+  html body .cat-sheet.goto-sheet.is-typing { top: env(safe-area-inset-top, 0px) !important; bottom: auto !important; max-height: 56dvh !important; border-radius: 0 0 24px 24px !important; animation: none !important; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  /* On its side there is little height: name, search and ✕ on one line, and the rest is the list */
+  html body .cat-sheet.goto-sheet { display: grid; grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr) auto; align-items: center; max-height: calc(100dvh - 8px) !important; padding: 8px 0 0 !important; }
+  html body .cat-sheet.goto-sheet.is-typing { max-height: 60dvh !important; padding: 4px 0 !important; }
+  .goto-sheet .cat-grab { display: none; }
+  .goto-sheet .cat-head { display: contents; }
+  .goto-sheet .cat-title { grid-area: 1 / 1; padding-left: 16px; }
+  .goto-sheet .cat-title strong { font-size: 16px; }
+  .goto-sheet .cat-search { grid-area: 1 / 2; padding: 0 10px; }
+  .goto-sheet .cat-search input { height: 40px; }
+  .goto-sheet .cat-round { grid-area: 1 / 3; margin-right: 14px; }
+  .goto-sheet .goto-list { grid-area: 2 / 1 / 3 / 4; align-self: stretch; overflow-y: auto; padding-top: 4px !important; }
+  .goto-sheet .goto-foot { grid-area: 3 / 1 / 4 / 4; padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .goto-sheet.is-typing .goto-foot { display: none; }
+}
+.goto-list { display: flex; flex-direction: column; gap: 2px; }
+.goto-title { margin: 10px 4px 2px; font: 700 12px/1.2 var(--nl-font); opacity: 0.65; }
+.goto-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 8px; border: 0; border-radius: 12px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.goto-row:hover, .goto-row:active { background: rgba(14, 122, 78, 0.12); }
+.goto-icon { flex: none; width: 28px; font-size: 19px; text-align: center; }
+.goto-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.goto-text strong, .goto-text em { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.goto-text strong { font: 700 14.5px/1.25 var(--nl-font); }
+.goto-text em { font: 500 12px/1.25 var(--nl-font); opacity: 0.65; }
+.goto-far { flex: none; font: 700 12.5px var(--nl-font); opacity: 0.75; }
+.goto-foot { display: flex; gap: 8px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+.goto-more { flex: 1; min-height: 42px; border: 1px solid rgba(14, 122, 78, 0.35); border-radius: 12px; background: none; color: inherit; font: 700 13px var(--nl-font); cursor: pointer; }
+
+.nl-minimap { pointer-events: auto; cursor: pointer; }
+
+/* =============================================================== On foot, a phone held either way */
+@media (max-width: 700px), (max-height: 500px) {
+  html body .hud-center-pill-bar {
+    background: rgba(255, 255, 255, 0.8) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14) !important;
+  }
+  :root[data-theme="dark"] body .hud-center-pill-bar { background: rgba(16, 24, 20, 0.72) !important; }
+  html body .hud-center-pill-bar #hud-weather-btn.hud-weather-btn { background: transparent !important; }
+  html body .hud-center-pill-bar #hud-weather-btn #hud-weather-icon { font-size: 15px !important; }
+  /* Small to look at, big enough for a thumb: the green is inset in a 36 px button */
+  html body .hud-center-pill-bar #btn-quick-topup {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    padding: 4px !important;
+    margin: 0 -4px 0 0 !important;
+    border: 0 !important;
+    background-clip: content-box !important;
+    border-radius: 50% !important;
+    box-shadow: none !important;
+  }
+  html body .hud-top-right-group .hud-location .flag { display: none !important; }
+  html body .hud-top-right-group .hud-location { padding: 0 11px !important; min-height: 30px !important; }
+  html body #top-menu-btn, html body .top-menu-btn { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16) !important; }
+  html body .top-menu-btn { display: grid !important; place-items: center !important; padding: 0 !important; }
+  html body[data-ui-mode="world-map"] .top-menu-btn { display: none !important; }
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+  html body .hud-center-pill-bar {
+    top: calc(var(--nl-inset-top, 0px) + 4px) !important;
+    left: calc(env(safe-area-inset-left, 0px) + 6px) !important;
+    right: calc(env(safe-area-inset-right, 0px) + 6px) !important;
+    gap: 0 6px !important;
+    padding: 0 8px 5px !important;
+    border-radius: 14px !important;
+  }
+  html body .hud-center-pill-bar #hud-weather-btn.hud-weather-btn { width: 36px !important; height: 36px !important; min-height: 36px !important; min-width: 36px !important; margin-left: -6px !important; }
+  html body .hud-center-pill-bar .pill-item { padding-top: 0 !important; padding-bottom: 0 !important; min-height: 32px !important; }
+  html body .hud-center-pill-bar .hud-vitals-bar { padding: 0 !important; min-height: 0 !important; }
+  html body .hud-center-pill-bar .vital-item { gap: 4px !important; }
+  html body .hud-center-pill-bar .vital-icon { font-size: 10px !important; line-height: 12px !important; }
+
+  html body .hud-header > .hud-top-right-group,
+  html body .hud-top-left-badges,
+  html body #hud-quest-tracker,
+  html body #top-menu-btn,
+  html body .top-menu-btn { top: calc(var(--nl-inset-top, 0px) + 64px) !important; }
+  html body #hud-today-chip { top: calc(var(--nl-inset-top, 0px) + 64px) !important; min-height: 36px !important; padding: 0 10px !important; }
+  /* With a quest on, the streak goes under it */
+  html body:has(#hud-quest-tracker:not([style*="none"], .is-hidden)) #hud-today-chip,
+  html body #street-chat-box.minimized,
+  html body #street-chat-box.minimized.chat-mobile-adapted { top: calc(var(--nl-inset-top, 0px) + 104px) !important; }
+  html body .buka-order-status { top: calc(var(--nl-inset-top, 0px) + 146px) !important; }
+  html body #music-fab { top: calc(var(--nl-inset-top, 0px) + 150px) !important; }
+  html body #view-fab { top: calc(var(--nl-inset-top, 0px) + 196px) !important; }
+  html body #game-toast-container { top: calc(var(--nl-inset-top, 0px) + 148px) !important; }
+  html body #nl-first-steps { top: calc(var(--nl-inset-top, 0px) + 144px); }
+  html body:not(.ui-modal-open):not(.lx-title):has(#nl-first-steps) #game-toast-container { top: calc(var(--nl-inset-top, 0px) + 254px) !important; }
+  html body[data-ui-mode="interior"]:has(.place-card:not(.is-folded):not([style*="display: none"])) #game-toast-container {
+    bottom: max(var(--place-card-clear, 220px), calc(100dvh - var(--nl-inset-top, 0px) - 190px)) !important;
+  }
+  html body .custody-banner { top: calc(var(--nl-inset-top, 0px) + 106px) !important; }
+  /* Directions on foot sit where the notices would; the notices and the two round buttons go under them */
+  html body:not([data-ui-mode="driving"]):has(.route-guide:not([hidden])) #music-fab { top: calc(var(--nl-inset-top, 0px) + 222px) !important; }
+  html body:not([data-ui-mode="driving"]):has(.route-guide:not([hidden])) #view-fab { top: calc(var(--nl-inset-top, 0px) + 268px) !important; }
+  html body:not([data-ui-mode="driving"]):has(.route-guide:not([hidden])) #game-toast-container { top: calc(var(--nl-inset-top, 0px) + 222px) !important; right: 60px !important; }
+  html body .route-guide { top: calc(var(--nl-inset-top, 0px) + 144px) !important; }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  /* One line in the middle of the top edge, all of it on the screen; the street on its left, the menu on its right */
+  html body .hud-center-pill-bar {
+    top: calc(env(safe-area-inset-top, 0px) + 4px) !important;
+    width: max-content !important;
+    max-width: calc(100vw - 300px) !important;
+    padding: 0 8px !important;
+    border-radius: 14px !important;
+    gap: 4px !important;
+    overflow: visible !important;
+  }
+  html body .hud-center-pill-bar #hud-weather-label,
+  html body .hud-center-pill-bar #hud-sound-toggle { display: none !important; }
+  html body .hud-center-pill-bar #hud-weather-btn.hud-weather-btn { width: 36px !important; min-width: 36px !important; height: 36px !important; min-height: 36px !important; padding: 0 !important; margin-left: -6px !important; }
+  html body .hud-center-pill-bar .pill-item { padding: 0 3px !important; min-height: 32px !important; }
+  html body .hud-center-pill-bar .hud-vitals-bar { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 4px !important; gap: 5px !important; }
+  html body .hud-center-pill-bar .vital-item { gap: 3px !important; }
+  html body .hud-center-pill-bar .vital-icon { font-size: 10px !important; }
+  html body .hud-center-pill-bar .vital-track { width: 20px !important; height: 5px !important; flex: none !important; }
+  html body .hud-header > .hud-top-right-group {
+    top: calc(env(safe-area-inset-top, 0px) + 5px) !important;
+    left: calc(env(safe-area-inset-left, 0px) + 10px) !important;
+    right: auto !important;
+    max-width: 136px !important;
+  }
+  html body .hud-top-right-group .hud-location { max-width: 136px !important; }
+  html body:not([data-ui-mode="driving"]) #top-menu-btn {
+    top: calc(env(safe-area-inset-top, 0px) + 4px) !important;
+    left: auto !important;
+    right: calc(env(safe-area-inset-right, 0px) + 10px) !important;
+    transform: none !important;
+    width: 40px !important;
+    height: 36px !important;
+  }
+  html body .hud-top-left-badges, html body #hud-quest-tracker, html body #hud-today-chip { top: calc(env(safe-area-inset-top, 0px) + 44px) !important; }
+  html body:has(#hud-quest-tracker:not([style*="none"], .is-hidden)) #hud-today-chip { top: calc(env(safe-area-inset-top, 0px) + 82px) !important; }
+  html body #street-chat-box.minimized,
+  html body #street-chat-box.minimized.chat-mobile-adapted { top: calc(env(safe-area-inset-top, 0px) + 46px) !important; }
+  html body #game-toast-container { top: calc(env(safe-area-inset-top, 0px) + 46px) !important; left: 25vw !important; right: 25vw !important; }
+  html body #street-radar-bar { display: none !important; }
+  html body #music-fab { top: calc(env(safe-area-inset-top, 0px) + 92px) !important; left: auto !important; right: calc(env(safe-area-inset-right, 0px) + 10px) !important; }
+  html body #view-fab { top: calc(env(safe-area-inset-top, 0px) + 92px) !important; left: auto !important; right: calc(env(safe-area-inset-right, 0px) + 56px) !important; }
+  html body #nl-first-steps { top: calc(env(safe-area-inset-top, 0px) + 44px); }
+  html body:not(.ui-modal-open):not(.lx-title):has(#nl-first-steps) #game-toast-container { top: calc(env(safe-area-inset-top, 0px) + 96px) !important; }
+  html body .route-guide { top: calc(env(safe-area-inset-top, 0px) + 44px) !important; }
+  html body:not([data-ui-mode="driving"]) .route-guide { max-width: 330px !important; }
+  html body:has(.route-guide:not([hidden])) #hud-quest-tracker { max-width: calc(50vw - 183px - env(safe-area-inset-left, 0px)) !important; }
+  html body:not([data-ui-mode="driving"]):has(.route-guide:not([hidden])) #game-toast-container { top: calc(env(safe-area-inset-top, 0px) + 112px) !important; }
+  html body .bottom-master-nav { padding: 2px !important; bottom: calc(env(safe-area-inset-bottom, 0px) + 5px) !important; opacity: 0.92; }
+  html body #virtual-mobile-controls .v-actions-cluster { gap: 8px !important; }
+  /* What can be done here ("Board & Drive ..."): over the bar at the bottom, between the stick and the buttons, not across them */
+  html body:not([data-ui-mode="driving"]) #hud-proximity-prompt {
+    left: 50% !important;
+    right: auto !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 58px) !important;
+    transform: translateX(-50%) !important;
+    width: max-content !important;
+    max-width: calc(100vw - 330px) !important;
+    padding: 8px 16px !important;
+    min-height: 36px !important;
+    box-sizing: border-box !important;
+  }
+  html body:not([data-ui-mode="driving"]) #hud-proximity-prompt .prompt-label { font-size: 13px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+  html body #virtual-mobile-controls .v-action-btn { width: 44px !important; height: 44px !important; font-size: 18px !important; }
+}
+
+/* ============================================================================ At the wheel, by touch */
+@media (max-width: 700px), (pointer: coarse) {
+  body[data-ui-mode="driving"] {
+    /* How far down the rows at the top reach: the street, then the next turn while there is a way to follow */
+    --dv-row: calc(env(safe-area-inset-top, 0px) + 6px);
+    --dv-guide: 0px;
+    --dv-side: calc(env(safe-area-inset-right, 0px) + 112px);
+  }
+  body[data-ui-mode="driving"]:has(.route-guide:not([hidden])) { --dv-guide: 54px; }
+
+  html body[data-ui-mode="driving"] #top-menu-btn {
+    top: var(--dv-row) !important;
+    left: calc(env(safe-area-inset-left, 0px) + 8px) !important;
+    right: auto !important;
+    transform: none !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    opacity: 0.9;
+  }
+  html body #nl-minimap.nl-minimap {
+    top: var(--dv-row, 6px) !important;
+    right: calc(env(safe-area-inset-right, 0px) + 8px) !important;
+    width: 96px !important;
+    height: 96px !important;
+    border-width: 2px !important;
+    opacity: 0.94;
+  }
+  /* The street the car is on */
+  .drive-street {
+    position: absolute;
+    top: var(--dv-row);
+    left: calc(env(safe-area-inset-left, 0px) + 52px);
+    max-width: calc(100vw - 52px - var(--dv-side));
+    min-height: 36px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 9px rgba(0, 0, 0, 0.65);
+  }
+  .drive-street b, .drive-street em { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: normal; }
+  .drive-street b { font: 800 15px/1.2 var(--nl-font); }
+  .drive-street em { font: 600 11.5px/1.2 var(--nl-font); opacity: 0.95; }
+  .drive-street em:empty { display: none; }
+
+  html body[data-ui-mode="driving"] .route-guide {
+    top: calc(var(--dv-row) + 40px) !important;
+    left: calc(env(safe-area-inset-left, 0px) + 8px) !important;
+    transform: none !important;
+    animation: none !important;
+    width: calc(100vw - 8px - var(--dv-side)) !important;
+    max-width: 300px !important;
+    box-sizing: border-box !important;
+    height: 48px !important;
+    padding: 4px 0 4px 6px !important;
+    gap: 6px !important;
+    border-radius: 14px !important;
+    background: rgba(7, 74, 46, 0.86) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
+  }
+  html body[data-ui-mode="driving"] .route-guide[hidden] { display: none !important; }
+  html body[data-ui-mode="driving"] .route-guide .rg-text { flex: 1 !important; }
+  html body[data-ui-mode="driving"] .route-guide .rg-text strong { font-size: 12.5px !important; letter-spacing: -0.01em; }
+  html body[data-ui-mode="driving"] .route-guide .rg-text em { font-size: 11.5px !important; }
+  html body[data-ui-mode="driving"] .route-guide .rg-turn { min-width: 36px !important; }
+  html body[data-ui-mode="driving"] .route-guide .rg-turn svg { width: 24px !important; height: 24px !important; }
+  /* How far is left is beside the street's name, and Auto is one of the round buttons */
+  html body[data-ui-mode="driving"] .route-guide .rg-trip,
+  html body[data-ui-mode="driving"] .route-guide .rg-auto { display: none !important; }
+  html body[data-ui-mode="driving"] .route-guide .rg-x { width: 30px !important; height: 40px !important; margin: 0 !important; background: none !important; }
+
+  html body .drive-controls .drive-top {
+    top: calc(var(--dv-row) + 40px + var(--dv-guide)) !important;
+    left: calc(env(safe-area-inset-left, 0px) + 8px) !important;
+    right: auto !important;
+    max-width: none !important;
+    flex-wrap: nowrap !important;
+    gap: 5px !important;
+  }
+  html body .drive-controls .drive-top > .drive-chip {
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    background: rgba(10, 20, 15, 0.42) !important;
+    color: #fff !important;
+    font: 700 16px/1 var(--nl-font) !important;
+    box-shadow: none !important;
+  }
+  html body .drive-controls .drive-top > .drive-chip[data-refuel] { width: auto !important; padding: 0 9px !important; border-radius: 18px !important; font-size: 12px !important; }
+  html body .drive-chip i { font-style: normal; }
+  html body .drive-chip i.is-low { color: #fca5a5; }
+  html body .drive-controls .drive-top > .drive-chip.is-on { background: #facc15 !important; }
+
+  /* The seller, and anything said while driving: plain words under the buttons */
+  html body .drive-controls .drive-seller {
+    position: absolute;
+    top: calc(var(--dv-row) + 78px + var(--dv-guide));
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+    max-width: calc(100vw - 24px);
+    white-space: nowrap;
+  }
+  html body[data-ui-mode="driving"] #game-toast-container {
+    top: calc(var(--dv-row) + 114px + var(--dv-guide)) !important;
+    left: calc(env(safe-area-inset-left, 0px) + 12px) !important;
+    right: 12px !important;
+    align-items: flex-start !important;
+    gap: 2px !important;
+  }
+  html body[data-ui-mode="driving"]:has(.drive-seller[hidden]) #game-toast-container { top: calc(var(--dv-row) + 82px + var(--dv-guide)) !important; }
+  html body[data-ui-mode="driving"] .game-toast {
+    background: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    color: #fff !important;
+    font: 600 13px/1.3 var(--nl-font) !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.6) !important;
+    max-width: min(420px, 100%) !important;
+  }
+  html body[data-ui-mode="driving"] .game-toast .game-toast-icon { display: none !important; }
+  html body[data-ui-mode="driving"] .game-toast:not(:last-child) { display: none !important; }
+  html body[data-ui-mode="driving"] .hud-enter-here {
+    top: auto;
+    bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+    left: calc(env(safe-area-inset-left, 0px) + 10px);
+    right: auto;
+    transform: none;
+    max-width: 46vw;
+    padding: 0 12px;
+    min-height: 36px;
+    font-size: 12.5px;
+    background: rgba(10, 20, 15, 0.5);
+    box-shadow: none;
+  }
+
+  /* The wheel: a ring to look through, that turns with the thumb */
+  html body .drive-controls .drive-steer {
+    left: calc(env(safe-area-inset-left, 0px) + 12px) !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 14px) !important;
+    width: 124px !important;
+    height: 124px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    background: rgba(10, 20, 15, 0.16) !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    display: block !important;
+  }
+  .drive-wheel { width: 100%; height: 100%; display: block; pointer-events: none; transition: transform 0.08s linear; }
+  .drive-wheel :is(.dw-rim, .dw-spokes, .dw-top) { fill: none; stroke-linecap: round; }
+  .drive-wheel .dw-rim { stroke: rgba(255, 255, 255, 0.72); stroke-width: 9; }
+  .drive-wheel .dw-spokes { stroke: rgba(255, 255, 255, 0.5); stroke-width: 6; }
+  .drive-wheel .dw-hub { fill: rgba(255, 255, 255, 0.42); }
+  .drive-wheel .dw-top { stroke: #16a34a; stroke-width: 9; }
+  .drive-steer.is-down .dw-rim { stroke: rgba(255, 255, 255, 0.92); }
+
+  html body .drive-controls .drive-speed {
+    left: calc(env(safe-area-inset-left, 0px) + 12px) !important;
+    right: auto !important;
+    width: 124px !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 141px) !important;
+    transform: none !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    color: #fff !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.6) !important;
+  }
+  html body .drive-controls .drive-speed b, html body .drive-controls .drive-speed span { color: #fff !important; }
+  html body .drive-controls .drive-speed b { font-size: 20px !important; }
+
+  html body .drive-controls .drive-right {
+    right: calc(env(safe-area-inset-right, 0px) + 12px) !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 16px) !important;
+    gap: 9px !important;
+  }
+  html body .drive-controls .drive-row { gap: 9px !important; align-items: center !important; }
+  html body .drive-controls .drive-row > button {
+    padding: 0 !important;
+    border: 1.5px solid rgba(255, 255, 255, 0.55) !important;
+    border-radius: 50% !important;
+    display: grid !important;
+    place-items: center !important;
+    color: #fff !important;
+    text-align: center !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+  html body .drive-controls :is(.drive-drift, .drive-horn, .drive-out) {
+    width: 48px !important;
+    height: 48px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    background: rgba(10, 20, 15, 0.42) !important;
+    font: 800 9.5px/1.05 var(--nl-font) !important;
+  }
+  html body .drive-controls .drive-pedal { font: 800 12px/1 var(--nl-font) !important; }
+  html body .drive-controls .drive-brake { width: 62px !important; height: 62px !important; background: rgba(190, 28, 60, 0.62) !important; }
+  html body .drive-controls .drive-gas { width: 72px !important; height: 72px !important; background: rgba(14, 122, 78, 0.68) !important; }
+  html body .drive-controls :is(.drive-pedal, .drive-drift).is-down { filter: brightness(1.3); transform: scale(0.95); }
+}
+
+/* At the wheel with the phone on its side: the turn goes beside the street's name, on the one row */
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  body[data-ui-mode="driving"]:has(.route-guide:not([hidden])) { --dv-guide: 0px; }
+  .drive-street { max-width: calc(50vw - 200px) !important; min-width: 120px; }
+  html body[data-ui-mode="driving"] .route-guide {
+    top: var(--dv-row) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: 290px !important;
+  }
+  html body .drive-controls .drive-steer { width: 116px !important; height: 116px !important; }
+  html body .drive-controls .drive-speed { width: 116px !important; bottom: calc(env(safe-area-inset-bottom, 0px) + 131px) !important; }
+}
+
+/* A very narrow phone (large text): the small map gives a little of its room to the words */
+@media (max-width: 340px) and (pointer: coarse) {
+  body[data-ui-mode="driving"] { --dv-side: calc(env(safe-area-inset-right, 0px) + 98px); }
+  html body #nl-minimap.nl-minimap { width: 84px !important; height: 84px !important; }
+}

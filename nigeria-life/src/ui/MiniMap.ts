@@ -11,6 +11,7 @@ const PICK_AGAIN = 60;
  */
 export class MiniMap {
   private readonly el: HTMLDivElement;
+  public onTap: (() => void) | null = null;
   private readonly canvas: HTMLCanvasElement;
   private readonly g: CanvasRenderingContext2D | null;
   private shown = false;
@@ -31,7 +32,8 @@ export class MiniMap {
     this.el = document.createElement('div');
     this.el.id = 'nl-minimap';
     this.el.className = 'nl-minimap';
-    this.el.setAttribute('aria-hidden', 'true');
+    this.el.setAttribute('role', 'button');
+    this.el.setAttribute('aria-label', 'Small map. Tap to choose where to go');
     this.canvas = document.createElement('canvas');
     const px = Math.round(150 * Math.min(2, window.devicePixelRatio || 1));
     this.canvas.width = this.canvas.height = px;
@@ -40,6 +42,8 @@ export class MiniMap {
     north.className = 'nl-minimap-north';
     north.textContent = 'N';
     this.el.append(this.canvas, north);
+    // A tap on it: where to?
+    this.el.addEventListener('click', () => this.onTap?.());
     document.body.appendChild(this.el);
   }
 
@@ -50,7 +54,7 @@ export class MiniMap {
   }
 
   /** Draws the map round (x, z), the car heading `heading` (forward is (sin, cos)); `route` is the way ahead, if any */
-  public update(x: number, z: number, heading: number, roads: readonly Zone[], route?: ReadonlyArray<{ x: number; z: number }> | null): void {
+  public update(x: number, z: number, heading: number, roads: readonly Zone[], route?: ReadonlyArray<{ x: number; z: number }> | null, turn?: { x: number; z: number } | null): void {
     if (!this.shown || !this.g) return;
     const now = performance.now();
     if (now - this.drawnAt < 90) return;
@@ -95,14 +99,27 @@ export class MiniMap {
     g.fillStyle = '#4b5563';
     for (const r of this.nearRoads) g.fillRect(r.minX, r.minZ, r.maxX - r.minX, r.maxZ - r.minZ);
     if (route && route.length > 1) {
-      g.strokeStyle = '#22c55e';
-      g.lineWidth = 3.2 / scale;
+      // The way: a broad blue line with a white edge, and a dot where the next turn is
       g.lineJoin = 'round';
       g.lineCap = 'round';
       g.beginPath();
       g.moveTo(route[0].x, route[0].z);
       for (const p of route) g.lineTo(p.x, p.z);
+      const wide = size / 150 / scale;
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 10 * wide;
       g.stroke();
+      g.strokeStyle = '#2563eb';
+      g.lineWidth = 6.5 * wide;
+      g.stroke();
+      if (turn) {
+        g.beginPath();
+        g.arc(turn.x, turn.z, 6 * wide, 0, Math.PI * 2);
+        g.fillStyle = '#ffffff';
+        g.fill();
+        g.lineWidth = 3 * wide;
+        g.stroke();
+      }
     }
     // The car: an arrow pointing up, in the middle
     g.setTransform(1, 0, 0, 1, 0, 0);
