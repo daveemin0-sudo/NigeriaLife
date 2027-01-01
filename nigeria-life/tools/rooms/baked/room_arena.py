@@ -93,4 +93,4 @@ for x in (-8.4, 8.4):
 # ---- a little of the day, through the high windows and the door
 for side, s in (('left', -1), ('right', 1)):
     for z in (-4.5, 0, 4.5, 9): R.glow_sheet((s * (X + .28), 5.6, z + 1.3 * s), (0, 0, -2.6 * s), (0, 1.1, 0), (.72, .84, 1), 2.4)
-if __name__ == '__main__': R.finish(lamp_level=.27, day_level=.30)
+if __name__ == '__main__': R.finish(lamp_level=.34, day_level=.36)
