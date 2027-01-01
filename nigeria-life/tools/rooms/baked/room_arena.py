@@ -8,11 +8,11 @@ H = math.pi / 2
 R = Room('arena', 24, 26, 5, probe=(0, 2.0, -1))
 X, Z, TOP = 11.76, 12.76, 7.6
 WALL, FELT, OAK, BLACK, STEEL = 0x3b404d, 0x46527a, 0x6b4428, 0x0e0f12, 0x55595f
-aim = furniture({0x1e2f5f: ('cloth', 0x26325a), 0x26396e: ('cloth', 0x2c3a66), 0x2c4382: ('cloth', 0x324270), 0x3a3d42: ('plastic', 0x24262a), 'steel': ('steel', 0x4a4d52), 0xf4efe4: ('leather', 0xe9e2d2), 0x1c2034: ('cloth', 0x1c2034), 0x2c3458: ('cloth', FELT), 0x141518: ('plastic', 0x101114), 0x17181b: ('plastic', 0x14151a), 0x8a1420: ('gloss', 0x8a1420), 0x3a3229: ('cloth', 0x3a3229)}, rest='plastic')
+aim = furniture({0x1e2f5f: ('cloth', 0x2c3247), 0x26396e: ('cloth', 0x333a52), 0x2c4382: ('cloth', 0x394159), 0x3a3d42: ('plastic', 0x24262a), 'steel': ('steel', 0x4a4d52), 0xf4efe4: ('leather', 0xe9e2d2), 0x1c2034: ('cloth', 0x1c2034), 0x2c3458: ('cloth', FELT), 0x141518: ('plastic', 0x101114), 0x17181b: ('plastic', 0x14151a), 0x8a1420: ('gloss', 0x8a1420), 0x3a3229: ('cloth', 0x3a3229)}, rest='plastic')
 # ---- floor and aisle
 R.flat('floor', (-X, 0, Z), (2 * X, 0, 0), (0, 0, -2 * Z), 0x3c4254, 'pile', group='floor', per=36, scale=1.3)
-R.flat('aisle', (-.72, .008, 10.6), (1.44, 0, 0), (0, 0, -18.4), 0x1e3168, 'pile', group='floor', per=36)
-for s in (-1, 1): R.flat(f'aisle edge {s}', (s * .68 - .02, .011, 10.6), (.04, 0, 0), (0, 0, -18.4), 0xb9c3da, 'pile', group='floor', per=10)
+R.flat('aisle', (-.72, .008, 10.6), (1.44, 0, 0), (0, 0, -18.4), 0x232c48, 'pile', group='floor', per=36)
+for s in (-1, 1): R.flat(f'aisle edge {s}', (s * .68 - .02, .011, 10.6), (.04, 0, 0), (0, 0, -18.4), 0xa8acb4, 'pile', group='floor', per=10)
 # ---- walls: a black skirting, ribs of oak and padded cloth with lamps at their feet, dark paint and high windows over them
 high = [[(z - 1.3, 5.6), (z + 1.3, 5.6), (z + 1.3, 6.7), (z - 1.3, 6.7)] for z in (-4.5, 0, 4.5, 9)]
 for side, s in (('left', -1), ('right', 1)):

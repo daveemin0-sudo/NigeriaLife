@@ -114,11 +114,12 @@ class Room:
         r = np.arange(n); off = (np.modf(np.sin(where * 12.9898 + 4.1) * 43758.5453)[0] + 1) % 1; off2 = (np.modf(np.sin(where * 78.233 + 1.7) * 12543.123)[0] + 1) % 1
         return np.stack([P[r, :, a] / metres + off[:, None], P[r, :, b] / metres + off2[:, None]], -1)
 
-    def put(self, name, x, z, t=0, y=0, size=1, group='pieces', of=None, tint=None, longest=.5, lift=1):
+    def put(self, name, x, z, t=0, y=0, size=1, group='pieces', of=None, tint=None, longest=.5, lift=1, unlit=False):
         """A shaped piece. `of`: {colour or kind: matter}, or a function (kind, colour) -> matter or (matter, tint)"""
         s = np.array([size] * 3 if np.ndim(size) == 0 else size, float); R = turn(t)
         for kind, P, N, C, sh in kit(name):
             p = (P * s); w = p @ R.T + [x, y, z]; nn = N / s; nn = nn / np.maximum(1e-9, np.linalg.norm(nn, axis=1, keepdims=True)); nn = nn @ R.T
+            if kind == 'glow' and unlit: continue
             if kind in ('glass', 'glow'):
                 self.bins.setdefault(('over ' if group == 'over' else '') + kind, []).append((w, nn, C)); continue
             # (by shape: each has one colour)

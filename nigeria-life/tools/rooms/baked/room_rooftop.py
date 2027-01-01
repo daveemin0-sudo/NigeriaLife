@@ -38,7 +38,7 @@ for x in (-4.1, 4.1): R.box(.14, 2.6, .14, x, 0, -6.1, 0x4f3420, 'wood');
 R.box(8.5, .16, 1.3, 0, 2.6, -6.1, 0x3b2617, 'wood', longest=.8, group='over'); R.box(8.5, .03, 1.34, 0, 2.58, -6.1, GOLD, 'gold', group='over')
 # ---- seats about their fires
 for i, (x, z) in enumerate([(-6, 0), (-2, 2), (2, 2), (6, 0)]):
-    R.put('roofsofa', x, z, math.pi, of=aim, longest=.6); R.put('firetable', x, z - 1.1, of=aim); R.put('smallchops' if i % 2 else 'service', x + (.27 if i % 2 else 0), z - 1.1 + (0 if i % 2 else .24), x, .44, .7, of=aim)
+    R.put('roofsofa', x, z, math.pi, of=aim, longest=.6); R.put('firetable', x, z - 1.1, of=aim, unlit=True); R.put('smallchops' if i % 2 else 'service', x + (.27 if i % 2 else 0), z - 1.1 + (0 if i % 2 else .24), x, .44, .7, of=aim)
     R.flat('rug', (x - 1.45, .012, z + .62), (2.9, 0, 0), (0, 0, -2.5), 0x8d8371 if i % 2 else 0x6f7a78, 'jacquard', group='floor', per=24, scale=.8); R.lamp('point', (x, .74, z - 1.1), 15, (1, .48, .16), .1, when='lamp'); R.lamp('point', (x, .74, z - 1.1), 3, (1, .48, .16), .1, when='day')
 for x, z, t, n, h in ((-8.9, 1.4, 0, 'palm', 1.35), (9.0, 1.5, 2, 'palm', 1.35), (-4.4, 3.4, 1, 'palm', 1.15)): R.put(n, x, z, t, 0, h, of=leaf)
 for x, z, t in ((-9.1, 7.9, 0), (9.1, 7.9, 1), (-9.0, -2.4, 2), (9.1, -2.0, 1)): R.model('potted_plant_02', x, z, t, height=1.25, of={'': 'leaf', 'potted_plant_02_pot': 'plaster'})

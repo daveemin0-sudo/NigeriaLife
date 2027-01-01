@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FireAndSmoke } from '../../world/street/FireAndSmoke';
 import { board, daylight, flat, garden, glassLight, leadedGlass, lit, neon, onyx, painted, painting, poolFloor, prayerClock, roseGlass, roundel, worshipScreen } from '../real/HallPictures';
 import { dress, litNow, litRoom, type LitRoom } from '../real/LitRoom';
 import { roofView } from '../real/RoofView';
@@ -118,6 +119,8 @@ export const ROOF_SOFAS: Array<[x: number, z: number]> = [[-6, 0], [-2, 2], [2, 
 function rooftop(room: THREE.Object3D, file: LitRoom): THREE.Object3D[] {
   const { inside, over } = dress(room, file, 0.3), front = 9 - FACE;
   over.add(flat(neon('Ivory', '#ff8a5c'), 3.3, 1.1, 5.2, 2.6, front - 0.5, Math.PI), flat(neon('EKO FOR SHOW', '#ffcf7a', '600 84px Inter, Arial, sans-serif'), 3.6, 1.2, -5.2, 2.3, front - 0.12, Math.PI));
+  // The fires on the tables move, as the suya grill's do
+  inside.add(new FireAndSmoke(ROOF_SOFAS.flatMap(([x, z]) => [0.4, 1.7].map((yaw) => ({ x, y: 0.475, z: z - 1.1, long: 0.13, yaw, high: 0.46, smoke: 0 })))));
   return [roofView(10 - FACE + 0.06, -9 + FACE - 0.02, 7.2, 8.9), inside, over];
 }
 
