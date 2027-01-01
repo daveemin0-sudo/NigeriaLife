@@ -14,7 +14,7 @@ function chainLink(): THREE.MeshStandardMaterial {
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
   g.strokeStyle = '#a9afb3';
-  g.lineWidth = 3.2;
+  g.lineWidth = 2;
   for (let i = -128; i <= 256; i += 16) {
     g.beginPath();
     g.moveTo(i, 0); g.lineTo(i + 128, 128);

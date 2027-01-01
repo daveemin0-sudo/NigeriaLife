@@ -5,6 +5,7 @@ import type { PlaceSpec, PlaceInterior, StationChoice } from './PlaceInterior';
 import { MallCrowd, MallPlayer, type CrowdSpot } from '../mall/MallCrowd';
 import { SignSheet } from '../../world/kit/SignSheet';
 import { TRADES, standLadipo, type Put, type Trade } from '../../world/kit/LadipoShops';
+import { seededRandom } from '../../graphics/MeshBaker';
 import { sketch } from '../../world/kit/Sketch';
 import { parkedCars, type Bay } from '../../world/expressway/Facades';
 
@@ -39,11 +40,45 @@ const buy = (label: string, price: number, id: string, name: string, icon: strin
   item: { id, name, icon, price, category: 'tool', usable: false, description: `From Ladipo market. ${name}.` } as Omit<Item, 'quantity'>,
 });
 
+/** The lane's ground: trodden earth, black where oil has been let out on it, with the grit and the wheel marks over that */
+function oiledEarth(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d')!;
+  const rand = seededRandom(77);
+  g.fillStyle = '#6a5b48';
+  g.fillRect(0, 0, 512, 512);
+  // (drawn over the edges too, so that it repeats without a seam)
+  const blot = (x: number, y: number, r: number, ink: string) => {
+    for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) {
+      if (x + ox + r < 0 || x + ox - r > 512 || y + oy + r < 0 || y + oy - r > 512) continue;
+      const q = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+      q.addColorStop(0, ink);
+      q.addColorStop(1, ink.replace(/[\d.]+\)$/, '0)'));
+      g.fillStyle = q;
+      g.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r);
+    }
+  };
+  for (let i = 0; i < 70; i++) blot(rand() * 512, rand() * 512, 40 + rand() * 90, rand() < 0.6 ? 'rgba(34,28,23,0.34)' : 'rgba(138,118,90,0.28)');
+  for (let i = 0; i < 44; i++) blot(rand() * 512, rand() * 512, 8 + rand() * 34, 'rgba(16,14,13,0.7)');
+  for (let i = 0; i < 2600; i++) { g.fillStyle = rand() < 0.5 ? 'rgba(150,134,110,0.45)' : 'rgba(24,20,17,0.5)'; g.fillRect(rand() * 512, rand() * 512, 1 + rand() * 2.4, 1 + rand() * 2.4); }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(W / 4, L / 4);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 function build(b: Builder, group: THREE.Group): void {
   const sheet = new SignSheet();
   // Black earth, oil let out on it for thirty years
-  b.ground(0x3d362e, 2 * W, 2 * L, 0, 0.02, 0);
-  for (let i = 0; i < 26; i++) b.ground([0x24201c, 0x4d4438, 0x1c1a18][i % 3], 0.7 + (i % 4) * 0.5, 0.6 + (i % 3) * 0.55, ((i * 29) % 70) / 10 - 3.5, 0.022 + (i % 5) * 0.001, -L + 2 + ((i * 17) % 52));
+  const earth = new THREE.Mesh(new THREE.PlaneGeometry(2 * W, 2 * L).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: oiledEarth(), roughness: 0.96 }));
+  earth.position.y = 0.02;
+  earth.name = 'market earth';
+  earth.receiveShadow = true;
+  earth.userData.surface = true;
+  group.add(earth);
   const puts: Put[] = [];
   /** A lockup at `i` down one side, its boards, and the ground it takes up to the goods out at its front */
   const shop = (side: -1 | 1, i: number, trade: Trade, board = 0) => {

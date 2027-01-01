@@ -114,9 +114,9 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       // Bunting over the street
       for (let d = 12; d < place.depth - 4; d += 12) for (let i = 0; i < 9; i++) b.box([0xdc2626, 0xfacc15, 0x16a34a, 0x2563eb][i % 4], 0.05, 0.4, 0.5, at(d), 6.3 - Math.abs(i - 4) * 0.1, zc - street + 0.4 + i * (2 * street - 0.8) / 8, { solid: false });
       // The arch over the mouth of the street
-      for (const side of [-1, 1]) b.box(0x1d4ed8, 0.9, 7.5, 0.9, at(2), 0, zc + side * (street + 0.6));
-      b.box(0x1d4ed8, 1, 1.6, 2 * street + 2.2, at(2), 7.5, zc, { solid: false });
-      for (const flip of [0, Math.PI]) sheet.add(['WELCOME TO COMPUTER VILLAGE', 'Otigba Street · Ikeja'], '#1d4ed8', '#ffffff', 2 * street + 1.6, 1.4, at(2) + (flip ? 0.52 : -0.52) * s, 8.3, zc, (flip ? Math.PI : 0) + (s < 0 ? Math.PI / 2 : -Math.PI / 2));
+      for (const side of [-1, 1]) k.obstruct(at(2) - 0.55, at(2) + 0.55, zc + side * 4.6 - 0.55, zc + side * 4.6 + 0.55, 8);
+      if (!sketch.on) void standLadipo(group, [{ thing: 'gate', x: at(2), z: zc, yaw: Math.PI / 2 }]);
+      for (const flip of [0, Math.PI]) sheet.add(['WELCOME TO COMPUTER VILLAGE', 'Otigba Street · Ikeja'], '#1d4ed8', '#ffffff', 8.8, 1.5, at(2) + (flip ? 0.4 : -0.4) * s, 7.62, zc, (flip ? Math.PI : 0) + (s < 0 ? Math.PI / 2 : -Math.PI / 2));
       const signs = sheet.build('otigba signs');
       if (signs) group.add(signs);
       return { name: 'Computer Village', category: 'Gadget market', description: 'Otigba Street, Ikeja: the biggest gadget market in Africa. Plazas of phones, laptops, earbuds and consoles, new and UK-used, and repairers at their tables on every pavement.' };
