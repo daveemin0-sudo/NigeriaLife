@@ -753,17 +753,27 @@ export function attachSparkDate(room: PlaceInterior, key: string): void {
   // Build a romantic reserved table setting with a rose vase and warm candle glow
   const b = new Builder();
   const [tx, tz] = spot.tableAt;
-  b.cylinder(0x1f2937, 0.38, 0.74, tx, 0, tz, { sides: 14 })
-    .cylinder(0xfef2f2, 0.44, 0.04, tx, 0.74, tz, { sides: 16 })
-    .cylinder(0xe11d48, 0.06, 0.18, tx - 0.08, 0.78, tz, { sides: 10 })
-    .cone(0xf43f5e, 0.09, 0.14, tx - 0.08, 0.96, tz, 10)
-    .cylinder(0xfef08a, 0.04, 0.12, tx + 0.1, 0.78, tz + 0.06, { glow: true });
+  // A dark round top on one brass leg, a vase of roses, a candle in its glass
+  b.cylinder(0xb8923e, 0.24, 0.025, tx, 0, tz, { sides: 24, topRadius: 0.22 })
+    .cylinder(0xb8923e, 0.035, 0.7, tx, 0.025, tz, { sides: 10 })
+    .cylinder(0xb8923e, 0.44, 0.012, tx, 0.728, tz, { sides: 30 })
+    .cylinder(0x2b1c18, 0.43, 0.04, tx, 0.74, tz, { sides: 30, topRadius: 0.425 })
+    .cylinder(0xdfe8ea, 0.032, 0.15, tx - 0.06, 0.78, tz, { sides: 12, topRadius: 0.045 });
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.4, r = i ? 0.055 + (i % 2) * 0.02 : 0, [rx, rz, ry] = [tx - 0.06 + Math.cos(a) * r, tz + Math.sin(a) * r, 1.02 - r * 0.9 + (i % 3) * 0.012];
+    b.cylinder(0x2f6b35, 0.005, ry - 0.9, (rx + tx - 0.06) / 2, 0.9, (rz + tz) / 2, { sides: 5 })
+      .shape(0xa8162c, new THREE.SphereGeometry(0.03, 9, 7), rx, ry, rz)
+      .shape(0xd02a44, new THREE.TorusGeometry(0.017, 0.008, 5, 9).rotateX(Math.PI / 2), rx, ry + 0.022, rz);
+    b.shape(0x3b7d40, new THREE.SphereGeometry(0.024, 7, 5).scale(1.3, 0.25, 0.7), tx - 0.06 + Math.cos(a + 1) * 0.06, 0.945, tz + Math.sin(a + 1) * 0.06, { yaw: -a });
+  }
+  b.cylinder(0x8a4a2a, 0.036, 0.06, tx + 0.13, 0.78, tz + 0.08, { sides: 12, topRadius: 0.042 })
+    .shape(0xffd27a, new THREE.SphereGeometry(0.014, 7, 6).scale(1, 1.7, 1), tx + 0.13, 0.858, tz + 0.08, { glow: true });
   // A chair each side of it: the date's to the left, the player's to the right
   const dateSeat: [number, number] = [tx - 0.82, tz];
   const mySeat: [number, number] = [tx + 0.82, tz];
   const mySide: [number, number] = [tx + 0.82, tz + 0.8];
-  chair(b, dateSeat[0], dateSeat[1], Math.PI / 2, 0x9f1239);
-  chair(b, mySeat[0], mySeat[1], -Math.PI / 2, 0x9f1239);
+  chair(b, dateSeat[0], dateSeat[1], Math.PI / 2, 0x4a1a24);
+  chair(b, mySeat[0], mySeat[1], -Math.PI / 2, 0x4a1a24);
   room.block(tx, tz, 0.45, 0.45, 0.8);
   room.block(dateSeat[0], dateSeat[1], 0.22, 0.22, 0.5);
   dateGroup.add(b.build(`spark_table_${key}`, { roughness: 0.5 }));

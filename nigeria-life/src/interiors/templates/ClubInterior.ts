@@ -9,6 +9,8 @@ import { clickBox } from '../../world/landmarks/Landmark';
 import { PlaceActions, type PlaceAction } from '../../destinations/PlaceActions';
 import { SoundEngine } from '../../audio/SoundEngine';
 import { ClubService, CLUB } from '../club/ClubService';
+import { beamMaterial, furnishClub, ledWall } from '../club/ClubFittings';
+import { Fitting, venueKit } from '../real/RoomKit';
 
 const DANCERS: Array<[number, number, string, 'male' | 'female', number]> = [
   [-3.6, -3, 'Kelechi', 'male', 0xf97316],
@@ -17,10 +19,10 @@ const DANCERS: Array<[number, number, string, 'male' | 'female', number]> = [
   [-4, -0.8, 'Zainab', 'female', 0xa855f7],
   [1.9, -0.7, 'Dayo', 'male', 0xfacc15],
   [-3.2, 1.3, 'Ifeoma', 'female', 0x10b981],
-  [1.4, 1.5, 'Femi', 'male', 0xef4444],
+  [1.4, 1.5, 'Sina', 'male', 0xef4444],
 ];
 
-const TILE_COLOURS = [0xec4899, 0x8b5cf6, 0x22d3ee, 0xfacc15, 0x10b981, 0xf97316];
+const BEAM_COLOURS = [0xec4899, 0x8b5cf6, 0x22d3ee, 0xf59e0b];
 
 /**
  * The nightclub: a desk at the door where the gate fee is paid, a dance floor under moving
@@ -50,7 +52,7 @@ export class ClubInterior {
       {
         id: 'npc_club_cashier', name: 'Amaka', role: 'Teller', title: 'Door desk', gender: 'female',
         relativePosition: CLUB.cashier.clone(), rotationY: 0, outfitColor: 0x111827,
-        dialogueGreeting: 'Good evening. Gate fee is five thousand, and you are in till we close.', actions: [],
+        dialogueGreeting: 'Good evening. Gate fee is five hundred thousand, and you are in till we close.', actions: [],
       },
       {
         id: 'npc_club_barman', name: 'Tunde', role: 'Barman', title: 'Barman', gender: 'male',
@@ -76,12 +78,12 @@ export class ClubInterior {
     const lounge: InteriorNPCDef[] = [
       {
         id: 'npc_club_guest_0', name: 'Chief Okoro', role: 'Guest', title: 'In the lounge', gender: 'male',
-        relativePosition: new THREE.Vector3(-7.5, 0, 2.2), rotationY: Math.PI / 2, outfitColor: 0xfef3c7,
+        relativePosition: new THREE.Vector3(-8.75, 0, 2.3), rotationY: Math.PI / 2, outfitColor: 0xfef3c7,
         dialogueGreeting: 'Young one, the lounge is for those who buy a bottle.', actions: [],
       },
       {
         id: 'npc_club_guest_1', name: 'Bisi', role: 'Guest', title: 'In the lounge', gender: 'female',
-        relativePosition: new THREE.Vector3(-7.1, 0, 3.5), rotationY: Math.PI * 0.75, outfitColor: 0xdb2777,
+        relativePosition: new THREE.Vector3(-8.75, 0, 3.25), rotationY: Math.PI / 2, outfitColor: 0xdb2777,
         dialogueGreeting: 'The DJ is on fire tonight.', actions: [],
       },
     ];
@@ -102,7 +104,7 @@ export class ClubInterior {
       ambientLightColor: 0xddd6fe,
       ambientLightIntensity: 1.7,
       rooms: [
-        { id: 'club_floor', name: 'Main room', size: CLUB.room, centerOffset: new THREE.Vector3(0, 0, 0), floorColor: 0x3a3350, wallColor: 0x4a2a78 },
+        { id: 'club_floor', name: 'Main room', size: CLUB.room, centerOffset: new THREE.Vector3(0, 0, 0), floorColor: 0x26222e, wallColor: 0x33204c },
       ],
       stations: [],
       npcs: [...staff, ...crowd, ...lounge],
@@ -110,6 +112,14 @@ export class ClubInterior {
 
     // The room itself is built the first time it is needed (see ensureBuilt)
   }
+
+  /** Plain shapes that say where things stand, until the furniture is here */
+  private standIns: THREE.Object3D[] = [];
+  private readonly fitting = new Fitting(() => this.group, furnishClub, () => this.standIns, venueKit);
+  /** The furniture is put in as the player comes, behind the fade */
+  public ready(): Promise<void> { return this.fitting.ready(); }
+  public rewarm(): boolean { return this.fitting.rewarm(); }
+  private screen: ReturnType<typeof ledWall> | null = null;
 
   private isBuilt = false;
   /**
@@ -150,15 +160,16 @@ export class ClubInterior {
     const origin = this.group.position;
     const at = (x: number, z: number) => new THREE.Vector3(origin.x + x, 0, origin.z + z);
     const { width, length, height } = CLUB.room;
-    this.group.add(InteriorPrefabs.createRoom(width, length, height, 0x3a3350, 0x4a2a78, { ceiling: 'dark', front: false }));
+    this.group.add(InteriorPrefabs.createRoom(width, length, height, 0x26222e, 0x33204c, { ceiling: 'dark', front: false }));
 
-    const b = new Builder();
+    // (what stands on the floor in `b`, till its furniture comes; what is part of the room in `shell`)
+    const b = new Builder(), shell = new Builder();
     const BLACK = 0x0f0f14;
     const PINK = 0xec4899;
     const CYAN = 0x22d3ee;
 
     // The dance floor, a step of dark glass the lit tiles sit in
-    b.box(BLACK, CLUB.floor.halfWidth * 2 + 0.3, 0.06, CLUB.floor.halfLength * 2 + 0.3, CLUB.floor.x, 0, CLUB.floor.z);
+    shell.box(BLACK, CLUB.floor.halfWidth * 2 + 0.3, 0.06, CLUB.floor.halfLength * 2 + 0.3, CLUB.floor.x, 0, CLUB.floor.z);
 
     // The DJ: a desk with two decks and a mixer, and a stack of speakers either side
     const booth = CLUB.booth;
@@ -201,16 +212,21 @@ export class ClubInterior {
     }
 
     // Toilets, off the room
-    b.box(0x111827, 0.1, 2.3, 1.1, -9.9, 0, 5.6);
+    shell.box(0x111827, 0.1, 2.3, 1.1, -9.9, 0, 5.6);
 
     // Light round the walls, and a rig over the floor
-    b.box(PINK, width - 1, 0.1, 0.06, 0, 3.7, -length / 2 + 0.18, { glow: true });
-    b.box(CYAN, 0.06, 0.1, length - 1, -width / 2 + 0.18, 3.7, 0, { glow: true }).box(CYAN, 0.06, 0.1, length - 1, width / 2 - 0.18, 3.7, 0, { glow: true });
+    shell.box(PINK, width - 1, 0.1, 0.06, 0, 3.7, -length / 2 + 0.18, { glow: true });
+    shell.box(CYAN, 0.06, 0.1, length - 1, -width / 2 + 0.18, 3.7, 0, { glow: true }).box(CYAN, 0.06, 0.1, length - 1, width / 2 - 0.18, 3.7, 0, { glow: true });
     for (const z of [CLUB.floor.z - 2.2, CLUB.floor.z + 2.2]) b.box(0x27272a, CLUB.floor.halfWidth * 2 + 1, 0.14, 0.14, CLUB.floor.x, 4.2, z);
-    this.group.add(b.build('club fittings'));
+    const plain = b.build('club fittings');
+    this.standIns.push(plain);
+    this.group.add(plain, shell.build('club shell'));
+    this.screen = ledWall(9.4, 2.9);
+    this.screen.mesh.position.set(booth.x, 2.15, -length / 2 + 0.2);
+    this.group.add(this.screen.mesh);
 
     const name = signBoard([CLUB.name.toUpperCase()], 5, 1.1, '#0a0a0f', '#f0abfc');
-    name.position.set(booth.x, 3, -length / 2 + 0.24);
+    name.position.set(booth.x, 3, -length / 2 + 0.25);
     const fee = signBoard([`GATE FEE  ₦${CLUB.gateFee.toLocaleString()}`], 2.3, 0.4, '#0a0a0f', '#67e8f9');
     fee.position.set(desk.x, 0.78, desk.z + 0.48);
     const toilets = signBoard(['TOILETS'], 1.2, 0.3, '#0a0a0f', '#e5e7eb');
@@ -250,8 +266,8 @@ export class ClubInterior {
     // Beams from the rig, sweeping the floor
     const cone = new THREE.ConeGeometry(1.5, 4.1, 18, 1, true);
     cone.translate(0, -2.05, 0);
-    TILE_COLOURS.slice(0, 4).forEach((hex, index) => {
-      const beam = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.11, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    BEAM_COLOURS.forEach((hex, index) => {
+      const beam = new THREE.Mesh(cone, beamMaterial(hex, 4.1));
       beam.position.set(CLUB.floor.x + (index % 2 === 0 ? -2.2 : 2.2), 4.15, CLUB.floor.z + (index < 2 ? -2.2 : 2.2));
       this.beams.push(beam);
       this.group.add(beam);
@@ -332,6 +348,9 @@ export class ClubInterior {
       const isBarman = npcDef.id === 'npc_club_barman';
       if (isCashier) cashier = npc;
       if (isBarman) barman = npc;
+      if (isCashier || isBarman || npcDef.id === 'npc_club_dj') npc.keepAt({ legs: 'stand', arms: 'work' });
+      else if (npcDef.id.startsWith('npc_club_dancer_')) npc.keepAt({ legs: 'dance', arms: 'rest' });
+      else if (npcDef.id.startsWith('npc_club_guest_')) npc.keepAt({ legs: 'sit', arms: npcDef.gender === 'female' ? 'talk' : 'rest', height: 0.46 });
       if (npcDef.id.startsWith('npc_club_dancer_')) {
         this.dancers.push({ npc, phase: this.dancers.length * 1.7, yaw: npcDef.rotationY });
         this.service.nav.blockDisc(npcDef.relativePosition.x, npcDef.relativePosition.z, 0.3);
@@ -357,13 +376,15 @@ export class ClubInterior {
     if (cashier && barman) this.service.setStaff(cashier.actor, barman.actor);
   }
 
+  /** The floor's squares are black glass with light under them: rings run out from the middle, one colour giving way to the next */
   private lightTiles(beat: number): void {
     const colour = new THREE.Color();
+    const columns = Math.round(CLUB.floor.halfWidth * 2), rows = Math.round(CLUB.floor.halfLength * 2);
     for (let i = 0; i < this.tiles.count; i++) {
-      const pick = (i * 7 + beat * 5 + Math.floor(i / 8) * 3) % TILE_COLOURS.length;
-      // Some tiles rest each beat, so the floor flickers and does not just change colour
-      const lit = (i * 13 + beat * 7) % 5 === 0 ? 0.18 : 0.85;
-      this.tiles.setColorAt(i, colour.setHex(TILE_COLOURS[pick]).multiplyScalar(lit));
+      const [c, r] = [i % columns, Math.floor(i / columns)];
+      const ring = Math.max(Math.abs(c - (columns - 1) / 2), Math.abs(r - (rows - 1) / 2));
+      const wave = Math.max(0, Math.cos((ring - beat * 0.9) * 1.25));
+      this.tiles.setColorAt(i, colour.setHSL((0.78 + 0.14 * Math.sin(beat * 0.11 + ring * 0.25)) % 1, 0.82, 0.03 + 0.24 * wave ** 2));
     }
     if (this.tiles.instanceColor) this.tiles.instanceColor.needsUpdate = true;
   }
@@ -378,6 +399,7 @@ export class ClubInterior {
       this.beat = beat;
       this.lightTiles(beat);
     }
+    this.screen?.run(time);
     this.beams.forEach((beam, index) => {
       beam.rotation.x = Math.sin(time * 1.3 + index * 1.9) * 0.5;
       beam.rotation.z = Math.cos(time * 1.1 + index * 2.3) * 0.5;
@@ -385,8 +407,7 @@ export class ClubInterior {
     // The crowd on the floor moves to it
     for (const dancer of this.dancers) {
       if (dancer.npc.actor.busy) continue;
-      dancer.npc.group.position.y = Math.abs(Math.sin(time * 5.87 + dancer.phase)) * 0.13;
-      dancer.npc.group.rotation.y = dancer.yaw + Math.sin(time * 2.93 + dancer.phase) * 0.55;
+      dancer.npc.group.rotation.y = dancer.yaw + Math.sin(time * 0.7 + dancer.phase) * 0.5;
     }
   }
 }

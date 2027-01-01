@@ -117,7 +117,7 @@ export async function run(browser, check) {
     const interior = window.game.world.interiorManager.club;
     const colour = [];
     interior.tiles.getColorAt(3, { r: 0, g: 0, b: 0, setRGB() {}, fromArray(a, o) { colour.push(a[o], a[o + 1], a[o + 2]); return this; } });
-    return { dancer: interior.dancers.map((d) => +d.npc.group.position.y.toFixed(3)), turn: +interior.dancers[0].npc.group.rotation.y.toFixed(3), tile: colour.map((c) => +c.toFixed(3)).join(',') };
+    return { dancer: interior.dancers.map((d) => +d.npc.humanRig.leftArm.rotation.x.toFixed(3)), turn: +interior.dancers[0].npc.group.rotation.y.toFixed(3), tile: colour.map((c) => +c.toFixed(3)).join(',') };
   });
   const before1 = await lively();
   await advance(page, 0.83);

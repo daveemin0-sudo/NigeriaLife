@@ -40,10 +40,10 @@ export interface Moves {
 /** Joints far-off shapes are moved by (the first of the list; fingers, face and toes follow these) */
 export const FAR_JOINTS = 20;
 /** What the crowd is posed from, and how finely (frames a second) */
-const CROWD: Record<string, number> = { idle: 6, idle2: 8, idle3: 8, walk: 15, walk2: 15, run: 15, talk: 10, talk2: 10, talk3: 10, listen: 6, laugh: 10, phone: 6, text: 5, dance: 12, dance2: 12, sit: 5, sit_talk: 8, kneel: 4, clap: 12, bag: 5, fall: 6 };
+const CROWD: Record<string, number> = { idle: 6, idle2: 8, idle3: 8, walk: 15, walk2: 15, run: 15, talk: 10, talk2: 10, talk3: 10, listen: 6, laugh: 10, phone: 6, text: 5, dance: 12, dance2: 12, sit: 5, sit_talk: 8, kneel: 4, clap: 12, bag: 5, fall: 6, work: 6 };
 /**
  * Movements made from the recorded ones by putting the hands somewhere: a lead held in one hand, a cat held to
- * the chest in both arms. Where each hand goes is in metres from between the feet, x to their left, z in front.
+ * the chest in both arms, both on the table someone sits at. Where each hand goes is in metres from between the feet, x to their left, z in front.
  */
 type At = [number, number, number];
 const HANDS: Record<string, { from: string; right: At; left?: At; /** Which way the fingers of each hand lie */ along?: { right: At; left: At } }> = {
@@ -51,6 +51,7 @@ const HANDS: Record<string, { from: string; right: At; left?: At; /** Which way 
   lead_idle: { from: 'idle', right: [-0.27, 0.95, 0.2] },
   carry: { from: 'walk', right: [0.07, 1.035, 0.2], left: [0.1, 1.2, 0.285], along: { right: [0.95, 0.12, 0.05], left: [-0.88, -0.12, -0.42] } },
   carry_idle: { from: 'idle', right: [0.07, 1.035, 0.2], left: [0.1, 1.2, 0.285], along: { right: [0.95, 0.12, 0.05], left: [-0.88, -0.12, -0.42] } },
+  desk: { from: 'sit', right: [-0.13, 0.86, 0.27], left: [0.13, 0.86, 0.29], along: { right: [0.25, -0.15, 0.95], left: [-0.25, -0.15, 0.95] } },
 };
 /** Metres made in one stride of each walk (measured from the recordings) */
 export const STRIDE: Record<Gender, Record<string, number>> = {

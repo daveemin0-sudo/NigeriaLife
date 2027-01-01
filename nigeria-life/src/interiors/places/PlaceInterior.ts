@@ -5,10 +5,11 @@ import { Sequence, steps } from '../../interactions/Sequence';
 import type { InteriorDefinition, InteriorNPCDef } from '../InteriorTypes';
 import type { ShellLook } from '../real/RoomShell';
 import { InteriorPrefabs } from '../InteriorPrefabs';
-import { Fitting, fromKit, placeKit } from '../real/RoomKit';
-import { FITTINGS } from './PlaceFittings';
+import { Fitting, fromKit } from '../real/RoomKit';
+import { FITTINGS, kitOf } from './PlaceFittings';
 import { InteriorNPCMesh } from '../InteriorNPCMesh';
 import { HumanMeshBuilder, type Outfit } from '../../graphics/HumanMeshBuilder';
+import { RigRegistry } from '../../graphics/people/RigRegistry';
 import { bakeToGeometry } from '../../graphics/MeshBaker';
 import type { InteractiveObject } from '../../world/World';
 import { floorSurface, repeated } from '../../graphics/Surfaces';
@@ -102,6 +103,8 @@ export interface StationSpec {
   choices: StationChoice[];
   /** Whoever it is done by comes and does it: on their feet beside the customer, or sat across from them at `seat` (x, z, which way) */
   tended?: { seat?: [number, number, number] };
+  /** Which seat is theirs and where it is stepped into from, where looking for it would take the low table for one */
+  seat?: { at: [number, number]; from: [number, number] };
 }
 
 export interface StaffSpec {
@@ -114,6 +117,10 @@ export interface StaffSpec {
   chef?: boolean;
   cap?: boolean;
   tie?: boolean;
+  /** Works sitting down, on a seat this high */
+  seat?: number;
+  /** Has their hands busy at what is before them while nobody speaks to them (one who sits always has) */
+  busy?: boolean;
   says: string;
 }
 
@@ -136,14 +143,14 @@ export interface PlaceSpec {
   /** What the room is furnished with, drawn in its own space (the door is at +z) */
   build(b: Builder, room: THREE.Group): void;
   /** The sign on the back wall */
-  sign?: { text: string; sub: string; bg: string; /** Where its middle goes (x, y) and its size, when what hangs on the wall needs the usual place */ at?: [number, number, number] };
+  sign?: { text: string; sub: string; bg: string; /** What it is written in (white) */ ink?: string; /** Where its middle goes (x, y) and its size, when what hangs on the wall needs the usual place */ at?: [number, number, number] };
   /** The street building this room is the inside of, when it is not a roadside plot */
   streetId?: string;
   /** Where on the street the player comes back out, when the building is not on the expressway */
   comeOut?: [number, number, number];
   staff: StaffSpec[];
   /** People there already: standing or sitting, facing which way */
-  regulars?: Array<{ at: [number, number]; facing: number; outfit: number; gender?: 'male' | 'female'; sit?: boolean; /** What they have on, when not the usual */ wear?: Outfit; /** Walking fast on the spot, this high off the floor */ runs?: number }>;
+  regulars?: Array<{ at: [number, number]; facing: number; outfit: number; gender?: 'male' | 'female'; sit?: boolean; /** Kept moving: on the dance floor, or in talk with whoever they face */ does?: 'dance' | 'talk'; /** What they have on, when not the usual */ wear?: Outfit; /** Walking fast on the spot, this high off the floor */ runs?: number }>;
   stations: StationSpec[];
   /** Anything that changes as the game goes on (a supermarket's shelves), added once the room is built */
   attach?(room: PlaceInterior): void;
@@ -256,7 +263,7 @@ export class PlaceInterior {
   /** The furniture is put in as the player comes, behind the fade */
   public async ready(): Promise<void> {
     const fit = FITTINGS[this.spec.key];
-    if (fit) await (this.fitting ??= new Fitting(() => this.group, fit, () => this.standIns, placeKit)).ready();
+    if (fit) await (this.fitting ??= new Fitting(() => this.group, fit, () => this.standIns, kitOf(this.spec.key))).ready();
   }
   public rewarm(): boolean { return this.fitting?.rewarm() ?? false; }
 
@@ -353,7 +360,7 @@ export class PlaceInterior {
     // What was built (not the people, nor the cards put in before or after): where the seats are found
     this.built = this.group.children.filter((child) => !before.has(child));
     if (this.spec.sign) {
-      const board = signBoard([this.spec.sign.text, this.spec.sign.sub], Math.min(width - 4, 10), 1.6, this.spec.sign.bg, '#ffffff');
+      const board = signBoard([this.spec.sign.text, this.spec.sign.sub], Math.min(width - 4, 10), 1.6, this.spec.sign.bg, this.spec.sign.ink ?? '#ffffff');
       if (openAir) {
         // Post sign near the entrance, not a back-wall board in a phantom room
         board.position.set(0, 1.4, length / 2 - 2.2);
@@ -387,6 +394,8 @@ export class PlaceInterior {
         outfitColor: s.outfit, gender: s.gender, hasChefHat: s.chef, hasPoliceCap: s.cap, hasTie: s.tie, dialogueGreeting: s.says, actions: [], light: this.spec.staff.length > 3,
       };
       const npc = new InteriorNPCMesh(def);
+      if (s.seat) npc.keepAt({ legs: 'sit', arms: 'work', height: s.seat });
+      else if (s.busy) npc.keepAt({ legs: 'stand', arms: 'work' });
       this.npcs.push(npc);
       this.group.add(npc.group);
       this.interactiveList.push({ mesh: npc.group, id: `interior_npc_${def.id}`, name: `${s.name} (${s.title})`, category: this.spec.name, description: s.says, interactionPoint: this.world(s.at[0] + Math.sin(s.facing) * 1.3, s.at[1] + Math.cos(s.facing) * 1.3) });
@@ -400,6 +409,16 @@ export class PlaceInterior {
         hairstyle: female ? (i % 2 ? 'braids' : 'gele') : r.wear ? 'fade' : 'short_crop',
       });
       rig.nameTag.visible = false;
+      if (r.does) {
+        // (moving, not one still shape)
+        const legs = r.does === 'dance' ? 'dance' as const : 'stand' as const, pose = { legs, arms: r.does === 'talk' ? 'talk' as const : 'rest' as const };
+        rig.group.position.set(r.at[0], 0, r.at[1]);
+        rig.group.rotation.y = r.facing;
+        this.group.add(rig.group);
+        let t = i * 1.7;
+        this.ticks.push((delta) => { RigRegistry.notePose(rig, pose); rig.updateAnimation((t += delta), r.does); });
+        return;
+      }
       if (r.sit) {
         rig.leftLeg.rotation.x = rig.rightLeg.rotation.x = -1.42;
         if (rig.leftLowerLeg) rig.leftLowerLeg.rotation.x = 1.3;
@@ -614,6 +633,7 @@ export class PlaceInterior {
             if (c.legs) host.actor.pose = { legs: 'stand', arms: 'rest' };
           });
           if (meal && done.ok && done.sequence) this.serve(c, host, done.sequence);
+          if (st.tended && done.ok) this.attend(st, host, c.seconds ?? 5, st.stand);
         },
       })),
     });
@@ -899,7 +919,10 @@ export class PlaceInterior {
     const [sx, sz] = st.stand;
     let seat: [number, number] | null = null;
     let itself = false;
-    if (this.seatTop(ax, az)) {
+    if (st.seat) {
+      seat = st.seat.at;
+      itself = true;
+    } else if (this.seatTop(ax, az)) {
       seat = [ax, az];
       itself = true;
     } else {
@@ -944,9 +967,9 @@ export class PlaceInterior {
     // Stepped into from the side nearer the way in when it has a back, else from in front
     const across: [number, number] = [Math.cos(yaw!), -Math.sin(yaw!)];
     const toStand = Math.sign((sx - seat[0]) * across[0] + (sz - seat[1]) * across[1]) || 1;
-    const from: [number, number] = back
+    const from: [number, number] = st.seat?.from ?? (back
       ? [seat[0] + across[0] * 0.62 * toStand, seat[1] + across[1] * 0.62 * toStand]
-      : [seat[0] + Math.sin(yaw!) * 0.55, seat[1] + Math.cos(yaw!) * 0.55];
+      : [seat[0] + Math.sin(yaw!) * 0.55, seat[1] + Math.cos(yaw!) * 0.55]);
     const found = { seat: [+seat[0].toFixed(2), +seat[1].toFixed(2)] as [number, number], from, yaw: yaw!, added };
     this.seats.set(st.id, found);
     return found;
@@ -978,10 +1001,10 @@ export class PlaceInterior {
   }
 
   /** Whoever works the chair walks to it, does the work (clippers in the barber's hand), and goes back to where they were standing */
-  private attend(st: StationSpec, host: PlaceHost, seconds: number): void {
+  private attend(st: StationSpec, host: PlaceHost, seconds: number, standing?: [number, number]): void {
     const barber = this.npcs.find((n) => n.actor.name === st.who);
     if (!barber || barber.actor.sequence) return;
-    const { seat } = this.seatFor(st);
+    const seat = standing ?? this.seatFor(st).seat;
     const across = st.tended?.seat;
     // (on the side they come from, so as not to walk through the chair)
     const side = barber.group.position.x < seat[0] ? -1 : 1;
@@ -1006,12 +1029,12 @@ export class PlaceInterior {
       steps.face(actor, homeYaw),
     );
     else cut.add(
-      steps.walk(actor, beside, { ifStuck: 'snap', speed: 1.8 }),
+      steps.walk(actor, beside, { nav: this.nav, ifStuck: 'snap', speed: 2 }),
       steps.face(actor, customer),
       steps.call('clippers out', () => { if (/barber/i.test(st.role)) actor.carry(clippers); }),
-      steps.animate(actor, { arms: 'reach' }, Math.max(2.5, seconds - 0.4)),
+      steps.animate(actor, { arms: 'work' }, Math.max(2.5, seconds - home.distanceTo(beside) / 1.8 - 0.4)),
       steps.call('clippers down', () => { actor.letGo(); clippers.removeFromParent(); }),
-      steps.walk(actor, home, { ifStuck: 'snap', speed: 1.6 }),
+      steps.walk(actor, home, { nav: this.nav, ifStuck: 'snap', speed: 1.8 }),
       steps.face(actor, homeYaw),
     );
     cut.onEnd(() => { actor.letGo(); clippers.removeFromParent(); });

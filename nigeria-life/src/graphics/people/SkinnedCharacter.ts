@@ -29,7 +29,7 @@ function plainShadowed(part: THREE.Object3D): boolean {
 export type SkinnedAnimState =
   | 'idle' | 'walk' | 'run' | 'sprint' | 'sit' | 'sit_talk' | 'drive' | 'dance' | 'talk' | 'phone_call'
   | 'wave' | 'clap' | 'laugh' | 'listen' | 'text' | 'dance2'
-  | 'interact' | 'pickup' | 'push' | 'kneel' | 'fix' | 'lie' | 'crouch_walk' | 'walk_formal'
+  | 'interact' | 'work' | 'pickup' | 'push' | 'kneel' | 'fix' | 'lie' | 'crouch_walk' | 'walk_formal'
   /** Knocked down: the fall from its start, held lying where it ends; lying so already; getting up (the fall backwards) */
   | 'knocked' | 'down' | 'rise';
 
@@ -64,6 +64,7 @@ const ANIM_ALIASES: Record<SkinnedAnimState, string[]> = {
   sprint: ['sprint', 'run', 'Run'],
   sit_talk: ['sit_talk', 'sit', 'Sit'],
   interact: ['interact', 'talk'],
+  work: ['work', 'interact'],
   pickup: ['pickup', 'interact'],
   push: ['push', 'idle'],
   kneel: ['kneel', 'fix', 'sit'],
@@ -93,7 +94,7 @@ export function clipForPose(pose: PoseState): SkinnedAnimState {
     case 'walk':
       return pose.arms === 'carry' ? 'push' : 'walk';
     case 'sit':
-      return talking ? 'sit_talk' : 'sit';
+      return pose.arms === 'work' ? 'drive' : talking ? 'sit_talk' : 'sit';
     case 'lie':
       return 'lie';
     case 'kneel':
@@ -108,6 +109,7 @@ export function clipForPose(pose: PoseState): SkinnedAnimState {
       if (pose.arms === 'carry') return 'push';
       if (pose.arms === 'wave') return 'wave';
       if (pose.arms === 'clap') return 'clap';
+      if (pose.arms === 'work') return 'work';
       if (pose.arms === 'reach' || pose.arms === 'shake') return 'interact';
       if (talking) return 'talk';
       return 'idle';
@@ -672,7 +674,7 @@ export function movement({ root, scene, height, posture, clothRig, applyAppearan
     const state = clipForPose(pose);
     play(state, 0.3);
     // A bed's mattress lifts the sleeper onto it. A seat's cushion lifts the sitter so they sit on its top.
-    const sitting = state === 'sit' || state === 'sit_talk';
+    const sitting = pose.legs === 'sit';
     if (state === 'lie' && pose.height) root.position.y = groundY + pose.height;
     else if (sitting) root.position.y = groundY + sitLift(pose.height);
     else root.position.y = groundY;
