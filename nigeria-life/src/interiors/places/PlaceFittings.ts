@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { assemble, FAR, placeKit, roomKit, venueKit, type Put } from '../real/RoomKit';
+import { assemble, FAR, hallKit, placeKit, roomKit, venueKit, type Put } from '../real/RoomKit';
+import { HALLS } from './HallFittings';
 import type { GoodName, Placed } from '../real/Goods';
 import { stockShelves } from '../real/Goods';
 
@@ -194,7 +195,7 @@ const allenBank = (parts: Parts): THREE.Object3D[] => [
 /** What a place is furnished with once the kit has come, by its key */
 export const FITTINGS: Record<string, (parts: Parts) => THREE.Object3D[]> = {
   'lagos-barbers': barbers, 'allen-salon': salon, 'bisi-salon': salon, 'i-fitness': gym, 'balogun-market': market,
-  'allen-lounge': lounge, 'awolowo-fashion': fashion, 'awolowo-pharmacy': pharmacy, 'allen-bank': allenBank,
+  'allen-lounge': lounge, 'awolowo-fashion': fashion, 'awolowo-pharmacy': pharmacy, 'allen-bank': allenBank, ...HALLS,
 };
 /** The file a place's pieces are in */
-export const kitOf = (key: string) => (/^(allen-(lounge|bank)|awolowo-)/.test(key) ? venueKit : key in FITTINGS ? placeKit : roomKit);
+export const kitOf = (key: string) => (key in HALLS ? hallKit : /^(allen-(lounge|bank)|awolowo-)/.test(key) ? venueKit : key in FITTINGS ? placeKit : roomKit);

@@ -842,9 +842,9 @@ class Church {
     this.built = true;
     const plan = this.plan;
     const b = new Builder();
-    plan.build(b);
+    if (!this.room.furnished) plan.build(b);
     for (const [x, z] of plan.baskets) this.basketGroups.push(basketOn(b, this.group, x, z));
-    this.group.add(b.build(`${this.key} worship furniture`, { roughness: 0.7 }));
+    if (plan.baskets.length || !this.room.furnished) this.group.add(b.build(`${this.key} worship furniture`, { roughness: 0.7 }));
     this.crowd.build();
     this.choir.build();
     this.band.build();
@@ -885,7 +885,7 @@ class Church {
     if (plan.style === 'cathedral') {
       for (let i = 0; i < 12; i++) {
         const c = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 6), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
-        c.position.set(-9.15 + (i % 6) * 0.22, 1.07, -4.65 + Math.floor(i / 6) * 0.3);
+        c.position.set(-9.15 + (i % 6) * 0.22, 1.05, -4.65 + Math.floor(i / 6) * 0.3);
         c.visible = false;
         c.name = 'candle flame';
         this.group.add(c);
@@ -1383,6 +1383,16 @@ class Mosque {
   private build(): void {
     if (this.built) return;
     this.built = true;
+    if (!this.room.furnished) this.group.add(this.plain());
+    this.crowd.build();
+    this.crowd.go(['sit'], 0);
+    this.imam = new Figure(this.group, `${this.key}-imam`, 'Imam Abdullahi', MEN(0xf8fafc, 'agbada', { hairstyle: 'fila', skinTone: '#4a2e1c' }), [0, -7.3], Math.PI);
+    this.muezzin = new Figure(this.group, `${this.key}-muezzin`, 'Muezzin Sani', MEN(0xe7e5e4, 'senator', { hairstyle: 'fila', skinTone: '#5e3a22' }), [-4.6, -7.0], Math.PI);
+    this.imam.pose('kneel');
+  }
+
+  /** The hall in plain shapes, should its furniture not have come */
+  private plain(): THREE.Group {
     const b = new Builder();
     // The carpet in rows (saff), a line where each row stands, the imam's rug, the minbar
     b.box(0x7f1d1d, 10, 0.02, 6.4, 0, 0.005, -3.55);
@@ -1395,12 +1405,7 @@ class Mosque {
       b.box(0xf5f5f4, 0.9, h, 0.45, 2.6, 0, z).box(0xd4af37, 0.05, 0.9, 0.05, 2.15, h, z).box(0xd4af37, 0.05, 0.9, 0.05, 3.05, h, z);
     }
     b.box(0x14532d, 0.6, 1.0, 0.45, 5.5, 0, 7.6).box(0xd4af37, 0.4, 0.04, 0.2, 5.5, 1.0, 7.6);
-    this.group.add(b.build(`${this.key} worship furniture`, { roughness: 0.8 }));
-    this.crowd.build();
-    this.crowd.go(['sit'], 0);
-    this.imam = new Figure(this.group, `${this.key}-imam`, 'Imam Abdullahi', MEN(0xf8fafc, 'agbada', { hairstyle: 'fila', skinTone: '#4a2e1c' }), [0, -7.3], Math.PI);
-    this.muezzin = new Figure(this.group, `${this.key}-muezzin`, 'Muezzin Sani', MEN(0xe7e5e4, 'senator', { hairstyle: 'fila', skinTone: '#5e3a22' }), [-4.6, -7.0], Math.PI);
-    this.imam.pose('kneel');
+    return b.build(`${this.key} worship furniture`, { roughness: 0.8 });
   }
 
   private partAt(t: number): { part: MosquePart; start: number; end: number } {

@@ -213,8 +213,8 @@ export const PLACE_WORK: Record<string, WorkSpec[]> = {
     'Reception first, then room 204.',
     [
       task([-3.5, -7], [-3.5, -6], 'reach', 3, 'A guest checked in: passport, key card, "Welcome to Eko Grand."'),
-      task([6, -4.6], [6, -6], 'reach', 4, 'Room made up: fresh sheets, the towels folded into swans.'),
-      task([-6, 4.4], [-6, 3], 'carry', 2, 'Seafood okra served at table two.'),
+      task([10.5, 7.3], [11.1, 7.3], 'reach', 4, 'Towels rolled and stacked for the guests by the pool.'),
+      task([-7.75, 4.3], [-6.9, 3.6], 'carry', 2, 'Seafood okra served at table two.'),
     ]),
   ],
   'chop-express': [W('chop-express-crew',

@@ -199,9 +199,13 @@ export const PlaceLook: { apply: (look: NonNullable<StationChoice['look']>) => v
 
 /** A lounge is dark under a black ceiling, a room up in a hotel or a mall has no street at its front, a plain hall has boards overhead */
 export function lookOf(key: string): ShellLook {
-  const dark = /lounge|nightlife|underground|imperial|shrine|rooftop|hustle|cubana/.test(key);
-  const inner = /suite|-room$|-floor|-pool|upper|mall/.test(key);
-  return { ceiling: dark ? 'dark' : /market|viewing|amala|suya|salon|barber|polling|ladipo|chop|station|ibinabo|school/.test(key) ? 'boards' : 'tiles', front: !inner, band: key !== 'lagos-barbers' };
+  const dark = /lounge|nightlife|underground|imperial|shrine|hustle|cubana|faith-arena/.test(key);
+  const inner = /suite|-room$|-floor|-pool|upper|mall|rooftop/.test(key);
+  const timber = /cathedral|ecumenical|rooftop/.test(key), plaster = /mosque|eko-grand-hotel/.test(key);
+  return {
+    ceiling: dark ? 'dark' : timber ? 'timber' : plaster ? 'plaster' : /market|viewing|amala|suya|salon|barber|polling|ladipo|chop|station|ibinabo|school/.test(key) ? 'boards' : 'tiles',
+    front: !inner, band: !(timber || plaster || key === 'faith-arena' || key === 'lagos-barbers'),
+  };
 }
 
 export class PlaceInterior {
@@ -265,6 +269,8 @@ export class PlaceInterior {
     const fit = FITTINGS[this.spec.key];
     if (fit) await (this.fitting ??= new Fitting(() => this.group, fit, () => this.standIns, kitOf(this.spec.key))).ready();
   }
+  /** Its furniture has taken the plain shapes' place */
+  public get furnished(): boolean { return this.fitting?.in ?? false; }
   public rewarm(): boolean { return this.fitting?.rewarm() ?? false; }
 
   private isBuilt = false;
