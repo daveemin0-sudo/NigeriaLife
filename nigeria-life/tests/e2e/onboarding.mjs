@@ -113,8 +113,8 @@ export async function run(browser, check) {
     const c = document.getElementById('title-card');
     return { text: c?.innerText.replace(/\s+/g, ' ') ?? '', buttons: [...(c?.querySelectorAll('button') ?? [])].map((b) => b.textContent.trim()) };
   });
-  check('onboarding: a first visit is welcomed and offered "Start your life": no made-up life to continue, no name that is not theirs',
-    /Welcome/.test(title.text) && title.buttons.length === 1 && title.buttons[0] === 'Start your life' && !/Bayo/.test(title.text), title);
+  check('onboarding: a first visit is offered the story ("Enter Lagos") or its own way in: no made-up life to continue, no name that is not theirs',
+    /paid for a room in Lagos/.test(title.text) && title.buttons.length === 2 && title.buttons[0] === 'Enter Lagos' && title.buttons[1] === 'Skip the story' && !/Bayo/.test(title.text), title);
   const start = await p.tap('#title-continue');
   await wait(2500);
 

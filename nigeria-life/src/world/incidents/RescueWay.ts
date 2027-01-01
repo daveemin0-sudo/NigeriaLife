@@ -45,7 +45,7 @@ export function roadAt(roads: readonly Zone[], x: number, z: number, yaw: number
 }
 
 /** The lane a car would keep to from one place to another, or null if no road goes there */
-function laneWay(hooks: RoadHooks, from: Spot, to: Spot): THREE.Vector3[] | null {
+export function laneWay(hooks: RoadHooks, from: Spot, to: Spot): THREE.Vector3[] | null {
   const roads = hooks.roads();
   if (!roads) return null;
   // (the city's roads run for 35 km: those about the two places first, which is nearly always enough)

@@ -14,10 +14,10 @@ import { personMaterial, recolour, styleClothes } from './PeopleMaterial';
  */
 const dressers = new WeakMap<THREE.Object3D, (look: StreetLook, id?: number, face?: string) => void>();
 
-/** Dresses one of these people for a look (false: not one of them) */
-export function wearLook(root: THREE.Object3D, look: StreetLook, id?: number): boolean {
+/** Dresses one of these people for a look, with a face of their own if one is named (false: not one of them) */
+export function wearLook(root: THREE.Object3D, look: StreetLook, id?: number, face?: string): boolean {
   const dress = dressers.get(root);
-  dress?.(look, id);
+  dress?.(look, id, face);
   return !!dress;
 }
 

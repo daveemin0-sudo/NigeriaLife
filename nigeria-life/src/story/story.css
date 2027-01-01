@@ -1,0 +1,96 @@
+/* The story: black bars, who is speaking, the choices, the job in hand, the cards at the end */
+#nk { position: fixed; inset: 0; z-index: 9000; pointer-events: none; font-family: var(--nl-font, system-ui, sans-serif); color: #fff; --pad: max(12px, env(safe-area-inset-left, 0px)); }
+#nk button { font-family: inherit; pointer-events: auto; cursor: pointer; border: 0; color: inherit; -webkit-tap-highlight-color: transparent; }
+#nk .nk-bar { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height .45s cubic-bezier(.2, .7, .2, 1); }
+#nk .nk-bar.top { top: 0; } #nk .nk-bar.bot { bottom: 0; }
+#nk.is-cine .nk-bar.top { height: 9%; } #nk.is-cine .nk-bar.bot { height: 9%; }
+#nk .nk-black { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .5s; }
+#nk .nk-black.on { opacity: 1; }
+
+/* What is being said */
+#nk .nk-say { position: absolute; left: 50%; bottom: calc(9% + 14px); transform: translateX(-50%); width: min(680px, calc(100vw - 32px)); text-align: center; opacity: 0; transition: opacity .16s; text-shadow: 0 1px 3px #000, 0 0 14px rgba(0, 0, 0, .8); }
+#nk .nk-say.on { opacity: 1; }
+#nk .nk-say b { display: block; font-size: 12.5px; letter-spacing: .09em; text-transform: uppercase; margin-bottom: 2px; }
+#nk .nk-say span { display: inline; font-size: 18px; line-height: 1.34; font-weight: 600; }
+#nk.is-play .nk-say { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 98px); width: min(560px, calc(100vw - 32px)); }
+#nk.is-play .nk-say span { font-size: 16px; }
+
+/* The answers */
+#nk .nk-asks { position: absolute; left: 50%; bottom: calc(9% + 12px); transform: translateX(-50%); display: none; gap: 10px; width: min(720px, calc(100vw - 28px)); }
+#nk .nk-asks.on { display: flex; }
+#nk .nk-asks button { flex: 1; min-height: 54px; padding: 10px 14px; border-radius: 16px; background: rgba(9, 14, 12, .86); border: 1.5px solid rgba(255, 255, 255, .28); font-size: 15.5px; font-weight: 700; line-height: 1.25; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+#nk .nk-asks button:active, #nk .nk-asks button:hover { background: #facc15; color: #111; border-color: #facc15; }
+#nk .nk-asks.on ~ .nk-say { bottom: calc(9% + 84px); }
+
+/* The job in hand */
+#nk .nk-job { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); display: none; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 999px; background: rgba(9, 14, 12, .8); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); font-weight: 700; font-size: 14.5px; max-width: min(520px, calc(100vw - 200px)); }
+#nk.is-play .nk-job.on { display: flex; }
+#nk .nk-job em { font-style: normal; color: #facc15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#nk .nk-job button { width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, .16); font-size: 13px; flex: none; }
+#nk .nk-meter { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 60px); left: 50%; transform: translateX(-50%); width: min(300px, 52vw); display: none; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 800; text-shadow: 0 1px 3px #000; }
+#nk.is-play .nk-meter.on { display: flex; }
+#nk .nk-meter i { flex: 1; height: 9px; border-radius: 9px; background: rgba(0, 0, 0, .55); overflow: hidden; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .35); }
+#nk .nk-meter i::before { content: ''; display: block; height: 100%; width: var(--v, 100%); border-radius: 9px; background: var(--c, #22c55e); transition: width .25s, background .25s; }
+#nk .nk-meter.hit i { animation: nk-hit .3s; }
+@keyframes nk-hit { 30% { transform: translateX(-5px); box-shadow: 0 0 0 2px #ef4444; } 60% { transform: translateX(5px); } }
+
+/* Big words */
+#nk .nk-shout { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-size: clamp(30px, 7vw, 62px); font-weight: 900; letter-spacing: -.01em; opacity: 0; text-shadow: 0 4px 0 rgba(0, 0, 0, .5), 0 0 30px rgba(0, 0, 0, .6); }
+#nk .nk-shout.on { animation: nk-shout 1.7s both; }
+@keyframes nk-shout { 0% { transform: scale(1.6); opacity: 0; } 12% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: scale(.98); } }
+#nk .nk-tick { position: absolute; left: 0; right: 0; top: 52%; text-align: center; font-size: 19px; font-weight: 900; color: #4ade80; opacity: 0; text-shadow: 0 2px 0 rgba(0, 0, 0, .55); }
+#nk .nk-tick.on { animation: nk-tick .9s both; } @keyframes nk-tick { 0% { transform: translateY(12px); opacity: 0; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+#nk .nk-danger { position: absolute; left: 0; right: 0; bottom: 0; height: 34%; opacity: 0; transition: opacity .2s; background: radial-gradient(60% 100% at 50% 100%, rgba(239, 68, 68, .62), rgba(239, 68, 68, 0)); }
+#nk .nk-title { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; opacity: 0; transition: opacity .5s; }
+#nk .nk-title.on { opacity: 1; }
+#nk .nk-title h1 { margin: 0; font-size: clamp(46px, 12vw, 116px); line-height: .9; font-weight: 900; letter-spacing: -.035em; color: #facc15; text-shadow: 0 6px 0 rgba(0, 0, 0, .55), 0 0 60px rgba(0, 0, 0, .55); }
+#nk .nk-title p { margin: 14px 0 0; font-size: clamp(15px, 3vw, 22px); font-weight: 700; text-shadow: 0 2px 6px #000; }
+#nk .nk-place { position: absolute; left: calc(var(--pad) + 10px); top: calc(9% + 16px); font-weight: 800; font-size: 17px; line-height: 1.3; opacity: 0; transition: opacity .5s; text-shadow: 0 2px 6px #000; }
+#nk .nk-place.on { opacity: 1; } #nk .nk-place small { display: block; font-weight: 600; opacity: .85; font-size: 13.5px; }
+#nk .nk-skip { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 14px); top: calc(9% + 10px); display: none; padding: 9px 14px; border-radius: 999px; background: rgba(0, 0, 0, .55); font-weight: 700; font-size: 13.5px; }
+#nk.is-cine .nk-skip.on { display: block; }
+
+#nk .nk-quit { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 122px); top: calc(9% + 10px); display: none; width: 36px; height: 36px; border-radius: 50%; background: rgba(0, 0, 0, .55); font-weight: 700; font-size: 13.5px; }
+#nk.is-cine .nk-quit { display: block; }
+
+/* Snap him */
+#nk .nk-snap { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); display: none; width: 92px; height: 92px; border-radius: 50%; background: #fff; color: #111; font-size: 38px; border: 6px solid #facc15 !important; animation: nk-pulse .7s infinite alternate; }
+#nk .nk-snap.on { display: block; }
+@keyframes nk-pulse { to { transform: translateX(-50%) scale(1.09); } }
+#nk .nk-flash { position: absolute; inset: 0; background: #fff; opacity: 0; } #nk .nk-flash.on { animation: nk-flash .6s; } @keyframes nk-flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Cards */
+#nk .nk-cards { position: absolute; inset: 0; display: none; place-items: center; background: rgba(4, 7, 6, .72); pointer-events: auto; padding: 10px; overflow: auto; }
+#nk .nk-cards.on { display: grid; }
+#nk .nk-card { width: min(400px, 100%); background: #0d1512; border: 1.5px solid rgba(250, 204, 21, .35); border-radius: 24px; padding: 20px 18px 16px; text-align: center; box-shadow: 0 24px 70px rgba(0, 0, 0, .6); }
+#nk .nk-card small { letter-spacing: .14em; text-transform: uppercase; font-weight: 800; color: #facc15; font-size: 11.5px; }
+#nk .nk-card h2 { margin: 5px 0 6px; font-size: 25px; line-height: 1.1; font-weight: 900; }
+#nk .nk-card .stars { font-size: 32px; letter-spacing: 5px; line-height: 1.2; } #nk .nk-card .stars i { font-style: normal; opacity: .22; filter: grayscale(1); }
+#nk .nk-card p { margin: 6px 0 0; font-size: 15px; line-height: 1.42; opacity: .92; }
+#nk .nk-card .pay { color: #4ade80; font-weight: 800; }
+#nk .nk-card img { display: block; width: 100%; max-height: 46vh; object-fit: contain; border-radius: 14px; margin: 10px 0 2px; background: #000; }
+#nk .nk-card .row { display: flex; gap: 8px; margin-top: 14px; }
+#nk .nk-card button { flex: 1; min-height: 48px; border-radius: 14px; font-weight: 800; font-size: 15.5px; background: rgba(255, 255, 255, .13); }
+#nk .nk-card button.main { background: #facc15; color: #171302; }
+@media (max-height: 460px) {
+  #nk .nk-say span { font-size: 16px; } #nk .nk-card { padding: 12px 16px; width: min(560px, 100%); } #nk .nk-card h2 { font-size: 21px; } #nk .nk-card .stars { font-size: 24px; }
+  #nk .nk-card.has-pic { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; text-align: left; } #nk .nk-card.has-pic img { grid-row: 1 / span 6; width: auto; max-width: 210px; max-height: 76vh; margin: 0; }
+  #nk .nk-card.has-pic .row { flex-wrap: wrap; }
+  #nk.is-play .nk-say { top: calc(env(safe-area-inset-top, 0px) + 86px); }
+}
+@media (max-width: 560px) {
+  #nk .nk-asks { flex-direction: column; } #nk .nk-asks.on ~ .nk-say { bottom: calc(9% + 144px); }
+  #nk .nk-job { left: 12px; right: 118px; transform: none; max-width: none; justify-content: space-between; top: calc(env(safe-area-inset-top, 0px) + 12px); font-size: 13.5px; gap: 6px; }
+  #nk .nk-job span { min-width: 0; line-height: 1.2; }
+  #nk .nk-meter { left: 14px; transform: none; width: calc(100vw - 146px); top: calc(env(safe-area-inset-top, 0px) + 66px); }
+  #nk .nk-meter.hit i { animation: nk-hit .3s; }
+  #nk.is-play .nk-say { top: calc(env(safe-area-inset-top, 0px) + 122px); }
+  #nk .nk-shout { padding: 0 10px; font-size: 34px; }
+}
+
+/* The game's own buttons step aside: all of them in a scene, all but the driving ones at the wheel */
+body.nk-on .hud-header, body.nk-on .hud-top-right-group, body.nk-on .hud-center-pill-bar, body.nk-on #hud-quest-tracker, body.nk-on .hud-top-left-badges, body.nk-on #street-radar-bar,
+body.nk-on .bottom-master-nav, body.nk-on .hud-footer, body.nk-on #camera-rotate-widget, body.nk-on #hud-proximity-prompt, body.nk-on #place-card, body.nk-on #music-fab, body.nk-on #view-fab,
+body.nk-on #street-chat-box, body.nk-on #top-menu-btn, body.nk-on #hud-today-chip, body.nk-on #nl-storey, body.nk-on #driving-hud, body.nk-on #game-toast-container, body.nk-on #nl-show-ui,
+body.nk-on #nl-first-steps, body.nk-on .drive-top, body.nk-on .drive-street, body.nk-on .drive-seller, body.nk-on .drive-out, body.nk-on #driving-hawker-pill, body.nk-on #virtual-mobile-controls .v-actions-cluster,
+html body.nk-on #drive-controls .drive-out, html body.nk-on #drive-controls .drive-top, body.nk-cine .drive-controls, body.nk-cine #virtual-mobile-controls, body.nk-cine #nl-minimap { display: none !important; }

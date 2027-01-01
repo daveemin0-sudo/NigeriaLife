@@ -23,6 +23,8 @@ import { Garden } from '../housing/Garden';
 import { Pets } from '../housing/Pets';
 import { Cases } from '../life/Cases';
 import { Stories } from '../life/Stories';
+import { NineKeys } from '../story/NineKeys';
+import type { StoryHost } from '../story/Stage';
 import { BrassTrail } from '../life/BrassTrail';
 import { Sickness } from '../life/Sickness';
 import { showStoryCall, showStoryEnd } from '../ui/StoryCall';
@@ -147,6 +149,7 @@ import { PLACE_SPECS } from '../interiors/places/PlaceSpecs';
 import { CompanyStaff } from '../business/CompanyStaff';
 import { Convoys, ESCORTS, type EscortLevel } from '../world/convoy/Convoys';
 import { RoadAccidents } from '../world/incidents/RoadAccidents';
+import { laneWay, type RoadHooks } from '../world/incidents/RescueWay';
 import type { PlaceHost } from '../destinations/PlaceActions';
 import { EnterHere } from './EnterHere';
 import { Supermarket, SUPERMARKET } from '../business/Supermarket';
@@ -532,12 +535,14 @@ export class Game {
     };
 
     this.hud.onExitVehicle = () => {
+      if (this.story?.playing) return;
       this.exitVehicle();
     };
 
     this.hud.onHonkVehicle = () => {
       if (this.player.isDriving && this.player.currentVehicle) {
         this.player.currentVehicle.honk();
+        this.story?.running?.onHorn?.();
         const near = this.plotWorld.nearestGate(this.player.position.x, this.player.position.z, 25);
         if (near && !near.comp.open && HomeStaff.get().isHired('gateman')) {
           this.plotWorld.toggleGate(near.plotId);
@@ -575,6 +580,8 @@ export class Game {
     };
 
     this.input.onToggleVehicle = () => {
+      // In the story the bus is the scene: nobody gets out of it, or into anything else
+      if (this.story?.playing) return;
       if (this.player.isDriving) {
         this.exitVehicle();
       } else {
@@ -588,6 +595,7 @@ export class Game {
     this.input.onHonkVehicle = () => {
       if (this.player.isDriving && this.player.currentVehicle) {
         this.player.currentVehicle.honk();
+        this.story?.running?.onHorn?.();
       }
     };
 
@@ -969,7 +977,7 @@ export class Game {
       camera: this.cameraManager.camera,
       free: () => {
         const actor = this.player.actor;
-        return !this.player.isDriving && !actor.hold && !(actor.sequence && !actor.sequence.interruptible) && this.hud.currentNavMode !== 'map' && !this.world.interiorManager.isPlayerInside()
+        return !this.story?.playing && !this.player.isDriving && !actor.hold && !(actor.sequence && !actor.sequence.interruptible) && this.hud.currentNavMode !== 'map' && !this.world.interiorManager.isPlayerInside()
           && this.world.cityManager.currentCityId === 'lagos' && this.whereabouts() !== 'transit' && !UIStateManager.getInstance().isAnyModalOpen();
       },
       taken: () => !!this.player.actor.sequence || Talk.cardOn() !== null,
@@ -2495,7 +2503,7 @@ export class Game {
   /** Which city's kiosks are already on the street, so they are not rebuilt every frame */
   private kioskStamp = '';
   private watchCheckpoint(): void {
-    if (!this.player.isDriving || Police.get().custody() || this.world.cityManager.currentCityId !== 'lagos') return;
+    if (this.story?.playing || !this.player.isDriving || Police.get().custody() || this.world.cityManager.currentCityId !== 'lagos') return;
     const point = this.world.interactiveObjects.find((o) => o.id === 'street-checkpoint')?.interactionPoint;
     if (!point) return;
     const p = this.player.position;
@@ -2705,11 +2713,16 @@ export class Game {
     DrivableVehicle.solids = () => this.solidsHere();
     DrivableVehicle.kerbs = () => this.kerbsHere();
     // A crash hurts the driver: health goes, and they are told where to be seen to
-    DrivableVehicle.onKnock = (blow) => this.cameraManager.shake(blow);
+    DrivableVehicle.onKnock = (blow) => {
+      this.cameraManager.shake(blow);
+      this.story?.running?.onKnock?.(blow);
+    };
     this.scene.add(DrivableVehicle.marks.group);
     TyreMarks.night = () => DrivableVehicle.night();
     DrivableVehicle.onSlide = (metres) => showGameToast(`🔥 Clean drift: ${metres} m!${metres > 60 ? ' You sabi drive.' : ''}`, 'success', 2200);
     DrivableVehicle.onDriverHurt = (by, blow) => {
+      // (the story's knocks are the story's: they cost its passengers' nerves, not the player's health)
+      if (this.story?.playing) return;
       const be = BackendService.getInstance();
       be.modifyNeed('health', -by);
       const left = Math.round(be.getData().stats.health);
@@ -2748,7 +2761,7 @@ export class Game {
     });
     this.accidents = accidents;
     this.scene.add(accidents.group);
-    DrivableVehicle.onPersonHit = (car, box, speed) => car === this.player.currentVehicle && accidents.hit(box, speed, car.mesh.position.y);
+    DrivableVehicle.onPersonHit = (car, box, speed) => !this.story?.playing && car === this.player.currentVehicle && accidents.hit(box, speed, car.mesh.position.y);
     // The mechanic fixes the car the player last drove, if it is hurt and not far off
     this.hud.carRepair = () => {
       const car = this.player.currentVehicle ?? this.lastDriven;
@@ -3450,6 +3463,148 @@ export class Game {
    * life under way). With a game server, its word comes first: an account whose guide is over
    * (finished or skipped on any device) never sees it, not even for a moment while its save loads.
    */
+  /** Nine Keys, the story. Made when it is first asked for */
+  public story: NineKeys | null = null;
+
+  /** It is played out on the streets of Lagos */
+  public canStartStory(): boolean {
+    return !this.story?.playing && this.world.cityManager.currentCityId === 'lagos' && this.whereabouts() === 'street' && !Police.get().custody();
+  }
+
+  /** Plays the story from where it was left (or from a mission); the guide's first steps come after it for a new life */
+  public startStory(from?: number): boolean {
+    if (!this.canStartStory()) return false;
+    if (this.player.isDriving) this.exitVehicle();
+    this.hud.phoneModal.close();
+    this.story ??= new NineKeys(this.storyHost());
+    this.story.begin(() => this.startFirstSteps(), from);
+    return true;
+  }
+
+  /** What the story may do to the game */
+  private storyHost(): StoryHost {
+    const sound = SoundEngine.getInstance();
+    const music = MusicPlayer.get();
+    const sky = this.world.skyEnvironment;
+    const roads: RoadHooks = {
+      roads: () => DrivableVehicle.roads?.() ?? null,
+      canDrive: (x, z) => (DrivableVehicle.onRoad?.(x, z) ?? true) && !(this.solidsHere()?.at(x, z, 1.1) ?? false) && !this.onMedian(x, z),
+      divided: () => this.barrier(),
+      hospitals: () => [],
+    };
+    /** The player's own clock and music, given back when the story ends */
+    let clock: { mode: typeof sky.clockMode; hour: number } | null = null;
+    let held = 0;
+    /** How fast the bus was going when it was held */
+    let rolling: number | null = null;
+    let played: { song: string | null; playing: boolean; auto: string | null } | null = null;
+    const autoplay = 'nl_music_autoplay';
+    return {
+      scene: this.world.scene,
+      camera: () => this.cameraManager.camera,
+      release: () => this.cameraManager.snapToPlayer(this.player, 'street'),
+      keys: this.input.keys,
+      player: () => this.player.position,
+      stand: (x, z, yaw) => {
+        if (this.player.isDriving) this.exitVehicle();
+        this.player.mesh.position.set(x, groundAt(x, z), z);
+        this.player.mesh.rotation.y = yaw;
+        this.player.mesh.visible = true;
+      },
+      name: () => this.player.config.name || BackendService.getInstance().getData().username || 'JJC',
+      board: (car) => {
+        if (this.player.isDriving) this.exitVehicle();
+        this.enterVehicle(car);
+        this.cameraManager.snapToPlayer(this.player, 'street');
+      },
+      getOut: () => { if (this.player.isDriving) this.exitVehicle(); },
+      addCar: (car) => this.world.vehicles.addDrivable(car),
+      removeCar: (car) => {
+        this.world.vehicles.removeDrivable(car);
+        if (this.lastDriven === car) this.lastDriven = null;
+      },
+      roads,
+      bodies: (x, z, range, out) => { for (const car of Bodies.carsNear(x, z, range)) out.push(car); },
+      way: (from, to) => laneWay(roads, from, to),
+      ground: groundAt,
+      clearLane: (fixed, from, to) => this.world.trafficSpawner.clearStretch(fixed, from, to),
+      thin: (from, to, more) => this.world.trafficSpawner.thinStretch(1, from, to, more ? 26 : 14, more ? 2 : 1),
+      hurry: (share) => { this.world.trafficSpawner.hurry = share; },
+      calm: (share, now) => {
+        this.world.calm = share;
+        if (now) this.world.trafficSpawner.recount();
+      },
+      hour: (hour) => {
+        if (hour !== null) {
+          clock ??= { mode: sky.clockMode, hour: sky.currentHour };
+          held = hour;
+          sky.setHour(hour);
+        } else if (clock) {
+          sky.setHour(clock.hour);
+          sky.setClockMode(clock.mode);
+          clock = null;
+        }
+      },
+      door: (id) => {
+        const p = this.world.interactiveObjects.find((o) => o.id === id)?.interactionPoint;
+        return p ? { x: p.x, z: p.z } : null;
+      },
+      pay: (amount, why) => { BackendService.getInstance().processTransaction({ type: 'QUEST_REWARD', amount, description: why }); },
+      shake: (blow) => this.cameraManager.shake(blow),
+      sound: {
+        crash: (hard) => sound.crash(hard),
+        horn: (kind) => sound.playVehicleHorn(kind),
+        thud: () => sound.playThud(),
+        good: () => sound.playTransactionSuccess(),
+        door: (open) => sound.door(open, true),
+      },
+      music: (song) => {
+        played ??= { song: music.current?.id ?? null, playing: music.playing, auto: localStorage.getItem(autoplay) };
+        // Somebody who turned the music off meant it
+        if (song && played.auto !== '0') void music.play(song);
+        else if (music.playing) music.pause();
+      },
+      done: () => {
+        if (!played) return;
+        const was = played;
+        played = null;
+        if (was.playing && was.song) void music.play(was.song);
+        else if (music.playing) music.pause();
+        if (was.auto === null) localStorage.removeItem(autoplay);
+        else localStorage.setItem(autoplay, was.auto);
+      },
+      hold: (on) => {
+        const bus = this.player.currentVehicle;
+        if (on) {
+          for (const key of Object.keys(this.input.keys)) this.input.keys[key] = false;
+          if (bus) {
+            rolling ??= bus.currentSpeed;
+            bus.currentSpeed = 0;
+          }
+        } else {
+          if (bus && rolling !== null) bus.currentSpeed = rolling;
+          rolling = null;
+        }
+      },
+      picture: () => this.pictureNow(),
+      drawing: () => !this.warming,
+      frame: () => { if (clock && Math.abs(sky.currentHour - held) > 0.05) sky.setHour(held); },
+    };
+  }
+
+  /** What the camera sees now, drawn once into a picture of its own */
+  private pictureNow(): HTMLCanvasElement | null {
+    const from = this.renderer.domElement;
+    // (what was drawn is gone from the glass once a frame is over: drawn again, and copied in the same breath)
+    this.render();
+    const k = Math.min(1, 1000 / Math.max(from.width, from.height));
+    const out = document.createElement('canvas');
+    out.width = Math.round(from.width * k);
+    out.height = Math.round(from.height * k);
+    out.getContext('2d')?.drawImage(from, 0, 0, out.width, out.height);
+    return out;
+  }
+
   public startFirstSteps(): void {
     if (this.firstSteps || this.firstStepsWaiting) return;
     const online = OnlineAccount.get();
@@ -3530,6 +3685,7 @@ export class Game {
     const stories = Stories.get();
     stories.autoRing = !quiet;
     stories.hooks = {
+      nineKeys: (from) => this.startStory(from),
       pay,
       tell: (text) => showGameToast(text, 'info', 4200),
       today: () => Hustles.today(),
@@ -3554,7 +3710,7 @@ export class Game {
         const d = key ? door(key) : null;
         this.guideMarker.point(d ? () => new THREE.Vector3(d.interactionPoint.x, 0, d.interactionPoint.z) : null);
       },
-      free: () => !this.player.isDriving && !this.hud.phoneModal.isOpen && !this.world.interiorManager.busy
+      free: () => !this.story?.playing && !this.player.isDriving && !this.hud.phoneModal.isOpen && !this.world.interiorManager.busy
         && !document.getElementById('game-dialogue-overlay') && !document.getElementById('nl-story-end') && !this.player.actor?.busy,
       warm: (id, name, by) => Ties.get().grow(id, name, by),
       placeName: (key) => this.world.interiorManager.places.find((p) => p.spec.key === key)?.spec.name ?? key,
@@ -5062,6 +5218,8 @@ export class Game {
 
   /** Records the player's city, street position and the time of day in the saved game. */
   private saveWorldState(): void {
+    // The story's bridge is not where they live: they are put back where they were when it ends
+    if (this.story?.playing) return;
     // Not until the saved city has been stepped back into. The boot spawn would otherwise overwrite it.
     if (!this.placeRestored) return;
     // Mid-journey or while boarding/pulling out, the destination was already saved when the ticket was bought
@@ -5732,6 +5890,7 @@ export class Game {
     // And round whoever the player has stopped
     const held = this.streetTalk?.talkingAt();
     if (held) avoid.push({ x: held.x, z: held.z, r: 0.3 });
+    if (this.story?.running) for (const at of this.story.running.standing()) avoid.push(at);
     const cityNow = this.world.cityManager.currentCityId;
     const books = BackendService.getInstance().getData().businesses;
     const stamp = `${cityNow}:${books.filter((b) => b.owned && b.id.startsWith('reg_')).map((b) => b.id).join(',')}`;
@@ -5747,6 +5906,8 @@ export class Game {
       this.cameraManager.update(this.player, delta);
       this.viewPicker.update();
     }
+    // The story, once everything has moved: in a scene the view is its own
+    this.story?.update(delta);
     this.world.agamas.update(delta, this.player.position);
     this.streetTalk?.update(delta);
     if (!this.world.interiorManager.isPlayerInside()) this.world.lagoon.update(delta, this.player.position);
@@ -5771,7 +5932,8 @@ export class Game {
 
     // Update Player Vitals (Hunger / Energy / Health Needs Loop)
     const vitalsResult = BackendService.getInstance().updateVitals(
-      delta,
+      // (nobody goes hungry, or faints, in the middle of the story)
+      this.story?.playing ? 0 : delta,
       this.player.isSprinting,
       this.player.isDriving
     );

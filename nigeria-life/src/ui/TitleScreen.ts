@@ -8,8 +8,10 @@ import { PROFILE_ID } from '../backend/Profile';
 export interface TitleHost {
   /** Who the player is and how they are doing, for the card */
   summary(): { name: string; day: string; money: string; place: string; home: string | null; fresh?: boolean };
-  /** The title has gone and the player is in the world */
-  closed?(): void;
+  /** The title has gone and the player is in the world: `story` if they asked for the story */
+  closed?(story: boolean): void;
+  /** The story: where they are in it (null where it cannot be played) */
+  story?(): { at: number; of: number; done: boolean; next: string } | null;
   /** Turns the camera a little, each frame, while the title is up */
   drift(delta: number): void;
   /** The view while the title is up (high over the city), and back to the street after */
@@ -79,6 +81,7 @@ export class TitleScreen {
       if (!target) return;
       const act = target.dataset.title!;
       if (act === 'continue') this.close();
+      else if (act === 'story') this.close(true);
       else if (act === 'signin') this.host.signIn?.();
       else if (act === 'new') this.render(true);
       else if (act === 'cancel') this.render(false);
@@ -97,7 +100,8 @@ export class TitleScreen {
     if (!this.open) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      this.close();
+      // The big button: the story for a new life, their own life for anybody else
+      this.close(!!this.el.querySelector('#title-story.ts-go'));
     }
   };
 
@@ -118,6 +122,7 @@ export class TitleScreen {
     const all = lives();
     const others = all.filter((life) => life.id !== PROFILE_ID);
     const account = this.host.canSignIn?.() ? '<button type="button" class="lx-btn lx-btn-soft ts-account" data-title="signin" id="title-signin">I already have an account</button>' : '';
+    const tale = this.host.story?.() ?? null;
     const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
     this.el.innerHTML = `
       <div class="ts-top">
@@ -128,9 +133,13 @@ export class TitleScreen {
       <div class="ts-card lx-pop is-open" id="title-card">
         ${s.fresh && !asking && !others.length ? `
           <div class="ts-ask ts-welcome">
-            <strong>Welcome. Your Nigerian life starts here.</strong>
+            ${tale ? `<strong>You paid for a room in Lagos. So did eight other people.</strong>
+            <p>You have one bag, one key and ${esc(s.money)}. Your danfo is already on Third Mainland Bridge, and somebody is following it.</p>
+            <button type="button" class="lx-btn lx-btn-brand ts-go" data-title="story" id="title-story">Enter Lagos</button>
+            <button type="button" class="lx-btn lx-btn-soft" data-title="continue" id="title-continue">Skip the story</button>`
+            : `<strong>Welcome. Your Nigerian life starts here.</strong>
             <p>Work, earn, rent a room, build a name, in Lagos, Abuja and Port Harcourt. You begin on Broad Street with ${esc(s.money)}, and the city will show you the rest.</p>
-            <button type="button" class="lx-btn lx-btn-brand ts-go" data-title="continue" id="title-continue">Start your life</button>
+            <button type="button" class="lx-btn lx-btn-brand ts-go" data-title="continue" id="title-continue">Start your life</button>`}
             ${account}
           </div>` : asking ? `
           <div class="ts-ask">
@@ -148,11 +157,12 @@ export class TitleScreen {
           </div>
           ${s.home ? `<div class="ts-home">🏠 ${esc(s.home)}</div>` : ''}
           <button type="button" class="lx-btn lx-btn-brand ts-go" data-title="continue" id="title-continue">Continue</button>
+          ${tale && !tale.done ? `<button type="button" class="ts-story" data-title="story" id="title-story"><b>🔑 Nine Keys</b><span>${tale.at ? `Mission ${tale.at + 1} of ${tale.of}: ${esc(tale.next)}` : 'New story: one house, sold to nine people'}</span></button>` : ''}
           <button type="button" class="lx-btn lx-btn-soft ts-new" data-title="new" id="title-new">New life</button>
           ${account}
           ${others.length ? `<div class="ts-lives"><span>Your other lives</span>${others.map((life) => `<button type="button" class="ts-life" data-title="life:${esc(life.id)}">${esc(life.name)}</button>`).join('')}</div>` : ''}`}
       </div>
-      <p class="ts-tip">${s.fresh && !others.length ? 'Tap Start your life, or press Enter' : 'Tap Continue, or press Enter'}</p>
+      <p class="ts-tip">${s.fresh && !others.length ? (tale ? 'Tap Enter Lagos, or press Enter' : 'Tap Start your life, or press Enter') : 'Tap Continue, or press Enter'}</p>
     `;
   }
 
@@ -161,7 +171,7 @@ export class TitleScreen {
     if (this.open && !this.el.querySelector('[data-title="start"]')) this.render(false);
   }
 
-  public close(): void {
+  public close(story = false): void {
     if (!this.open) return;
     this.open = false;
     window.removeEventListener('keydown', this.onKey);
@@ -169,6 +179,6 @@ export class TitleScreen {
     document.body.classList.remove('lx-title');
     this.host.frame(false);
     setTimeout(() => this.el.remove(), 600);
-    this.host.closed?.();
+    this.host.closed?.(story);
   }
 }

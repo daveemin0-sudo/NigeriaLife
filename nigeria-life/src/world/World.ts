@@ -114,6 +114,8 @@ export class World {
   // Visual Scale, Density, and Population extensions
   public cityDensity: CityDensityManager;
   public trafficSpawner: TrafficSpawner;
+  /** Fewer cars and people about than the hour would have (the story's scenes): 1 as usual */
+  public calm = 1;
   /** The festive lights over Broad Street, in their season */
   public december!: DecemberLights;
   public estate!: BananaIsland;
@@ -880,7 +882,7 @@ export class World {
     const frustum = this.frustumNow();
 
     // The street is as busy as the hour: full by day, thin in the evening, nearly empty in the small hours
-    const abroad = shareAbroad(this.skyEnvironment.currentHour);
+    const abroad = shareAbroad(this.skyEnvironment.currentHour) * this.calm;
     this.trafficSpawner.abroad = abroad;
     this.trafficSpawner.setHour(this.skyEnvironment.currentHour);
     this.cityPopulation.abroad = abroad;
