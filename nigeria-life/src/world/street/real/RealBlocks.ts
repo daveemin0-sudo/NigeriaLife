@@ -27,6 +27,7 @@ export interface Grown extends TreeAt {
 
 /** Buildings and trees of a stretch of road that comes and goes with the player */
 export interface Passing {
+  fronts: Front[];
   stood: Stood[];
   grown: Standing[];
 }
@@ -287,15 +288,22 @@ export class RealBlocks {
       const n = into.length;
       if (walls.instanceCount >= walls.maxInstanceCount) return;
       const m = new THREE.Matrix4().compose(t.at.clone().setY(0), new THREE.Quaternion().setFromAxisAngle(up, n * 2.399), new THREE.Vector3(t.size, t.size, t.size));
-      const trunk = walls.addInstance(shape[t.kind].far);
-      walls.setMatrixAt(trunk, m);
-      walls.setColorAt(trunk, new THREE.Color(1, 1, 1).multiplyScalar(0.92 + (n % 4) * 0.05));
+      if (t.low) {
+        // (a crown by itself, sunk a little into the ground)
+        const box = this.leaves!.boundingBox ?? (this.leaves!.computeBoundingBox(), this.leaves!.boundingBox!);
+        m.scale(new THREE.Vector3(1, 0.85, 1)).multiply(new THREE.Matrix4().makeTranslation(0, -box.min.y - (box.max.y - box.min.y) * 0.16, 0));
+      }
+      const trunk = t.low ? -1 : walls.addInstance(shape[t.kind].far);
+      if (trunk >= 0) {
+        walls.setMatrixAt(trunk, m);
+        walls.setColorAt(trunk, new THREE.Color(1, 1, 1).multiplyScalar(0.92 + (n % 4) * 0.05));
+      }
       let head = -1;
       if (t.kind === 'almond') crowns.setMatrixAt((head = crowns.addInstance(crown)), m);
       const it: Standing = { kind: t.kind, x: t.at.x, z: t.at.z, trunk, crown: head, size: t.size, shown: true, near: false };
       into.push(it);
       if (into === this.grown) this.trees.push({ kind: t.kind, matrix: m });
-      it.shade = this.shadeTree(t.kind, m);
+      if (trunk >= 0) it.shade = this.shadeTree(t.kind, m);
     }
     this.lookedFrom.x = Infinity;
   }
@@ -317,8 +325,8 @@ export class RealBlocks {
     if (!this.walls || this.walls.instanceCount + many + trees.length > this.walls.maxInstanceCount || this.sheets!.instanceCount + many > this.sheets!.maxInstanceCount || (this.crowns && this.crowns.instanceCount + trees.length > this.crowns.maxInstanceCount)) return null;
     const s = this.shades;
     if (s && (s.trunks.instanceCount + trees.length > s.trunks.maxInstanceCount || s.crowns.instanceCount + trees.length > s.crowns.maxInstanceCount || (s.walls && s.walls.all.instanceCount + many > s.walls.all.maxInstanceCount))) return null;
-    const it: Passing = { stood: [], grown: [] };
-    this.put(bodies, it.stood, [], seed, paint);
+    const it: Passing = { fronts: [], stood: [], grown: [] };
+    this.put(bodies, it.stood, it.fronts, seed, paint);
     this.house(houses, it.stood);
     this.plant(trees, it.grown);
     const shade = this.shades?.walls;
@@ -337,7 +345,7 @@ export class RealBlocks {
       if (s.shade !== undefined) this.shades!.walls!.all.deleteInstance(s.shade);
     }
     for (const t of it.grown) {
-      this.walls!.deleteInstance(t.trunk);
+      if (t.trunk >= 0) this.walls!.deleteInstance(t.trunk);
       if (t.crown >= 0) this.crowns!.deleteInstance(t.crown);
       if (t.shade) this.shades!.trunks.deleteInstance(t.shade[0]);
       if (t.shade && t.shade[1] >= 0) this.shades!.crowns.deleteInstance(t.shade[1]);
@@ -419,14 +427,14 @@ export class RealBlocks {
       const near = away < this.reach * 0.7 + (t.near ? 4 : 0);
       if (near !== t.near) {
         t.near = near;
-        this.walls!.setGeometryIdAt(t.trunk, this.growing!.shape[t.kind][near ? 'near' : 'far']);
+        if (t.trunk >= 0) this.walls!.setGeometryIdAt(t.trunk, this.growing!.shape[t.kind][near ? 'near' : 'far']);
       }
       // (with the camera up among its leaves they are dark blades across the whole picture: that one is left out)
       const among = away < 4 * t.size && eye.y > 2.6 * t.size && eye.y < 9 * t.size;
       const shown = away < SEEN * 0.75 && !among;
       if (shown === t.shown) continue;
       t.shown = shown;
-      this.walls!.setVisibleAt(t.trunk, shown);
+      if (t.trunk >= 0) this.walls!.setVisibleAt(t.trunk, shown);
       if (t.crown >= 0) this.crowns!.setVisibleAt(t.crown, shown);
     }
   }

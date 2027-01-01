@@ -24,7 +24,7 @@ export async function openQuarter(quarter: Quarter, pics: StreetPictures): Promi
     ready.push([(any.minX + any.maxX) / 2, (any.minZ + any.maxZ) / 2, mesh]);
     await nextFrame();
   }
-  for (const [x, z, mesh] of ready) quarter.put(x, z, mesh);
+  for (const [x, z, mesh] of ready) quarter.lay(x, z, mesh);
   for (const o of quarter.drawnGround) {
     o.visible = false;
     o.userData.redrawn = true;

@@ -59,9 +59,9 @@ export class Ground {
     return this.index.length / 3;
   }
 
-  /** A level piece. `open`: how much of the sky it sees */
-  public flat(photo: Photo, { x, y, z, w, d }: Laid, tint: number, { step = 2, open = 0.85, shade, bend }: { step?: number; open?: number; shade?: Shade; bend?: (x: number, z: number) => number } = {}): void {
-    const [nx, nz] = [Math.max(1, Math.round(w / step)), Math.max(1, Math.round(d / step))];
+  /** A level piece. `open`: how much of the sky it sees; `along`: how finely it is cut the short way of it */
+  public flat(photo: Photo, { x, y, z, w, d }: Laid, tint: number, { step = 2, along = step, open = 0.85, shade, bend }: { step?: number; along?: number; open?: number; shade?: Shade; bend?: (x: number, z: number) => number } = {}): void {
+    const [nx, nz] = [Math.max(1, Math.round(w / (w < d ? along : step))), Math.max(1, Math.round(d / (d < w ? along : step)))];
     const base = this.layer.length;
     for (let j = 0; j <= nz; j++) {
       for (let i = 0; i <= nx; i++) {
@@ -319,7 +319,7 @@ export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid
     const earth = hash(p.x, p.z);
     const photo: Photo = earth < 0.4 ? 'dirtyConcrete' : earth < 0.72 ? 'earth' : 'laterite';
     g.flat(photo, { ...p, y: 0.02 + (i % 7) * 0.0015 }, photo === 'laterite' ? 0xffffff : photo === 'earth' ? 0xe0d3bd : 0xa89f8e, {
-      step: 3,
+      step: 5,
       open: 0.62,
       shade: (x, z, colour) => colour.multiplyScalar(0.7 + 0.55 * patches(x * 0.5, z * 0.5)),
     });
@@ -328,12 +328,13 @@ export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid
   // Paved ground before offices and shops: slabs before some, concrete before others, the same for a stretch together
   for (const p of open(laid.fore ?? [])) {
     const slabs = hash(Math.floor(p.x / 48), Math.floor(p.z / 48)) < 0.6;
-    g.flat(slabs ? 'slabs' : 'dirtyConcrete', { ...p, y: 0.02 }, slabs ? 0xb5ab9a : 0xb3aa9a, { step: 3, shade: (x, z, colour) => colour.multiplyScalar(0.74 + 0.42 * patches(x * 0.5, z * 0.5)) });
+    g.flat(slabs ? 'slabs' : 'dirtyConcrete', { ...p, y: 0.02 }, slabs ? 0xb5ab9a : 0xb3aa9a, { step: 4.5, shade: (x, z, colour) => colour.multiplyScalar(0.74 + 0.42 * patches(x * 0.5, z * 0.5)) });
   }
   // Lanes between the houses: old tar, sand blown over it from both sides
   for (const p of open(laid.lane ?? [])) {
     g.flat('asphalt', { ...p, y: 0.004 }, 0xb9b4ab, {
       step: 2,
+      along: 4,
       open: 0.5,
       shade: (x, z, colour) => {
         const across = Math.abs(p.w > p.d ? z - p.z : x - p.x) / (Math.min(p.w, p.d) / 2);
@@ -345,8 +346,10 @@ export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid
   for (const p of open(laid.road)) {
     const alongX = p.d > p.w;
     const half = Math.max(p.w, p.d) / 2;
+    // (finely cut only across the way it goes, where the wheels' tracks are)
     g.flat('asphalt', p, 0xb9b4ab, {
-      step: 1.3,
+      step: 1.5,
+      along: 4,
       shade: (x, z, colour) => {
         const across = Math.abs(alongX ? z - p.z : x - p.x);
         const n = patches(x * 0.3, z * 0.3);
@@ -358,7 +361,7 @@ export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid
     });
   }
   for (const p of open(laid.paint)) {
-    g.flat('plain', p, 0xd2cfc4, { step: 0.5, shade: (x, z, colour) => colour.multiplyScalar(1 - 0.62 * THREE.MathUtils.clamp(patches(x * 2, z * 2) * 1.8 - 0.4, 0, 1)) });
+    g.flat('plain', p, 0xd2cfc4, { step: 2.6, shade: (x, z, colour) => colour.multiplyScalar(1 - 0.62 * THREE.MathUtils.clamp(patches(x * 2, z * 2) * 1.8 - 0.4, 0, 1)) });
   }
 
   const walks = open(laid.walk);
@@ -366,7 +369,7 @@ export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid
   const there = new Set(walks.map((p) => key(p.x, p.z)));
   for (const p of walks) {
     g.flat('slabs', { ...p, y: TOP }, 0xc9c2b3, {
-      step: 1.1,
+      step: 2.6,
       open: 0.78,
       shade: (x, z, colour) => {
         const n = patches(x * 0.6 + 5, z * 0.45);

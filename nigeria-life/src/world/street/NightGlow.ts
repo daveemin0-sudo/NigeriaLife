@@ -87,7 +87,7 @@ export function lightAtNight(object: THREE.Object3D, material: THREE.Material & 
 let dark = 0;
 /** How dark it is out, as a uniform: for a shader that lights something by lamps of its own */
 export const darkUniform: THREE.IUniform<number> = { value: 0 };
-const own: Array<(level: number) => void> = [];
+let own: Array<{ object: THREE.Object3D; show: (level: number) => void }> = [];
 /** Joins something that is lit off its own generator, which a power cut does not reach */
 export function lightOnGenerator(object: THREE.Object3D, material: THREE.Material & { opacity: number }, full: number): void {
   const show = (level: number) => {
@@ -95,20 +95,21 @@ export function lightOnGenerator(object: THREE.Object3D, material: THREE.Materia
     material.opacity = level * full;
   };
   show(dark);
-  own.push(show);
+  own.push({ object, show });
 }
 /** How dark it is out: 0 by day, 1 at night, power cut or no */
 export const darkness = (): number => dark;
 export function setDarkness(level: number): void {
   if (level === dark) return;
   darkUniform.value = dark = level;
-  for (const show of own) show(level);
+  for (const { show } of own) show(level);
 }
 /** What glows in `root` is put away for good: it leaves the lamps' clock, which would else hold on to it */
 export function forgetAtNight(root: THREE.Object3D): void {
   const gone = new Set<THREE.Object3D>();
   root.traverse((o) => void gone.add(o));
   shown = shown.filter((s) => !gone.has(s.object));
+  own = own.filter((s) => !gone.has(s.object));
 }
 
 /** 0 by day, 1 through the night, between the two at dusk and dawn; 0 in a power cut */

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, signBoard } from '../kit/ArchKit';
 import { surf, waterSheet } from '../../graphics/Water';
 import { openGround } from '../../materials/OpenGround';
@@ -8,6 +9,11 @@ import { addPavement, addWater, addWayOverWater } from '../density/StreetLayout'
 import type { Rect } from '../plan/CityPlan';
 import { between, junctionsOf, strip, type GridRoad } from '../plan/GridRoads';
 import { areaThings, type AreaThings } from './AreaLooks';
+import { dress, drawPoles, type Dressing } from './Dress';
+import { isLit, standRoadside, type RoadPut } from '../kit/RoadsideModels';
+import { lampHalos, lampPools, lightOnGenerator, poolMaterial } from '../street/NightGlow';
+import { parkedCars } from '../expressway/Facades';
+import { hoarding, type Hoarding } from '../expressway/Hoardings';
 import type { Paint } from '../street/real/RealBlocks';
 import type { InteractiveObject } from '../World';
 import { ROADSIDE } from '../expressway/layout';
@@ -31,7 +37,7 @@ const PLACES = ROADSIDE.filter((p) => p.at);
 const TOLL: Rect = { minX: TOLL_X - 16, maxX: TOLL_X + 16, minZ: LEKKI.z - 20, maxZ: LEKKI.z + 20 };
 const THE_END: Rect = { minX: LEKKI.to - 24, maxX: LEKKI.to, minZ: LEKKI.z - 22, maxZ: LEKKI.z + 22 };
 
-export interface LengthPlan { i: number; town: Town; plots: Plot[]; things: AreaThings }
+export interface LengthPlan { i: number; town: Town; plots: Plot[]; things: AreaThings; dressing: Dressing }
 
 type Kinds = StreetLook['kinds'];
 /** What lines the expressway, place by place: towers at Ikate, low shops at Ajah, bush where the towns thin out */
@@ -56,10 +62,12 @@ const TOWN: Kinds = [[0.3, 'commercial', 3], [0.65, 'commercial', 5], [0.88, 'co
 const PAINT: Record<string, Paint> = { jakande: [1.06, 0.98, 0.7], ikota: 'many', ajah: 'many', sangotedo: 'many', awoyaya: 'many', eputu: 'many', bogije: 'many', 'dangote-road': 'many', eleko: 'many', akodo: 'many' };
 export const paintOf = (i: number): Paint | undefined => PAINT[areaAt(LEKKI.from + (i + 0.5) * LENGTH).id];
 /** What the land is where nothing stands on it: swept yards in the towns, grass and bush beyond them and along both shores */
-const groundOf = (i: number): 'town' | 'lawn' => {
+const groundOf = (i: number): 'town' | 'bush' => {
   const a = areaAt(LEKKI.from + (i + 0.5) * LENGTH);
-  return a.id === 'refinery' || a.id === 'free-zone' || (a.built >= 0.3 && !a.estate) ? 'town' : 'lawn';
+  return a.id === 'refinery' || a.id === 'free-zone' || (a.built >= 0.3 && !a.estate) ? 'town' : 'bush';
 };
+/** The back of the expressway's pavements, out from its middle */
+const EDGE = LEKKI.half + LEKKI.walk;
 /** From here to the lagoon, and from here to the sand, it is bush and coconuts */
 const NORTH_BUSH = -56;
 const SOUTH_BUSH = 622;
@@ -102,7 +110,7 @@ export function planLength(i: number): LengthPlan {
   // (Victoria Island's own ground ends at 1080)
   const onLand = (r: Rect) => r.minX > Math.max(x0 + 2, 1082) && r.maxX < x1 - 2 && r.minZ > north + 8 && r.maxZ < LEKKI_BEACH.from - 8;
   const town = growTown({
-    seed: 2600 + i, roads, looks: Object.fromEntries(roads.map((r) => [r.id, isMain(r) ? mainLook : side])), keepOut, noTrees: [...places, ...things.noTrees, ...things.paved, ...things.lakes], onLand, within: [x0, x1],
+    seed: 2600 + i, roads, looks: Object.fromEntries(roads.map((r) => [r.id, isMain(r) ? mainLook : side])), keepOut, noTrees: [...places, ...things.noTrees, ...things.paved, ...things.lakes], unpaved: [...places, ...things.paved, ...things.lakes], onLand, within: [x0, x1],
     shoreside: (road, s) => isMain(road) && s < 0 && x1 <= NARROWS.to + 1,
     rows: {
       x0: x0 + 4, x1: x1 - 4, z0: Math.max(-40, north + 9), z1: 610, built: works ? 0.1 : area.id === 'jakande' ? 0.8 : estate ? built * 0.3 : built * 0.62, trees: area.id === 'refinery' ? 0 : works ? 0.12 : 0.24,
@@ -146,8 +154,23 @@ export function planLength(i: number): LengthPlan {
     const [x, z] = [LEKKI.to + 8 + rand() * 300, LEKKI.z + (k % 2 ? 1 : -1) * (15 + rand() ** 1.6 * 260)];
     town.trees.push({ tree: { kind: rand() < 0.3 ? 'palm' : 'almond', x: 0, z: 0, size: 0.85 + rand() * 0.55 }, at: new THREE.Vector3(x, 0, z) });
   }
-  return { i, town, plots, things };
+  const gardens = plots.map((p) => plotRect(p, -p.width / 2, p.width / 2, 0, p.depth));
+  const dressing = dress(i, roads, town, things, closed, gardens, onLand);
+  town.trees = town.trees.filter(({ at }) => !things.noTrees.some((r) => at.x > r.minX - 1 && at.x < r.maxX + 1 && at.z > r.minZ - 1 && at.z < r.maxZ + 1));
+  return { i, town, plots, things, dressing };
 }
+
+/** A hoarding as two draws: its steel, and both its adverts, which are cut from the one sheet */
+const hung = ({ parts: [steel, ...plates], faces: [a, b] }: Hoarding): THREE.Object3D[] => {
+  const [p, q] = [a, b].map(({ mesh }) => (mesh.updateMatrix(), mesh.geometry.applyMatrix4(mesh.matrix)));
+  const uv = q.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + (b.base.offset.x - a.base.offset.x) / a.base.repeat.x, uv.getY(i) + (b.base.offset.y - a.base.offset.y) / a.base.repeat.y);
+  const both = new THREE.Mesh(mergeGeometries([p, q]), a.mesh.material);
+  both.name = 'hoarding sign';
+  for (const g of [p, q]) g.dispose();
+  for (const plate of plates) plate.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+  return [steel, both];
+};
 
 /** A board on a gantry over the side of the road the traffic going `dir` along it is on */
 function gantry(q: LekkiLength, x: number, dir: 1 | -1, lines: string[], solid: (r: Rect) => void): void {
@@ -163,6 +186,7 @@ function gantry(q: LekkiLength, x: number, dir: 1 | -1, lines: string[], solid: 
 }
 
 export class LekkiLength extends Quarter {
+  protected override readonly inOnePiece = true;
   private readonly x0: number;
   public readonly i: number;
   /** What is still to be done of building it, a step at a time so that no frame of a drive waits for the whole */
@@ -170,7 +194,7 @@ export class LekkiLength extends Quarter {
 
   /** `plain`: its buildings drawn as plain blocks (until the photographs have come) */
   constructor(plan: LengthPlan, plain: boolean) {
-    const { i, town, plots, things } = plan;
+    const { i, town, plots, things, dressing } = plan;
     const x0 = LEKKI.from + i * LENGTH;
     const area = areaAt(x0 + LENGTH / 2);
     super(area.name, LEKKI_ROADS[i], town);
@@ -182,6 +206,7 @@ export class LekkiLength extends Quarter {
       () => this.gardens(plots, () => `House in ${area.name}`, 4000 + i * 100),
       () => this.stand(undefined, plain),
       () => this.known(things),
+      () => this.roadside(things, dressing),
       () => this.signs(),
     ];
   }
@@ -192,6 +217,42 @@ export class LekkiLength extends Quarter {
     if (this.steps.length) return false;
     markStillGroup(this.group);
     return true;
+  }
+
+  /** The stalls, kiosks, yards and grass along it, in one draw, and what is down by the water another; the poles and wires; a hoarding */
+  private roadside(it: AreaThings, { puts, waiting, poles, board }: Dressing): void {
+    const cells = new Map<string, RoadPut[]>();
+    for (const p of [...it.stalls, ...puts]) {
+      const key = `${p.z > 560}`;
+      cells.set(key, [...(cells.get(key) ?? []), p]);
+    }
+    for (const list of cells.values()) this.later(list[0].x, list[0].z, () => [standRoadside(list)]);
+    if (waiting.length) this.later(waiting[0].x, waiting[0].z, () => [parkedCars(waiting, 90 + this.i, ['danfo', 'keke', 'danfo'], [0xf2b705])].filter((m) => m !== null), true);
+    if (poles.length) {
+      for (const p of poles) this.solid('Power pole', p.x - 0.16, p.x + 0.16, p.z - 0.16, p.z + 0.16, 9, false, true);
+      const b = new Builder();
+      drawPoles(b, this.i, poles);
+      this.put(poles[2]?.x ?? poles[0].x, poles[0].z, b.build('poles and wires'));
+    }
+    if (board) {
+      const { x, z, side } = board;
+      this.later(x, z, () => hung(hoarding(side > 0 ? 'flag' : 'unipole', x, z, { x: 0, z: -side }, [this.i * 2, this.i * 2 + 1], `LEK ${104 + this.i}`)));
+    }
+    // After dark each trader has a bulb or a lantern over the goods
+    const lit = [...it.stalls, ...puts].filter((p) => isLit(p.thing));
+    if (lit.length) {
+      const bulbs = lit.map((p) => ({ x: p.x + Math.sin(p.yaw) * 0.3, y: 1.95, z: p.z + Math.cos(p.yaw) * 0.3 }));
+      const look = poolMaterial(0xffb866);
+// (on the ground behind each pavement, where they stand, and on the pavement before them)
+      const [a, c] = [this.x0, this.x0 + LENGTH];
+      const ground = [-1, 1].flatMap((s) => [[EDGE, EDGE + 6, 0.045], [LEKKI.half + 0.3, EDGE, QUARTER_STYLE.top + 0.03]].map(([u, v, y]) => ({ minX: a, maxX: c, minZ: LEKKI.z + Math.min(s * u, s * v), maxZ: LEKKI.z + Math.max(s * u, s * v), y })));
+      const pools = lampPools(bulbs, 3.4, ground, look);
+      if (pools) {
+        lightOnGenerator(pools, look, 0.34);
+        this.put(bulbs[0].x, bulbs[0].z, pools);
+      }
+      this.put(bulbs[0].x, bulbs[0].z, lampHalos(bulbs, 0.6, 0xffdfa8, 0.9, lightOnGenerator));
+    }
   }
 
   /** What the place ahead is called, for whoever comes from either side */
@@ -230,7 +291,7 @@ export class LekkiLength extends Quarter {
     const mid = (x0 + x1) / 2;
     const north = northShore(x0 + 1);
     const y = SOUTH_WATER.y;
-    const sheet = (z0: number, z1: number, y0: number, y1: number, kind: 'town' | 'sand' | 'lawn', name: string) => {
+    const sheet = (z0: number, z1: number, y0: number, y1: number, kind: 'town' | 'sand' | 'bush', name: string) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(LENGTH, Math.hypot(z1 - z0, y1 - y0), 8, Math.max(1, Math.round((z1 - z0) / 40))).rotateX(-Math.PI / 2 + Math.atan2(y0 - y1, z1 - z0)), openGround(kind));
       m.position.set(mid, (y0 + y1) / 2, (z0 + z1) / 2);
       m.name = name;
@@ -239,18 +300,19 @@ export class LekkiLength extends Quarter {
       this.group.add(m);
     };
     const ground = groundOf(this.i);
-    const [n, s] = ground === 'lawn' ? [north, LEKKI_BEACH.from] : [Math.max(north, NORTH_BUSH), SOUTH_BUSH];
-    if (n > north) sheet(north, n, -0.04, -0.04, 'lawn', 'lekki');
+    const [n, s] = ground === 'bush' ? [north, LEKKI_BEACH.from] : [Math.max(north, NORTH_BUSH), SOUTH_BUSH];
+    if (n > north) sheet(north, n, -0.04, -0.04, 'bush', 'lekki');
     sheet(n, s, -0.04, -0.04, ground, 'lekki');
-    if (s < LEKKI_BEACH.from) sheet(s, LEKKI_BEACH.from, -0.04, -0.04, 'lawn', 'lekki');
-    sheet(LEKKI_BEACH.from, LEKKI_BEACH.surf, 0, 0, 'sand', 'the beach');
+    if (s < LEKKI_BEACH.from) sheet(s, LEKKI_BEACH.from, -0.04, -0.04, 'bush', 'lekki');
+    // (from the grass's own height: a step between them would be seen through)
+    sheet(LEKKI_BEACH.from, LEKKI_BEACH.surf, -0.04, 0, 'sand', 'the beach');
     sheet(LEKKI_BEACH.surf, LEKKI_BEACH.surf + 11, 0, -1.7, 'sand', 'the beach');
     this.group.add(surf(x0, x1, LEKKI_BEACH.surf, 0, LEKKI_BEACH.surf + (11 * -y) / 1.7, y));
     this.solid('The surf', x0, x1, LEKKI_BEACH.surf + 0.4, LEKKI_BEACH.surf + 1, 1);
     // (off Victoria Island the ocean and the lagoon are drawn already)
     if (x0 >= SOUTH_WATER.maxX - LENGTH / 2) this.group.add(waterSheet(LENGTH, 760, mid, y - 0.004, LEKKI_BEACH.surf + 376, 0x2a4c46));
     if (north === LEKKI_NORTH) {
-      sheet(north - 9, north, -1.5, -0.04, 'lawn', 'the bank');
+      sheet(north - 9, north, -1.5, -0.04, 'bush', 'the bank');
       this.solid('Lagoon shore', x0, x1, north - 1, north - 0.4, 1);
       this.group.add(waterSheet(LENGTH, 700, mid, y - 0.004, north - 346, 0x34544c));
     }
@@ -264,7 +326,7 @@ export class LekkiLength extends Quarter {
     for (const z of [LEKKI.z - 4, LEKKI.z + 4]) e.box(0x57534e, 0.2, 4.2, 0.2, x + 1.4, 0, z, { solid: false });
     // On past the barrier: the tar runs away into the bush
     const far = 330;
-    const bush = new THREE.Mesh(new THREE.PlaneGeometry(far, LEKKI_BEACH.from - LEKKI_NORTH, 6, 12).rotateX(-Math.PI / 2), openGround('lawn'));
+    const bush = new THREE.Mesh(new THREE.PlaneGeometry(far, LEKKI_BEACH.from - LEKKI_NORTH, 6, 12).rotateX(-Math.PI / 2), openGround('bush'));
     bush.position.set(LEKKI.to + far / 2, -0.04, (LEKKI_BEACH.from + LEKKI_NORTH) / 2);
     bush.name = 'on to Epe';
     bush.receiveShadow = true;

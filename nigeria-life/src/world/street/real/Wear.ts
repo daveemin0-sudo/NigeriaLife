@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { SUN_PARS, bindStreetSun, shadedLights } from './StreetSun';
 import type { StreetPictures } from './StreetSurfaces';
 import { windowMaterial } from '../../../materials/WindowPictures';
+import { LEKKI, LEKKI_BEACH } from '../../lekki/LekkiLayout';
+import { ROADSIDE } from '../../expressway/layout';
+import { placeGround } from '../../expressway/PlaceFrame';
 
 /**
  * The photographs of Broad Street on everything else that stands in the city. What was drawn as a flat colour keeps
@@ -20,7 +23,7 @@ let flat = false;
  * bands and frames of a sheet that also holds the windows (`window`), or as the open ground between plots (`earth`).
  * `kept` is paint that somebody looks after (a bank, a hotel, a school); `panes` is a wall of glass
  */
-type Way = 'paint' | 'kept' | 'panes' | 'over' | 'plaster' | 'window' | 'earth' | 'sand' | 'town' | 'lawn' | 'oily';
+type Way = 'paint' | 'kept' | 'panes' | 'over' | 'plaster' | 'window' | 'earth' | 'sand' | 'town' | 'lawn' | 'oily' | 'bush';
 
 const HEAD = `
 uniform mediump sampler2DArray uColour;
@@ -53,13 +56,38 @@ const open = (colour: string) => EARTH.replace(/\{\n  float patchy[\s\S]*\}$/, `
   ${colour}
 }`).replace('vec3 skin = texture(uSurface, vec3(wearAt, 21.0)).rgb;', 'vec3 skin = vec3(0.5, 0.5, 0.95);');
 const GRASS = 'texture(uColour, vec3(vStreetAt.xz / 2.6, 24.0)).rgb * vec3(1.05, 1.12, 0.95) * (0.7 + 0.7 * patchy)';
+const SAND = 'vec3(0.56, 0.44, 0.27) * (0.72 + 0.5 * patchy) * (0.82 + 0.4 * fine)';
+const f = (n: number) => n.toFixed(1);
+const ELEGUSHI = placeGround(ROADSIDE.find((p) => p.id === 'lagoon-beach')!);
+/** East of here the ocean's beach is Lekki's */
+const ON_LEKKI = `step(${f(LEKKI.from)}, vStreetAt.x)`;
+/** Blown in among the grass from the beach along the ocean, and from Elegushi's: no straight line where one meets the other */
+const BLOWN = `vec2 off = max(vec2(${f(ELEGUSHI.minX)}, ${f(ELEGUSHI.minZ)}) - vStreetAt.xz, vec2(vStreetAt.x - ${f(ELEGUSHI.maxX)}, -1000.0));
+  float inland = min(${f(LEKKI_BEACH.from)} - vStreetAt.z, max(off.x, off.y));
+  float sandy = ${ON_LEKKI} * (1.0 - smoothstep(0.0, 3.5, inland - 1.5 - 48.0 * max(patchy - 0.34, 0.0) + 7.0 * (fine - 0.45)));
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${SAND}, sandy);`;
+/** Down at the surf it is wet and dark, and above that lies the line of weed and sticks the last tide left; trodden all over */
+const TIDE = `float tide = vStreetAt.z + 12.0 * (patchy - 0.42);
+  float trod = texture(uColour, vec3(vStreetAt.zx / 7.3 + 0.19, 4.0)).g;
+  diffuseColor.rgb *= 0.62 + 0.86 * trod;
+  float weed = smoothstep(1.7, 0.3, abs(tide - ${f(LEKKI_BEACH.surf - 11)})) * smoothstep(0.34, 0.5, fine);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.1, 0.055), ${ON_LEKKI} * weed * 0.75);
+  diffuseColor.rgb *= 1.0 - 0.42 * ${ON_LEKKI} * smoothstep(${f(LEKKI_BEACH.surf - 7)}, ${f(LEKKI_BEACH.surf - 1)}, tide);`;
 const OPEN: Partial<Record<Way, string>> = {
   earth: EARTH,
-  sand: open('diffuseColor.rgb = vec3(0.56, 0.44, 0.27) * (0.72 + 0.5 * patchy) * (0.82 + 0.4 * fine);'),
+  sand: open(`diffuseColor.rgb = ${SAND};
+  ${TIDE}`),
   town: open(`vec3 swept = vec3(0.27, 0.23, 0.175) * (0.6 + 0.8 * patchy) * (0.7 + 0.7 * fine);
   float grown = smoothstep(0.36, 0.5, texture(uColour, vec3(vStreetAt.zx * 0.041 + 0.37, 4.0)).g);
   diffuseColor.rgb = mix(swept, ${GRASS}, grown * 0.85);`),
   lawn: open(`diffuseColor.rgb = ${GRASS};`),
+  bush: open(`float dry = texture(uColour, vec3(vStreetAt.zx * 0.019 + 0.13, 4.0)).g;
+  vec3 blades = texture(uColour, vec3(vStreetAt.xz / 3.3, 24.0)).rgb;
+  float lit = dot(blades, vec3(0.35, 0.5, 0.15));
+  vec3 rank = mix(blades * vec3(0.95, 0.9, 0.7), lit * vec3(1.75, 1.42, 0.8), 0.3 + 0.6 * smoothstep(0.3, 0.52, dry)) * (0.5 + 0.9 * patchy);
+  float bare = smoothstep(0.4, 0.53, texture(uColour, vec3(vStreetAt.zx * 0.047 + 0.61, 4.0)).g + 0.22 * (fine - 0.45));
+  diffuseColor.rgb = mix(rank, vec3(0.4, 0.32, 0.215) * (0.66 + 0.5 * patchy) * (0.72 + 0.55 * fine), bare * 0.92);
+  ${BLOWN}`),
   oily: open(`float spilt = smoothstep(0.5, 0.33, texture(uColour, vec3(vStreetAt.xz * 0.11 + 0.21, 4.0)).g);
   diffuseColor.rgb = mix(vec3(0.15, 0.122, 0.092), vec3(0.045, 0.04, 0.037), spilt * 0.85) * (0.6 + 0.8 * patchy) * (0.65 + 0.8 * fine);`),
 };
@@ -206,7 +234,7 @@ function wayFor(o: THREE.Mesh, m: THREE.Material, plaster: ReadonlyMap<THREE.Mat
   if (plaster.has(m)) return 'plaster';
   if (s === windowMaterial()) return 'window';
   if (s.name === 'open ground') return 'earth';
-  if (s.name === 'open sand' || s.name === 'open town' || s.name === 'open lawn' || s.name === 'open oily') return s.name.slice(5) as Way;
+  if (s.name === 'open sand' || s.name === 'open town' || s.name === 'open lawn' || s.name === 'open oily' || s.name === 'open bush') return s.name.slice(5) as Way;
   if (o.name === 'panes') return 'panes';
   if (NOT_THESE.test(`${s.name} ${o.name} ${o.parent?.name ?? ''}`)) return null;
   if (s.emissiveIntensity > 0 && s.emissive.getHex() !== 0 && !s.map) return null;

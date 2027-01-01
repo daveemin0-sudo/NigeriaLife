@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { Builder, signBoard } from '../kit/ArchKit';
 import { seededRandom } from '../../graphics/MeshBaker';
-import { gable, plasticChair, table, umbrella } from '../expressway/PlaceParts';
+import { gable } from '../expressway/PlaceParts';
+import { STALLS, partsOfPut, type RoadPut } from '../kit/RoadsideModels';
 import type { Rect } from '../plan/CityPlan';
 import type { GridRoad } from '../plan/GridRoads';
 import { overlaps } from '../quarters/Grow';
-import { LEKKI, LEKKI_BEACH, LENGTH, areaAt, isMain } from './LekkiLayout';
+import { LEKKI, LEKKI_BEACH, LENGTH, areaAt, isMain, lengthOf } from './LekkiLayout';
+import { polesOf } from './Poles';
 import { MARKET_SPOTS, type MarketSpot } from './Markets';
 
 /**
@@ -26,6 +28,8 @@ export interface AreaThings {
   things: Array<{ x: number; z: number; make: () => THREE.Object3D[] }>;
   /** Water inside the land */
   lakes: Rect[];
+  /** Stalls, kiosks and beach huts, drawn together (kit/RoadsideModels) */
+  stalls: RoadPut[];
 }
 
 const EDGE = LEKKI.half + LEKKI.walk;
@@ -35,7 +39,7 @@ const around = (x: number, z: number, w: number, d = w): Rect => ({ minX: x - w 
 export function areaThings(i: number, roads: readonly GridRoad[], closed: readonly Rect[]): AreaThings {
   const [x0, x1] = [LEKKI.from + i * LENGTH, LEKKI.from + (i + 1) * LENGTH];
   const area = areaAt((x0 + x1) / 2);
-  const out: AreaThings = { keepOut: [], noTrees: [], paved: [], mouths: [], solids: [], things: [], lakes: [] };
+  const out: AreaThings = { keepOut: [], noTrees: [], paved: [], mouths: [], solids: [], things: [], lakes: [], stalls: [] };
   const free = (r: Rect, pad = 1) => r.minX > x0 + 3 && r.maxX < x1 - 3 && ![...closed, ...out.keepOut].some((t) => overlaps(t, r, pad));
   const spots = MARKET_SPOTS.filter((s) => s.x >= x0 && s.x < x1);
   if (spots.length) market(out, spots, i);
@@ -58,49 +62,20 @@ export function areaThings(i: number, roads: readonly GridRoad[], closed: readon
   return out;
 }
 
-const CLOTHS = [0xb91c1c, 0x15803d, 0xf2c230, 0x1d4ed8, 0xea580c, 0xe7e5e4, 0x9d174d];
-const HEAPS = [0xc2261c, 0xd9480f, 0x5f8f2c, 0xe0a526, 0x8a5a2b, 0xb91c1c, 0x3f6b1f];
-
-/** Tables under umbrellas heaped with tomatoes, oranges and yams, and wooden shops with zinc roofs between them */
+/** Tables under umbrellas with tomatoes, yams, plantain, sacks of grain and clothes, and wooden and steel shops between them */
 function market(out: AreaThings, spots: readonly MarketSpot[], seed: number): void {
-  for (const s of spots) {
+  const rand = seededRandom(seed * 91);
+  spots.forEach((s, k) => {
     const r = s.kind === 'kiosk' ? around(s.x, s.z, 2.6, 2.1) : around(s.x, s.z, 1.7, 0.95);
     out.solids.push({ owner: s.kind === 'kiosk' ? 'Wooden shop' : 'Market stall', r, height: s.kind === 'kiosk' ? 2.3 : 1 });
     out.noTrees.push(around(s.x, s.z, 4.6, 4.4));
-  }
-  // Drawn some twenty at a time
-  for (let from = 0; from < spots.length; from += 20) {
-    const some = spots.slice(from, from + 20);
-    const mid = some[Math.floor(some.length / 2)];
-    out.things.push({ x: mid.x, z: mid.z, make: () => {
-      const b = new Builder();
-      const rand = seededRandom(seed * 91 + from);
-      for (const s of some) {
-        const f = Math.cos(s.yaw);
-        const pick = (list: number[]) => list[Math.floor(rand() * list.length)];
-        if (s.kind === 'kiosk') {
-          const wall = pick([0x7a5c38, 0x3f6d8e, 0x8d3b2b, 0x5e7a3a, 0x8a6a42]);
-          b.box(wall, 2.4, 2.15, 1.9, s.x, 0.12, s.z, { solid: false }).box(0x57432b, 2.5, 0.12, 2, s.x, 0, s.z, { solid: false });
-          b.box(0x8f969c, 2.9, 0.06, 2.9, s.x, 2.32, s.z + f * 0.25, { pitch: f * 0.1, solid: false });
-          // Its hatch, propped shut with a bar across it
-          b.box(0x3b2a1a, 1.7, 1.05, 0.05, s.x, 0.95, s.z + f * 0.97, { solid: false }).box(0xb8bcc2, 1.8, 0.06, 0.05, s.x, 1.45, s.z + f * 1.01, { solid: false });
-          continue;
-        }
-        umbrella(b, s.x, s.z - f * 0.35, pick(CLOTHS), pick([0xf4f1ea, 0xf4f1ea, 0xf2c230, 0x1d4ed8]), 1.45, 2.15 + rand() * 0.2, (rand() - 0.5) * 0.12);
-        table(b, s.x, s.z, 1.6, 0.85);
-        if (rand() < 0.4) b.box(pick(CLOTHS), 1.62, 0.62, 0.03, s.x, 0.2, s.z + f * 0.44, { solid: false });
-        // Heaps on it, a kind to each corner, and a crate or a basin before it
-        for (const dx of [-0.55, 0, 0.55]) {
-          const hex = pick(HEAPS);
-          if (rand() < 0.7) b.cone(hex, 0.24, 0.26, s.x + dx, 0.85, s.z + f * 0.12, 7, { solid: false });
-          else for (let k = 0; k < 3; k++) b.box(hex, 0.13, 0.1, 0.44, s.x + dx - 0.15 + k * 0.15, 0.85, s.z, { solid: false });
-        }
-        if (rand() < 0.6) b.cylinder(pick([0x2563eb, 0xb91c1c, 0xe5e7eb]), 0.3, 0.2, s.x + 0.9, 0, s.z + f * 0.3, { sides: 10, solid: false });
-        if (rand() < 0.6) plasticChair(b, s.x - 0.75, s.z - f * 0.95, s.yaw, pick([0xf1f5f9, 0x2563eb, 0x15803d]));
-      }
-      return [b.build('market', { kept: true })];
-    } });
-  }
+    const wood = rand() < 0.6;
+    const thing = s.kind === 'kiosk' ? (wood ? 'kiosk' as const : 'steel' as const) : STALLS[(k + Math.floor(rand() * 2)) % STALLS.length];
+    const paints = wood ? [0x8fb4d6, 0xe7c66a, 0xa9cfa0, 0xe3a08c, 0xffffff] : [0x3f8f5f, 0x3a6ea8, 0xc9553f, 0xd8a53a];
+    const put: RoadPut = { thing, x: s.x, z: s.z, yaw: s.yaw, tint: s.kind === 'kiosk' ? paints[Math.floor(rand() * paints.length)] : undefined };
+    out.stalls.push(put);
+    for (const part of partsOfPut(put)) out.solids.push({ owner: 'Market stall', ...part });
+  });
 }
 
 /** The way into an estate: two pillars and a beam over the street with its name, the guards' post, the bar up */
@@ -154,7 +129,10 @@ function sheds(out: AreaThings, x0: number, x1: number, free: (r: Rect, pad?: nu
     out.keepOut.push({ minX: yard.minX, maxX: yard.maxX, minZ: Math.min(shed.minZ, yard.minZ) - 1, maxZ: Math.max(shed.maxZ, yard.maxZ) + 1 });
     for (let a = yard.minX; a < yard.maxX - 1; a += 12) out.paved.push({ ...yard, minX: a, maxX: Math.min(a + 12, yard.maxX) });
     const door = u + wide / 2;
-    out.mouths.push({ minX: door - 4, maxX: door + 4, minZ: s > 0 ? LEKKI.z + LEKKI.half - 0.5 : LEKKI.z - EDGE - 4, maxZ: s > 0 ? LEKKI.z + EDGE + 4 : LEKKI.z - LEKKI.half + 0.5 });
+    // (the way in goes past the power pole, not through it)
+    const pole = s < 0 ? polesOf(lengthOf(x0 + 1)).find((p) => Math.abs(p - door) < 5) : undefined;
+    const way = pole === undefined ? door : pole + (pole < door ? 5 : -5);
+    out.mouths.push({ minX: way - 4, maxX: way + 4, minZ: s > 0 ? LEKKI.z + LEKKI.half - 0.5 : LEKKI.z - EDGE - 4, maxZ: s > 0 ? LEKKI.z + EDGE + 4 : LEKKI.z - LEKKI.half + 0.5 });
     out.solids.push({ owner: 'Warehouse', r: shed, height: high, structure: true }, { owner: 'Containers', r: stack, height: 5.2, structure: true });
     const [wall, trim] = [[0xd7dce0, 0x1d4ed8], [0xc9d3c4, 0x166534], [0xe4ddce, 0xb45309], [0xcfd6dd, 0x991b1b]][Math.floor(rand() * 4)];
     const roll = rand();
@@ -190,19 +168,11 @@ function beach(out: AreaThings, road: GridRoad, x0: number, x1: number): void {
   const shades: Array<[number, number]> = [];
   for (let x = X - 62; x <= X + 62; x += 9.4) shades.push([x + Math.sin(x) * 2, 716 + Math.cos(x * 3) * 6]);
   out.keepOut.push({ minX: Math.max(x0 + 3, X - 66), maxX: Math.min(x1 - 3, X + 66), minZ: 676, maxZ: LEKKI_BEACH.from });
-  for (const [x, z] of huts) for (const [dx, dz] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) out.solids.push({ owner: 'Beach hut', r: around(x + dx, z + dz, 0.24), height: 2.4 });
+  huts.forEach(([x, z], k) => out.stalls.push({ thing: 'hut', x, z, yaw: k * 1.3 }));
+  shades.forEach(([x, z], k) => out.stalls.push({ thing: 'sunbeds', x, z, yaw: Math.sin(k * 5) * 0.2, tint: [0xffffff, 0xffd9c9, 0xd9f0d9][k % 3] }));
+  for (const p of out.stalls) for (const part of partsOfPut(p)) out.solids.push({ owner: p.thing === 'hut' ? 'Beach hut' : 'Sunbeds', ...part });
   out.things.push({ x: X, z: 696, make: () => {
     const b = new Builder();
-    huts.forEach(([x, z], k) => {
-      for (const [dx, dz] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) b.cylinder(0x7a5c38, 0.1, 2.5, x + dx, 0, z + dz, { sides: 7, solid: false });
-      b.cone(0xa98a55, 4, 2.3, x, 2.35, z, 10, { solid: false }).cone(0x8d7142, 4.15, 0.5, x, 2.22, z, 10, { solid: false });
-      table(b, x, z, 1.3, 0.9);
-      for (const e of [-1, 1]) plasticChair(b, x + e * 1.15, z, (-e * Math.PI) / 2, [0xf1f5f9, 0x2563eb, 0xdc2626][k % 3]);
-    });
-    shades.forEach(([x, z], k) => {
-      umbrella(b, x, z, CLOTHS[k % CLOTHS.length], 0xf4f1ea, 1.6, 2.2, 0.08);
-      for (const e of [-0.8, 0.8]) b.box(0xf4f1ea, 0.62, 0.12, 1.7, x + e, 0.25, z + 0.2, { solid: false }).box(0xf4f1ea, 0.62, 0.1, 0.7, x + e, 0.42, z - 0.9, { pitch: -0.6, solid: false });
-    });
     const board = signBoard(['ELEKO BEACH', 'Coconut · Suya · Horse rides'], 6.4, 1.6, '#0369a1');
     for (const e of [-3, 3]) b.box(0x7a5c38, 0.16, 3.6, 0.16, X + 11 + e, 0, 683, { solid: false });
     b.box(0x7a5c38, 6.6, 1.8, 0.08, X + 11, 1.9, 683.06, { solid: false });
