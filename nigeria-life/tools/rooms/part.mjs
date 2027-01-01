@@ -1,6 +1,6 @@
 // part.mjs : how a piece of a room's furniture is put together: `part(name, build)` gives `build` the tools to shape it with
 // (boxes with soft edges, turned and bent things, in paint `p`, steel `m` or glass `g`) and shades it where it meets itself
-// and the floor. `finish(file)` writes every part made so far.
+// and the floor. `finish(file)` writes every part made so far; `finish(file, which)` those, as they are seen from across a room.
 import { THREE, V, maker, shade, write } from '../kit.mjs';
 
 const WHITE = 0xe9e9e4, STEEL = 0xc9ced2;
@@ -24,4 +24,4 @@ export function part(name, build, { reach = 0.9 } = {}) {
   for (const [n, mats] of m.parts) all.set(n, mats);
 }
 
-export const finish = (file) => write(all, file, { ratio: 0.5 });
+export const finish = (file, which) => (which ? write(new Map([...all].filter(([n]) => which.test(n))), file, { ratio: 0.12, rough: true }) : write(all, file, { ratio: 0.5 }));

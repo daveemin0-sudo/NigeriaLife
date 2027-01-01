@@ -21,8 +21,13 @@ let parts: Map<string, THREE.BufferGeometry> | null = null;
 /** (asked for again the next time, should it not have come) */
 export const roomKit = () => (kit ??= partsOf('rooms/rooms').then((all) => { if (all.size) parts = all; else kit = null; return all; }));
 /** The pieces of the salons, the gym and the market (tools/rooms/places.mjs), with all the rest */
+/** Before the name of a piece as it is seen from across the hall */
+export const FAR = 'far ';
 let more: Promise<Map<string, THREE.BufferGeometry>> | null = null;
-export const placeKit = () => (more ??= Promise.all([roomKit(), partsOf('rooms/places')]).then(([all, own]) => { if (!own.size || !all.size) { more = null; return new Map(); } return (parts = new Map([...all, ...own])); }));
+export const placeKit = () => (more ??= Promise.all([roomKit(), partsOf('rooms/places'), partsOf('rooms/market.far')]).then(([all, own, far]) => {
+  if (!own.size || !all.size) { more = null; return new Map(); }
+  return (parts = new Map([...all, ...own, ...[...far].map(([name, g]): [string, THREE.BufferGeometry] => [FAR + name, g])]));
+}));
 /** Something small made of the kit in the middle of things (a basket, a bag), once the kit is here */
 export const fromKit = (name: string): THREE.Group | null => (parts?.has(name) ? assemble(parts, name, [[name, 0, 0]]) : null);
 

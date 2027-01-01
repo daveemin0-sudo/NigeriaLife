@@ -99,7 +99,7 @@ export function shade(parts, { reach = 1.1, dusty = true } = {}) {
   }
 }
 
-export async function write(parts, file, { far = false, looks = {}, ratio = 0.3 } = {}) {
+export async function write(parts, file, { far = false, looks = {}, ratio = 0.3, rough = false } = {}) {
   await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.ready;
   const doc = new Document();
   const buffer = doc.createBuffer(), scene = doc.createScene();
@@ -111,12 +111,13 @@ export async function write(parts, file, { far = false, looks = {}, ratio = 0.3 
     const mesh = doc.createMesh(name);
     for (const [m, list] of groups) {
       // The big sheets are made of fewer pieces than they were shaped with; what is small keeps every edge
-      const small = (g) => (g.computeBoundingSphere(), g.boundingSphere.radius < 0.13);
+      // (`rough`: to be seen from across a room, where nothing needs its edges)
+      const small = (g) => !rough && (g.computeBoundingSphere(), g.boundingSphere.radius < 0.13);
       const lighter = (g) => {
         const t = new Document(), b = t.createBuffer(), acc = (type, a) => t.createAccessor().setType(type).setArray(a).setBuffer(b);
         const prim = t.createPrimitive().setIndices(acc('SCALAR', new Uint32Array(g.index.array)));
         for (const [k, n] of [['POSITION', 'position'], ['NORMAL', 'normal'], ['COLOR_0', 'color']]) prim.setAttribute(k, acc('VEC3', g.attributes[n].array));
-        simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio, error: 0.0012, lockBorder: false });
+        simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio, error: rough ? 0.02 : 0.0012, lockBorder: false });
         compactPrimitive(prim);
         const o = new THREE.BufferGeometry();
         for (const [k, n] of [['POSITION', 'position'], ['NORMAL', 'normal'], ['COLOR_0', 'color']]) o.setAttribute(n, new THREE.BufferAttribute(prim.getAttribute(k).getArray(), 3));

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { assemble, type Put } from '../real/RoomKit';
+import { assemble, FAR, type Put } from '../real/RoomKit';
 import type { GoodName, Placed } from '../real/Goods';
 import { stockShelves } from '../real/Goods';
 
@@ -73,21 +73,21 @@ export const MARKET_RAILS: Array<[x: number, z: number, turn: number]> = [
 export const MARKET_HEAPS: Array<[x: number, z: number]> = [[-15.1, 5.2], [-15.1, 9.6], [15.1, 5.2]];
 export const MARKET_BALES: Array<[x: number, y: number, z: number]> = [0, 1, 2, 3, 4, 5].map((i) => [1.4 + (i % 2) * 1.1, Math.floor(i / 2) * 0.49, 10.6]);
 
+/** The hall in six pieces, by their middles: each drawn when it is in view, and lightly from across the hall */
+const QUARTERS: Array<[x: number, z: number]> = [[-10, -8.5], [-10, -1], [9, -8.5], [9, -1], [-7, 7.5], [7.5, 8]];
+
 function market(parts: Parts): THREE.Object3D[] {
-  // (each side of the hall by itself: what is behind is not drawn)
-  const near: [Put[], Put[]] = [[], []], over: Put[] = [];
+  const all: Put[] = [], over: Put[] = [], stock: Placed[] = [];
   for (const [x, z, cloth, awning, goods] of MARKET_STALLS) {
-    const side = near[x < -2 ? 0 : 1];
-    side.push(['mtable', x, z], [goods, x, z]);
-    if (cloth) side.push([cloth, x, z]);
+    all.push(['mtable', x, z], [goods, x, z]);
+    if (cloth) all.push([cloth, x, z]);
     over.push([awning, x, z]);
   }
-  const stock: Placed[] = [];
   for (const [x, z, facing, cloth, awning, goods] of MARKET_EDGES) {
-    const turn = facing * HALF, edge = near[facing > 0 ? 0 : 1];
-    edge.push(['mtable', x, z, turn]);
-    if (goods) edge.push([goods, x, z, turn]);
-    if (cloth) edge.push([cloth, x, z, turn]);
+    const turn = facing * HALF;
+    all.push(['mtable', x, z, turn]);
+    if (goods) all.push([goods, x, z, turn]);
+    if (cloth) all.push([cloth, x, z, turn]);
     over.push([awning, x, z, turn]);
     if (!goods) {
       // Provisions: tins and packets in rows, stepped up to the back
@@ -95,18 +95,30 @@ function market(parts: Parts): THREE.Object3D[] {
       rows.forEach((what, r) => { for (let i = 0; i < 12; i++) stock.push([what[Math.floor(i / 2)], x + facing * (0.38 - r * 0.33), 0.91 + r * 0.03, z - facing * (-1.02 + i * 0.185), turn]); });
     }
   }
-  for (const [x, z, turn] of MARKET_RAILS) near[x < -2 ? 0 : 1].push(['clothrail', x, z, turn]);
-  for (const [x, z] of MARKET_HEAPS) for (const [dz, y] of [[-0.55, 0], [0.55, 0], [0.05, 0.49]]) near[x < -2 ? 0 : 1].push(['bale', x, z + dz, HALF, y]);
+  for (const [x, z, turn] of MARKET_RAILS) all.push(['clothrail', x, z, turn]);
+  for (const [x, z] of MARKET_HEAPS) for (const [dz, y] of [[-0.55, 0], [0.55, 0], [0.05, 0.49]]) all.push(['bale', x, z + dz, HALF, y]);
   // Cubes and tins among the spices
   for (let i = 0; i < 10; i++) stock.push([(['cubes', 'tomato', 'cubes', 'sardine'] as GoodName[])[i % 4], -5.95 + i * 0.2, 0.91, -1.36, 0]);
-  const low = assemble(parts, 'market goods on the floor', [
+  all.push(
     ...MARKET_FLOOR.map(([x, z, what]): Put => [what, x, z, x * 3]), ...MARKET_BALES.map(([x, y, z], i): Put => ['bale', x, z, i % 2 ? 0.05 : -0.04, y]),
     ['pen', 10, 8], ['goatwhite', 9, 7.2, 0.6], ['goatblack', 11.2, 8.4, -1.2], ['goatbrown', 9.6, 9.1, 2.4], ['goatwhite', 11.9, 7.1, 0.2, 0, [0.72, 0.72, 0.72]], ['coop', 4.5, 8],
-  ]);
+  );
+  const whose = (x: number, z: number) => QUARTERS.reduce((best, [qx, qz], i) => (Math.hypot(x - qx, z - qz) < Math.hypot(x - QUARTERS[best][0], z - QUARTERS[best][1]) ? i : best), 0);
+  const far: Parts = new Map([...parts].filter(([name]) => name.startsWith(FAR)).map(([name, g]) => [name.slice(FAR.length), g]));
+  const quarters = QUARTERS.map(([x, z], i) => {
+    const puts = all.filter((p) => whose(p[1], p[2]) === i).map(([what, px, pz, ...rest]): Put => [what, px - x, pz - z, ...rest]);
+    const goods = stock.filter((p) => whose(p[1], p[3]) === i).map(([what, px, y, pz, turn]): Placed => [what, px - x, y, pz - z, turn]);
+    const lod = new THREE.LOD();
+    lod.name = `market ${i}`;
+    lod.position.set(x, 0, z);
+    lod.addLevel(assemble(parts, 'near', puts, goods), 0);
+    if (far.size) lod.addLevel(assemble(far, 'far', puts, goods), 9.5, 0.06);
+    return lod;
+  });
   const awnings = assemble(parts, 'market awnings', [...over, ...[-8, 0, 8].map((x): Put => ['bulbs', x, -4.6, 0, 4.4])]);
   // (goes with the ceiling, so that from above the stalls are not hidden under them)
   awnings.name = 'room_overhead';
-  return [assemble(parts, 'market stalls west', near[0], stock), assemble(parts, 'market stalls east', near[1]), low, awnings];
+  return [...quarters, awnings];
 }
 
 /** What a place is furnished with once the kit has come, by its key */

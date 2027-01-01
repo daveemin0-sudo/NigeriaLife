@@ -252,3 +252,4 @@ part('bulbs', (k) => { // 8 m of flex slung along x at y 0, a bulb every 2 m
   for (let s = 0; s < 4; s++) k.p(k.tube([[-4 + s * 2, 0, 0], [-3.5 + s * 2, -0.1, 0], [-3 + s * 2, -0.13, 0], [-2.5 + s * 2, -0.1, 0], [-2 + s * 2, 0, 0]], 0.008, 3), 0x1b1a1c); for (let i = 0; i < 4; i++) { k.p(k.cyl(0.02, 0.06, 5), 0x1b1a1c, at(-3 + i * 2, -0.17, 0)); k.p(k.ball(0.05, 7, 5), 0xfff3c8, at(-3 + i * 2, -0.235, 0)); }
 });
 await finish(`${process.argv[2]}/places.glb`);
+await finish(`${process.argv[2]}/market.far.glb`, /^(mtable|cloth|g_|e_|basket|headpan|sack|goat|pen|coop|bale)/);
