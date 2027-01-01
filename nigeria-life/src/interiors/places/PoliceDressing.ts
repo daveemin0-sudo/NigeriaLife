@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import type { Builder } from '../../world/kit/ArchKit';
+import { dado } from '../real/Dado';
+import { assemble, type Put } from '../real/RoomKit';
+import { type Placed, stockShelves } from '../real/Goods';
 import { board } from '../buka/BukaDressing';
 import { buildRealFurniture } from '../../housing/real/RealFurniture';
 
@@ -86,39 +88,18 @@ function roster(): THREE.Mesh {
   });
 }
 
-/** Everything the room is dressed with: merged boxes in `b`, boards and real models straight into `group` */
-export function dressPolice(b: Builder, group: THREE.Group): void {
-  const navy = 0x1e3a8a;
-  // The navy dado all round, a white band over it, broken at the door
-  for (const [x0, x1] of [[-HW, -1.2], [1.2, HW]] as const) b.box(navy, x1 - x0, 1.2, 0.04, (x0 + x1) / 2, 0, HL - 0.02, { solid: false });
-  b.box(navy, POLICE_ROOM.width - 0.4, 1.2, 0.04, 0, 0, -HL + 0.02, { solid: false });
-  b.box(0xffffff, POLICE_ROOM.width - 0.4, 0.08, 0.05, 0, 1.2, -HL + 0.025, { solid: false });
-  for (const side of [-1, 1]) {
-    b.box(navy, 0.04, 1.2, POLICE_ROOM.length - 0.4, side * (HW - 0.02), 0, 0, { solid: false });
-    b.box(0xffffff, 0.05, 0.08, POLICE_ROOM.length - 0.4, side * (HW - 0.025), 1.2, 0, { solid: false });
-  }
+/** What hangs on its walls, its plant and its fan */
+export function dressPolice(group: THREE.Group): void {
+  group.add(dado(HW, HL, { from: [30, 54, 120], to: [30, 54, 120], height: 1.2 }));
 
   // The back wall: the motto under the flag, the numbers to call, no bribes, the roster; cabinets and a clock
   put(group, motto(), 0, 1.85, -HL + 0.03);
   put(group, notice('EMERGENCY', '112', 'Lagos: 767\nCall any time, it is free', '#dc2626'), -4.2, 2.5, -HL + 0.03);
   put(group, notice('SAY NO TO', 'BRIBE', 'Report any officer who asks\nPCRRU: 0805 700 0001', '#f8fafc', '#b91c1c'), -2.9, 2.5, -HL + 0.03);
   put(group, roster(), 3.0, 2.55, -HL + 0.03);
-  for (let i = 0; i < 3; i++) {
-    const x = 4.2 + i * 0.95;
-    b.box(0x334155, 0.9, 1.6, 0.55, x, 0, -HL + 0.3);
-    for (let k = 0; k < 3; k++) {
-      b.box(0x64748b, 0.8, 0.02, 0.02, x, 0.4 + k * 0.5, -HL + 0.58, { solid: false });
-      b.box(0xcbd5e1, 0.18, 0.04, 0.03, x, 0.5 + k * 0.5, -HL + 0.59, { solid: false });
-    }
-  }
-  b.box(0xf8fafc, 0.4, 0.55, 0.3, 4.2, 1.6, -HL + 0.3, { solid: false });
   real(group, 'wall_clock', 5.2, -HL + 0.05, 0, 3.15);
 
-  // The front desk: a computer, its keyboard, files and a stamp; an "ENQUIRIES" plate standing on the counter
-  b.box(0x111827, 0.55, 0.36, 0.05, -5.4, 1.2, -4.5, { solid: false });
-  b.box(0x1f2937, 0.08, 0.2, 0.08, -5.4, 1.2, -4.45, { solid: false });
-  b.box(0x334155, 0.45, 0.02, 0.15, -5.4, 1.2, -4.1, { solid: false });
-  for (let k = 0; k < 5; k++) b.box([0xfde68a, 0xf8fafc, 0xbfdbfe][k % 3], 0.34, 0.04, 0.26, -2.6, 1.2 + k * 0.04, -4.3, { yaw: 0.05 * k, solid: false });
+  // The plate on the counter, the name over the exhibits
   put(group, board(1.0, 0.24, 320, (g, W, H) => {
     g.fillStyle = '#0f172a';
     g.fillRect(0, 0, W, H);
@@ -126,20 +107,8 @@ export function dressPolice(b: Builder, group: THREE.Group): void {
     g.font = font(40);
     g.textAlign = 'center';
     g.fillText('ENQUIRIES', W / 2, H / 2 + 14);
-  }, 0.3), -4, 1.34, -3.18);
+  }, 0.1), -4, 1.27, -3.52);
 
-  // The investigating officer: files piled on the desk, a monitor, a chair for the one making the statement
-  for (let k = 0; k < 7; k++) b.box([0xfde68a, 0xbae6fd, 0xfecaca][k % 3], 0.36, 0.05, 0.27, -4.9, 0.78 + k * 0.05, 1.8, { yaw: 0.07 * (k % 3), solid: false });
-  b.box(0x111827, 0.5, 0.32, 0.05, -3.4, 0.78, 1.6, { solid: false });
-  // (beside the desk's front, clear of where the player stands to speak to the officer)
-  real(group, 'dining_chair', -5.3, 3.1, Math.PI);
-
-  // Exhibits: a table of bags tagged with case numbers, a seized phone or two
-  b.box(0x78350f, 1.6, 0.8, 0.8, -7.8, 0, 6.6);
-  for (let i = 0; i < 4; i++) {
-    b.box([0x166534, 0xf8fafc, 0x1e293b, 0x92400e][i], 0.32, 0.25, 0.25, -8.35 + i * 0.37, 0.8, 6.55, { solid: false });
-    b.box(0xfacc15, 0.08, 0.1, 0.01, -8.35 + i * 0.37, 0.95, 6.69, { solid: false });
-  }
   put(group, board(0.9, 0.22, 300, (g, W, H) => {
     g.fillStyle = '#fef9c3';
     g.fillRect(0, 0, W, H);
@@ -147,11 +116,75 @@ export function dressPolice(b: Builder, group: THREE.Group): void {
     g.font = font(36);
     g.textAlign = 'center';
     g.fillText('EXHIBITS - DO NOT TOUCH', W / 2, H / 2 + 12);
-  }), -7.8, 1.25, 6.18);
+  }), -7.9, 0.55, 7.065);
 
-  // A water dispenser and a plant by the door, a fan by the benches
-  b.box(0xf8fafc, 0.35, 1.0, 0.35, -8.6, 0, 9.0);
-  b.cylinder(0x7dd3fc, 0.16, 0.4, -8.6, 1.0, 9.0, { sides: 14, solid: false });
+  put(group, wanted(), -6.6, 1.95, -HL + 0.03);
   real(group, 'pachira_aquatica', 8.6, 9.8, 0);
   real(group, 'standing_fan', 6.6, 6.2, -2.2);
+}
+
+/** The wanted board: cork, notices pinned to it, drawn faces that are nobody's */
+function wanted(): THREE.Mesh {
+  return board(2.9, 1.5, 760, (g, W, H) => {
+    g.fillStyle = '#6b4423';
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = '#c39a62';
+    g.fillRect(14, 14, W - 28, H - 28);
+    for (let i = 0; i < 900; i++) { g.fillStyle = i % 2 ? 'rgba(90,56,24,0.25)' : 'rgba(255,230,180,0.2)'; g.fillRect(14 + ((i * 131) % (W - 30)), 14 + ((i * 71) % (H - 30)), 3, 2); }
+    g.textAlign = 'center';
+    for (let i = 0; i < 5; i++) {
+      const [x, y] = [36 + i * 142, 46 + (i % 2) * 22];
+      g.save();
+      g.translate(x + 60, y + 90);
+      g.rotate(((i * 37) % 7 - 3) * 0.012);
+      g.fillStyle = 'rgba(0,0,0,0.25)';
+      g.fillRect(-56, -86, 120, 180);
+      g.fillStyle = i % 2 ? '#f3ecd6' : '#f6f4ec';
+      g.fillRect(-60, -90, 120, 180);
+      g.fillStyle = '#b91c1c';
+      g.font = font(21);
+      g.fillText('WANTED', 0, -66);
+      g.fillStyle = '#b9b2a2';
+      g.fillRect(-38, -56, 76, 84);
+      g.fillStyle = ['#4a2c18', '#5c3820', '#3c2414'][i % 3];
+      g.beginPath(); g.ellipse(0, -20, 18, 23, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(0, 26, 34, 20, 0, Math.PI, 0); g.fill();
+      g.fillStyle = '#17110c';
+      g.beginPath(); g.ellipse(0, -33, 19, 13, 0, Math.PI, 0); g.fill();
+      g.fillStyle = '#1f2937';
+      g.font = '700 12px system-ui';
+      g.fillText(['ROBBERY', 'FRAUD', 'CAR THEFT', 'ASSAULT', 'FRAUD'][i], 0, 46);
+      g.fillText('Call 112', 0, 64);
+      g.fillStyle = '#c0261a';
+      g.beginPath(); g.arc(0, -84, 5, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+  });
+}
+
+const S = Math.PI / 2;
+/** The floor the furniture takes, half widths and half lengths */
+export const policeFloor = (): Array<[number, number, number, number]> => [
+  [-4, -3.85, 2.05, 0.5], [-4, 2.3, 1.0, 0.45], [-5.5, 3.3, 0.28, 0.28], [6, -5, 3.3, 2.8], [0, 5, 1.8, 0.35], [3.5, 7.2, 1.25, 0.35], [8.75, 2.6, 0.35, 1.25],
+  [-1.5, 3.2, 0.18, 0.18], [1.5, 3.2, 0.18, 0.18], [4.95, -10.45, 1.25, 0.35], [-7.9, 6.6, 0.68, 0.48], [-8.95, 9.0, 0.22, 0.22], [1.5, -10.3, 0.2, 0.2], [-8.95, -1.5, 0.35, 2.2], [-8.95, 3.2, 0.35, 2.2],
+];
+
+/** The station's furniture (tools/rooms/rooms.mjs), and what it stands for to the touch */
+export function furnishPolice(parts: Map<string, THREE.BufferGeometry>, at: { counter: THREE.Object3D; cell: THREE.Object3D }): THREE.Object3D[] {
+  at.counter.add(assemble(parts, 'front desk', [['counter', 0, 0], ['computer', -1.4, 0.0, 0, 0.823], ['papers', 1.4, 0.02, 0.1, 0.823], ['papers', 0.75, 0.38, 0.3, 1.15, [1.2, 0.5, 1.2]], ['pens', 0.45, 0.42, 0, 1.15], ['phone', -0.5, 0.02, Math.PI, 0.823]]));
+  // The cell: bars to the hall on three sides, the gate in front; a mattress on the floor, a bench, a bucket
+  const bars: Put[] = [];
+  for (let i = 0; i < 5; i++) bars.push([i === 2 ? 'gate' : 'bars', -2.6 + i * 1.3, 2.75], ['bars', -2.6 + i * 1.3, -2.75]);
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) bars.push(['bars', s * 3.25, -2.0625 + i * 1.375, S, 0, [1.0577, 1, 1]]);
+  at.cell.add(assemble(parts, 'bars', bars), assemble(parts, 'in the cell', [['mattress', -2.5, -1.5], ['mattress', 2.5, -1.5], ['bench', 0, -2.3], ['bucket', 2.9, 2.3]]));
+  const low: Put[] = [
+    ['desk', -4, 2.3], ['computer', -4.5, 2.4, 0, 0.768], ['papers', -3.4, 2.4, 0.1, 0.768], ['papers', -3.1, 2.35, 0.5, 0.768, [1, 1.4, 1]], ['pens', -3.85, 2.5, 0, 0.768],
+    ['plasticgreen', -5.5, 3.3, Math.PI - 0.3, 0, [1.05, 1.08, 1.05]], ['officechair', -5.35, 1.2, 0.7],
+    ['bench', 0, 5, 0, 0, [1.45, 1, 1]], ['bench', 3.5, 7.2], ['bench', 8.8, 2.6, -S], ['queue', -1.5, 3.2], ['queue', 1.5, 3.2], ['belt', 0, 3.2],
+    ...[0, 1, 2, 3, 4].map((i): Put => ['cabinet', 3.95 + i * 0.5, -10.45]),
+    ['table4', -7.9, 6.6], ['evidence', -7.9, 6.5, 0, 0.765], ['dispenser', -8.95, 9.0, S],
+  ];
+  const files = (z: number): Placed[] => stockShelves(['file'], [0.13, 0.5, 0.86, 1.22, 1.58], -2.05, 2.05, 0.46).map(([n, x, y, gz]): Placed => [n, -9.28 + gz, y, z - x, S]);
+  return [assemble(parts, 'station floor', low), assemble(parts, 'flag', [['flag', 1.5, -10.3]]),
+    ...[-1.5, 3.2].map((z) => assemble(parts, 'case files', [['fileshelf', -9.28, z, S]], files(z)))];
 }

@@ -229,6 +229,8 @@ export class RoomCutaway {
         else if (beyond < half * 0.12) wall.want = 0;
         continue;
       }
+      // An eye in the room itself sees walls on every side, as anybody does
+      if (camY < 2.9) { wall.want = beyond > half ? 1 : 0; continue; }
       if (beyond > half - 2) wall.want = 1;
       else if (beyond < half - 3.5) wall.want = 0;
     }

@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import { finishShell, type ShellLook } from './real/RoomShell';
 import { HingedDoor } from '../interactions/Door';
@@ -142,45 +143,38 @@ export class InteriorPrefabs {
     // A painted lower band with a rail above it runs round the three tall walls. Each piece is
     // part of its wall, so it comes down with the wall when the camera looks over it.
     const bandColor = new THREE.Color(wallColor).multiplyScalar(0.7);
-    const bandMat = new THREE.MeshStandardMaterial({ color: bandColor, roughness: 0.75 });
-    const railMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(wallColor).lerp(new THREE.Color(0xffffff), 0.55), roughness: 0.6 });
+    const bandMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+    const railColor = new THREE.Color(wallColor).lerp(new THREE.Color(0xffffff), 0.55);
+    const coloured = (g: THREE.BufferGeometry, c: THREE.Color) => {
+      const n = g.getAttribute('position').count;
+      return g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => [c.r, c.g, c.b][i % 3]), 3));
+    };
     const bandH = 1.1;
     const inner = wallThick / 2 + 0.015;
     const dress = (wall: THREE.Mesh, span: number, alongX: boolean, inward: number) => {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(alongX ? span : 0.03, bandH, alongX ? 0.03 : span), bandMat);
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(alongX ? span : 0.06, 0.08, alongX ? 0.06 : span), railMat);
-      band.position.y = -height / 2 + bandH / 2;
-      rail.position.y = -height / 2 + bandH + 0.04;
-      if (alongX) {
-        band.position.z = inward * inner;
-        rail.position.z = inward * (inner + 0.015);
-      } else {
-        band.position.x = inward * inner;
-        rail.position.x = inward * (inner + 0.015);
-      }
-      wall.add(band, rail);
+      const piece = (thick: number, high: number, y: number, out: number, c: THREE.Color) =>
+        coloured(new THREE.BoxGeometry(alongX ? span : thick, high, alongX ? thick : span).translate(alongX ? 0 : inward * out, -height / 2 + y, alongX ? inward * out : 0), c);
+      wall.add(new THREE.Mesh(mergeGeometries([piece(0.03, bandH, bandH / 2, inner, bandColor), piece(0.06, 0.08, bandH + 0.04, inner + 0.015, railColor)]), bandMat));
     };
-    dress(backWall, width - wallThick, true, 1);
-    dress(leftWall, length - wallThick, false, 1);
-    dress(rightWall, length - wallThick, false, -1);
+    // (left out where the room's own tiles or gloss paint go there: see real/Dado.ts)
+    if (look?.band !== false) {
+      dress(backWall, width - wallThick, true, 1);
+      dress(leftWall, length - wallThick, false, 1);
+      dress(rightWall, length - wallThick, false, -1);
+    }
 
     // Front Low Cutaway Wall (Z = length / 2, height = 1.0) with door opening
     const halfFrontW = (width - 3.2) / 2;
-    const frontWallL = new THREE.Mesh(new THREE.BoxGeometry(halfFrontW, 1.2, wallThick), wallMat);
-    frontWallL.position.set(-width / 2 + halfFrontW / 2, 0.6, length / 2);
-    room.add(frontWallL);
-
-    const frontWallR = new THREE.Mesh(new THREE.BoxGeometry(halfFrontW, 1.2, wallThick), wallMat);
-    frontWallR.position.set(width / 2 - halfFrontW / 2, 0.6, length / 2);
-    room.add(frontWallR);
+    const low = (side: number) => new THREE.BoxGeometry(halfFrontW, 1.2, wallThick).translate(side * (width / 2 - halfFrontW / 2), 0.6, length / 2);
+    room.add(new THREE.Mesh(mergeGeometries([low(-1), low(1)]), wallMat));
 
     // Skirting baseboard along back wall
     const skirting = new THREE.Mesh(
-      new THREE.BoxGeometry(width, 0.2, 0.05),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a })
+      new THREE.BoxGeometry(width, 0.12, 0.05),
+      new THREE.MeshStandardMaterial({ color: 0x6b6862, roughness: 0.5 })
     );
-    skirting.position.set(0, 0.1, -length / 2 + wallThick / 2 + 0.03);
-    room.add(skirting);
+    skirting.position.set(0, 0.06, -length / 2 + wallThick / 2 + 0.03);
+    if (look?.band !== false) room.add(skirting);
 
     finishShell(room, { width, length, height }, wallColor, look);
     return room;

@@ -1,4 +1,5 @@
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { dado } from '../real/Dado';
 import { streetWindow } from '../real/RoomShell';
 import { assemble, type Put } from '../real/RoomKit';
 import type { Placed } from '../real/Goods';
@@ -240,40 +241,6 @@ function real(group: THREE.Group, kind: string, x: number, z: number, yaw = 0, y
   return piece;
 }
 
-/** Green glazed tiles, 30 cm, each a little different, white grout between: four by four of them */
-function tiledDado(): THREE.Mesh {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#c9d2c4';
-  g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-    const k = ((i * 7 + j * 13) % 11) - 5;
-    const shine = g.createLinearGradient(i * 64, j * 64, i * 64 + 64, j * 64 + 64);
-    shine.addColorStop(0, `rgb(${44 + k},${122 + k * 2},${76 + k})`);
-    shine.addColorStop(1, `rgb(${26 + k},${96 + k * 2},${56 + k})`);
-    g.fillStyle = shine;
-    g.fillRect(i * 64 + 1.5, j * 64 + 1.5, 61, 61);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  const H = 1.35;
-  const wall = (w: number, x: number, z: number, turn: number) => {
-    const p = new THREE.PlaneGeometry(w, H);
-    const uv = p.getAttribute('uv');
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / 1.2, (uv.getY(i) * H) / 1.2);
-    return p.rotateY(turn).translate(x, H / 2, z);
-  };
-  const [W, L] = [HW * 2, HL * 2];
-  const side = HW - 1.2;
-  return new THREE.Mesh(mergeGeometries([
-    wall(W, 0, -HL + 0.03, 0), wall(L, -HW + 0.03, 0, Math.PI / 2), wall(L, HW - 0.03, 0, -Math.PI / 2),
-    wall(side, -1.2 - side / 2, HL - 0.03, Math.PI), wall(side, 1.2 + side / 2, HL - 0.03, Math.PI),
-  ]), new THREE.MeshStandardMaterial({ map: t, roughness: 0.22 }));
-}
-
 /** Mama Put's furniture (tools/rooms/rooms.mjs): the kitchen behind its counter, the benches, two more tables, crates */
 export function furnishMamaPut(parts: Map<string, THREE.BufferGeometry>): THREE.Object3D[] {
   const S = Math.PI / 2;
@@ -299,10 +266,7 @@ export function furnishMamaPut(parts: Map<string, THREE.BufferGeometry>): THREE.
  */
 export function dressMamaPut(b: Builder, group: THREE.Group): THREE.Object3D[] {
   // Green tiles to shoulder height all round, with the white band above them, broken at the door
-  group.add(tiledDado());
-  for (const [x0, x1] of [[-HW, -1.2], [1.2, HW]] as const) b.box(0xe9eae4, x1 - x0, 0.06, 0.05, (x0 + x1) / 2, 1.35, HL - 0.035, { solid: false });
-  b.box(0xe9eae4, BUKA_ROOM.width, 0.06, 0.05, 0, 1.35, -HL + 0.035, { solid: false });
-  for (const side of [-1, 1]) b.box(0xe9eae4, 0.05, 0.06, BUKA_ROOM.length, side * (HW - 0.035), 1.35, 0, { solid: false });
+  group.add(dado(HW, HL, { from: [46, 124, 78], to: [26, 96, 56], grout: '#c9d2c4', tile: 0.3, height: 1.35 }));
 
   // Windows to the side lane along the right wall, with burglar bars
   const panes: THREE.BufferGeometry[] = [];

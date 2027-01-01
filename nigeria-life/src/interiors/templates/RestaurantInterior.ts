@@ -208,7 +208,7 @@ export class RestaurantInterior {
 
     // 1. Room structure
     // Warm painted walls over green tiles (see BukaDressing), a real tiled floor
-    const room = InteriorPrefabs.createRoom(ROOM.width, ROOM.length, ROOM.height, 0xffffff, 0xfcd99a, { ceiling: 'boards' });
+    const room = InteriorPrefabs.createRoom(ROOM.width, ROOM.length, ROOM.height, 0xffffff, 0xfcd99a, { ceiling: 'boards', band: false });
     this.group.add(room);
     const floor = room.getObjectByName('interior_floor_mesh') as THREE.Mesh | undefined;
     if (floor) dressFloorPbr(floor.material as THREE.MeshStandardMaterial, 'ceramic tiles', ROOM.width, ROOM.length);

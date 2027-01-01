@@ -1,5 +1,5 @@
-import { POLICE_ROOM, dressPolice } from '../places/PoliceDressing';
-import { Builder } from '../../world/kit/ArchKit';
+import { POLICE_ROOM, dressPolice, furnishPolice, policeFloor } from '../places/PoliceDressing';
+import { Fitting } from '../real/RoomKit';
 import { dressFloorPbr } from '../../housing/real/RoomMaterials';
 import * as THREE from 'three';
 import type { InteriorDefinition } from '../InteriorTypes';
@@ -117,7 +117,7 @@ export class PoliceInterior {
           name: 'Constable Emeka',
           role: 'Police_Officer',
           title: 'Investigating Officer',
-          relativePosition: new THREE.Vector3(-4, 0, 2),
+          relativePosition: new THREE.Vector3(-4, 0, 1.45),
           rotationY: 0,
           outfitColor: 0x1e3a8a, // Navy blue uniform
           hasPoliceCap: true,
@@ -142,6 +142,12 @@ export class PoliceInterior {
     // The room itself is built the first time it is needed (see ensureBuilt)
   }
 
+  private readonly stands = { counter: new THREE.Group(), cell: new THREE.Group() };
+  private readonly fitting = new Fitting(() => this.group, (parts) => furnishPolice(parts, this.stands));
+  /** The furniture is put in as the player comes, behind the fade */
+  public ready(): Promise<void> { return this.fitting.ready(); }
+  public rewarm(): boolean { return this.fitting.rewarm(); }
+
   private isBuilt = false;
   /**
    * Builds the room the first time it is needed: on the way in (behind the fade), or in the game's idle
@@ -157,7 +163,7 @@ export class PoliceInterior {
   private build3DInterior(): void {
     // 1. Room structure
     // 19 m across, white walls over a navy dado, a tiled floor (see PoliceDressing)
-    const room = InteriorPrefabs.createRoom(POLICE_ROOM.width, POLICE_ROOM.length, POLICE_ROOM.height, 0xffffff, 0xf1f5f9);
+    const room = InteriorPrefabs.createRoom(POLICE_ROOM.width, POLICE_ROOM.length, POLICE_ROOM.height, 0xffffff, 0xf1f5f9, { band: false });
     this.group.add(room);
     const floor = room.getObjectByName('interior_floor_mesh') as THREE.Mesh | undefined;
     if (floor) dressFloorPbr(floor.material as THREE.MeshStandardMaterial, 'ceramic tiles', POLICE_ROOM.width, POLICE_ROOM.length);
@@ -177,87 +183,13 @@ export class PoliceInterior {
       interactionPoint: new THREE.Vector3(this.group.position.x, 0, this.group.position.z + 10),
     });
 
-    // 4. Stations & Props
-    // Desk Sergeant Front Counter
-    const frontDesk = InteriorPrefabs.createPoliceFrontDesk(new THREE.Vector3(-4, 0, -4), 0);
-    this.group.add(frontDesk);
-
-    // Investigating Officer Desk
-    const invDesk = InteriorPrefabs.createDoctorDesk(new THREE.Vector3(-4, 0, 2), 0);
-    this.group.add(invDesk);
-
-    // Holding Cell Block with Steel Iron Bars
-    const cell = InteriorPrefabs.createHoldingCell(new THREE.Vector3(6, 0, -5), 6.5, 5.5);
-    this.group.add(cell);
-
-    // Wanted Posters Board
-    // On the back wall, where the view sees it (the side walls are cut down to the dado)
-    const wantedBoard = InteriorPrefabs.createWantedBoard(new THREE.Vector3(-6.6, 0, -10.3), 0);
-    this.group.add(wantedBoard);
-
-    // Waiting Bench for citizens
-    const bench = InteriorPrefabs.createWaitingChairs(new THREE.Vector3(0, 0, 5), 4);
-    this.group.add(bench);
-
-    // Second waiting row + barrier posts (station foyer feels used)
-    const bench2 = InteriorPrefabs.createWaitingChairs(new THREE.Vector3(3.5, 0, 7.2), 3);
-    this.group.add(bench2);
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.4, roughness: 0.45 });
-    for (const x of [-1.5, 1.5]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.1, 10), postMat);
-      post.position.set(x, 0.55, 3.2);
-      this.group.add(post);
-    }
-    const tape = new THREE.Mesh(
-      new THREE.BoxGeometry(3.0, 0.04, 0.04),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }),
-    );
-    tape.position.set(0, 1.0, 3.2);
-    this.group.add(tape);
-
-    // Charge book / statement stack on the front desk
-    const book = new THREE.Mesh(
-      new THREE.BoxGeometry(0.45, 0.08, 0.35),
-      new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.7 }),
-    );
-    book.position.set(-3.2, 1.15, -4.1);
-    this.group.add(book);
-    const papers = new THREE.Mesh(
-      new THREE.BoxGeometry(0.35, 0.04, 0.28),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 }),
-    );
-    papers.position.set(-3.2, 1.22, -4.1);
-    this.group.add(papers);
-
-    // The motto, the notices, the roster, the cabinets, the desks' things, exhibits and the rest
-    const dress = new Builder().around(0, 0);
-    dressPolice(dress, this.group);
-    for (const part of dress.buildRoom('police dressing', POLICE_ROOM.width, POLICE_ROOM.length, { roughness: 0.6 })) this.group.add(part);
-
-    // Nigerian Flag & Police Shield on back wall
-    const flagGroup = new THREE.Group();
-    flagGroup.position.set(0, 3.2, -10.8);
-    for (let f = 0; f < 3; f++) {
-      const stripe = new THREE.Mesh(
-        new THREE.BoxGeometry(0.8, 1.6, 0.05),
-        new THREE.MeshStandardMaterial({ color: f === 1 ? 0xffffff : 0x16a34a, roughness: 0.5 })
-      );
-      stripe.position.set(-0.8 + f * 0.8, 0, 0);
-      flagGroup.add(stripe);
-    }
-    this.group.add(flagGroup);
-
-    this.nav.blockRect(-4, -4, 2.25, 0.8);
-    this.nav.blockRect(-4, 2, 1.2, 0.8);
-    this.nav.blockRect(6, -5, 3.25, 2.75);
-    this.nav.blockRect(-6.6, -10.3, 1.7, 0.45);
-    this.nav.blockRect(0, 5, 1.8, 0.35);
-    this.nav.blockRect(3.5, 7.2, 1.35, 0.35);
-    this.nav.blockRect(-1.5, 3.2, 0.1, 0.1);
-    this.nav.blockRect(1.5, 3.2, 0.1, 0.1);
-    this.nav.blockRect(5.15, -10.5, 1.45, 0.3);
-    this.nav.blockRect(-7.8, 6.6, 0.85, 0.45);
-    this.nav.blockRect(-8.6, 9.0, 0.25, 0.25);
+    // 4. The stations (their furniture comes with ready()), what hangs on the walls, and the floor everything takes
+    const { counter: frontDesk, cell } = this.stands;
+    frontDesk.position.set(-4, 0, -4);
+    cell.position.set(6, 0, -5);
+    this.group.add(frontDesk, cell);
+    dressPolice(this.group);
+    for (const [x, z, hw, hl] of policeFloor()) this.nav.blockRect(x, z, hw, hl);
     this.nav.clearRect(0, 9, 0.8, 0.8);
     this.nav.clearRect(-4, -4 + 1.2, 0.5, 0.5);
     this.nav.clearRect(6, -5 + 1.5, 0.6, 0.6);

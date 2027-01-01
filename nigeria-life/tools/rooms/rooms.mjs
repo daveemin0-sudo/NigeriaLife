@@ -15,10 +15,12 @@ const at = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(V(x,
 function part(name, build, { reach = 0.9 } = {}) {
   const m = maker(false);
   const lay = (mat) => (g, colour = WHITE, t) => m.put(mat === 'plain' ? name : `${name}|${mat}`, 'plain', g, colour, t);
-  const k = { ...m, p: lay('plain'), m: lay('metal'), g: lay('glass'), cyl: (r, h, n = 14, r2 = r, open = false) => new THREE.CylinderGeometry(r2, r, h, n, 1, open), ball: (r, a = 12, b = 8) => new THREE.SphereGeometry(r, a, b), lathe: (pts, n = 18) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n) };
+  // (only what is big enough for its rounded edge to be seen has one)
+  const box = (w, h, d, x = 0, y = 0, z = 0, r = 0.015, turn = [0, 0, 0]) => (r > 0.007 && Math.max(w, h, d) > 0.12 ? m.box(w, h, d, x, y, z, r, turn) : new THREE.BoxGeometry(w, h, d).applyMatrix4(at(x, y, z, ...turn)));
+  const k = { ...m, box, p: lay('plain'), m: lay('metal'), g: lay('glass'), cyl: (r, h, n = 14, r2 = r, open = false) => new THREE.CylinderGeometry(r2, r, h, n, 1, open), ball: (r, a = 12, b = 8) => new THREE.SphereGeometry(r, a, b), lathe: (pts, n = 18) => new THREE.LatheGeometry((pts[0][0] === 0 && pts.at(-1)[1] < pts[0][1] ? [...pts].reverse() : pts).map(([r, y]) => new THREE.Vector2(r, y)), n) };
   /** A box by its middle */
-  k.b = (w, h, d, x, y, z, colour = WHITE, r = 0.012, turn) => k.p(r > 0.007 ? m.box(w, h, d, x, y, z, r, turn) : new THREE.BoxGeometry(w, h, d), colour, r > 0.007 ? undefined : at(x, y, z, ...(turn ?? [0, 0, 0])));
-  k.mb = (w, h, d, x, y, z, colour = STEEL, r = 0.006, turn) => k.m(r > 0.007 ? m.box(w, h, d, x, y, z, r, turn) : new THREE.BoxGeometry(w, h, d), colour, r > 0.007 ? undefined : at(x, y, z, ...(turn ?? [0, 0, 0])));
+  k.b = (w, h, d, x, y, z, colour = WHITE, r = 0.012, turn) => k.p(box(w, h, d, x, y, z, r, turn), colour);
+  k.mb = (w, h, d, x, y, z, colour = STEEL, r = 0.006, turn) => k.m(box(w, h, d, x, y, z, r, turn), colour);
   k.bar = (pts, r = 0.014, colour = STEEL, sides = 7) => k.m(m.tube(pts, r, sides), colour);
   k.post = (a, b, r = 0.014, colour = STEEL, sides = 8) => k.m(m.rod(a, b, r, sides), colour);
   build(k);
@@ -92,7 +94,7 @@ part('till', (k) => {
 part('sweets', (k) => {
   // A small rack for the end of the till
   k.b(0.7, 1.15, 0.03, 0, 0.6, 0, 0xe4e5e2, 0.006); both((s) => k.b(0.02, 1.15, 0.26, s * 0.34, 0.6, 0.12, 0xe4e5e2, 0.004));
-  for (let r = 0; r < 4; r++) { k.b(0.66, 0.02, 0.24, 0, 0.22 + r * 0.26, 0.12, 0xf2f2ee, 0.003, [0.25, 0, 0]); for (let i = 0; i < 6; i++) k.b(0.09, 0.06, 0.18, -0.27 + i * 0.108, 0.27 + r * 0.26, 0.12, [0xd8262a, 0x2f8f3a, 0xf2b705, 0x7c3aed, 0x1d6fc4, 0xe8841c][(i + r * 2) % 6], 0.008, [0.25, 0, 0]); }
+  for (let r = 0; r < 4; r++) { k.b(0.66, 0.02, 0.24, 0, 0.22 + r * 0.26, 0.12, 0xf2f2ee, 0.003, [0.25, 0, 0]); for (let i = 0; i < 6; i++) k.b(0.09, 0.06, 0.18, -0.27 + i * 0.108, 0.27 + r * 0.26, 0.12, [0xd8262a, 0x2f8f3a, 0xf2b705, 0x7c3aed, 0x1d6fc4, 0xe8841c][(i + r * 2) % 6], 0, [0.25, 0, 0]); }
 });
 const wire = (k, x, y, z, w, h, d, colour, n = 7) => {
   both((s) => { for (let i = 0; i <= n; i++) k.p(k.rod([x - w / 2 + (w * i) / n, y, z + (s * d) / 2], [x - w / 2 + (w * i) / n, y + h, z + (s * d * 1.06) / 2], 0.004, 4), colour); for (let j = 0; j <= 3; j++) k.p(k.rod([x - w / 2, y + (h * j) / 3, z + (s * d) / 2], [x + w / 2, y + (h * j) / 3, z + (s * d) / 2], 0.004, 4), colour); });
@@ -126,8 +128,8 @@ part('waterpacks', (k) => {
   for (let i = 0; i < 5; i++) k.b(1.2, 0.022, 0.15, 0, 0.13, -0.42 + i * 0.21, 0xa87c4c, 0.004); for (const x of [-0.5, 0, 0.5]) k.b(0.09, 0.1, 1.0, x, 0.06, 0, 0x946a3e, 0.004);
   for (let l = 0; l < 3; l++) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
     const [x, y, z] = [(i - 0.5) * 0.59 + rand(-0.01, 0.01), 0.15 + l * 0.29, (j - 0.5) * 0.49 + rand(-0.01, 0.01)];
-    k.b(0.56, 0.19, 0.45, x, y + 0.1, z, 0xb9dcec, 0.03); k.b(0.566, 0.075, 0.456, x, y + 0.1, z, 0x2a7fc6, 0.03);
-    if (l === 2 || i || j) for (let a = 0; a < 6; a++) for (let b = 0; b < 4; b++) if (l === 2 || (i && a === 5) || (j && b === 3)) { k.p(k.cyl(0.036, 0.05, 6, 0.014, true), 0xcfe8f4, at(x - 0.235 + a * 0.094, y + 0.215, z - 0.17 + b * 0.113)); k.p(k.cyl(0.015, 0.03, 6), 0x1d6fc4, at(x - 0.235 + a * 0.094, y + 0.255, z - 0.17 + b * 0.113)); }
+    k.b(0.56, 0.19, 0.45, x, y + 0.1, z, 0xb9dcec, 0.03); k.b(0.566, 0.075, 0.456, x, y + 0.1, z, 0x2a7fc6, 0);
+    if (l === 2 || i || j) for (let a = 0; a < 6; a++) for (let b = 0; b < 4; b++) if (l === 2 || (i && a === 5) || (j && b === 3)) { k.p(k.cyl(0.036, 0.05, 5, 0.014, true), 0xcfe8f4, at(x - 0.235 + a * 0.094, y + 0.215, z - 0.17 + b * 0.113)); k.p(k.cyl(0.015, 0.03, 4), 0x1d6fc4, at(x - 0.235 + a * 0.094, y + 0.255, z - 0.17 + b * 0.113)); }
   }
 });
 part('trolley', (k) => {
@@ -144,11 +146,11 @@ part('freezer', (k) => {
   const [W, D, H] = [1.7, 0.72, 0.9];
   k.b(W, H, D, 0, H / 2, 0, 0xf4f5f4, 0.05); k.b(W - 0.02, 0.1, D - 0.04, 0, 0.05, 0, DARK, 0.01); k.b(W + 0.02, 0.05, D + 0.02, 0, H, 0, 0x1d6fc4, 0.02);
   k.b(W - 0.14, 0.02, D - 0.14, 0, H + 0.022, 0, 0xcfe6f0, 0.004);
-  for (let i = 0; i < 26; i++) k.b(rand(0.14, 0.24), 0.03, rand(0.1, 0.18), rand(-0.68, 0.68), H + 0.03, rand(-0.22, 0.22), [0xd8d2c4, 0xc9574a, 0xe8c9a0, 0x3f6fae, 0xd9a24a][i % 5], 0.01, [0, rand(-0.4, 0.4), 0]);
+  for (let i = 0; i < 26; i++) k.b(rand(0.14, 0.24), 0.03, rand(0.1, 0.18), rand(-0.68, 0.68), H + 0.03, rand(-0.22, 0.22), [0xd8d2c4, 0xc9574a, 0xe8c9a0, 0x3f6fae, 0xd9a24a][i % 5], 0, [0, rand(-0.4, 0.4), 0]);
   both((s) => k.g(new THREE.PlaneGeometry(W / 2 - 0.05, D - 0.1).rotateX(-Math.PI / 2).translate(s * W * 0.235, H + 0.06 + s * 0.008, 0), 0xffffff));
   both((s) => k.mb(0.02, 0.03, D - 0.06, s * 0.02, H + 0.065, 0)); k.b(0.5, 0.16, 0.01, 0, 0.5, D / 2 + 0.004, 0x1d6fc4, 0.02);
 });
-const fruit = (k, x, y, z, w, d, r, colours) => { k.b(w - 0.03, 0.02, d - 0.03, x, y, z, 0x5a3a20, 0); const [n, m] = [Math.floor(w / (r * 1.95)), Math.floor(d / (r * 1.95))]; for (let l = 1; l < 2; l++) for (let i = 0; i < n - l; i++) for (let j = 0; j < m - l; j++) k.p(new THREE.SphereGeometry(r * rand(0.93, 1.05), 7, 3, 0, TAU, 0, 2), colours[Math.floor(rand(0, colours.length))], at(x + (i - (n - l - 1) / 2) * r * 1.98, y + r * (1 + l * 1.5), z + (j - (m - l - 1) / 2) * r * 1.98, rand(-0.2, 0.2), rand(0, 3))); };
+const fruit = (k, x, y, z, w, d, r, colours) => { k.b(w - 0.03, 0.02, d - 0.03, x, y, z, 0x5a3a20, 0); const [n, m] = [Math.floor(w / (r * 1.95)), Math.floor(d / (r * 1.95))]; for (let l = 1; l < 2; l++) for (let i = 0; i < n - l; i++) for (let j = 0; j < m - l; j++) k.p(new THREE.SphereGeometry(r * rand(0.95, 1.08), 6, 2, 0, TAU, 0, 1.9), colours[Math.floor(rand(0, colours.length))], at(x + (i - (n - l - 1) / 2) * r * 1.98, y + r * (1 + l * 1.5), z + (j - (m - l - 1) / 2) * r * 1.98, rand(-0.2, 0.2), rand(0, 3))); };
 part('fruits', (k) => {
   // Crates on a stepped wooden stand: oranges, green peppers and apples, tomatoes, plantain and a heap of yams below. Faces +z
   for (const [y, z, h] of [[0.42, 0.28, 0.42], [0.72, -0.28, 0.72]]) { k.b(3.1, 0.04, 0.56, 0, y, z, WOOD, 0.006); for (const x of [-1.5, 0, 1.5]) k.b(0.06, h, 0.5, x, h / 2, z, WOOD2, 0.006); }
@@ -159,7 +161,7 @@ part('fruits', (k) => {
   for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) { const a = (j - 2) * 0.16; k.p(k.tube([[0.14 + i * 0.075, 0.78 + Math.abs(j - 2) * 0.01, -0.42], [0.15 + i * 0.075 + a * 0.3, 0.83 + j * 0.02, -0.28], [0.14 + i * 0.075 + a, 0.79 + j * 0.02, -0.12]], 0.018, 6), [0xd9b02a, 0x9aa536, 0xe2bf3c][(i + j) % 3]); }
 });
 part('bread', (k) => {
-  for (let i = 0; i < 4; i++) { const y = 0.3 + i * 0.4; k.b(1.3, 0.025, 0.42, 0, y, 0, WOOD, 0.004, [0.1, 0, 0]); for (let j = 0; j < 5; j++) k.p(k.box(0.13, 0.13, 0.3, -0.5 + j * 0.25, y + 0.09, 0, 0.045, [0.1, rand(-0.06, 0.06), 0]), [0xb9742c, 0xc98338, 0xa9651f][j % 3]); }
+  for (let i = 0; i < 4; i++) { const y = 0.3 + i * 0.4; k.b(1.3, 0.025, 0.42, 0, y, 0, WOOD, 0.004, [0.1, 0, 0]); for (let j = 0; j < 5; j++) k.p(new THREE.CapsuleGeometry(0.068, 0.19, 2, 7).rotateX(Math.PI / 2).scale(1, 0.95, 1), [0xb9742c, 0xc98338, 0xa9651f][j % 3], at(-0.5 + j * 0.25, y + 0.075, 0, 0.1, rand(-0.08, 0.08))); }
   both((s) => both((e) => k.b(0.05, 1.75, 0.05, s * 0.66, 0.875, e * 0.2, WOOD2, 0.006))); k.b(1.4, 0.26, 0.03, 0, 1.86, 0.2, 0x8a3b12, 0.02);
 });
 
@@ -168,7 +170,7 @@ part('oilcloth', (k) => {
   // A round table under a flowered oilcloth that hangs in folds; 1.05 m across its radius, its top at 0.8
   const R = 1.05, n = 48, rows = [];
   for (const [t, y] of [[0.02, 0.806], [0.6, 0.806], [0.985, 0.805], [1.0, 0.79], [1.012, 0.7], [1.03, 0.56]]) rows.push(Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * TAU, wave = y < 0.78 ? Math.sin(a * 12) * 0.03 * ((0.8 - y) / 0.24) : 0; return V(Math.cos(a) * (R * t + wave), y, Math.sin(a) * (R * t + wave)); }));
-  k.p(k.sheet(rows, { flip: true, crease: 0.9 }), 0xd8ead0);
+  k.p(k.sheet(rows, { flip: true, crease: 0.9 }), 0x8cc7b4);
   for (let i = 0; i < 46; i++) { const a = i * 2.4, r = 0.12 + 0.86 * Math.sqrt(i / 46), x = Math.cos(a) * r, z = Math.sin(a) * r; k.p(k.cyl(0.03, 0.002, 7), i % 2 ? 0xd2452f : 0xe8a32a, at(x, 0.808, z)); k.p(k.cyl(0.018, 0.002, 5), 0x3b7a35, at(x + 0.045, 0.808, z + 0.01)); }
   for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) k.b(0.07, 0.78, 0.07, a * 0.55, 0.39, b * 0.55, WOOD2, 0.01);
 });
@@ -190,7 +192,7 @@ part('warmer', (k) => {
     const x = -1.65 + i * 0.66; k.mb(0.6, 0.06, 0.5, x, H + 0.06, -0.08, 0xd4d8da, 0.01);
     const c = [[0xd9561a, 0xe0661f, 0xc84812], [0xe3b23a, 0xd9a52c, 0x6a8f2e], [0x6a2a10, 0x7c3414, 0x54200c], [0x4a6a1c, 0x5b7a24, 0x8a3a14], [0xd99a1e, 0xe6ac2c, 0xb87a14], [0xf2ecd8, 0xe9e0c4, 0xf7f2e2]][i];
     k.p(k.lathe([[0, 0.1], [0.12, 0.085], [0.24, 0.03], [0.27, 0]], 14), c[0], new THREE.Matrix4().makeScale(1, 1, 0.82).premultiply(at(x, H + 0.085, -0.08)));
-    for (let j = 0; j < 32; j++) { const a = j * 2.4, r = 0.25 * Math.sqrt(j / 32); k.p(i === 2 || i === 4 ? k.box(0.07, 0.03, 0.045, 0, 0, 0, 0) : k.ball(0.022, 5, 3), c[j % 3], at(x + Math.cos(a) * r, H + 0.1 + 0.085 * (1 - (r / 0.26) ** 2), -0.08 + Math.sin(a) * r * 0.8, rand(0, 1), rand(0, 6))); }
+    for (let j = 0; j < 26; j++) { const a = j * 2.4, r = 0.25 * Math.sqrt(j / 26); k.p(i === 2 || i === 4 ? k.box(0.07, 0.03, 0.045, 0, 0, 0, 0) : k.ball(0.022, 5, 3), c[j % 3], at(x + Math.cos(a) * r, H + 0.1 + 0.085 * (1 - (r / 0.26) ** 2), -0.08 + Math.sin(a) * r * 0.8, rand(0, 1), rand(0, 6))); }
   }
   for (const x of [-W / 2 + 0.05, 0, W / 2 - 0.05]) both((s) => k.post([x, H, s * 0.4 - 0.04], [x, H + 0.62, s * 0.3 - 0.06], 0.014));
   k.mb(W, 0.03, 0.66, 0, H + 0.63, -0.06); k.g(new THREE.PlaneGeometry(W - 0.1, 0.6).rotateX(-0.16).translate(0, H + 0.32, 0.31), 0xffffff); both((s) => k.g(new THREE.PlaneGeometry(0.6, 0.58).rotateY(Math.PI / 2).translate(s * (W / 2 - 0.05), H + 0.32, -0.04), 0xffffff));
@@ -205,7 +207,7 @@ part('cooker', (k) => {
 });
 part('flask', (k) => { k.p(k.lathe([[0, 0], [0.235, 0], [0.25, 0.03], [0.265, 0.34], [0.27, 0.36]], 22), 0xffffff); k.p(k.lathe([[0.275, 0.36], [0.28, 0.4], [0.24, 0.45], [0.08, 0.47], [0, 0.47]], 22), 0xe8e6de); k.p(k.tube([[-0.07, 0.47, 0], [-0.05, 0.52, 0], [0.05, 0.52, 0], [0.07, 0.47, 0]], 0.012, 6), 0x2a2c30); both((s) => k.p(k.box(0.05, 0.06, 0.1, s * 0.29, 0.28, 0, 0.015), 0xe8e6de)); });
 part('benchtable', (k) => { k.b(3.2, 0.045, 0.5, 0, 0.745, 0, WOOD, 0.008); k.b(3.2, 0.045, 0.34, 0, 0.44, -0.6, WOOD, 0.008); for (const x of [-1.45, 0, 1.45]) { both((s) => k.b(0.05, 0.72, 0.05, x, 0.36, s * 0.19, WOOD2, 0.006)); both((s) => k.b(0.05, 0.42, 0.05, x, 0.21, -0.6 + s * 0.12, WOOD2, 0.006)); k.b(0.04, 0.05, 0.36, x, 0.2, 0, WOOD2, 0.004); } });
-part('minerals', (k) => { for (let c = 0; c < 2; c++) for (let l = 0; l < 3; l++) { const x = c * 0.46, y = l * 0.27, colour = [0xa82020, 0x1d6a35, 0xd8a80e][(l + c) % 3]; both((s) => { k.b(0.43, 0.06, 0.016, x, y + 0.05, s * 0.155, colour, 0.004); k.b(0.43, 0.05, 0.016, x, y + 0.2, s * 0.155, colour, 0.004); k.b(0.016, 0.24, 0.31, x + s * 0.21, y + 0.125, 0, colour, 0.004); }); k.b(0.42, 0.015, 0.3, x, y + 0.012, 0, colour, 0); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { k.p(k.cyl(0.027, 0.17, 7, 0.027), (i + l) % 3 ? 0x2b1408 : 0xc8620e, at(x - 0.17 + i * 0.068, y + 0.1, -0.11 + j * 0.073)); k.p(k.cyl(0.012, 0.06, 6), 0xd8d2c0, at(x - 0.17 + i * 0.068, y + 0.22, -0.11 + j * 0.073)); } } });
+part('minerals', (k) => { for (let c = 0; c < 2; c++) for (let l = 0; l < 3; l++) { const x = c * 0.46, y = l * 0.27, colour = [0xa82020, 0x1d6a35, 0xd8a80e][(l + c) % 3]; both((s) => { k.b(0.43, 0.06, 0.016, x, y + 0.05, s * 0.155, colour, 0.004); k.b(0.43, 0.05, 0.016, x, y + 0.2, s * 0.155, colour, 0.004); k.b(0.016, 0.24, 0.31, x + s * 0.21, y + 0.125, 0, colour, 0.004); }); k.b(0.42, 0.015, 0.3, x, y + 0.012, 0, colour, 0); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { if (i % 5 === 0 || j % 3 === 0) k.p(k.cyl(0.027, 0.17, 6, 0.027, true), (i + l) % 3 ? 0x2b1408 : 0xc8620e, at(x - 0.17 + i * 0.068, y + 0.1, -0.11 + j * 0.073)); if (l === 2 || j === 3) k.p(k.cyl(0.013, 0.06, 5), 0xd8d2c0, at(x - 0.17 + i * 0.068, y + 0.22, -0.11 + j * 0.073)); } } });
 
 const PLATE = [[0, 0.008], [0.1, 0.008], [0.115, 0.014], [0.165, 0.026], [0.168, 0.03], [0.112, 0.02], [0.1, 0.014], [0, 0.014]];
 part('eaten', (k) => { // what somebody left: a plate with bones on it, a spoon
@@ -238,6 +240,8 @@ part('officechair', (k) => { for (let i = 0; i < 5; i++) { const a = (i / 5) * T
 part('cabinet', (k) => { k.b(0.48, 1.34, 0.62, 0, 0.68, 0, 0x7d8a86, 0.012); for (let i = 0; i < 4; i++) { k.b(0.43, 0.3, 0.014, 0, 0.19 + i * 0.325, 0.315, 0x8a9792, 0.008); k.mb(0.14, 0.022, 0.03, 0, 0.25 + i * 0.325, 0.33); k.b(0.08, 0.04, 0.006, 0, 0.16 + i * 0.325, 0.325, 0xf0eee4, 0); } });
 part('papers', (k) => { for (let i = 0; i < 7; i++) k.b(0.23, 0.022, 0.31, rand(-0.02, 0.02), 0.012 + i * 0.023, rand(-0.02, 0.02), [0xd9b47a, 0xe8e4d6, 0xc99f62, 0x6a8fb0, 0xe8e4d6, 0xd9b47a, 0xb04a3a][i], 0.002, [0, rand(-0.15, 0.15), 0]); });
 part('pens', (k) => { k.p(k.cyl(0.035, 0.1, 12), 0x2a2d31, at(0, 0.05, 0)); for (let i = 0; i < 4; i++) k.p(k.rod([0, 0.05, 0], [rand(-0.03, 0.03), 0.17, rand(-0.03, 0.03)], 0.004, 5), [0x1d4ed8, 0xb5241d, 0x15181d, 0x1d4ed8][i]); });
+part('clock', (k) => { // hung on a wall behind it, its middle at y 0
+  k.p(k.cyl(0.2, 0.03, 24), 0xf6f6f2, at(0, 0, 0.018, Math.PI / 2)); k.p(new THREE.TorusGeometry(0.2, 0.016, 6, 28), 0x23262b, at(0, 0, 0.03)); for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; k.b(0.01, i % 3 ? 0.022 : 0.04, 0.004, Math.sin(a) * 0.16, Math.cos(a) * 0.16, 0.036, 0x23262b, 0, [0, 0, -a]); } k.b(0.014, 0.1, 0.004, 0.03, 0.035, 0.038, 0x15171a, 0, [0, 0, -0.75]); k.b(0.009, 0.14, 0.004, -0.045, 0.045, 0.041, 0x15171a, 0, [0, 0, 0.8]); });
 part('dispenser', (k) => { k.b(0.32, 0.98, 0.34, 0, 0.49, 0, 0xeef0ef, 0.03); k.b(0.24, 0.24, 0.02, 0, 0.74, 0.165, 0x3a3f45, 0.01); both((s) => k.b(0.03, 0.04, 0.05, s * 0.05, 0.82, 0.18, s < 0 ? 0x1d6fc4 : 0xb5241d, 0.006)); k.b(0.2, 0.02, 0.06, 0, 0.65, 0.19, 0x3a3f45, 0.006); k.p(k.lathe([[0.05, 0.98], [0.06, 1.02], [0.135, 1.08], [0.14, 1.34], [0.13, 1.38], [0, 1.39]], 18), 0x8fc4e0); });
 
 // ------------------------------------------------------------------ A hospital
@@ -270,7 +274,24 @@ part('couch', (k) => { both((s) => { for (const z of [-0.8, 0.8]) k.post([s * 0.
 part('scale', (k) => { k.b(0.38, 0.07, 0.5, 0, 0.035, 0, 0xdfe3e4, 0.015); k.b(0.3, 0.012, 0.36, 0, 0.076, 0.04, 0x2a2d31, 0.004); k.post([0, 0.05, -0.2], [0, 1.42, -0.2], 0.022, 0xdfe3e4); k.b(0.4, 0.09, 0.06, 0, 1.4, -0.18, 0xdfe3e4, 0.012); k.mb(0.34, 0.012, 0.02, 0, 1.42, -0.145); k.post([0.02, 1.4, -0.22], [0.02, 1.95, -0.22], 0.01); k.mb(0.02, 0.012, 0.24, 0.02, 1.95, -0.1); });
 part('locker', (k) => { k.b(0.46, 0.8, 0.42, 0, 0.42, 0, 0xe3e6e4, 0.012); k.b(0.4, 0.2, 0.012, 0, 0.67, 0.212, 0xd3d8d6, 0.006); k.b(0.4, 0.44, 0.012, 0, 0.32, 0.212, 0xd3d8d6, 0.006); k.mb(0.1, 0.014, 0.02, 0, 0.67, 0.225); k.b(0.5, 0.025, 0.46, 0, 0.83, 0, 0xcfa878, 0.006); k.p(k.lathe([[0, 0], [0.033, 0], [0.036, 0.1], [0.03, 0.1]], 12), 0xbfe0f0, at(0.12, 0.845, 0.05)); k.p(k.lathe([[0, 0], [0.04, 0], [0.042, 0.17], [0.018, 0.21], [0.018, 0.24], [0, 0.24]], 12), 0xa9d8ee, at(-0.1, 0.845, -0.05)); });
 
+part('medcounter', (k) => { // 2.1 m glass-fronted counter, its stock showing, the customer at +z
+  k.b(2.1, 0.5, 0.5, 0, 0.25, 0, 0x1f7a6a, 0.01); k.b(2.1, 0.04, 0.54, 0, 1.0, 0, 0xe9ecea, 0.01); k.b(2.06, 0.48, 0.02, 0, 0.74, -0.24, 0xdfe6e4, 0.003); both((s) => k.mb(0.03, 0.5, 0.5, s * 1.03, 0.74, 0)); k.b(2.04, 0.012, 0.44, 0, 0.74, 0, 0xe6eeee, 0.002); k.b(2.1, 0.1, 0.44, 0, 0.05, 0, DARK, 0.004);
+  k.g(new THREE.PlaneGeometry(2.04, 0.48).translate(0, 0.74, 0.245), 0xffffff); k.b(0.3, 0.06, 0.006, -0.7, 0.3, 0.253, 0xffffff, 0); });
+part('gelstand', (k) => { k.m(k.lathe([[0, 0.03], [0.05, 0.03], [0.15, 0.01], [0.155, 0]], 16), STEEL); k.post([0, 0.02, 0], [0, 1.1, 0], 0.016); k.b(0.14, 0.26, 0.11, 0, 1.2, 0, 0xf4f6f5, 0.02); k.b(0.08, 0.05, 0.01, 0, 1.24, 0.056, 0x1f9a58, 0.002); k.b(0.1, 0.012, 0.1, 0, 1.02, 0.03, 0xd3d8d6, 0.004); });
+part('trolleymed', (k) => { // a dressing trolley: two trays, bottles, kidney dish
+  both((s) => both((e) => { k.post([s * 0.3, 0.08, e * 0.19], [s * 0.3, 0.92, e * 0.19], 0.011); k.p(k.cyl(0.035, 0.025, 10), BLACK, at(s * 0.3, 0.035, e * 0.19, 0, 0, Math.PI / 2)); })); for (const y of [0.34, 0.84]) { k.mb(0.64, 0.015, 0.42, 0, y, 0); both((s) => k.mb(0.64, 0.045, 0.008, 0, y + 0.02, s * 0.21)); }
+  k.m(k.lathe([[0, 0.005], [0.09, 0.005], [0.12, 0.04], [0.11, 0.04], [0, 0.012]], 16), STEEL, new THREE.Matrix4().makeScale(1.2, 1, 0.7).premultiply(at(-0.12, 0.85, 0.05))); for (let i = 0; i < 4; i++) { k.p(k.cyl(0.03, 0.11, 10), [0x5a2a10, 0xe8eef0, 0x2a7fc6, 0x5a2a10][i], at(0.05 + i * 0.07, 0.905, -0.1)); k.p(k.cyl(0.014, 0.03, 8), 0xf0f0ea, at(0.05 + i * 0.07, 0.975, -0.1)); } k.b(0.2, 0.07, 0.14, -0.15, 0.39, 0, 0xf2f4f2, 0.01); k.b(0.18, 0.1, 0.16, 0.14, 0.4, 0.02, 0x2f7fd0, 0.008); });
+
 // ------------------------------------------------------------------ A police station
+part('flag', (k) => { // the national flag on a standing pole, hanging in its folds
+  k.m(k.lathe([[0, 0.04], [0.06, 0.04], [0.18, 0.015], [0.19, 0]], 18), 0xc9a23a); k.p(k.rod([0, 0.02, 0], [0, 2.3, 0], 0.018, 8), WOOD2); k.m(k.ball(0.04, 10, 7), 0xd4ae48, at(0, 2.34, 0));
+  const n = 24, w = [0.5, 0.48, 0.42, 0.36], row = (y, j, a, b) => Array.from({ length: n / 3 + 1 }, (_, i) => { const u = a + ((b - a) * i) / (n / 3), sag = u * u * 0.34 * (1 - j * 0.1); return V(0.02 + u * w[j], y - sag, Math.sin(u * 15 + j * 0.4) * 0.05 * (0.3 + u)); });
+  for (let c = 0; c < 3; c++) { const [a, b] = [c / 3, (c + 1) / 3]; for (const flip of [true, false]) k.p(k.sheet([2.22, 1.9, 1.5, 1.12].map((y, j) => row(y, j, a, b)), { crease: 1.2, flip }), c === 1 ? 0xf2f2ee : 0x0c7a3e); } });
+part('belt', (k) => { k.p(k.sheet(Array.from({ length: 13 }, (_, i) => { const u = i / 12; return [0.9, 0.85].map((y) => V(-1.5 + 3 * u, y - 0.09 * Math.sin(u * Math.PI), 0)); }), { crease: 1 }), 0x1c3f94); });
+part('fileshelf', (k) => { const c = 0x8f999b; for (const x of [-2.18, -1.09, 0, 1.09, 2.18]) both((s) => k.b(0.035, 2.1, 0.035, x, 1.05, 0.24 + s * 0.22, c, 0.003)); for (const y of [0.13, 0.5, 0.86, 1.22, 1.58, 2.08]) { k.b(4.4, 0.025, 0.48, 0, y - 0.013, 0.24, 0xa3adae, 0.003); k.b(4.4, 0.04, 0.012, 0, y - 0.02, 0.485, c, 0.003); } });
+part('evidence', (k) => { [[0xc8a878, 0.26, 0.3], [0xe6e6e0, 0.3, 0.22], [0xb89868, 0.24, 0.34], [0xdfe8ea, 0.28, 0.2]].forEach(([c, w, h], i) => { const x = -0.54 + i * 0.36; k.p(k.sheet([[0, 1, 0.09], [0.5, 1.02, 0.085], [0.9, 0.96, 0.03], [1, 0.95, 0.012]].map(([v, a, d]) => Array.from({ length: 13 }, (_, q) => { const t = (q / 12) * TAU, p = (v2) => Math.sign(v2) * Math.abs(v2) ** 0.5; return V(x + p(Math.cos(t)) * (w / 2) * a, v * h, p(Math.sin(t)) * d); })), { flip: true, crease: 0.9 }), c); k.b(0.1, 0.07, 0.004, x, h * 0.5, 0.098, 0xf2d23a, 0); k.b(0.06, 0.012, 0.005, x, h * 0.5, 0.0985, 0x23262b, 0); }); k.b(0.075, 0.012, 0.155, 0.02, 0.006, 0.28, 0x16181c, 0.004); k.b(0.075, 0.012, 0.155, 0.16, 0.006, 0.26, 0x2a3a5a, 0.004, [0, 0.3, 0]); });
+part('bucket', (k) => { k.p(k.lathe([[0, 0], [0.12, 0], [0.155, 0.28], [0.15, 0.28], [0, 0.02]], 16), 0x2a62a8); k.p(k.tube([[-0.15, 0.27, 0], [-0.1, 0.36, 0.05], [0.1, 0.36, 0.05], [0.15, 0.27, 0]], 0.005, 5), 0x9aa0a6); });
+part('phone', (k) => { k.b(0.19, 0.045, 0.2, 0, 0.025, 0, 0x2a2d31, 0.012, [0.12, 0, 0]); k.p(k.tube([[-0.07, 0.07, -0.08], [-0.07, 0.085, 0], [-0.07, 0.07, 0.08]], 0.017, 7), 0x1b1d20); for (let r = 0; r < 4; r++) for (let i = 0; i < 3; i++) k.b(0.018, 0.006, 0.014, 0.01 + i * 0.027, 0.054 - r * 0.003, -0.03 + r * 0.024, 0xd8dadc, 0); });
 part('counter', (k) => { // 4 m, the public at +z, wood with a worn top and a raised edge
   k.b(4, 1.1, 0.16, 0, 0.55, 0.42, 0x6a4326, 0.012); k.b(4.1, 0.05, 0.42, 0, 1.125, 0.42, 0x8d5c35, 0.014); k.b(3.96, 0.045, 0.66, 0, 0.8, 0.02, 0x7a4d2c, 0.01); both((s) => k.b(0.12, 1.1, 0.98, s * 1.94, 0.55, 0.01, 0x6a4326, 0.012)); k.b(4.02, 0.12, 0.2, 0, 0.06, 0.42, 0x1e222a, 0.01);
   for (let i = 0; i < 6; i++) { k.b(0.54, 0.72, 0.02, -1.66 + i * 0.664, 0.6, 0.507, 0x7b4e2d, 0.008); k.b(0.42, 0.58, 0.014, -1.66 + i * 0.664, 0.6, 0.517, 0x6a4326, 0.01); }
@@ -286,6 +307,19 @@ part('padseats', (k) => { // 6 m of joined padded seats, 8 places
   k.mb(5.9, 0.06, 0.05, 0, 0.32, 0, 0x5b6167); for (const x of [-2.7, 0, 2.7]) { k.mb(0.06, 0.32, 0.06, x, 0.16, 0, 0x5b6167); k.mb(0.07, 0.03, 0.56, x, 0.02, 0, 0x5b6167, 0.01); }
   for (let i = 0; i < 8; i++) { const x = -2.6 + i * 0.74; k.b(0.66, 0.1, 0.5, x, 0.42, -0.02, 0x27303d, 0.04); k.b(0.66, 0.5, 0.08, x, 0.74, 0.26, 0x27303d, 0.035, [0.12, 0, 0]); } for (let i = 0; i <= 8; i++) { const x = -2.97 + i * 0.74; k.bar([[x, 0.34, 0.18], [x, 0.62, 0.2], [x, 0.64, -0.1], [x, 0.56, -0.18]], 0.012, 0x9aa0a6); }
 });
+part('teller', (k) => { // 8.8 m of counter, the customers at +z: a wooden front in panels, a stone top, three windows in steel frames
+  const L = 8.8; k.b(L, 1.05, 0.66, 0, 0.525, -0.02, WOOD2, 0.012); k.b(L + 0.1, 0.05, 0.9, 0, 1.075, 0, 0x2c2e33, 0.014); k.b(L, 0.12, 0.7, 0, 0.06, -0.01, 0x1b1c1f, 0.006); k.mb(L, 0.03, 0.012, 0, 0.98, 0.318, 0xc9a23a);
+  for (let i = 0; i < 9; i++) { k.b(0.86, 0.72, 0.016, -L / 2 + 0.49 + i * 0.977, 0.55, 0.316, 0x6e4528, 0.008); k.b(0.7, 0.56, 0.012, -L / 2 + 0.49 + i * 0.977, 0.55, 0.327, 0x7d5130, 0.01); }
+  for (const x of [-4.37, -1.5, 1.5, 4.37]) k.mb(0.06, 1.4, 0.06, x, 1.8, -0.3, 0x6c7278); k.mb(L, 0.07, 0.07, 0, 2.5, -0.3, 0x6c7278);
+  for (const x of [-3, 0, 3]) { k.mb(0.56, 0.03, 0.34, x, 1.105, -0.22, 0x9aa0a6, 0.008); k.b(0.4, 0.02, 0.22, x, 1.108, -0.2, 0x1b1c1f, 0); k.m(new THREE.TorusGeometry(0.11, 0.012, 6, 22), 0x9aa0a6, at(x, 1.62, -0.29)); for (let i = 0; i < 7; i++) k.p(k.cyl(0.012, 0.01, 6), 0x3a3f45, at(x + (i ? Math.cos(i) * 0.06 : 0), 1.62 + (i ? Math.sin(i) * 0.06 : 0), -0.283, Math.PI / 2)); k.b(0.3, 0.3, 0.02, x + 0.9, 1.3, -0.26, 0xf4f4f0, 0.003, [-0.2, 0, 0]); }
+  k.g(new THREE.PlaneGeometry(L, 1.4).translate(0, 1.8, -0.3), 0xffffff);
+});
+part('tellerdesk', (k) => { k.b(2.4, 0.04, 0.7, 0, 0.76, 0, 0xb98a5a, 0.008); both((s) => k.b(0.4, 0.72, 0.62, s * 0.95, 0.37, 0, 0x5b6167, 0.01)); k.b(0.24, 0.16, 0.3, 0.55, 0.86, 0, 0x3a3f45, 0.02); k.b(0.2, 0.02, 0.12, 0.55, 0.945, 0.03, 0x1b1c1f, 0); for (let i = 0; i < 6; i++) k.b(0.15, 0.035, 0.075, -0.75 + (i % 3) * 0.17, 0.8 + Math.floor(i / 3) * 0.036, 0.05, [0x7a9a72, 0xb06a4a, 0x6a86a8][i % 3], 0.003, [0, rand(-0.1, 0.1), 0]); });
+part('ticket', (k) => { k.b(0.5, 1.25, 0.34, 0, 0.625, 0, 0xe6e9ea, 0.04); k.b(0.5, 0.2, 0.02, 0, 1.12, 0.17, 0x17457f, 0.01); k.b(0.36, 0.26, 0.02, 0, 0.9, 0.172, BLACK, 0.01); k.b(0.3, 0.19, 0.008, 0, 0.91, 0.184, 0x2d7fd0, 0); k.b(0.16, 0.02, 0.02, 0, 0.7, 0.174, BLACK, 0); k.b(0.09, 0.1, 0.004, 0, 0.66, 0.19, 0xfafaf6, 0, [0.25, 0, 0]); });
+part('sofa', (k) => { const c = 0x2a2522; k.b(2.2, 0.26, 0.86, 0, 0.27, 0, c, 0.06); both((s) => k.b(0.2, 0.58, 0.88, s * 1.02, 0.36, 0, c, 0.07)); for (let i = 0; i < 3; i++) { k.b(0.6, 0.16, 0.66, -0.62 + i * 0.62, 0.46, 0.08, 0x332d29, 0.055); k.b(0.6, 0.46, 0.2, -0.62 + i * 0.62, 0.7, -0.3, 0x332d29, 0.07, [-0.14, 0, 0]); } both((s) => both((e) => k.post([s * 0.95, 0, e * 0.34], [s * 0.95, 0.15, e * 0.34], 0.02))); });
+part('vault', (k) => { // a round steel door in its frame, a wheel and its bolts; the wall behind it at z 0, its middle at y 0
+  k.m(new THREE.TorusGeometry(1.12, 0.09, 8, 40), 0x8a9096, at(0, 0, 0.06)); k.m(k.lathe([[0, 0.2], [0.45, 0.2], [0.5, 0.16], [0.98, 0.14], [1.06, 0.08], [1.06, 0]], 44), 0xb4babf, at(0, 0, 0, Math.PI / 2)); for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; k.m(k.cyl(0.04, 0.05, 10), 0x70767c, at(Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0.16, Math.PI / 2)); }
+  k.m(new THREE.TorusGeometry(0.3, 0.022, 8, 28), 0xc9a23a, at(0, 0, 0.36)); for (let i = 0; i < 3; i++) k.m(k.rod([-0.42 * Math.cos(i * 1.047), -0.42 * Math.sin(i * 1.047), 0.36], [0.42 * Math.cos(i * 1.047), 0.42 * Math.sin(i * 1.047), 0.36], 0.018, 7), 0xc9a23a); k.m(k.cyl(0.07, 0.2, 14), 0x9aa0a6, at(0, 0, 0.28, Math.PI / 2)); k.m(k.cyl(0.09, 0.05, 18), 0x3a3f45, at(0.62, 0.1, 0.17, Math.PI / 2)); both((s) => k.mb(0.2, 0.34, 0.16, 1.16, s * 0.55, 0.1, 0x70767c, 0.02)); });
 part('atm', (k) => { k.b(0.78, 1.85, 0.66, 0, 0.925, 0, 0xd7dbde, 0.05); k.b(0.8, 0.34, 0.68, 0, 1.68, 0.004, 0x17457f, 0.05); k.b(0.6, 0.5, 0.05, 0, 1.24, 0.31, 0x2b3036, 0.02); k.b(0.44, 0.32, 0.02, 0, 1.3, 0.338, BLACK, 0.01); k.b(0.62, 0.05, 0.26, 0, 0.94, 0.38, 0x8f969c, 0.015, [0.14, 0, 0]); for (let r = 0; r < 4; r++) for (let i = 0; i < 3; i++) k.b(0.03, 0.01, 0.024, -0.05 + i * 0.045, 0.99 - r * 0.005, 0.32 + r * 0.035, 0xe8ebed, 0.003, [0.14, 0, 0]); k.b(0.14, 0.03, 0.02, 0.22, 1.02, 0.34, 0x22c55e, 0.004); k.b(0.3, 0.035, 0.02, 0, 0.8, 0.335, BLACK, 0.004); both((s) => k.b(0.02, 0.5, 0.2, s * 0.36, 1.25, 0.42, 0x9aa0a6, 0.008)); });
 part('queue', (k) => { k.m(k.lathe([[0, 0.03], [0.05, 0.035], [0.15, 0.012], [0.16, 0]], 18), 0xc9a23a); k.post([0, 0.02, 0], [0, 0.95, 0], 0.024, 0xd4ae48, 12); k.m(k.ball(0.045, 12, 8), 0xd4ae48, at(0, 0.98, 0)); });
 

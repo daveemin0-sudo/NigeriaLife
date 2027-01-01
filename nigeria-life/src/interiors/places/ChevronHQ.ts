@@ -117,6 +117,7 @@ function attach(room: PlaceInterior): void {
     { x: -11.5, z: -6.3, yaw: Math.PI, group: 'mall', stay: [8, 14] },
   ];
   const crowd = new MallCrowd({
+      emptyHanded: true,
     nodes: [[0, 11], [0, 5], [-5.1, -0.4], [5.1, -0.4], [-5.1, -4.2], [5.1, -4.2], [0, -5.6], [-9, 0.3], [-11.5, -3.4]],
     links: [[0, 1], [1, 2], [1, 3], [2, 4], [3, 5], [4, 6], [5, 6], [2, 7], [4, 8], [1, 7]],
     doors: [0], spots, seats: [],

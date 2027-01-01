@@ -193,7 +193,7 @@ function plaster(mat: THREE.MeshStandardMaterial, w: number, h: number): void {
   });
 }
 
-export interface ShellLook { ceiling?: CeilingKind; /** Has its front on a street, with windows in it (not a room up in a hotel) */ front?: boolean }
+export interface ShellLook { ceiling?: CeilingKind; /** Has its front on a street, with windows in it (not a room up in a hotel) */ front?: boolean; /** False where the room has its own tiles or gloss paint round the walls (Dado.ts) */ band?: boolean }
 
 /** Finishes a shell made by InteriorPrefabs.createRoom */
 export function finishShell(room: THREE.Group, size: RoomSize, wallColor: number, { ceiling = 'tiles', front = true }: ShellLook = {}): void {
@@ -213,7 +213,7 @@ export function finishShell(room: THREE.Group, size: RoomSize, wallColor: number
   const over = ceiling === 'tiles' ? tilePicture().clone() : boardPicture().clone();
   over.repeat.set(width / 1.2, length / 1.2);
   const top = new THREE.Mesh(plane(width, length, 0, 0, 0, Math.PI / 2), new THREE.MeshStandardMaterial({
-    map: dark ? null : over, color: dark ? 0x17161a : new THREE.Color(1.45, 1.43, 1.38), roughness: 0.95,
+    map: dark ? null : over, color: dark ? 0x17161a : new THREE.Color(1.75, 1.72, 1.66), roughness: 0.95,
     aoMap: light(48, 48, (u, v) => 0.94 * corner(width / 2 - Math.abs(u - 0.5) * width, 0.9) * corner(length / 2 - Math.abs(v - 0.5) * length, 0.9)),
   }));
   top.name = 'inside view ceiling';

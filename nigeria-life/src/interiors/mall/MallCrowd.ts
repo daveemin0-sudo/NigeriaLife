@@ -1,4 +1,5 @@
 import { sitLift } from '../../graphics/people/SitFit';
+import { roomKit } from '../real/RoomKit';
 import * as THREE from 'three';
 import { BakedPeople, type BakedMode } from '../../graphics/people/BakedPeople';
 import { SkinnedCrowd } from '../../graphics/people/SkinnedCrowd';
@@ -37,6 +38,8 @@ export interface CrowdSpot {
 }
 
 export interface CrowdLayout {
+  /** Not a shop: nobody has a trolley, a basket or a bag in their hands */
+  emptyHanded?: boolean;
   /** The paths: points and which of them join (people walk only along these) */
   nodes: P[];
   links: Array<[number, number]>;
@@ -257,6 +260,13 @@ export class MallCrowd {
     this.trolleys = lit(trolleyGeometry(), 40, 'trolleys');
     this.baskets = lit(basketGeometry(), 40, 'baskets');
     this.bagMesh = lit(bagGeometry(), 120, 'carrier bags');
+    // The real ones (tools/rooms/rooms.mjs), once they are here: held by the handle
+    void roomKit().then((parts) => {
+      for (const [mesh, name, up, on] of [[this.trolleys, 'trolley', 0, 0.46], [this.baskets, 'basket', -0.35, 0], [this.bagMesh, 'bag', -0.53, 0]] as const) {
+        const all = [name, `${name}|metal`].flatMap((n) => parts.get(n) ?? []);
+        if (all.length) mesh.geometry = mergeColoured(all.map((g) => g.clone())).translate(0, up, on);
+      }
+    });
     this.bagMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(120 * 3), 3);
     this.shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shadowSpot(), transparent: true, depthWrite: false, opacity: 0.45 }), 160);
     this.shade.frustumCulled = false;
@@ -275,7 +285,7 @@ export class MallCrowd {
         p.y = st.y;
         p.lane = (this.rand() - 0.5) * 1.6;
         p.stroll = { a: st.a, b: st.b, there: this.rand() < 0.5 };
-        p.carry = this.rand() < 0.5 ? 'bags' : 'none';
+        p.carry = !layout.emptyHanded && this.rand() < 0.5 ? 'bags' : 'none';
       }
     }
     // People already about the room: spread over the spots, some walking
@@ -350,7 +360,7 @@ export class MallCrowd {
       id, look: this.lookFor(id), h: this.heightOf(id), group, x, y: 0, z, yaw: 0, mode: 'idle', cycle: this.rand(),
       speed: WALK * (0.85 + this.rand() * 0.3), path: [], node: 0, spot: -1, wait: 0,
       left: 2 + Math.floor(this.rand() * 4), lane: (this.rand() - 0.5) * 0.7,
-      carry: group === 'shop' ? (r < 0.45 ? 'trolley' : 'basket') : r < 0.55 ? 'bags' : 'none',
+      carry: this.layout.emptyHanded ? 'none' : group === 'shop' ? (r < 0.45 ? 'trolley' : 'basket') : r < 0.55 ? 'bags' : 'none',
       bags: 1 + Math.floor(this.rand() * 2), queued: false, gone: false,
     };
     this.people.push(p);
@@ -491,7 +501,8 @@ export class MallCrowd {
       if (s.till) {
         // Paid: bagged, the trolley or basket left at the till's end, out with the bags
         this.tillBusy.set(p.spot, null);
-        p.carry = 'bags';
+        if (!this.layout.emptyHanded) p.carry = 'bags';
+        else p.group = 'mall';
         p.bags = 2 + Math.floor(this.rand() * 2);
         p.left = 0;
         if (s.exit) p.node = s.exit.node;
@@ -641,6 +652,7 @@ export class MallCrowd {
     this.baked.end();
     for (const [mesh, n] of [[this.trolleys, trolleys], [this.baskets, baskets], [this.bagMesh, bags], [this.shade, shade]] as const) {
       mesh.count = n;
+      mesh.visible = n > 0;
       mesh.instanceMatrix.needsUpdate = true;
     }
     if (this.bagMesh.instanceColor) this.bagMesh.instanceColor.needsUpdate = true;

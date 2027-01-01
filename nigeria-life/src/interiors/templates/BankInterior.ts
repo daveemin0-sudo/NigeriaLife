@@ -1,3 +1,6 @@
+import { dado } from '../real/Dado';
+import { Fitting, assemble, type Put } from '../real/RoomKit';
+import { buildRealFurniture } from '../../housing/real/RealFurniture';
 import * as THREE from 'three';
 import type { InteriorDefinition } from '../InteriorTypes';
 import { InteriorPrefabs } from '../InteriorPrefabs';
@@ -217,6 +220,11 @@ export class BankInterior {
     ], this.group.position);
   }
 
+  private readonly fitting = new Fitting(() => this.group, furnishBank);
+  /** The furniture is put in as the player comes, behind the fade */
+  public ready(): Promise<void> { return this.fitting.ready(); }
+  public rewarm(): boolean { return this.fitting.rewarm(); }
+
   private isBuilt = false;
   /**
    * Builds the room the first time it is needed: on the way in (behind the fade), or in the game's idle
@@ -233,7 +241,7 @@ export class BankInterior {
 
   private build3DInterior(): void {
     // 1. The hall: polished stone underfoot, wood-panelled walls, light from fittings out of sight
-    const room = InteriorPrefabs.createRoom(24, 22, 4.5, 0xf1f5f9, 0x1e293b);
+    const room = InteriorPrefabs.createRoom(24, 22, 4.5, 0xf1f5f9, 0xd9d3c6, { band: false });
     this.group.add(room);
     const floor = room.getObjectByName('interior_floor_mesh') as THREE.Mesh | undefined;
     if (floor) {
@@ -282,57 +290,32 @@ export class BankInterior {
     this.nav.blockRect(0.6, 7.5, 0.06, 0.6);
 
     // 4. The teller line: a long counter under bulletproof glass, three windows, the tellers' desks behind
-    k.soft(M.woodDark, 8.8, 1.05, 0.8, 0, 0, -6, 0.04);
-    k.box(M.floorDark, 8.9, 0.05, 0.9, 0, 1.05, -6);
-    k.box(M.glass, 8.8, 1.35, 0.03, 0, 1.1, -6.3);
-    for (const x of [-1.5, 1.5]) k.box(M.metalDark, 0.06, 1.4, 0.06, x, 1.1, -6.3);
     for (const [i, x] of [-3, 0, 3].entries()) {
-      k.box(M.metalDark, 0.5, 0.04, 0.3, x, 1.1, -5.85);
-      k.box(M.screen, 0.45, 0.32, 0.04, x - 0.3, 1.1, -6.6, Math.PI);
-      k.box(M.solid, 0.18, 0.12, 0.2, x + 0.35, 1.1, -6.6);
       sign([`${i + 1}`], 0.35, 0.35, x, 2.65, -6.32, 0, { bg: '#0f172a', fg: '#facc15', density: 200 });
-      k.box(M.wood, 1.6, 0.05, 0.7, x, 0.74, -7.6);
-      k.box(M.metalDark, 1.5, 0.72, 0.62, x, 0, -7.6);
     }
     this.nav.blockRect(0, -6, 4.45, 0.45);
     this.nav.blockRect(0, -7.6, 4.0, 0.36);
     // The queue: brass posts and a red rope, the ticket machine and the board calling numbers
-    for (let i = 0; i < 6; i++) {
-      const x = -2.5 + i;
-      k.cyl(M.yellow, 0.04, 0.05, 1.0, x, 0, -3.2, 10).cyl(M.yellow, 0.16, 0.17, 0.03, x, 0, -3.2, 14);
-      if (i < 5) k.box(M.red, 0.96, 0.04, 0.04, x + 0.5, 0.88, -3.2);
-    }
     this.nav.blockRect(0, -3.2, 2.55, 0.08);
-    k.soft(M.solid, 0.6, 1.3, 0.45, 5.6, 0, 3.4, 0.05).box(M.screen, 0.4, 0.3, 0.03, 5.6, 1.0, 3.18);
     this.nav.blockRect(5.6, 3.4, 0.35, 0.3);
     sign(['NOW SERVING', 'A-023 → Counter 2 · A-024 → Counter 1'], 3.4, 0.7, 0, 3.15, -6.33, 0, { bg: '#111827', fg: '#22c55e', density: 140 });
 
     // 5. The back wall: wood panels, the bank's name, the flag, the clocks and today's rates
-    k.box(M.wood, 23.6, 2.6, 0.06, 0, 0.6, -10.9);
+    this.group.add(dado(11.8, 10.8, { from: [104, 66, 40], to: [92, 57, 34], grout: '#3a2416', tile: 0.9, height: 1.8, door: 0.9 }));
     sign(['EKO COMMERCIAL BANK', 'Broad Street Branch'], 6.5, 0.9, 0, 3.6, -10.84, 0, { bg: '#0f172a', fg: '#facc15', density: 120, accent: '#d4af37' });
-    for (let f = 0; f < 3; f++) k.box(f === 1 ? M.solid : M.green, 0.6, 1.2, 0.04, -5.6 + f * 0.6, 2.4, -10.84);
     for (const [i, city] of ['LAGOS', 'LONDON', 'NEW YORK'].entries()) {
-      k.cyl(M.solid, 0.28, 0.28, 0.04, 3.6 + i * 0.9, 2.9, -10.85, 20, Math.PI / 2);
       sign([city], 0.7, 0.16, 3.6 + i * 0.9, 2.45, -10.84, 0, { bg: '#1e293b', fg: '#ffffff', density: 200 });
     }
     sign(['TODAY\'S RATES', 'USD ₦1,550 · GBP ₦1,960 · EUR ₦1,690'], 3.2, 0.7, -8.5, 1.7, -10.84, 0, { bg: '#0f172a', fg: '#ffffff', density: 140 });
     // The vault door in the corner
-    k.cyl(new THREE.MeshStandardMaterial({ color: 0xb8860b, metalness: 0.9, roughness: 0.25 }), 1.1, 1.1, 0.25, -9.5, 2.0, -10.8, 28, Math.PI / 2);
-    for (let i = 0; i < 4; i++) k.box(M.steel, 0.9, 0.08, 0.08, -9.5, 2.0, -10.6, (i * Math.PI) / 4);
-
     // 6. The ATMs, along the left wall, lit
     for (const z of [2, -1]) {
-      k.box(M.metal, 0.75, 1.75, 0.7, -11.5, 0, z, Math.PI / 2);
-      k.box(M.screen, 0.02, 0.32, 0.4, -11.13, 1.15, z);
-      k.box(new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.4 }), 0.03, 0.4, 0.7, -11.12, 1.5, z);
       this.nav.blockRect(-11.5, z, 0.45, 0.45);
     }
     sign(['ATM GALLERY · 24 HOURS'], 2.6, 0.45, -11.94, 2.5, 0.5, Math.PI / 2);
 
     // 7. Customer service desks on the left: account opening, BVN, cards
     for (const x of [-8.6, -5.8]) {
-      k.soft(M.solid, 2.0, 0.78, 0.8, x, 0, -5.0, 0.05).box(M.screen, 0.45, 0.3, 0.03, x + 0.3, 0.78, -5.3, Math.PI);
-      k.soft(M.leather, 0.48, 0.07, 0.46, x, 0.4, -3.9, 0.05).box(M.leather, 0.46, 0.45, 0.05, x, 0.46, -3.68);
       this.nav.blockRect(x, -5.0, 1.05, 0.45);
     }
     sign(['CUSTOMER SERVICE', 'Accounts · BVN · Cards'], 3.6, 0.6, -7.2, 2.9, -10.84);
@@ -344,34 +327,24 @@ export class BankInterior {
     this.nav.blockRect(4.6, -6.8, 0.06, 4.2);
     this.nav.blockRect(6.5, -2.6, 1.9, 0.06);
     this.nav.blockRect(10.85, -2.6, 1.05, 0.06);
-    k.box(M.woodDark, 2.2, 0.06, 0.95, 7, 0.75, -5.2).box(M.woodDark, 2.1, 0.74, 0.85, 7, 0, -5.2);
-    k.box(M.screen, 0.5, 0.33, 0.03, 6.6, 0.81, -5.5).box(M.solid, 0.25, 0.02, 0.32, 7.5, 0.81, -5.1);
     this.nav.blockRect(7, -5.2, 1.1, 0.5);
-    k.soft(M.leather, 0.6, 0.1, 0.55, 7, 0.45, -6.3, 0.06).box(M.leather, 0.6, 0.75, 0.08, 7, 0.5, -6.62);
     for (const x of [6.45, 7.55]) {
-      k.soft(M.leatherTan, 0.5, 0.08, 0.48, x, 0.42, -4.2, 0.05).box(M.leatherTan, 0.48, 0.48, 0.06, x, 0.48, -3.97);
       this.nav.blockRect(x, -4.2, 0.24, 0.24);
     }
-    k.soft(M.leather, 2.2, 0.42, 0.85, 10.6, 0, -9.8, 0.08).box(M.leather, 2.2, 0.45, 0.2, 10.6, 0.42, -10.15);
     this.nav.blockRect(10.6, -9.8, 1.1, 0.45);
     sign(['BRANCH MANAGER'], 2, 0.4, 6.5, 2.85, -2.62, 0, { bg: '#0f172a', fg: '#ffffff', density: 160 });
 
     // 9. The waiting benches facing the tellers, padded, each place sat on
     const seats: Seat[] = [];
     for (const z of [1.3, 2.9]) {
-      k.soft(M.leather, 6.0, 0.12, 0.55, 0, 0.36, z, 0.05).box(M.leather, 6.0, 0.5, 0.08, 0, 0.45, z + 0.27, 0, 0.1);
-      for (const x of [-2.8, 0, 2.8]) k.box(M.chrome, 0.06, 0.36, 0.5, x, 0, z);
       this.nav.blockRect(0, z + 0.05, 3.0, 0.32);
       for (let i = 0; i < 8; i++) seats.push({ x: -2.6 + i * 0.74, z, yaw: Math.PI, top: 0.48, group: `bench_${z}` });
     }
 
     // 10. Plants by the door
     for (const x of [-9.5, 9.5]) {
-      k.cyl(M.plantPot, 0.3, 0.24, 0.55, x, 0, 9.4, 14);
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2;
-        k.box(i % 2 ? M.leafLight : M.leaf, 0.12, 0.9, 0.45, x + Math.sin(a) * 0.2, 0.55, 9.4 + Math.cos(a) * 0.2, a, 0.6);
-      }
+      const plant = buildRealFurniture('pachira_aquatica');
+      if (plant) { plant.position.set(x, 0, 9.4); this.group.add(plant); }
       this.nav.blockRect(x, 9.4, 0.35, 0.35);
     }
     this.group.add(k.build('bank hall'), signs);
@@ -430,6 +403,7 @@ export class BankInterior {
     const crowdSeats = seats.filter((_, i) => i % 3 !== 1);
     addSeats(asRoom as unknown as PlaceInterior, seats.filter((s) => !crowdSeats.includes(s)), { name: '🪑 Waiting bench', description: 'Sit and wait for your number.' });
     this.crowd = new MallCrowd({
+      emptyHanded: true,
       nodes: [[0, 9.6], [0, 6.0], [-4.6, 4.8], [4.6, 4.8], [-4.6, -4.2], [3.7, -4.2], [-9.4, 0.5], [-7.2, -3.2]],
       links: [[0, 1], [1, 2], [1, 3], [2, 4], [3, 5], [4, 5], [2, 6], [4, 7], [6, 7]],
       doors: [0],
@@ -471,4 +445,22 @@ export class BankInterior {
     this.crowd?.update(delta);
     this.greeters.tick(delta);
   }
+}const S = Math.PI / 2;
+/** The bank's furniture (tools/rooms/rooms.mjs): the tellers' line, desks, seats, the queue's posts, cash machines, the vault */
+function furnishBank(parts: Map<string, THREE.BufferGeometry>): THREE.Object3D[] {
+  const low: Put[] = [
+    ['padseats', 0, 1.3, 0], ['padseats', 0, 2.9, 0], ['ticket', 5.6, 3.4, Math.PI],
+    ...[0, 1, 2, 3, 4, 5].map((i): Put => ['queue', -2.5 + i, -3.2]), ...[0, 1, 2, 3, 4].map((i): Put => ['belt', -2 + i, -3.2, 0, 0, [0.333, 1, 1]]),
+    ...[-3, 0, 3].flatMap((x): Put[] => [['tellerdesk', x, -7.6], ['computer', x - 0.15, -7.65, Math.PI, 0.78]]),
+    ...[-8.6, -5.8].flatMap((x): Put[] => [['desk', x, -5.0], ['computer', x + 0.4, -4.95, 0, 0.768], ['papers', x - 0.55, -4.95, 0.1, 0.768, [1, 0.6, 1]], ['pens', x - 0.1, -4.85, 0, 0.768], ['officechair', x, -3.8, Math.PI]]),
+    ['desk', 7, -5.2, 0, 0, [1.15, 1, 1.12]], ['computer', 6.45, -5.15, 0, 0.768], ['papers', 7.6, -5.2, 0.2, 0.768, [1, 0.5, 1]], ['pens', 7.2, -5.0, 0, 0.768], ['phone', 7.25, -5.35, Math.PI, 0.768],
+    ['officechair', 7.9, -6.35, 0.5], ['officechair', 6.45, -4.1, Math.PI], ['officechair', 7.55, -4.1, Math.PI], ['sofa', 10.4, -10.25], ['cabinet', 5.2, -10.45], ['cabinet', 5.7, -10.45],
+  ];
+  return [
+    assemble(parts, 'bank floor', low), assemble(parts, 'tellers', [['teller', 0, -6]]),
+    assemble(parts, 'cash machines', [['atm', -11.45, 2, S], ['atm', -11.45, -1, S]]),
+    assemble(parts, 'back wall', [['vault', -9.5, -10.87, 0, 2.0], ['flag', -4.6, -10.4], ['flag', 2.6, -10.4], ...[0, 1, 2].map((i): Put => ['clock', 3.6 + i * 0.9, -10.8, 0, 2.86, 1.2])]),
+  ];
 }
+
+
