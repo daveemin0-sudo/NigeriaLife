@@ -880,9 +880,16 @@ class Church {
     this.built = true;
     const plan = this.plan;
     const b = new Builder();
-    if (!this.room.furnished) plan.build(b);
+    // (should its furniture still be on the way, plain shapes stand in for it and go when it comes)
+    if (!this.room.furnished) {
+      const plain = new Builder();
+      plan.build(plain);
+      const stands = plain.build(`${this.key} worship stand-ins`, { roughness: 0.7 });
+      this.group.add(stands);
+      this.room.standIns.push(stands);
+    }
     for (const [x, z] of plan.baskets) this.basketGroups.push(basketOn(b, this.group, x, z));
-    if (plan.baskets.length || !this.room.furnished) this.group.add(b.build(`${this.key} worship furniture`, { roughness: 0.7 }));
+    if (plan.baskets.length) this.group.add(b.build(`${this.key} worship furniture`, { roughness: 0.7 }));
     this.crowd.build();
     this.choir.build();
     this.band.build();

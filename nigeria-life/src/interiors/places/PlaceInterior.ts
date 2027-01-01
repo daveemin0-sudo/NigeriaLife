@@ -28,6 +28,7 @@ import { attachNollywood } from '../../film/Nollywood';
 import { attachSparkDate } from '../../social/Spark';
 import { constrainBeachSwim, releaseOpenAirBeach, resumeOpenAirBeach, tickOpenAirBeach, type SwimZone } from './OpenAirBeach';
 import { releaseOpenAirPark, resumeOpenAirPark, tickOpenAirPark } from './OpenAirPark';
+import { panelledLeaf } from '../../interactions/Door';
 import { attachOwambe } from '../../social/Owambe';
 import { attachStudio } from '../../music/Studio';
 import { attachPalaceCourt } from '../../social/Chieftaincy';
@@ -520,7 +521,7 @@ export class PlaceInterior {
     holder.name = 'restroom door';
     holder.position.set(x - 0.45, 0, z);
     holder.rotation.y = 0;
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.1, 0.06), new THREE.MeshStandardMaterial({ color: 0x8b5e34, roughness: 0.6 }));
+    const leaf = new THREE.Mesh(panelledLeaf(0.9, 2.1, 0.06), new THREE.MeshStandardMaterial({ color: 0x6a4326, roughness: 0.5 }));
     leaf.name = 'door_leaf';
     leaf.position.set(0.45, 1.05, 0);
     const pivot = new THREE.Group();

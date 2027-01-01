@@ -291,9 +291,10 @@ const DATE_VENUE_SPOTS: Record<string, DateVenueSpot> = {
   'ivory-rooftop': {
     venueKey: 'ivory-rooftop',
     venueName: 'Ivory Rooftop',
-    dateAt: [7.2, 5.2],
-    playerStand: [7.2, 6.5],
-    tableAt: [6.2, 5.8],
+    // (by the glass, clear of the owambe's carpet and the film crew)
+    dateAt: [-6.4, 5.2],
+    playerStand: [-6.4, 6.5],
+    tableAt: [-7.4, 5.8],
     facing: 0,
   },
   'allen-lounge': {

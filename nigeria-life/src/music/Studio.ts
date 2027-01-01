@@ -1021,7 +1021,11 @@ function attachVenueHeadlineStage(
 
   const b = new Builder();
   // Two monitors on the floor, turned up at whoever sings, and a microphone on its stand
-  for (const s of [-0.45, 0.45]) b.box(0x1b1c20, 0.5, 0.2, 0.34, mx + s, 0, mz - 0.38).box(0x2c2f34, 0.46, 0.02, 0.28, mx + s, 0.2, mz - 0.38, { pitch: 0.3, solid: false });
+  for (const s of [-0.45, 0.45]) {
+    const wedge = new THREE.ExtrudeGeometry(new THREE.Shape(([[-0.17, 0], [0.17, 0], [0.17, 0.08], [-0.07, 0.3], [-0.17, 0.3]] as const).map(([z, y]) => new THREE.Vector2(-z, y))), { depth: 0.5, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 });
+    b.box(0x1b1c20, 0.48, 0.2, 0.2, mx + s, 0, mz - 0.43).shape(0x1e1f23, wedge.translate(0, 0, -0.25).rotateY(Math.PI / 2), mx + s, 0.008, mz - 0.38);
+    b.shape(0x3a3d43, new THREE.BoxGeometry(0.44, 0.012, 0.28).rotateX(0.743), mx + s, 0.208, mz - 0.32);
+  }
   b.cylinder(0x1b1c20, 0.15, 0.025, mx, 0, mz, { sides: 20 })
     .cylinder(0x8d9298, 0.011, 1.42, mx, 0.02, mz, { sides: 8 })
     .cylinder(0x1b1c20, 0.018, 0.16, mx, 1.44, mz, { sides: 10, topRadius: 0.022 })

@@ -147,4 +147,4 @@ for x, z in spots:
     R.lathe([(.0, -.004), (.06, -.004)], x, TOP - .004 if abs(x) > 6 or True else 0, z, 0xffffff, 'paint', n=12, group='over') if False else None
 R.lamp('area', (0, 3.0, -Z + .1), 9, (1, .85, .6), (1.2, .05), to=(0, 1.4, -Z - .6), when='both')
 R.downlights = spots
-if __name__ == '__main__': R.finish(lamp_level=.42, day_level=.5, level_on='carpet')
+if __name__ == '__main__': R.finish(lamp_level=.52, day_level=.5, level_on='carpet')

@@ -17,6 +17,12 @@ const FACE = 0.24;
 const SIDES = [-1, 1] as const;
 const sans = 'Inter, Arial, sans-serif';
 
+/** The low wall along the front, kept under the sills of the windows that look over it */
+function underSills(room: THREE.Object3D, sill: number): void {
+  const low = room.getObjectByName('low front wall');
+  if (low) low.scale.y = (sill - 0.05) / 1.2;
+}
+
 // ------------------------------------------------------------------ Redemption Cathedral (20 by 22)
 export const CHANCEL = { half: 5.2, front: -6.8, back: -10.7 };
 function cathedral(room: THREE.Object3D, file: LitRoom): THREE.Object3D[] {
@@ -74,6 +80,7 @@ export const MOSQUE_COLUMNS: Array<[x: number, z: number]> = [-6.2, 6.2].flatMap
 function mosque(room: THREE.Object3D, file: LitRoom, name = 'LAGOS CENTRAL MOSQUE'): THREE.Object3D[] {
   const { inside, over } = dress(room, file, 0.45), wall = 10 - FACE, back = -9 + FACE, glow = (t: THREE.Texture) => painted(t, 0.5);
   for (const s of SIDES) for (const z of [-5.3, -1.1, 3.1]) inside.add(flat(daylight(), 1.5, 2.72, s * (wall + 0.33), 2.6, z, -s * HALF));
+  underSills(room, 1.0);
   for (const x of [-7.9, -3.9, 3.9, 7.9]) over.add(flat(daylight(), 1.5, 2.96, x, 2.48, 9 - FACE + 0.33, Math.PI));
   for (const s of SIDES) inside.add(flat(glow(roundel(s > 0 ? 'الله' : 'محمد')), 1.0, 1.0, s * 2.62, 3.6, back + 0.03));
   over.add(flat(glow(board([name, 'Jumat prayers, Friday 1 pm'], { ground: '#0f4630', ink: '#f0cf7a', edge: '#d8ae4c', w: 768, h: 150 })), 2.3, 0.45, 0, 2.84, 9 - FACE - 0.01, Math.PI));
@@ -98,6 +105,7 @@ function lobby(room: THREE.Object3D, file: LitRoom): THREE.Object3D[] {
   inside.add(flat(painted(painting(1), 0.8), 1.64, 1.3, wall - 0.115, 2.1, -1.2, -HALF));
   for (const s of SIDES) over.add(flat(painted(painting(s > 0 ? 0 : 2), 0.8), 1.64, 1.3, s * 9.9, 2.1, front - 0.115, Math.PI));
   inside.add(flat(garden(), 7.9, 4.3, wall + 0.28, 2.2, 6.0, -HALF));
+  underSills(room, 0.3);
   for (const s of SIDES) { const pane = streetWindow(new THREE.PlaneGeometry(5.3, 3.4)); pane.rotation.y = Math.PI; pane.position.set(s * 4.9, 1.95, front + 0.22); over.add(pane); }
   over.add(flat(painted(board(['EKO GRAND', 'Thank you for staying with us'], { ground: '#2c1a0e', ink: '#e8c069', edge: '#b98d3c', w: 560, h: 150 }), 0.45), 1.9, 0.51, 0, 2.9, front - 0.02, Math.PI));
   inside.add(flat(painted(poolFloor(), 0.5), 6, 3.6, px, 0.052, pz, 0, -HALF));

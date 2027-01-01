@@ -6,7 +6,7 @@ import { InteractionDirector } from '../interactions/InteractionDirector';
 
 export class InteriorPrefabs {
   // Shared materials for efficient draw calls
-  private static matDoorWood = new THREE.MeshStandardMaterial({ color: 0x7c4a23, roughness: 0.5 });
+  private static matDoorLeaf = new THREE.MeshStandardMaterial({ color: 0x55321a, roughness: 0.42 });
 
   private static tileImage: HTMLCanvasElement | null = null;
 
@@ -159,7 +159,9 @@ export class InteriorPrefabs {
     // Front Low Cutaway Wall (Z = length / 2, height = 1.0) with door opening
     const halfFrontW = (width - 3.2) / 2;
     const low = (side: number) => new THREE.BoxGeometry(halfFrontW, 1.2, wallThick).translate(side * (width / 2 - halfFrontW / 2), 0.6, length / 2);
-    room.add(new THREE.Mesh(mergeGeometries([low(-1), low(1)]), wallMat));
+    const lowFront = new THREE.Mesh(mergeGeometries([low(-1), low(1)]), wallMat);
+    lowFront.name = 'low front wall';
+    room.add(lowFront);
 
     // Skirting baseboard along back wall
     const skirting = new THREE.Mesh(
@@ -197,7 +199,7 @@ export class InteriorPrefabs {
     doorGroup.add(lintel);
 
     // A panelled wooden door on a hinge; it swings outward, away from the room
-    const door = new HingedDoor({ width: 1.08, height: 2.3, material: this.matDoorWood, swing: 1.75, thickness: 0.05 });
+    const door = new HingedDoor({ width: 1.08, height: 2.3, material: this.matDoorLeaf, swing: 1.75, thickness: 0.05, panelled: true });
     doorGroup.add(door.group);
     doorGroup.userData.door = InteractionDirector.get().addDoor(door);
 

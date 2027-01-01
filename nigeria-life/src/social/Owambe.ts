@@ -666,6 +666,27 @@ export class Owambe {
   }
 }
 
+/** A cloth hanging round a table from `top` down to `low`, its folds `fold` deep at the hem; `swag` cuts the hem in scallops */
+function drape(width: number, depth: number, top: number, low: number, fold: number, swag = 0): THREE.BufferGeometry {
+  const around = 2 * (width + depth), n = 168, rows = 5, at: number[] = [], index: number[] = [];
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= n; i++) {
+    let d = ((i % n) / n) * around, x = 0, z = 0, nx = 0, nz = 0;
+    if (d < width) { x = d - width / 2; z = depth / 2; nz = 1; } else if ((d -= width) < depth) { x = width / 2; z = depth / 2 - d; nx = 1; } else if ((d -= depth) < width) { x = width / 2 - d; z = -depth / 2; nz = -1; } else { d -= width; x = -width / 2; z = d - depth / 2; nx = -1; }
+    const turn = ((i % n) / n) * Math.PI * 2, v = j / rows, hang = 0.004 + fold * Math.pow(v, 0.7) * (0.55 + 0.45 * Math.sin(turn * 28 + Math.sin(turn * 5)));
+    const hem = low + swag * (1 - Math.abs(Math.sin(turn * 6)));
+    at.push(x + nx * hang, top + (hem - top) * v, z + nz * hang);
+    if (i < n && j < rows) { const a = j * (n + 1) + i, b = a + n + 1; index.push(a, b, a + 1, b, b + 1, a + 1); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+/** A balloon, drawn in a little to its knot */
+const balloon = (r: number) => new THREE.LatheGeometry(Array.from({ length: 8 }, (_, i) => { const a = (i / 7) * Math.PI; return new THREE.Vector2(i === 0 || i === 7 ? 0 : Math.sin(a) * r, -Math.cos(a) * r * (i < 4 ? 1.22 : 1.04)); }), 12);
+
 /**
  * Builds the 3D Owambe high-table, VIP dance carpet, PA speakers, balloon pillars,
  * flying Naira notes, and 3D Figure characters (MC, Talking Drummer, Celebrant) inside
@@ -687,27 +708,42 @@ export function attachOwambe(room: PlaceInterior): void {
   // Gold outer border + crimson VIP dance carpet
   b.box(0xfacc15, 3.6, 0.025, 2.8, 0, 0.01, 0.4)
     .box(0x991b1b, 3.3, 0.03, 2.5, 0, 0.015, 0.4);
-  // High table at the back of the carpet with white tablecloth, gold runner, champagne & chafing dishes
-  b.box(0xf8fafc, 2.4, 0.76, 0.75, 0, 0, -0.75)
-    .box(0xeab308, 2.44, 0.18, 0.78, 0, 0.62, -0.75)
-    .cylinder(0xcbd5e1, 0.22, 0.18, -0.65, 0.76, -0.75, { sides: 12 })
-    .dome(0xe2e8f0, 0.2, -0.65, 0.94, -0.75)
-    .cylinder(0xcbd5e1, 0.22, 0.18, 0.65, 0.76, -0.75, { sides: 12 })
-    .dome(0xe2e8f0, 0.2, 0.65, 0.94, -0.75)
-    .cylinder(0x15803d, 0.06, 0.34, -0.12, 0.76, -0.7, { sides: 10 })
-    .cylinder(0xfacc15, 0.06, 0.34, 0.12, 0.76, -0.7, { sides: 10 });
-  // Gold & crimson balloon arches/pillars flanking the carpet
-  for (const side of [-1.6, 1.6]) {
-    b.cylinder(0xd97706, 0.05, 1.8, side, 0, -0.6)
-      .dome(0xfacc15, 0.24, side, 1.4, -0.6, { glow: true })
-      .dome(0xdc2626, 0.22, side, 1.72, -0.6)
-      .dome(0xfef08a, 0.2, side, 2.0, -0.6, { glow: true });
+  // The high table under a cloth that falls in folds, a gold cloth over it; on it chafing dishes, champagne on ice, flutes and flowers
+  const IVORY = 0xf1ebdf, GOLD = 0xc8963a, CRIMSON = 0x8e1a2a, STEEL = 0xbfc4c9;
+  b.box(IVORY, 2.34, 0.76, 0.69, 0, 0, -0.75).shape(IVORY, drape(2.34, 0.69, 0.76, 0.015, 0.055), 0, 0, -0.75);
+  b.box(GOLD, 2.38, 0.006, 0.73, 0, 0.76, -0.75).shape(GOLD, drape(2.38, 0.73, 0.766, 0.53, 0.02, 0.07), 0, 0, -0.75);
+  for (const x of [-0.72, 0.72]) {
+    b.box(STEEL, 0.56, 0.05, 0.36, x, 0.86, -0.78);
+    for (const [u, w] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) b.cylinder(STEEL, 0.009, 0.1, x + u * 0.25, 0.766, -0.78 + w * 0.15, { sides: 6 });
+    b.shape(0xd3d7da, new THREE.CylinderGeometry(0.17, 0.17, 0.54, 20, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.85, 1), x, 0.91, -0.78);
+    b.shape(0x2a2b2e, new THREE.TorusGeometry(0.045, 0.008, 6, 12, Math.PI), x, 1.05, -0.78);
   }
-  // PA speaker stack on the right
-  b.box(0x111827, 0.55, 1.35, 0.48, 1.55, 0, 0.2)
-    .cylinder(0x38bdf8, 0.14, 0.04, 1.55, 0.95, 0.45, { pitch: Math.PI / 2, glow: true });
+  const lathe = (profile: Array<[number, number]>, sides = 16) => new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides);
+  b.shape(STEEL, lathe([[0, 0], [0.08, 0], [0.11, 0.17], [0.118, 0.175], [0.1, 0.17], [0.09, 0.15], [0, 0.15]]), -0.2, 0.766, -0.72);
+  for (const [x, z, lean] of [[-0.23, -0.74, 0.14], [-0.16, -0.7, -0.16]]) {
+    b.shape(0x1c3a22, lathe([[0, 0], [0.042, 0], [0.042, 0.17], [0.016, 0.25], [0.014, 0.27]], 12).rotateZ(lean), x, 0.82, z);
+    b.shape(GOLD, lathe([[0.0165, 0.24], [0.0155, 0.31], [0, 0.318]], 10).rotateZ(lean), x, 0.82, z);
+  }
+  for (let i = 0; i < 5; i++) b.shape(0xdfe6e6, lathe([[0, 0], [0.03, 0.002], [0.004, 0.01], [0.004, 0.085], [0.024, 0.13], [0.021, 0.2]], 10), 0.26 + (i % 3) * 0.075, 0.766, -0.55 - Math.floor(i / 3) * 0.08);
+  b.shape(GOLD, lathe([[0, 0], [0.05, 0], [0.03, 0.03], [0.06, 0.13]], 12), 0.08, 0.766, -0.8);
+  for (let i = 0; i < 22; i++) {
+    const up = 1 - ((i + 0.5) / 22) * 1.1, a = i * 2.4, r = Math.sqrt(1 - Math.min(1, up * up));
+    b.shape([0xf4efe6, 0xd9a0a8, 0x9c2438][i % 3], new THREE.IcosahedronGeometry(0.036, 1).scale(1, 0.8, 1), 0.08 + Math.cos(a) * r * 0.11, 0.97 + up * 0.09, -0.8 + Math.sin(a) * r * 0.11);
+  }
+  // A column of balloons at either end of it, four to a ring
+  for (const side of [-1.6, 1.6]) {
+    b.cylinder(0x2a2b2e, 0.16, 0.03, side, 0, -0.6, { sides: 16 }).cylinder(0x8d8f92, 0.012, 1.75, side, 0, -0.6, { sides: 6 });
+    for (let ring = 0; ring < 8; ring++) for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + ring * (Math.PI / 4);
+      b.shape([GOLD, CRIMSON, IVORY, CRIMSON][(k + (ring >> 1)) % 4], balloon(0.118 + 0.008 * Math.sin(ring * 5 + k * 3)), side + Math.cos(a) * 0.115, 0.15 + ring * 0.19, -0.6 + Math.sin(a) * 0.115);
+    }
+    b.shape(GOLD, balloon(0.2), side, 1.86, -0.6);
+  }
+  // A loudspeaker on the right, its two cones and horn towards the floor
+  b.box(0x17181b, 0.5, 1.35, 0.44, 1.55, 0, 0.2).box(0x24262a, 0.46, 1.29, 0.012, 1.55, 0.03, 0.42);
+  for (const [y, r] of [[0.32, 0.17], [0.76, 0.17], [1.14, 0.08]]) b.shape(0x3c3f45, new THREE.TorusGeometry(r, 0.014, 6, 24), 1.55, y, 0.432).shape(0x0d0e10, new THREE.CircleGeometry(r, 24), 1.55, y, 0.429).shape(0x2e3035, new THREE.SphereGeometry(r * 0.36, 12, 8).scale(1, 1, 0.35), 1.55, y, 0.43);
 
-  const stageMesh = b.build(`owambe_stage_${spec.venueKey}`);
+  const stageMesh = b.build(`owambe_stage_${spec.venueKey}`, { roughness: 0.42 });
   setGroup.add(stageMesh);
 
   // Three 3D Figures: MC, Talking Drummer, and Celebrant

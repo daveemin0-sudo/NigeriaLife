@@ -23,7 +23,7 @@ for side, s in (('left', -1), ('right', 1)):
     while z < 9.2:   # bays: cloth, then oak ribs
         if k % 2 == 0:
             for j in range(3):
-                for i in range(2): R.box(.07, 1.0, 1.12, at - s * .045, .38 + j * 1.05, z + .6 + i * 1.17, FELT if (i + j) % 2 else 0x3a4466, 'cloth', group=g, longest=.6)
+                for i in range(2): R.box(.07, 1.0, 1.12, at - s * .045, .38 + j * 1.05, z + .6 + i * 1.17, (0x636b80, 0x8a8478, 0x4a5470)[(i + j) % 3], 'cloth', group=g, longest=.6)
             z += 2.4
         else:
             R.box(.02, 3.2, 1.5, at - s * .012, .34, z + .75, 0x17181c, 'plastic', group=g, longest=.8)
@@ -37,7 +37,7 @@ wall(R, 'back', -Z, -X, X, 0, 5, 0x15161c, 'cloth', group='wall_back', per=14); 
 door = [[(-.72, .001), (.72, .001), (.72, 2.47), (-.72, 2.47)]]; wall(R, 'front', Z, -X, X, 0, TOP, WALL, 'plaster', holes=door, depth=.2, group='over', per=10); straight(R, 'front', Z, -X, X, 3.62, [(0, .06), (.09, .06), (.09, 0), (0, 0)], STEEL, 'steel', group='over')
 for s in (-1, 1):
     for i in range(4):
-        for j in range(3): R.box(1.12, 1.0, .07, s * (7.3 + i * 1.17), .38 + j * 1.05, Z - .045, FELT if (i + j) % 2 else 0x3a4466, 'cloth', group='over')
+        for j in range(3): R.box(1.12, 1.0, .07, s * (7.3 + i * 1.17), .38 + j * 1.05, Z - .045, (0x636b80, 0x8a8478, 0x4a5470)[(i + j) % 3], 'cloth', group='over')
 for n, s in enumerate((-1, 1)): R.put('aircon', s * 9.5, Z, math.pi, 4.35, group='over', of=furniture(rest='gloss'))
 # ---- the roof: black sheets on steel, frames across it, ducts, lamps
 R.flat('roof', (-X, TOP, -Z), (2 * X, 0, 0), (0, 0, 2 * Z), 0x454952, 'boards', group='over', per=12, scale=1.6)
@@ -93,4 +93,4 @@ for x in (-8.4, 8.4):
 # ---- a little of the day, through the high windows and the door
 for side, s in (('left', -1), ('right', 1)):
     for z in (-4.5, 0, 4.5, 9): R.glow_sheet((s * (X + .28), 5.6, z + 1.3 * s), (0, 0, -2.6 * s), (0, 1.1, 0), (.72, .84, 1), 2.4)
-if __name__ == '__main__': R.finish(lamp_level=.34, day_level=.36)
+if __name__ == '__main__': R.finish(lamp_level=.50, day_level=.50)
