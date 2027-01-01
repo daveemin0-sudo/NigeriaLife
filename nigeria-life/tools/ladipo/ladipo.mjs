@@ -204,7 +204,8 @@ for (const [far, file] of [[0, 'ladipo.glb'], [0.4, 'ladipo.far.glb']]) {
   let n = 0;
   for (const [name, make] of Object.entries(THINGS)) {
     seed = 977 + n++ * 131;
-    FAR = far;
+    // (what is all small pieces keeps more of them)
+    FAR = far && ['heap', 'halfcut', 'hoist', 'gate'].includes(name) ? 0.27 : far;
     const k = bench(name);
     make(k);
     shade(k.m.parts, { reach: 1.1, dusty: false });
