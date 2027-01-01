@@ -24,7 +24,7 @@ import { furnishLobby, furnishOffice, layFine, type CityLook } from './CityDress
 import { HOTEL_SPECS } from './Hotel';
 import { addSeats, type Seat } from './PlaceSeats';
 import { buildRealFurniture } from '../../housing/real/RealFurniture';
-import { chair as fineChair, coffeeTable, goodsShelf, loungeSofa, officeDesk, plasticChair, pottedPlant, roundTable, serviceCounter, slatBench, styleChair, waitingRow } from './RoomFurniture';
+import { chair as fineChair, officeChair, coffeeTable, goodsShelf, loungeSofa, officeDesk, plasticChair, pottedPlant, roundTable, serviceCounter, slatBench, styleChair, waitingRow } from './RoomFurniture';
 import type { PlaceInterior, PlaceSpec, StationChoice } from './PlaceInterior';
 import type { Item } from '../../backend/types';
 import { SUPERMARKET_SPEC } from './SupermarketRoom';
@@ -324,111 +324,26 @@ const hospitalWindow = (b: Builder, x: number, z: number, w: number, h = 1.35, a
  * Eko Commercial Bank, Allen Avenue: security gate, queue rails, teller glass, waiting/forms, manager suite, ATM bay.
  * Station anchors: teller (−2,−5), ATM (−6.9,6.6), officer (6,3).
  */
-const allenBankBranchFloor = (b: Builder, accent = 0x1e3a8a, atmLeft = true) => {
-  const wall = 0xe2e8f0;
+const allenBankBranchFloor = (b: Builder) => {
   const navy = 0x1e3a8a;
-  const granite = 0xf8fafc;
-  const gold = 0xd4af37;
-  const charcoal = 0x334155;
-
-  screen(b, 0, -7.55, 7.2, 0.95, 2.0, accent);
-  b.box(gold, 4.8, 0.55, 0.06, 0, 2.55, -7.52, { solid: false });
-  b.box(0x0284c7, 4.2, 0.38, 0.03, 0, 2.55, -7.48, { glow: true, solid: false });
-  b.box(accent, 2.4, 0.48, 0.06, -8.2, 2.35, -7.52, { solid: false });
-  b.box(granite, 2.0, 0.32, 0.03, -8.2, 2.35, -7.48, { solid: false });
-
-  for (const wx of [-7.5, -3.5, 0.5, 4.5, 8]) hospitalWindow(b, wx, -7.5, 2.0);
-  for (const wz of [-4.5, -0.5, 3.5, 6.5]) {
-    hospitalWindow(b, -9.85, wz, 1.85, 1.25, false);
-    hospitalWindow(b, 9.85, wz, 1.85, 1.25, false);
-  }
-
-  // Security gate at entrance (+z)
-  for (const x of [-2.1, 2.1]) {
-    b.box(charcoal, 0.14, 2.35, 0.55, x, 0, 7.65, { solid: false });
-    b.box(0x64748b, 0.08, 2.1, 0.5, x, 0.12, 7.68, { solid: false });
-  }
-  b.box(charcoal, 4.4, 0.22, 0.55, 0, 2.35, 7.65, { solid: false });
-  b.box(0x16a34a, 0.55, 0.35, 0.05, 0, 2.55, 7.62, { glow: true, solid: false });
-  b.cylinder(0x94a3b8, 0.32, 0.95, -3.4, 0, 6.9, { sides: 12 });
-  b.cylinder(0xfacc15, 0.12, 0.15, -3.4, 0.95, 6.9, { glow: true, solid: false });
-  b.box(0x1f2937, 0.22, 0.35, 0.28, -3.4, 0.92, 6.75, { solid: false });
-
-  hospitalWallZ(b, 4.8, -7.5, 2.8, wall, 6.0);
-  hospitalWallZ(b, -4.2, 3.2, 7.2, 0xf1f5f9, 5.0);
-  hospitalWallX(b, 2.5, -10, 10, wall, 5.5);
-
-  // Queue rails → teller row (station −2,−5)
-  counter(b, -2, -5, 10, accent, granite, 1.05);
-  b.box(0xbfe3ff, 10, 1.42, 0.04, -2, 1.82, -5);
-  for (const x of [-5.5, -2, 1.5, 4.5]) {
-    b.box(0xcbd5e1, 0.55, 0.06, 0.38, x, 1.1, -4.55, { solid: false });
-    b.box(0x0f172a, 0.42, 0.34, 0.05, x, 1.52, -5.28, { solid: false });
-    b.box(0x38bdf8, 0.36, 0.28, 0.02, x, 1.54, -5.22, { glow: true, solid: false });
-  }
-  for (let i = 0; i < 6; i++) {
-    b.cylinder(0x94a3b8, 0.04, 0.92, -4.5 + i * 1.1, 0, -1.8, { solid: false });
-    b.box(gold, 0.02, 0.9, 0.02, -4.5 + i * 1.1, 0.92, -1.8, { solid: false });
-  }
-  b.box(0xcbd5e1, 6.5, 0.02, 0.02, -2.5, 0.9, -1.8, { solid: false });
-  for (let i = 0; i < 5; i++) {
-    b.box(accent, 0.48, 0.42, 0.48, -4.8 + i * 1.1, 0, 1.5);
-    b.box(navy, 0.48, 0.52, 0.08, -4.8 + i * 1.1, 0.42, 1.72, { solid: false });
-  }
-
-  // Forms desk + waiting gallery
-  desk(b, -8.2, 2.2, 0xe7e5e4);
-  b.box(0xf8fafc, 0.45, 0.06, 0.32, -8.2, 0.78, 2.05, { solid: false });
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
-    b.box(0xfef3c7, 0.28, 0.02, 0.2, -8.8 + c * 0.32, 0.36 + r * 0.12, 2.38, { solid: false });
-  }
-  for (let i = 0; i < 4; i++) bench(b, -7 + i * 2.6, 6.5, 2.4, [0x1e3a8a, 0x2563eb, 0x1e40af, 0x1d4ed8][i]);
-  bench(b, 7.5, 5.8, 2.5, charcoal);
-  screen(b, 2.5, 7.8, 3.2, 0.85, 1.95, accent);
-  b.box(0xdc2626, 0.28, 0.28, 0.28, 8.5, 2.65, -7.2, { solid: false });
-  b.box(0x111827, 0.12, 0.12, 0.5, 8.5, 2.9, -6.95, { solid: false });
-  b.box(0xdc2626, 0.22, 0.22, 0.22, -9.0, 2.55, 0.5, { solid: false });
-  b.box(0x111827, 0.1, 0.1, 0.45, -9.0, 2.78, 0.72, { solid: false });
-
-  // Manager suite (officer station 6,3)
-  desk(b, 6, 3);
-  b.box(gold, 1.35, 0.35, 0.04, 6, 1.05, 3.38, { solid: false });
-  b.box(charcoal, 0.14, 2.45, 3.8, 3.2, 0, 4.2);
-  b.box(0xbae6fd, 0.04, 2.15, 3.4, 2.95, 0.15, 4.2, { glow: true, solid: false });
-  b.box(wall, 3.6, 2.45, 0.14, 7.5, 0, 2.5);
-  b.box(accent, 1.1, 0.45, 0.06, 7.8, 2.0, 2.44, { solid: false });
-  shelf(b, 8.5, 4.8, 2.0, [0x1e3a8a, 0xf8fafc, gold, 0x16a34a]);
-  b.box(0x1f2937, 0.65, 0.5, 0.55, 5.2, 0, 5.5);
-  b.box(0x1f2937, 0.65, 0.55, 0.1, 5.2, 0.5, 5.35, { solid: false });
-  b.occupy(4.88, 5.52, 5.25, 5.75, 0.55);
-
-  // ATM bay (station −6.9,6.6)
-  const atmXs = atmLeft ? [-7.5, -6.3] : [6.3, 7.5];
-  for (const x of atmXs) {
-    b.box(0x0284c7, 1.05, 2.15, 0.72, x, 0, 6.55);
-    b.box(0x38bdf8, 0.52, 0.4, 0.03, x, 1.42, 6.22, { glow: true });
-    b.box(0xcbd5e1, 0.38, 0.06, 0.05, x, 1.02, 6.22, { solid: false });
-    b.occupy(x - 0.55, x + 0.55, 6.15, 7.0, 2.2);
-  }
-  b.box(charcoal, 0.12, 2.2, 2.8, atmLeft ? -8.35 : 8.35, 0, 6.5, { solid: false });
-  b.box(0x64748b, 0.04, 2.0, 2.6, atmLeft ? -8.28 : 8.28, 0.1, 6.5, { solid: false });
-  screen(b, atmLeft ? -6.9 : 6.9, 7.5, 2.2, 0.75, 1.85, accent);
-
-  // Brochure shelves, water cooler, plants
-  shelf(b, 9.2, -5.5, 2.2, [0xf8fafc, accent, 0x16a34a, gold]);
-  b.cylinder(0x1f2937, 0.22, 1.05, 8.8, 0, -6.5);
-  b.cylinder(0x38bdf8, 0.14, 0.22, 8.8, 1.05, -6.5, { glow: true, solid: false });
-  b.box(0xd6d3d1, 0.55, 0.45, 0.35, -9.2, 0, -4.5);
-  for (let r = 0; r < 2; r++) b.box(0xf8fafc, 0.42, 0.02, 0.28, -9.2, 0.38 + r * 0.32, -4.62, { solid: false });
-  for (const [x, z, col] of [[-9, 6.8, 0x15803d], [9.5, -2, accent], [3.5, -7, charcoal], [-5, 4.5, gold]] as const) {
-    plant(b, x, z);
-    b.box(col, 0.55, 1.0, 0.06, x, 1.05, z, { solid: false });
-  }
-  b.box(0x64748b, 0.95, 0.92, 0.6, 1.5, 0, -6.8);
-  b.box(navy, 0.7, 0.48, 0.42, 1.5, 0.92, -6.8, { solid: false });
-  b.box(charcoal, 0.15, 2.4, 0.6, 3.5, 0, 7.2, { solid: false });
-  b.box(charcoal, 0.15, 2.4, 0.6, 5.1, 0, 7.2, { solid: false });
-  b.box(charcoal, 1.8, 0.25, 0.6, 4.3, 2.4, 7.2, { solid: false });
+  // The tellers' line behind its glass, their desks, and the rope that keeps the rest of the back of the hall theirs
+  b.box(0x6e4528, 8.8, 1.08, 0.8, -2, 0, -5).box(0xbfe3ff, 8.8, 1.4, 0.04, -2, 1.1, -5.3);
+  for (const x of [-5, -2, 1]) b.box(0xb98a5a, 2.4, 0.78, 0.7, x, 0, -7.1);
+  for (const [x0, x1] of [[-9.8, -6.5], [2.5, 9.8]]) b.box(0xc9a23a, x1 - x0, 0.9, 0.08, (x0 + x1) / 2, 0, -5);
+  for (let i = 0; i < 6; i++) b.cylinder(0xc9a23a, 0.05, 0.95, -4.5 + i, 0, -2.5);
+  b.box(0x1c3f94, 5, 0.05, 0.03, -2, 0.85, -2.5);
+  // Two rows of joined seats facing the tellers, and the machine that gives out numbers
+  for (const z of [2.07, 3.7]) b.box(0x27303d, 5.9, 0.47, 0.5, -2, 0, z - 0.02).box(0x27303d, 5.9, 0.5, 0.08, -2, 0.47, z + 0.27);
+  b.box(0xe6e9ea, 0.5, 1.25, 0.34, 2.3, 0, 5.2);
+  // Customer service on one side, the account officer on the other, files behind, a sofa to wait on
+  for (const [x, z] of [[-8.1, 2.2], [6, 3]]) { b.box(0x6a4023, 1.9, 0.77, 0.85, x, 0, z); officeChair(b, x + 0.85, z + 1.2, Math.PI); }
+  b.box(0x7d8a86, 0.62, 1.34, 1.5, 9.6, 0, 2.9);
+  b.box(0x2a2522, 0.86, 0.45, 2.2, 9.45, 0, 6).box(0x2a2522, 0.2, 0.45, 2.2, 9.78, 0.45, 6);
+  // Two cash machines with their backs to the street, the detector at the door, water
+  for (const x of [-7.5, -6.3]) b.box(navy, 0.78, 1.85, 0.66, x, 0, 6.9);
+  for (const x of [-0.69, 0.69]) b.box(0x4a5158, 0.15, 2.16, 0.56, x, 0, 6.3);
+  b.box(0xe8eef0, 0.34, 1.1, 0.34, 9.6, 0, -1.5);
+  for (const x of [-8.4, 4.6]) b.cylinder(0xd4ae48, 0.1, 2.2, x, 0, -7.3);
 };
 
 const bottles = (b: Builder, x: number, z: number, w: number) => {
@@ -1209,16 +1124,19 @@ const IKEJA: PlaceSpec[] = [
   COMPUTER_VILLAGE,
   IKEJA_MALL,
   venue('allen-lounge', 'Allen Lounge', 'Ikeja · Allen Avenue', 'Afrobeats · Shisha · Small chops', '#db2777', 0x1c1917, 0x111827, (b) => {
-    counter(b, 0, -6, 8, 0x111827, 0xdb2777); bottles(b, 0, -7.8, 8);
-    for (const [x, z] of [[-6, 2], [-2, 4], [2, 4], [6, 2]]) { b.box(0x7c3aed, 2.2, 0.45, 0.9, x, 0, z).box(0x7c3aed, 2.2, 0.55, 0.2, x, 0.45, z + 0.4); b.cylinder(0x111827, 0.4, 0.5, x, 0, z - 1.1, { sides: 12 }).cylinder(0x22d3ee, 0.08, 0.6, x + 0.2, 0.5, z - 1.1, { glow: true }); }
-    b.box(0x22d3ee, 6, 0.05, 4, 0, 0.01, -2, { glow: true });
-  }, [{ name: 'Barman Ike', title: 'Barman', at: [0, -7], facing: 0, outfit: 0x111827, gender: 'male', says: 'What are we drinking tonight?' }], [
-    { id: 'bar', name: '🍾 The bar', at: [0, -6], stand: [0, -4.7], who: 'Barman Ike', role: 'Allen Lounge', text: 'Bottle or cocktail?', choices: [
+    counter(b, 0, -6, 8, 0x111827, 0x1b1a1e); bottles(b, 0, -8.75, 8);
+    for (const x of [-3.1, -2.0, 2.0, 3.1]) b.cylinder(0x2a1a1e, 0.18, 0.8, x, 0, -5.1);
+    for (const [x, z] of [[-6, 2], [-2, 4], [2, 4], [6, 2]]) { b.box(0x1f4a4c, 2.2, 0.45, 0.9, x, 0, z).box(0x1f4a4c, 2.2, 0.55, 0.2, x, 0.45, z + 0.4); b.cylinder(0x111827, 0.42, 0.44, x, 0, z - 1.1, { sides: 12 }); }
+    b.box(0x1e1e26, 6, 0.04, 4, 0, 0, -2, { solid: false });
+    // The one who plays, at the side of the floor, with a stack at each hand
+    b.box(0x15151a, 0.7, 1.04, 2.9, 7.6, 0, -2).box(0x17181b, 0.75, 2.1, 0.95, 8.7, 0, -4.5).box(0x17181b, 0.75, 2.1, 0.95, 8.7, 0, 0.5);
+  }, [{ name: 'Barman Ike', title: 'Barman', at: [0, -7], facing: 0, outfit: 0x111827, gender: 'male', says: 'What are we drinking tonight?' }, { name: 'DJ Lace', title: 'On the decks', at: [8.5, -2], facing: -Math.PI / 2, outfit: 0xdb2777, gender: 'female', says: 'Afrobeats till we close. What do you want to hear?' }], [
+    { id: 'bar', name: '🍾 The bar', at: [0, -6], stand: [0, -4.7], who: 'Barman Ike', role: 'Allen Lounge', text: 'What can I make you?', choices: [
       { label: 'A cocktail', price: 15000, note: 'Fun +20', effect: need({ fun: 20, social: 10 }), said: 'A cold cocktail and the bass in your chest.' },
-      { label: 'A bottle at a table', price: 250000, note: 'Social +35', sit: true, seconds: 5, effect: need({ social: 35, fun: 25 }), said: 'The sparklers came out to your table.' },
     ] },
+    { id: 'table', name: '🍾 A table', at: [2, 4], stand: [2, 3.5], who: 'Waitress', role: 'Allen Lounge', text: 'A table tonight?', choices: [{ label: 'A bottle at a table', price: 250000, note: 'Social +35', sit: true, seconds: 5, effect: need({ social: 35, fun: 25 }), said: 'The sparklers came out to your table.' }] },
     { id: 'shisha', name: '💨 Shisha & small chops', at: [-6, 2], stand: [-6, 1.5], who: 'Waitress', role: 'Allen Lounge', text: 'Flavour?', choices: [{ label: 'Shisha and a small chops platter', price: 27000, note: 'Fun +20, Hunger +30', sit: true, seconds: 6, effect: need({ fun: 20, hunger: 30, social: 10 }), said: 'Mint shisha, puff-puff, samosa and spring rolls.' }] },
-    { id: 'floor', name: '💃 The dance floor', at: [0, -2], stand: [0, -2], who: 'DJ', role: 'Allen Lounge', text: 'Oya shake body!', choices: [{ label: 'Dance', note: 'Fun +30', dance: true, seconds: 8, effect: need({ fun: 30, social: 10 }), said: 'The DJ played your song. You owned the floor.' }] },
+    { id: 'floor', name: '💃 The dance floor', at: [0, -2], stand: [0, -2], who: 'DJ Lace', role: 'Allen Lounge', text: 'Oya shake body!', choices: [{ label: 'Dance', note: 'Fun +30', dance: true, seconds: 8, effect: need({ fun: 30, social: 10 }), said: 'The DJ played your song. You owned the floor.' }] },
   ], [{ at: [-2, 4], facing: Math.PI, outfit: 0xf8fafc, sit: true, gender: 'female' }, { at: [1, -2], facing: 0.6, outfit: 0xfacc15 }], [20, 18]),
   venue('oshodi-interchange', 'Oshodi Transport Interchange', 'Oshodi · terminal', 'BRT · Danfo · Interstate', '#1d4ed8', 0xd4d4d8, 0xe0f2fe, (b) => {
     for (const x of [-6, 0, 6]) counter(b, x, -6, 3, 0x1d4ed8, 0xf8fafc);
@@ -1539,41 +1457,44 @@ const SIDE: PlaceSpec[] = [
   ], [14, 12]),
 
   venue('allen-bank', 'Eko Commercial Bank, Allen', 'Allen Avenue · bank', 'Allen Avenue branch · ATM', '#1e3a8a', 0xe5e7eb, 0xf8fafc, (b) => {
-    allenBankBranchFloor(b, 0x1e3a8a, true);
+    allenBankBranchFloor(b);
   }, [
     { name: 'Teller', title: 'Teller', at: [-2, -6], facing: 0, outfit: 0x1e3a8a, gender: 'female', says: 'Next customer, please.' },
     { name: 'Mr Ajayi', title: 'Account officer', at: [6, 2.2], facing: 0, outfit: 0x0f172a, gender: 'male', tie: true, says: 'Accounts, loans, cards. How can I help?' },
-    { name: 'Guard Musa', title: 'Security', at: [4.3, 6.5], facing: Math.PI, outfit: 0x334155, gender: 'male', cap: true, says: 'Walk through the detector. No weapons.' },
-    { name: 'Adeola', title: 'Customer service', at: [-8.2, 3], facing: Math.PI / 2, outfit: 0x2563eb, gender: 'female', says: 'Account opening forms? BVN update? Sit, I will help.' },
-    { name: 'Teller Bola', title: 'Teller', at: [1.5, -6], facing: 0, outfit: 0x1e3a8a, gender: 'female', says: 'Cash or transfer?' },
+    { name: 'Guard Musa', title: 'Security', at: [1.6, 6.5], facing: -2.4, outfit: 0x334155, gender: 'male', cap: true, says: 'Walk through the detector. No weapons.' },
+    { name: 'Adeola', title: 'Customer service', at: [-8.1, 1.3], facing: 0, outfit: 0x2563eb, gender: 'female', says: 'Account opening forms? BVN update? Sit, I will help.' },
+    { name: 'Teller Bola', title: 'Teller', at: [1, -6], facing: 0, outfit: 0x1e3a8a, gender: 'female', says: 'Cash or transfer?' },
   ], [
     { id: 'teller', name: '🏦 The teller', at: [-2, -5], stand: [-2, -3.7], who: 'Teller', role: 'Eko Commercial Bank', text: 'Paying in or taking out?', choices: [
       { label: 'Pay ₦10,000 cash into my account', note: 'From your wallet', arms: 'reach', seconds: 2.5, effect: (be) => { be.depositToBank(10000); }, said: 'Counted, stamped, and the teller hands back your slip.' },
       { label: 'See my account', note: 'Opens Bank', open: 'app:bank' },
     ] },
-    { id: 'atm', name: '🏧 Cash machines', at: [-6.9, 6.6], stand: [-6.9, 5.3], who: 'ATM', role: 'Eko Commercial Bank', text: 'Insert your card.', choices: [{ label: 'Use the cash machine', note: 'Opens Bank', open: 'app:bank' }] },
+    { id: 'atm', name: '🏧 Cash machines', at: [-6.3, 6.9], stand: [-6.3, 5.9], who: 'ATM', role: 'Eko Commercial Bank', text: 'Insert your card.', choices: [{ label: 'Use the cash machine', note: 'Opens Bank', open: 'app:bank' }] },
     { id: 'officer', name: '💼 Account officer', at: [6, 3], stand: [6, 4.4], who: 'Mr Ajayi', role: 'Account officer', text: 'A loan, a new card, or a business account?', choices: [{ label: 'Loans and accounts', note: 'Opens Bank', open: 'app:bank' }] },
   ], [
-    { at: [-1, 2.05], facing: Math.PI, outfit: 0xf59e0b, sit: true },
-    { at: [-3, 2.05], facing: Math.PI, outfit: 0x16a34a, sit: true, gender: 'female' },
-    { at: [-3.5, -1.2], facing: Math.PI, outfit: 0x7c3aed, gender: 'female' },
-    { at: [-1.2, -0.5], facing: 0, outfit: 0x0f172a, gender: 'male' },
-    { at: [0.8, 0.6], facing: Math.PI, outfit: 0xdb2777, gender: 'female' },
-    { at: [-6.8, 5.2], facing: -0.3, outfit: 0x15803d, gender: 'male' },
-    { at: [-7.2, 6.8], facing: Math.PI, outfit: 0xf97316, sit: true, gender: 'male' },
-    { at: [2.5, 6.2], facing: Math.PI, outfit: 0x0369a1, sit: true, gender: 'female' },
-    { at: [5.8, 5.6], facing: -Math.PI / 2, outfit: 0x57534e },
-    { at: [5.0, 4.8], facing: 0, outfit: 0x1e3a8a, sit: true, gender: 'male' },
+    { at: [-0.86, 2.05], facing: Math.PI, outfit: 0xf59e0b, sit: true },
+    { at: [-3.08, 2.05], facing: Math.PI, outfit: 0x16a34a, sit: true, gender: 'female' },
+    { at: [-5, -3.7], facing: Math.PI, outfit: 0x7c3aed, gender: 'female' },
+    { at: [1, -3.7], facing: Math.PI, outfit: 0x0f172a, gender: 'male' },
+    { at: [-1.6, 3.68], facing: Math.PI, outfit: 0xdb2777, sit: true, gender: 'female' },
+    { at: [-7.5, 5.95], facing: 0, outfit: 0x15803d, gender: 'male' },
+    { at: [9.3, 6], facing: -Math.PI / 2, outfit: 0x0369a1, sit: true, gender: 'female' },
   ], [20, 16]),
 
   venue('awolowo-fashion', 'Awolowo Way Fashion House', 'Obafemi Awolowo Way · fashion', 'Bespoke · Agbada · Kaftan · Ankara', '#7c3aed', 0xf5f5f4, 0xede9fe, (b) => {
-    // The cutting table with cloth on it, sewing machines, mannequins in finished pieces
-    b.box(0x78350f, 3.6, 0.9, 1.6, 0, 0, -3).box(0x7c3aed, 1.6, 0.05, 1, -0.6, 0.9, -3).box(0xfacc15, 1, 0.05, 0.8, 1, 0.9, -3);
-    for (const x of [-5, -3]) b.box(0x1f2937, 0.8, 0.75, 0.6, x, 0, -6).box(0x9ca3af, 0.3, 0.3, 0.4, x, 0.75, -6);
-    for (const [x, c] of [[4, 0x15803d], [5.4, 0xdc2626], [6.8, 0xf8fafc]] as Array<[number, number]>) b.cylinder(0x111827, 0.04, 1, x, 0, -5).box(c, 0.6, 1.1, 0.4, x, 1, -5).box(0xe7d3b3, 0.2, 0.25, 0.2, x, 2.1, -5);
+    // The cutting table with cloth on it, sewing machines, finished pieces on their forms; cloth on one wall, clothes waiting on the other
+    b.box(0x78350f, 3.6, 0.9, 1.6, 0, 0, -3);
+    for (const x of [-5.6, -3.6]) { b.box(0x8a5730, 1.06, 0.76, 0.48, x, 0, -5.5).box(0x17181b, 0.4, 0.3, 0.16, x, 0.76, -5.5, { solid: false }); b.cylinder(0x8a5730, 0.17, 0.52, x, 0, -6); }
+    b.box(0x9fb8c8, 1.3, 0.89, 0.38, -5.4, 0, -1.9);
+    for (const [x, z, c] of [[4, -5.2, 0xf0eee6], [5.2, -5.2, 0x1f4a9c], [8, -3.6, 0x1c5a3c]]) b.box(c, 0.5, 1.6, 0.4, x, 0, z);
+    b.box(0xb58a5a, 0.44, 2.1, 7.2, -8.76, 0, -0.6);
+    for (const z of [-1.1, 1.2]) b.box(0x8c1426, 0.5, 1.6, 2, 8.3, 0, z);
+    b.box(0x6d4426, 0.5, 2.05, 1.9, 8.3, 0, 4.2);
+    b.box(0x2a2522, 2.2, 0.45, 0.86, -5.2, 0, 6.35).box(0x2a2522, 2.2, 0.45, 0.2, -5.2, 0.45, 6.68); b.cylinder(0x17171b, 0.42, 0.44, -5.2, 0, 5.1);
+    b.box(0xe8eef0, 0.34, 1.1, 0.34, 8.6, 0, 6.3);
   }, [
     { name: 'Mr Tunji', title: 'Tailor', at: [0, -4], facing: 0, outfit: 0x7c3aed, gender: 'male', says: 'Let me take your measurement. Agbada? Kaftan?' },
-    { name: 'Bimbo', title: 'Seamstress', at: [-4, -6.7], facing: 0, outfit: 0xdb2777, gender: 'female', says: 'Your owambe outfit, sharp sharp.' },
+    { name: 'Bimbo', title: 'Seamstress', at: [-5.58, -6], facing: 0, seat: 0.52, outfit: 0xdb2777, gender: 'female', says: 'Your owambe outfit, sharp sharp.' },
   ], [
     { id: 'tailor', name: '🧵 Get measured', at: [0, -3], stand: [0, -1.6], who: 'Mr Tunji', role: 'Tailor', text: 'Stand straight. What are we sewing?', choices: [
       buy('A kaftan, sewn to measure', 45000, { id: 'kaftan', name: 'Kaftan, sewn to measure', icon: '👔', price: 45000, category: 'luxury', usable: false, description: 'A plain kaftan with fine embroidery at the neck.' }, 'Measured, cut and sewn. It fits like it was made for you, because it was.', 'Ready while you wait'),
@@ -1583,9 +1504,13 @@ const SIDE: PlaceSpec[] = [
   ], [{ at: [3, 1], facing: -0.6, outfit: 0xf59e0b, gender: 'female' }], [18, 14]),
 
   venue('awolowo-pharmacy', 'Awolowo Way Pharmacy', 'Obafemi Awolowo Way · pharmacy', 'Medicines · Checks · Advice', '#16a34a', 0xf1f5f9, 0xdcfce7, (b) => {
-    shelf(b, -3, -5.2, 5, [0xf8fafc, 0x22c55e, 0xdc2626, 0x2563eb]); counter(b, 0, -3, 5, 0x16a34a, 0xf8fafc);
+    b.box(0xeef2f0, 8.8, 2.3, 0.44, -2.55, 0, -5.75); counter(b, 0, -3, 5, 0x1f7a6a, 0xf8fafc, 0.66);
     fineChair(b, 4, 2, 0, 0x16a34a);
-    b.box(0xe5e7eb, 0.5, 0.75, 0.5, 4.7, 0, 2).box(0xf8fafc, 0.34, 0.26, 0.26, 4.7, 0.75, 2, { solid: false });
+    b.box(0xe5e7eb, 0.5, 0.75, 0.6, 4.75, 0, 2);
+    // Soaps and creams down one wall, the fridge on the other, seats by the window, a scale and the leaflets
+    b.box(0xeef2f0, 0.44, 2.3, 4.45, -6.75, 0, -0.375).box(0x0d5c9c, 0.62, 2.1, 2.42, 6.66, 0, -1.4).box(0xe8eef0, 0.34, 1.1, 0.34, 6.6, 0, 1);
+    b.box(0xb8bec4, 3.3, 0.44, 0.5, -3.9, 0, 5.3).box(0xb8bec4, 3.3, 0.45, 0.08, -3.9, 0.44, 5.6);
+    b.box(0xdfe3e4, 0.5, 1.4, 0.38, 5.9, 0, 3.6).box(0xe6ebe9, 0.14, 1.5, 0.7, 6.7, 0, 5.1);
   }, [{ name: 'Pharmacist Nkechi', title: 'Pharmacist', at: [0, -4], facing: 0, outfit: 0xf8fafc, gender: 'female', says: 'What do you need? Any prescription?' }], [
     { id: 'counter', name: '💊 The counter', at: [0, -3], stand: [0, -1.7], who: 'Pharmacist Nkechi', role: 'Pharmacist', text: 'Tell me how you feel.', choices: [
       buy('Malaria treatment', 6500, { id: 'malaria_pack', name: 'Malaria treatment pack', icon: '💊', price: 6500, category: 'medicine', usable: true, description: 'Three days of tablets. Finish the dose.' }, 'Three days of tablets. Finish the dose.'),
@@ -2706,6 +2631,12 @@ for (const spec of [...ABUJA_SPECS, ...PH_SPECS]) {
 {
   const lasuth = IKEJA.find((s) => s.key === 'lasuth');
   if (lasuth) lasuth.room.finish = 'terrazzo';
+  // (a lit name on the dark wall, and the bank's above its glass)
+  const late = IKEJA.find((s) => s.key === 'allen-lounge');
+  if (late?.sign) Object.assign(late.sign, { bg: '#120c16', ink: '#ff6ab5', at: [0, 3.95, 0.8] });
+  const tailor = SIDE.find((s) => s.key === 'awolowo-fashion');
+  if (tailor) tailor.room.finish = 'parquet_wood';
+  if (tailor?.sign) Object.assign(tailor.sign, { bg: '#2a1440', ink: '#f2d58a', at: [0, 3.5, 0.75] });
   const bank = [...IKEJA, ...SIDE].find((s) => s.key === 'allen-bank');
   if (bank) bank.room.finish = 'grey_granite';
   const amala = SPECS.find((s) => s.key === 'amala-shitta');

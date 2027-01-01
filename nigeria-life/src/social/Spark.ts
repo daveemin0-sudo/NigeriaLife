@@ -762,8 +762,8 @@ export function attachSparkDate(room: PlaceInterior, key: string): void {
   const dateSeat: [number, number] = [tx - 0.82, tz];
   const mySeat: [number, number] = [tx + 0.82, tz];
   const mySide: [number, number] = [tx + 0.82, tz + 0.8];
-  chair(b, dateSeat[0], dateSeat[1], Math.PI / 2, 0x9f1239);
-  chair(b, mySeat[0], mySeat[1], -Math.PI / 2, 0x9f1239);
+  chair(b, dateSeat[0], dateSeat[1], Math.PI / 2, 0x4a1a24);
+  chair(b, mySeat[0], mySeat[1], -Math.PI / 2, 0x4a1a24);
   room.block(tx, tz, 0.45, 0.45, 0.8);
   room.block(dateSeat[0], dateSeat[1], 0.22, 0.22, 0.5);
   dateGroup.add(b.build(`spark_table_${key}`, { roughness: 0.5 }));

@@ -2,7 +2,7 @@
 // the supermarket, buka, hospital, police station and bank. Nothing here is from elsewhere.
 // node places.mjs ../../public/models/rooms
 import { THREE, TAU, V } from '../kit.mjs';
-import { at, both, finish, part } from './part.mjs';
+import { at, bolt, both, finish, part, WAX } from './part.mjs';
 
 let seed = 29;
 const rand = (a = 0, b = 1) => ((seed = (seed * 16807) % 2147483647), a + (b - a) * (seed / 2147483647));
@@ -208,9 +208,6 @@ part('g_oil', (k) => { // kegs of palm oil and groundnut oil, bottles filled, a 
   for (let i = 0; i < 5; i++) keg(-0.98 + i * 0.3, 0.91, -0.24, i % 2 ? 0x8f2413 : 0xe0b02a); for (let i = 0; i < 4; i++) keg(-0.84 + i * 0.3, 1.215, -0.24, i % 2 ? 0xe0b02a : 0x8f2413, 0.9); for (let i = 0; i < 14; i++) k.p(k.lathe([[0, 0], [0.036, 0], [0.038, 0.16], [0.014, 0.22], [0.014, 0.25], [0, 0.25]], 8), i < 7 ? 0xa62a10 : 0xdba52a, at(-1.06 + i * 0.1, 0.91, 0.1 + (i % 2) * 0.05)), k.p(k.cyl(0.017, 0.022, 6), i % 3 ? 0xf2f0ea : 0x2a6fb0, at(-1.06 + i * 0.1, 1.165, 0.1 + (i % 2) * 0.05));
   k.p(k.lathe([[0.012, 0], [0.014, 0.09], [0.1, 0.19], [0.105, 0.2]], 14), 0x2a6fb0, at(0.6, 0.93, 0.3)); basin(k, 0.85, 0.91, 0.05, 0.25, 0xd7dbe0, 0.14); k.p(new THREE.CircleGeometry(0.2, 18).rotateX(-Math.PI / 2).translate(0.85, 1.0, 0.05), 0x8f2413);
 });
-/** Wax print: a ground with a figure repeated on it, laid on the face of a folded cloth */
-const WAX = [[0xb8231c, 0xf0c030, 0x17181b], [0x1f4a9c, 0xe9e2cd, 0xd9781c], [0x1d7a4a, 0xf0c030, 0x6d1414], [0x6d2f79, 0xf0b0c8, 0xe9e2cd], [0xd9781c, 0x1f2f5e, 0xf4eedd], [0xe9e2cd, 0xa02a24, 0x1f4a9c], [0x17181b, 0xd9a11c, 0xb8231c], [0x0f7f8a, 0xf4eedd, 0xd9457a]];
-const bolt = (k, x, y, z, w, h, d, n, turn = 0) => { const [a, b, c] = WAX[n % 8], M = at(x, y, z, 0, turn); k.p(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), a, M); k.p(new THREE.BoxGeometry(w * 0.99, 0.006, d * 1.02).translate(0, h / 2, 0), new THREE.Color(a).multiplyScalar(0.6).getHex(), M); const m = Math.max(2, Math.round(w / 0.1)); for (let i = 0; i < m; i++) { const px = -w / 2 + (w * (i + 0.5)) / m; if (h > 0.06) { k.p(new THREE.CircleGeometry(h * 0.28, n % 2 ? 4 : 7), i % 2 ? b : c, M.clone().multiply(at(px, h / 2, d / 2 + 0.003))); } } };
 part('g_cloth', (k) => { // stacks of folded wax print and lace, and lengths hung behind
   for (let s = 0; s < 5; s++) for (let i = 0; i < 4 + ((s * 2) % 3); i++) bolt(k, -0.94 + s * 0.47, 0.91 + i * 0.075, 0.06, 0.42, 0.072, 0.5, s * 3 + i * 5, rand(-0.03, 0.03));
   k.p(k.rod([-1.28, 2.2, -0.5], [1.28, 2.2, -0.5], 0.02, 6), 0x6b5138); for (let i = 0; i < 8; i++) { const [a, b, c] = WAX[i], x = -1.1 + i * 0.315, L = 1.15; k.p(k.sheet([0, 0.5, 1].map((t) => range(9, (j) => V(x - 0.14 + j * 0.035, 2.2 - t * L, -0.47 + Math.sin(j * 1.6) * 0.022 * (0.4 + t)))), { crease: 1, flip: true }), a); for (let r = 0; r < 7; r++) for (let j = 0; j < 2; j++) k.p(new THREE.CircleGeometry(0.036, i % 2 ? 4 : 8), (r + j) % 2 ? b : c, at(x - 0.07 + j * 0.14, 2.1 - r * 0.155, -0.442)); }

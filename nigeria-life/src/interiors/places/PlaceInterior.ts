@@ -5,8 +5,8 @@ import { Sequence, steps } from '../../interactions/Sequence';
 import type { InteriorDefinition, InteriorNPCDef } from '../InteriorTypes';
 import type { ShellLook } from '../real/RoomShell';
 import { InteriorPrefabs } from '../InteriorPrefabs';
-import { Fitting, fromKit, placeKit } from '../real/RoomKit';
-import { FITTINGS } from './PlaceFittings';
+import { Fitting, fromKit } from '../real/RoomKit';
+import { FITTINGS, kitOf } from './PlaceFittings';
 import { InteriorNPCMesh } from '../InteriorNPCMesh';
 import { HumanMeshBuilder, type Outfit } from '../../graphics/HumanMeshBuilder';
 import { bakeToGeometry } from '../../graphics/MeshBaker';
@@ -114,6 +114,8 @@ export interface StaffSpec {
   chef?: boolean;
   cap?: boolean;
   tie?: boolean;
+  /** Works sitting down, on a seat this high */
+  seat?: number;
   says: string;
 }
 
@@ -136,7 +138,7 @@ export interface PlaceSpec {
   /** What the room is furnished with, drawn in its own space (the door is at +z) */
   build(b: Builder, room: THREE.Group): void;
   /** The sign on the back wall */
-  sign?: { text: string; sub: string; bg: string; /** Where its middle goes (x, y) and its size, when what hangs on the wall needs the usual place */ at?: [number, number, number] };
+  sign?: { text: string; sub: string; bg: string; /** What it is written in (white) */ ink?: string; /** Where its middle goes (x, y) and its size, when what hangs on the wall needs the usual place */ at?: [number, number, number] };
   /** The street building this room is the inside of, when it is not a roadside plot */
   streetId?: string;
   /** Where on the street the player comes back out, when the building is not on the expressway */
@@ -256,7 +258,7 @@ export class PlaceInterior {
   /** The furniture is put in as the player comes, behind the fade */
   public async ready(): Promise<void> {
     const fit = FITTINGS[this.spec.key];
-    if (fit) await (this.fitting ??= new Fitting(() => this.group, fit, () => this.standIns, placeKit)).ready();
+    if (fit) await (this.fitting ??= new Fitting(() => this.group, fit, () => this.standIns, kitOf(this.spec.key))).ready();
   }
   public rewarm(): boolean { return this.fitting?.rewarm() ?? false; }
 
@@ -353,7 +355,7 @@ export class PlaceInterior {
     // What was built (not the people, nor the cards put in before or after): where the seats are found
     this.built = this.group.children.filter((child) => !before.has(child));
     if (this.spec.sign) {
-      const board = signBoard([this.spec.sign.text, this.spec.sign.sub], Math.min(width - 4, 10), 1.6, this.spec.sign.bg, '#ffffff');
+      const board = signBoard([this.spec.sign.text, this.spec.sign.sub], Math.min(width - 4, 10), 1.6, this.spec.sign.bg, this.spec.sign.ink ?? '#ffffff');
       if (openAir) {
         // Post sign near the entrance, not a back-wall board in a phantom room
         board.position.set(0, 1.4, length / 2 - 2.2);
@@ -387,6 +389,7 @@ export class PlaceInterior {
         outfitColor: s.outfit, gender: s.gender, hasChefHat: s.chef, hasPoliceCap: s.cap, hasTie: s.tie, dialogueGreeting: s.says, actions: [], light: this.spec.staff.length > 3,
       };
       const npc = new InteriorNPCMesh(def);
+      if (s.seat) npc.actor.pose = { legs: 'sit', arms: 'reach', height: s.seat };
       this.npcs.push(npc);
       this.group.add(npc.group);
       this.interactiveList.push({ mesh: npc.group, id: `interior_npc_${def.id}`, name: `${s.name} (${s.title})`, category: this.spec.name, description: s.says, interactionPoint: this.world(s.at[0] + Math.sin(s.facing) * 1.3, s.at[1] + Math.cos(s.facing) * 1.3) });
