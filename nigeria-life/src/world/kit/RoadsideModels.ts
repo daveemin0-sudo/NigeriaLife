@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Rect } from '../plan/CityPlan';
 import { darkUniform } from '../street/NightGlow';
 import { nearFar, type Shapes } from './NearFar';
 import { partsOf } from './ShapeFile';
@@ -14,8 +15,23 @@ export interface RoadPut { thing: RoadThing; x: number; z: number; yaw: number; 
 /** The ground each takes, across its front and back from it, its middle at its own place */
 export const TAKES: Record<Exclude<RoadThing, 'grass'>, readonly [number, number]> = {
   tomato: [1.7, 0.95], yam: [1.7, 0.95], grain: [1.7, 0.95], plantain: [1.7, 0.95], clothes: [1.95, 1.2], kiosk: [2.6, 2.1], steel: [2.7, 2.2], pos: [1, 0.6],
-  nursery: [4, 3], blocks: [5.2, 3], sand: [4.2, 2.9], sofas: [4.7, 2.9], tank: [2.1, 2.1], shelter: [4.3, 1.7], hut: [3.2, 3.2], sunbeds: [2.4, 2],
+  nursery: [4, 3], blocks: [5.2, 3], sand: [4.2, 2.9], sofas: [4.7, 2.9], tank: [2.1, 2.1], shelter: [5, 1.7], hut: [3.2, 3.2], sunbeds: [2.4, 2],
 };
+/** What of them stands beyond that ground, or is all there is of them to walk into: [across, out, wide, deep, high] */
+const PARTS: Partial<Record<RoadThing, ReadonlyArray<readonly [number, number, number, number, number]>>> = {
+  kiosk: [[0.3, 1.75, 1.3, 0.3, 0.45]],
+  steel: [[-1.7, 1.75, 0.77, 0.62, 0.93]],
+  hut: [[-1.53, -1.53, 0.2, 0.2, 2.4], [1.53, -1.53, 0.2, 0.2, 2.4], [-1.53, 1.53, 0.2, 0.2, 2.4], [1.53, 1.53, 0.2, 0.2, 2.4], [0, 0, 0.8, 0.8, 0.75]],
+  sunbeds: [[0, 0, 2.3, 1.9, 0.6]],
+};
+export function partsOfPut(p: RoadPut): Array<{ r: Rect; height: number }> {
+  const [c, s, k] = [Math.cos(p.yaw), Math.sin(p.yaw), p.size ?? 1];
+  return (PARTS[p.thing] ?? []).map(([u, v, wide, deep, high]) => {
+    const [x, z] = [p.x + k * (u * c + v * s), p.z + k * (v * c - u * s)];
+    const [w, d] = Math.abs(s) > 0.7 && wide !== deep ? [deep, wide] : [wide, deep];
+    return { r: { minX: x - (k * w) / 2, maxX: x + (k * w) / 2, minZ: z - (k * d) / 2, maxZ: z + (k * d) / 2 }, height: k * high };
+  });
+}
 export const STALLS: readonly RoadThing[] = ['tomato', 'yam', 'grain', 'clothes', 'plantain'];
 /** Those with a bulb or a lantern after dark, and how high it hangs */
 const LIT: Partial<Record<RoadThing, number>> = { tomato: 1.95, yam: 1.95, grain: 1.95, plantain: 1.95, clothes: 1.95, pos: 1.9, kiosk: 2.15, steel: 2.25, hut: 2.05 };

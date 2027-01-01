@@ -1,7 +1,7 @@
 import { ALMOND_TALL, shadeTree } from '../kit/Trees';
 import * as THREE from 'three';
 import { Builder } from '../kit/ArchKit';
-import { standRoadside, type RoadPut } from '../kit/RoadsideModels';
+import { partsOfPut, standRoadside, type RoadPut } from '../kit/RoadsideModels';
 import { openGround } from '../../materials/OpenGround';
 import { sketch } from '../kit/Sketch';
 import type { Body } from '../density/CityFabric';
@@ -399,6 +399,7 @@ export class Roadside {
         for (let i = 0; i < 18; i++) puts.push({ thing: 'sunbeds', x: faceX + s * (17 + (i % 6) * 15 + (Math.floor(i / 6) % 2) * 5), z: z0 + 12 + Math.floor(i / 6) * 34 + Math.sin(i * 7) * 3, yaw: (s * Math.PI) / 2 + Math.sin(i * 3) * 0.2, tint: [0xffffff, 0xffd2c2, 0xd4efd4, 0xfff0b8][i % 4] });
         for (let i = 0; i < 6; i++) puts.push({ thing: 'hut', x: faceX + s * (24 + i * 13), z: z0 + 28 + (i % 2) * 62 + Math.sin(i * 5) * 3, yaw: i * 1.1, size: 0.95 + (i % 3) * 0.1 });
         group.add(standRoadside(puts));
+        for (const p of puts) for (const { r, height } of partsOfPut(p)) this.obstructions.push({ owner: place.id, ...r, height, structure: false });
         for (let i = 0; i < 10; i++) {
           const x = faceX + s * (4 + i * 10);
           const z = z0 + 4 + (i % 2) * (place.length - 8);

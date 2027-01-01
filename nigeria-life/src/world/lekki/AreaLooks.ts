@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { Builder, signBoard } from '../kit/ArchKit';
 import { seededRandom } from '../../graphics/MeshBaker';
 import { gable } from '../expressway/PlaceParts';
-import { STALLS, type RoadPut } from '../kit/RoadsideModels';
+import { STALLS, partsOfPut, type RoadPut } from '../kit/RoadsideModels';
 import type { Rect } from '../plan/CityPlan';
 import type { GridRoad } from '../plan/GridRoads';
 import { overlaps } from '../quarters/Grow';
-import { LEKKI, LEKKI_BEACH, LENGTH, areaAt, isMain } from './LekkiLayout';
+import { LEKKI, LEKKI_BEACH, LENGTH, areaAt, isMain, lengthOf } from './LekkiLayout';
+import { polesOf } from './Poles';
 import { MARKET_SPOTS, type MarketSpot } from './Markets';
 
 /**
@@ -71,7 +72,9 @@ function market(out: AreaThings, spots: readonly MarketSpot[], seed: number): vo
     const wood = rand() < 0.6;
     const thing = s.kind === 'kiosk' ? (wood ? 'kiosk' as const : 'steel' as const) : STALLS[(k + Math.floor(rand() * 2)) % STALLS.length];
     const paints = wood ? [0x8fb4d6, 0xe7c66a, 0xa9cfa0, 0xe3a08c, 0xffffff] : [0x3f8f5f, 0x3a6ea8, 0xc9553f, 0xd8a53a];
-    out.stalls.push({ thing, x: s.x, z: s.z, yaw: s.yaw, tint: s.kind === 'kiosk' ? paints[Math.floor(rand() * paints.length)] : undefined });
+    const put: RoadPut = { thing, x: s.x, z: s.z, yaw: s.yaw, tint: s.kind === 'kiosk' ? paints[Math.floor(rand() * paints.length)] : undefined };
+    out.stalls.push(put);
+    for (const part of partsOfPut(put)) out.solids.push({ owner: 'Market stall', ...part });
   });
 }
 
@@ -126,7 +129,10 @@ function sheds(out: AreaThings, x0: number, x1: number, free: (r: Rect, pad?: nu
     out.keepOut.push({ minX: yard.minX, maxX: yard.maxX, minZ: Math.min(shed.minZ, yard.minZ) - 1, maxZ: Math.max(shed.maxZ, yard.maxZ) + 1 });
     for (let a = yard.minX; a < yard.maxX - 1; a += 12) out.paved.push({ ...yard, minX: a, maxX: Math.min(a + 12, yard.maxX) });
     const door = u + wide / 2;
-    out.mouths.push({ minX: door - 4, maxX: door + 4, minZ: s > 0 ? LEKKI.z + LEKKI.half - 0.5 : LEKKI.z - EDGE - 4, maxZ: s > 0 ? LEKKI.z + EDGE + 4 : LEKKI.z - LEKKI.half + 0.5 });
+    // (the way in goes past the power pole, not through it)
+    const pole = s < 0 ? polesOf(lengthOf(x0 + 1)).find((p) => Math.abs(p - door) < 5) : undefined;
+    const way = pole === undefined ? door : pole + (pole < door ? 5 : -5);
+    out.mouths.push({ minX: way - 4, maxX: way + 4, minZ: s > 0 ? LEKKI.z + LEKKI.half - 0.5 : LEKKI.z - EDGE - 4, maxZ: s > 0 ? LEKKI.z + EDGE + 4 : LEKKI.z - LEKKI.half + 0.5 });
     out.solids.push({ owner: 'Warehouse', r: shed, height: high, structure: true }, { owner: 'Containers', r: stack, height: 5.2, structure: true });
     const [wall, trim] = [[0xd7dce0, 0x1d4ed8], [0xc9d3c4, 0x166534], [0xe4ddce, 0xb45309], [0xcfd6dd, 0x991b1b]][Math.floor(rand() * 4)];
     const roll = rand();
@@ -162,9 +168,9 @@ function beach(out: AreaThings, road: GridRoad, x0: number, x1: number): void {
   const shades: Array<[number, number]> = [];
   for (let x = X - 62; x <= X + 62; x += 9.4) shades.push([x + Math.sin(x) * 2, 716 + Math.cos(x * 3) * 6]);
   out.keepOut.push({ minX: Math.max(x0 + 3, X - 66), maxX: Math.min(x1 - 3, X + 66), minZ: 676, maxZ: LEKKI_BEACH.from });
-  for (const [x, z] of huts) for (const [dx, dz] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) out.solids.push({ owner: 'Beach hut', r: around(x + dx, z + dz, 0.24), height: 2.4 });
   huts.forEach(([x, z], k) => out.stalls.push({ thing: 'hut', x, z, yaw: k * 1.3 }));
   shades.forEach(([x, z], k) => out.stalls.push({ thing: 'sunbeds', x, z, yaw: Math.sin(k * 5) * 0.2, tint: [0xffffff, 0xffd9c9, 0xd9f0d9][k % 3] }));
+  for (const p of out.stalls) for (const part of partsOfPut(p)) out.solids.push({ owner: p.thing === 'hut' ? 'Beach hut' : 'Sunbeds', ...part });
   out.things.push({ x: X, z: 696, make: () => {
     const b = new Builder();
     const board = signBoard(['ELEKO BEACH', 'Coconut · Suya · Horse rides'], 6.4, 1.6, '#0369a1');

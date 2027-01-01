@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import type { Builder } from '../kit/ArchKit';
 import { seededRandom } from '../../graphics/MeshBaker';
-import { TAKES, type RoadPut, type RoadThing } from '../kit/RoadsideModels';
+import { TAKES, partsOfPut, type RoadPut, type RoadThing } from '../kit/RoadsideModels';
 import type { Rect } from '../plan/CityPlan';
 import type { GridRoad } from '../plan/GridRoads';
 import { overlaps, type Town, type Yard } from '../quarters/Grow';
-import { LEKKI, LEKKI_AREAS, LEKKI_ROADS, LENGTH, LENGTHS, NARROWS, TOLL_X, areaAt, isMain } from './LekkiLayout';
+import { LEKKI, LEKKI_AREAS, LENGTH, NARROWS, areaAt, isMain } from './LekkiLayout';
+import { POLES, poleAt } from './Poles';
 import type { AreaThings } from './AreaLooks';
 
 /**
@@ -33,15 +34,6 @@ export interface Dressing {
   board: { x: number; z: number; side: 1 | -1 } | null;
 }
 
-/** The poles stand along the back of the northern pavement, five to a length, clear of its corners: known without the rest, so that the wires go on into the next length */
-const POLES = 5;
-const poleAt = (i: number, k: number): number | null => {
-  const x = LEKKI.from + i * LENGTH + ((k + 0.5) * LENGTH) / POLES;
-  // (from the toll gate on, where the road is at its full width)
-  if (i < 0 || i >= LENGTHS || x < TOLL_X + 40 || x > LEKKI.to - 60) return null;
-  const corner = LEKKI_ROADS[i].find((r) => r.axis === 'z' && Math.abs(r.fixed - x) < r.halfRoad + r.walk + 1);
-  return corner ? corner.fixed + (x < corner.fixed ? -1 : 1) * (corner.halfRoad + corner.walk + 1.5) : x;
-};
 const POLE_Z = LEKKI.z - EDGE + 0.22;
 
 export function dress(i: number, roads: readonly GridRoad[], town: Town, things: AreaThings, closed: readonly Rect[], gardens: readonly Rect[], free: (r: Rect) => boolean): Dressing {
@@ -57,6 +49,8 @@ export function dress(i: number, roads: readonly GridRoad[], town: Town, things:
   const kind = area.built < 0.3 ? 'country' : (area.smart ?? 0) >= 0.45 ? 'smart' : 'town';
   const cars = (town.yards as Yard[]).map((y): Rect => ({ minX: y.x - 2.3, maxX: y.x + 2.3, minZ: y.z - 2.3, maxZ: y.z + 2.3 }));
   const taken: Rect[] = [...closed, ...things.keepOut, ...things.solids.map((s) => s.r), ...town.bodies, ...town.mouths, ...gardens, ...cars, ...things.lakes];
+  // (and nothing in front of a pole)
+  for (const { x } of out.poles) taken.push({ minX: x - 0.25, maxX: x + 0.25, minZ: POLE_Z - 0.7, maxZ: POLE_Z + 0.2 });
   const set = (thing: RoadThing, x: number, z: number, yaw: number, pad: number, tint?: number): boolean => {
     const [w, d] = TAKES[thing as keyof typeof TAKES];
     const turned = Math.abs(Math.sin(yaw)) > 0.7;
@@ -65,8 +59,10 @@ export function dress(i: number, roads: readonly GridRoad[], town: Town, things:
     if (r.minX < x0 + 3 || r.maxX > x1 - 3 || !free(r) || taken.some((t) => overlaps(t, r, pad))) return false;
     taken.push(r);
     things.solids.push({ owner: OWNERS[thing] ?? 'Roadside', r, height: TALL[thing] ?? 1 });
-    things.noTrees.push(r);
-    out.puts.push({ thing, x, z, yaw, tint });
+    things.noTrees.push({ minX: r.minX - 0.6, maxX: r.maxX + 0.6, minZ: r.minZ - 0.6, maxZ: r.maxZ + 0.6 });
+    const put: RoadPut = { thing, x, z, yaw, tint };
+    out.puts.push(put);
+    for (const part of partsOfPut(put)) things.solids.push({ owner: OWNERS[thing] ?? 'Roadside', ...part });
     return true;
   };
   const main = roads.find(isMain)!;
@@ -105,18 +101,32 @@ export function dress(i: number, roads: readonly GridRoad[], town: Town, things:
       }
     }
     if (market) continue;
-    const pick = (list: RoadThing[]) => list[Math.floor(rand() * list.length)];
+    // (never the same as the last one, of its own kind nor of the other row's: `said` is what stands along this side so far)
+    const said: Array<{ u: number; thing: RoadThing }> = [];
+    const pick = (list: RoadThing[], u: number) => {
+      const near = said.filter((t) => Math.abs(t.u - u) < 45).map((t) => t.thing);
+      const other = list.filter((t) => !near.includes(t));
+      return other.length ? other[Math.floor(rand() * other.length)] : null;
+    };
     // Before the shops, a few to a length
-    for (let u = x0 + 8 + rand() * 16; u < x1 - 8; u += (kind === 'smart' ? 44 : kind === 'town' ? 24 : 62) * (0.6 + rand() * 0.9)) {
-      const thing = pick(BEFORE[kind]);
-      const built = town.bodies.some((b) => u > b.minX - 1 && u < b.maxX + 1 && Math.abs(b.minZ - z(5)) < 8);
+    for (let u = x0 + 8 + rand() * 16; u < x1 - 8; u += (kind === 'smart' ? 44 : kind === 'town' ? 40 : 76) * (0.6 + rand() * 0.9)) {
+      const shop = town.bodies.find((b) => u > b.minX - 1 && u < b.maxX + 1 && Math.abs((s > 0 ? b.minZ : b.maxZ) - z(5)) < 4);
       // (an open plot is for what needs the room)
-      if (!built && kind !== 'country') continue;
-      set(thing, u, z(thing === 'pos' ? 1.2 : 1.75), toRoad, thing === 'pos' ? 0.5 : 0.35, thing === 'kiosk' ? pick2(KIOSKS, rand) : thing === 'steel' ? pick2(STEEL, rand) : undefined);
+      if (!shop && kind !== 'country') continue;
+      // Beside the door of the shop behind it, not before it
+      const door = shop ? (shop.minX + shop.maxX) / 2 : 0;
+      const at = shop && Math.abs(u - door) < 3.2 ? door + (u < door ? -3.2 : 3.2) : u;
+      const thing = pick(BEFORE[kind], at);
+      if (thing && set(thing, at, z(thing === 'pos' ? 1.2 : 2.15), toRoad, thing === 'pos' ? 0.5 : 0.35, thing === 'kiosk' ? pick2(KIOSKS, rand) : thing === 'steel' ? pick2(STEEL, rand) : undefined)) said.push({ u: at, thing });
     }
     // On the open plots between them
     let n = 0;
-    for (let u = x0 + 10 + rand() * 12; u < x1 - 8 && n < (kind === 'country' ? 2 : 3); u += 9 + rand() * 14) if (set(pick(PLOT[kind]), u, z(3 + rand() * 2.2), toRoad + (rand() - 0.5) * 0.12, 0.8)) n++;
+    for (let u = x0 + 10 + rand() * 12; u < x1 - 8 && n < (kind === 'country' ? 2 : 3); u += 9 + rand() * 14) {
+      const thing = pick(PLOT[kind], u);
+      if (!thing || !set(thing, u, z(3 + rand() * 2.2), toRoad + (rand() - 0.5) * 0.12, 0.8)) continue;
+      said.push({ u, thing });
+      n++;
+    }
   }
   // Tall grass and bush where nobody mows: thick behind the pavement out in the country, and along the shores everywhere
   const wild = kind === 'country' || area.estate;
@@ -124,10 +134,11 @@ export function dress(i: number, roads: readonly GridRoad[], town: Town, things:
     const r: Rect = { minX: x - 0.5, maxX: x + 0.5, minZ: z - 0.5, maxZ: z + 0.5 };
     if (!free(r) || taken.some((t) => overlaps(t, r, 0.6))) return;
     if (rand() < bush) town.trees.push({ tree: { kind: 'almond', x: 0, z: 0, size: 0.16 + rand() * 0.2, low: true }, at: new THREE.Vector3(x, 0, z) });
-    else for (let k = 0, m = 2 + Math.floor(rand() * 3); k < m; k++) out.puts.push({ thing: 'grass', x: x + (rand() - 0.5) * 1.6, z: z + (rand() - 0.5) * 1.6, yaw: rand() * 6.3, size: 0.55 + rand() * 0.6 });
+    else for (let k = 0, m = 2 + Math.floor(rand() * 3); k < m; k++) out.puts.push({ thing: 'grass', x: x + (rand() - 0.5) * 1.6, z: z + (rand() - 0.5) * 1.6, yaw: rand() * 6.3, size: 0.75 + rand() ** 1.5 * 1.15 });
   };
   if (wild) for (const s of [-1, 1]) for (let u = x0 + 2; u < x1 - 2; u += area.estate ? 5 : 2.4) grow(u + rand() * 3, LEKKI.z + s * (EDGE + (area.estate ? 9 : 1.4) + rand() ** 1.7 * 46), 0.3);
-  for (let u = x0 + 3; u < x1 - 3; u += 4.5) grow(u + rand() * 6, 628 + rand() * 66, 0.45);
+  // (thickest where the sand begins)
+  for (let u = x0 + 3; u < x1 - 3; u += 4.5) grow(u + rand() * 6, 697 - rand() ** 1.6 * 68, 0.34);
   return out;
 }
 const pick2 = (list: number[], rand: () => number): number => list[Math.floor(rand() * list.length)];

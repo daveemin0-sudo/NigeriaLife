@@ -207,7 +207,10 @@ const THINGS = {
     const S = 0x3c4f63; for (const x of [-1.9, 0, 1.9]) k.put(k.tube([[x, 0, -0.75], [x, 2.2, -0.8], [x, 2.55, -0.45], [x, 2.66, 0.75]], 0.045, 6), S, undefined, true);
     k.put(k.sheet([[2.42, -0.9], [2.62, -0.45], [2.72, 0.1], [2.72, 0.9]].map(([y, z]) => [-2.15, 0, 2.15].map((x) => V(x, y, z)))), 0xb9c4cc, undefined, true); k.put(k.box(4.3, 0.16, 0.04, 0, 2.72, 0.9), 0x1f5fa0, undefined, true);
     k.put(k.box(3.5, 0.06, 0.38, 0, 0.48, -0.42, 0.01), 0x9aa3a9, undefined, true); for (const x of [-1.3, 1.3]) k.put(k.box(0.06, 0.46, 0.3, x, 0.23, -0.42), S);
-    k.put(k.box(3.7, 1.2, 0.02, 0, 1.45, -0.79), 0x8ea4ad, undefined, true); k.put(k.box(0.1, 1.75, 1.15, 2.1, 1.3, 0.05, 0.02), 0x2b3138, undefined, true); both((s) => k.put(k.box(0.01, 1.6, 1.0, 2.1 + s * 0.056, 1.3, 0.05), 0xd9772a, undefined, true)); k.put(k.cyl(0.2, 0.6, 8), 0x2f6b45, k.at(-2.3, 0.3, 0.2), true);
+    k.put(k.box(3.7, 1.2, 0.02, 0, 1.45, -0.79), 0x8ea4ad, undefined, true); k.put(k.box(0.1, 1.75, 1.15, 2.1, 1.3, 0.05, 0.02), 0x2b3138, undefined, true); both((s) => k.put(k.box(0.01, 1.6, 1.0, 2.1 + s * 0.056, 1.3, 0.05), 0xd9772a, undefined, true));
+    // the advert at its end: a bottle on a sunny ground, its name in a band over it, the small print under it
+    both((s) => { const on = (y0, y1, a, b, c, lift = 0) => { const X = 2.1 + s * (0.072 + lift); k.put(k.sheet([[V(X, y0, a), V(X, y0, b)], [V(X, y1, a), V(X, y1, b)]]), c, undefined, true); }; on(1.76, 2.02, -0.4, 0.5, 0xf3ead2); on(0.5, 0.78, -0.45, 0.55, 0x7a2217); if (OUT) return; on(0.86, 1.34, -0.08, 0.18, 0x2c5a35); on(1.34, 1.62, 0, 0.1, 0x2c5a35); on(0.98, 1.2, -0.08, 0.18, 0xf3ead2, 0.01); if (!FAR) { for (let i = 0; i < 5; i++) on(1.82, 1.96, -0.32 + i * 0.15, -0.22 + i * 0.15, 0x7a2217, 0.01); on(0.6, 0.66, -0.35, 0.3, 0xf3ead2, 0.01); } });
+    k.put(k.cyl(0.2, 0.6, 8), 0x2f6b45, k.at(-2.3, 0.3, 0.2), true);
   },
   /** A hut on the beach: palm thatch in ragged courses on four poles, a table and two chairs under it */
   hut(k) {

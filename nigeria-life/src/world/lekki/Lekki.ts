@@ -304,7 +304,8 @@ export class LekkiLength extends Quarter {
     if (n > north) sheet(north, n, -0.04, -0.04, 'bush', 'lekki');
     sheet(n, s, -0.04, -0.04, ground, 'lekki');
     if (s < LEKKI_BEACH.from) sheet(s, LEKKI_BEACH.from, -0.04, -0.04, 'bush', 'lekki');
-    sheet(LEKKI_BEACH.from, LEKKI_BEACH.surf, 0, 0, 'sand', 'the beach');
+    // (from the grass's own height: a step between them would be seen through)
+    sheet(LEKKI_BEACH.from, LEKKI_BEACH.surf, -0.04, 0, 'sand', 'the beach');
     sheet(LEKKI_BEACH.surf, LEKKI_BEACH.surf + 11, 0, -1.7, 'sand', 'the beach');
     this.group.add(surf(x0, x1, LEKKI_BEACH.surf, 0, LEKKI_BEACH.surf + (11 * -y) / 1.7, y));
     this.solid('The surf', x0, x1, LEKKI_BEACH.surf + 0.4, LEKKI_BEACH.surf + 1, 1);
