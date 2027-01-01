@@ -31,6 +31,7 @@ import type { NavGrid } from '../interactions/NavGrid';
 import type { StreetDoor } from '../world/Buildings';
 import { RoomCutaway } from './RoomCutaway';
 import { lightFloor } from './real/RoomShell';
+import { roomKit } from './real/RoomKit';
 import { PlaceInterior } from './places/PlaceInterior';
 import { PLACE_SPECS } from './places/PlaceSpecs';
 import { ROADSIDE, sideFront } from '../world/expressway/layout';
@@ -327,6 +328,8 @@ export class InteriorManager {
     world: World,
     options: EnterOptions = {}
   ): Promise<boolean> {
+    // (the rooms' furniture is asked for at once, so that it is here by the time the screen is dark)
+    void roomKit();
     if (this.isTransitioning) return false;
     const target = this.getInteriorByBuildingId(typeOrId);
     if (!target) return false;

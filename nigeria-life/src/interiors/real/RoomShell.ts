@@ -296,6 +296,9 @@ export function lightFloor(floor: THREE.Mesh, size: RoomSize, solid?: (x: number
     const c = (shared ? m.clone() : m) as THREE.MeshStandardMaterial;
     c.aoMap = light;
     c.aoMapIntensity = 1;
+    // (a plain white floor under a white ceiling would be lost in its own glare)
+    const bright = (c.color.r + c.color.g + c.color.b) / 3;
+    if (!c.normalMap && bright > 0.62) c.color.multiplyScalar(0.62 / bright);
     c.needsUpdate = true;
     return c;
   };

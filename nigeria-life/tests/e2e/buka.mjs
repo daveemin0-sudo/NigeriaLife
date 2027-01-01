@@ -192,8 +192,15 @@ export async function run(browser, check) {
     const now = await page.evaluate(() => {
       const order = window.game.world.interiorManager.restaurant.service.order;
       if (!order || !order.meal) return null;
+      // How much there is to see of plate and food together: the area of it, in square decimetres
       let showing = 0;
-      order.meal.group.traverse((o) => { if (o.isMesh && o.visible && o.parent !== order.meal.group) showing += o.scale.y; });
+      const V = window.game.modules.THREE.Vector3;
+      const [a, b, c] = [new V(), new V(), new V()];
+      order.meal.group.traverse((o) => {
+        if (!o.isMesh || !o.visible) return;
+        const at = o.geometry.getAttribute('position');
+        for (let i = 0; i < at.count; i += 3) { a.fromBufferAttribute(at, i); b.fromBufferAttribute(at, i + 1).sub(a); c.fromBufferAttribute(at, i + 2).sub(a); showing += b.cross(c).length() * 50; }
+      });
       return { left: order.bitesLeft, showing: +showing.toFixed(2), hunger: window.game.hud.backend.getData().stats.hunger };
     });
     if (!now) break;
