@@ -179,9 +179,6 @@ export class UNILAGInterior {
     this.group.add(room);
 
     // 2. Ceiling lighting with warm collegiate tint
-    this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(-6, 4.8, -4), 0xfef08a));
-    this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(6, 4.8, -4), 0xfef08a));
-    this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(0, 4.8, 5), 0xfef08a));
 
     // 3. Exit door leading back outside to Akoka Yaba
     const exitDoor = InteriorPrefabs.createExitDoor(new THREE.Vector3(0, 0, 11), Math.PI);

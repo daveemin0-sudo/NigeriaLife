@@ -181,18 +181,13 @@ export class RestaurantInterior {
 
     // 1. Room structure
     // Warm painted walls over green tiles (see BukaDressing), a real tiled floor
-    const room = InteriorPrefabs.createRoom(ROOM.width, ROOM.length, ROOM.height, 0xffffff, 0xfcd99a);
+    const room = InteriorPrefabs.createRoom(ROOM.width, ROOM.length, ROOM.height, 0xffffff, 0xfcd99a, { ceiling: 'boards' });
     this.group.add(room);
     const floor = room.getObjectByName('interior_floor_mesh') as THREE.Mesh | undefined;
     if (floor) dressFloorPbr(floor.material as THREE.MeshStandardMaterial, 'ceramic tiles', ROOM.width, ROOM.length);
 
     // 2. Warm ambient lanterns & ceiling lights
     // Their light only: the fittings themselves would hang in the air over the cut-away view
-    for (const at of [new THREE.Vector3(-4, 3.9, -4), new THREE.Vector3(4, 3.9, 2), new THREE.Vector3(-4, 3.9, 5)]) {
-      const lamp = InteriorPrefabs.createCeilingLight(at, 0xfff1d6);
-      lamp.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false; });
-      this.group.add(lamp);
-    }
 
     // 3. Exit Door
     const exitDoor = InteriorPrefabs.createExitDoor(new THREE.Vector3(0, 0, 11), Math.PI);

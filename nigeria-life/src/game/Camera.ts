@@ -17,7 +17,7 @@ const PORTRAIT_MIN_HORIZ_STREET = 60;
 const PORTRAIT_MIN_HORIZ_INTERIOR = 46;
 /** Half the width of the slice of a big room framed round the player on a tall phone screen (metres) */
 const PORTRAIT_BIG_ROOM_HALF_WIDTH = 4.8;
-const PORTRAIT_MIN_HORIZ_EYE = 60;
+const PORTRAIT_MIN_HORIZ_EYE = 54;
 const INTERIOR_YAW = 0.62;
 /** Room diorama: high enough to read furniture layout without going fully top-down */
 const INTERIOR_PITCH = 0.95;
@@ -67,9 +67,14 @@ export class GameCamera {
    * kept inside the walls of the room. Chosen with the camera button and kept from room to room.
    */
   public interiorEye = false;
+  /** What the player chose with the camera button; null while they have not, and each room is shown as suits it */
+  private insideChoice: boolean | null = null;
+  /** At home the whole flat is shown, to live in and furnish, until they choose the inside view there */
+  private homeChoice = false;
+  private inHome = false;
   public eyeYaw = Math.PI;
   public eyePitch = 0.06;
-  public eyeDistance = 2.4;
+  public eyeDistance = 2.7;
   private roomWidth = 20;
   private roomLength = 20;
 
@@ -166,7 +171,8 @@ export class GameCamera {
 
   /** Remembers the inside view from the last visit */
   public restoreInsideView(): void {
-    try { this.interiorEye = localStorage.getItem('nl_inside_view_v1') === '1'; } catch { /* no storage */ }
+    try { this.homeChoice = localStorage.getItem('nl_inside_view_v1') === '1'; } catch { /* no storage */ }
+    try { this.insideChoice = { 1: true, 0: false }[localStorage.getItem('nl_inside_view_v2') ?? ''] ?? null; } catch { /* no storage */ }
   }
 
   public setMode(mode: CameraMode): void {
@@ -181,8 +187,10 @@ export class GameCamera {
     // Straight behind the player the moment it is chosen
     if (on && !this.interiorEye) this.eyeSnap = true;
     this.interiorEye = on;
+    if (this.inHome) this.homeChoice = on;
+    else this.insideChoice = on;
     if (this.mode === 'interior') this.setFov(this.activeFov());
-    try { localStorage.setItem('nl_inside_view_v1', on ? '1' : '0'); } catch { /* no storage */ }
+    try { localStorage.setItem(this.inHome ? 'nl_inside_view_v1' : 'nl_inside_view_v2', on ? '1' : '0'); } catch { /* no storage */ }
   }
 
   private portraitScaledFov(baseFov: number, minHorizDeg: number, maxFov = 95): number {
@@ -296,12 +304,14 @@ export class GameCamera {
     width: number,
     length: number,
     view?: { width: number; length: number },
-    opts?: { openAir?: boolean },
+    opts?: { openAir?: boolean; home?: boolean },
   ): void {
     this.roomCenter = center.clone();
+    this.openAirView = !!opts?.openAir;
+    this.inHome = !!opts?.home;
+    this.interiorEye = this.inHome ? this.homeChoice : this.insideChoice ?? !this.openAirView;
     this.roomWidth = width;
     this.roomLength = length;
-    this.openAirView = !!opts?.openAir;
     // A big home is not shown whole from far off: a part of it the size of `view`, following the player through it
     const w = view ? Math.min(width, view.width) : width;
     const l = view ? Math.min(length, view.length) : length;
@@ -326,6 +336,7 @@ export class GameCamera {
     this.closeUpTarget = 0;
     // In through the door, facing into the room
     this.eyeYaw = Math.PI;
+    this.eyePitch = 0.13;
     this.eyeSnap = true;
   }
 
@@ -610,7 +621,7 @@ export class GameCamera {
   public resetOrientation(): void {
     if ((this.mode === 'interior' && this.interiorEye) || this.isStreetEye()) {
       this.eyePitch = this.mode === 'interior' ? 0.06 : 0.04;
-      this.eyeDistance = 2.4;
+      this.eyeDistance = 2.7;
       this.eyeHeld = 0;
       if (this.isStreetEye()) this.eyeSnap = true;
       return;

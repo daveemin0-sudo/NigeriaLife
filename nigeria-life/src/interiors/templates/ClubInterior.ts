@@ -150,7 +150,7 @@ export class ClubInterior {
     const origin = this.group.position;
     const at = (x: number, z: number) => new THREE.Vector3(origin.x + x, 0, origin.z + z);
     const { width, length, height } = CLUB.room;
-    this.group.add(InteriorPrefabs.createRoom(width, length, height, 0x3a3350, 0x4a2a78));
+    this.group.add(InteriorPrefabs.createRoom(width, length, height, 0x3a3350, 0x4a2a78, { ceiling: 'dark', front: false }));
 
     const b = new Builder();
     const BLACK = 0x0f0f14;

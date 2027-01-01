@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { finishShell, type ShellLook } from './real/RoomShell';
 import { HingedDoor } from '../interactions/Door';
 import { InteractionDirector } from '../interactions/InteractionDirector';
 
@@ -97,7 +98,8 @@ export class InteriorPrefabs {
     length: number,
     height: number = 4.2,
     floorColor: number = 0xf1f5f9,
-    wallColor: number = 0x334155
+    wallColor: number = 0x334155,
+    look: ShellLook = {}
   ): THREE.Group {
     const room = new THREE.Group();
     room.name = 'interior_room_shell';
@@ -180,6 +182,7 @@ export class InteriorPrefabs {
     skirting.position.set(0, 0.1, -length / 2 + wallThick / 2 + 0.03);
     room.add(skirting);
 
+    finishShell(room, { width, length, height }, wallColor, look);
     return room;
   }
 

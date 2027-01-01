@@ -7,10 +7,11 @@ import { Sequence, steps, type EndReason } from '../../interactions/Sequence';
 import { BackendService } from '../../backend/BackendService';
 import { SoundEngine } from '../../audio/SoundEngine';
 import { showGameToast } from '../../ui/GameToast';
+import type { Unit } from '../real/Goods';
 import { type Product, type ShelfSectionDef, SHOP_SECTIONS, findProduct, sectionOf } from './ShopCatalog';
 import {
   type Basket, type CheckoutCounter, type ShelfUnit,
-  createBasket, createBasketStack, createCheckoutCounter, createProductMesh, createShelfUnit, createShoppingBag,
+  createBasket, createCheckoutCounter, createProductMesh, createShelfUnit, createShoppingBag,
   BASKET_LIMIT, COUNTER, SHELF,
 } from './ShopProps';
 
@@ -45,7 +46,7 @@ export interface BasketLine {
   product: Product;
   mesh: THREE.Mesh;
   /** The unit on the shelf this one stands for; it reappears if the thing is put back */
-  shelfUnit: THREE.Mesh;
+  shelfUnit: Unit;
 }
 
 /** A trip to the till, from putting the basket down to walking away with the bag. */
@@ -122,15 +123,18 @@ export class ShopService {
       });
     }
 
-    const stack = createBasketStack();
-    stack.position.copy(SHOP.baskets.position);
-    this.group.add(stack);
     this.nav.blockRect(SHOP.baskets.position.x, SHOP.baskets.position.z, 0.3, 0.22);
 
     this.counter = createCheckoutCounter();
     this.counter.group.position.copy(SHOP.till.position);
     this.group.add(this.counter.group);
     this.nav.blockRect(SHOP.till.position.x, SHOP.till.position.z, COUNTER.width / 2, COUNTER.depth / 2);
+  }
+
+  /** Puts the shelves and the till in place, once the furniture is here */
+  public dress(parts: Map<string, THREE.BufferGeometry>): void {
+    for (const shelf of this.shelves.values()) shelf.unit.dress(parts);
+    this.counter.dress(parts);
   }
 
   public setStaff(cashier: Actor): void {

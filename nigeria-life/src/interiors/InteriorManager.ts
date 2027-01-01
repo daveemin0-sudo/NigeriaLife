@@ -30,6 +30,7 @@ import type { HingedDoor } from '../interactions/Door';
 import type { NavGrid } from '../interactions/NavGrid';
 import type { StreetDoor } from '../world/Buildings';
 import { RoomCutaway } from './RoomCutaway';
+import { lightFloor } from './real/RoomShell';
 import { PlaceInterior } from './places/PlaceInterior';
 import { PLACE_SPECS } from './places/PlaceSpecs';
 import { ROADSIDE, sideFront } from '../world/expressway/layout';
@@ -129,6 +130,9 @@ export class InteriorManager {
   private usingDoor: boolean = false;
   /** Soft fill light from each room's ambientLightColor / ambientLightIntensity (was unused metadata) */
   private roomAmbient: THREE.AmbientLight | null = null;
+  /** How bright the lamps of the room gone into are (1: an office); null where a room is lit in its own way */
+  public roomLight: number | null = null;
+  private readonly floorsLit = new WeakSet<THREE.Object3D>();
   /** Keeps the player in view indoors: lowers outer walls and fades whatever else is in the way */
   public readonly cutaway = new RoomCutaway();
   /** The last clear floor the player stood on indoors, to put them back when they walk into furniture */
@@ -373,7 +377,7 @@ export class InteriorManager {
     const spawnPos = options.spawnAt ?? target.interiorOrigin.clone().add(target.playerSpawnOffset);
     player.mesh.position.copy(spawnPos);
     player.position.copy(spawnPos);
-    player.mesh.rotation.y = options.spawnYaw ?? 0; // Face forward into the room
+    player.mesh.rotation.y = options.spawnYaw ?? Math.PI; // In through the door (at +z), facing the room
     player.stopMoving();
     this.lastClearSpot = null;
     // If the spawn sits inside furniture, step to the nearest clear floor
@@ -400,12 +404,14 @@ export class InteriorManager {
       shellSize?.width ?? room.size.width,
       shellSize?.length ?? room.size.length,
       shell?.userData.view as { width: number; length: number } | undefined,
-      { openAir: !!target.openAir },
+      { openAir: !!target.openAir, home: target.type === 'residence' },
     );
     cameraManager.setMode('interior');
     cameraManager.setLayerMode('interior');
     cameraManager.snapToPlayer(player, 'interior');
     const activeGroup = this.getActiveInteriorGroup();
+    // (a room's furniture is put in first, so that the cutaway knows of it)
+    await this.getActiveTemplate()?.ready?.();
     // Open-air places have no walls — cutaway would only hide scenery
     if (activeGroup && !target.openAir) {
       this.cutaway.attach(activeGroup, target.interiorOrigin);
@@ -414,11 +420,18 @@ export class InteriorManager {
 
     // 7b. If the idle queue has not warmed this room yet, compile its shaders now (after camera layers & cutaway are set)
     const template = this.getActiveTemplate();
-    if (template?.ready) await template.ready();
     if ((!this.warmed.has(target.id) || template?.rewarm?.()) && InteriorManager.warm) {
       this.warmed.add(target.id);
       const shown = this.getActiveInteriorGroup();
       if (shown) await InteriorManager.warm(shown);
+    }
+
+    // 7a. The light on the floor, now that everything stands on it
+    const floor = this.getActiveFloorMesh();
+    if (floor && shell?.getObjectByName('inside view ceiling') && !this.floorsLit.has(floor)) {
+      this.floorsLit.add(floor);
+      const [nav, o] = [this.getActiveNav(), target.interiorOrigin];
+      lightFloor(floor, shell.userData.size, nav ? (x, z) => !nav.isFree(o.x + x, o.z + z) : undefined);
     }
 
     // 7c. Apply the room's ambient fill (defs already declare colour + intensity)
@@ -525,12 +538,17 @@ export class InteriorManager {
       this.group.add(this.roomAmbient);
     }
     this.roomAmbient.color.setHex(def.ambientLightColor ?? 0xfff7ed);
-    this.roomAmbient.intensity = def.ambientLightIntensity ?? 0.9;
+    // A room with a finished shell is lit from all round (real/RoomLight.ts); this is what is left for the others
+    const shell = this.getActiveShell();
+    const lit = !def.openAir && !!shell?.getObjectByName('inside view ceiling');
+    this.roomLight = lit ? (shell?.getObjectByName('ceiling lamps')?.userData.dim as number | undefined) ?? 1 : null;
+    this.roomAmbient.intensity = lit ? 0.12 : def.ambientLightIntensity ?? 0.9;
     this.roomAmbient.visible = true;
   }
 
   private clearRoomAmbient(): void {
     if (this.roomAmbient) this.roomAmbient.visible = false;
+    this.roomLight = null;
   }
 
   private getActiveTemplate(): InteriorTemplate | null {

@@ -134,7 +134,7 @@ export async function run(browser, check) {
     const g = window.game;
     const shop = g.world.interiorManager.shop;
     let units = 0;
-    shop.group.traverse((o) => { if (o.name.startsWith('product_') && o.visible) units++; });
+    for (const section of shop.service.sections) for (const p of section.products) units += shop.service.stockLeft(p.id);
     return {
       units,
       spots: shop.interactiveList.map((o) => o.id),

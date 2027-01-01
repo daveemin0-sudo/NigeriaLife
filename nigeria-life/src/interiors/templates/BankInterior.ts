@@ -242,11 +242,6 @@ export class BankInterior {
       uv.needsUpdate = true;
       floor.material = M.floor;
     }
-    for (const [x, z] of [[0, -4], [-6, 4], [6, 4]] as const) {
-      const light = new THREE.PointLight(0xfff1d6, 1.6, 16, 1.2);
-      light.position.set(x, 4.0, z);
-      this.group.add(light);
-    }
 
     // 2. The exit door
     const exitDoor = InteriorPrefabs.createExitDoor(new THREE.Vector3(0, 0, 11), Math.PI);

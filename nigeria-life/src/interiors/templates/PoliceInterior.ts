@@ -163,11 +163,6 @@ export class PoliceInterior {
     if (floor) dressFloorPbr(floor.material as THREE.MeshStandardMaterial, 'ceramic tiles', POLICE_ROOM.width, POLICE_ROOM.length);
 
     // 2. Ceiling lights: their light only (the fittings would hang in the air over the cut-away view)
-    for (const at of [new THREE.Vector3(-4, 4.2, -4), new THREE.Vector3(6, 4.2, -4), new THREE.Vector3(0, 4.2, 5)]) {
-      const lamp = InteriorPrefabs.createCeilingLight(at, 0xdbeafe);
-      lamp.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false; });
-      this.group.add(lamp);
-    }
 
     // 3. Exit Door
     const exitDoor = InteriorPrefabs.createExitDoor(new THREE.Vector3(0, 0, 11), Math.PI);
