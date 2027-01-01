@@ -180,3 +180,5 @@ export function roadsideAt(side: number, z0: number, z1: number): (typeof ALONG_
   const road = SIDE_ROADS.find((r) => r.side === side && z1 > r.z - reach(r) && z0 < r.z + reach(r));
   return road ? { id: road.id, side: road.side, z: road.z, length: reach(road) * 2, depth: 0 } : null;
 }
+/** The airport's land, west of the road: mown inside the fence, rough grass outside it, and nobody's houses on it */
+export const AIRPORT_GRASS = { minX: -620, maxX: -12, minZ: -5196, maxZ: -5034 };

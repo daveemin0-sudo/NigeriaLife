@@ -39,6 +39,17 @@ function clear(side: number, near: number, far: number, z0: number, z1: number):
   return far > near;
 }
 
+/** The quarters up against the airport's land: where their first row starts and how many rows (in metres up the road, as everything here) */
+const ROUND_THE_AIRPORT = [
+  { minX: -238, maxX: -50, from: 4964, rows: 4 },
+  { minX: -238, maxX: -42, from: 5204, rows: 6 },
+];
+const AIRPORT_TREES: Array<[number, number, number, number, number]> = [
+  [-44, 5186, -250, 5186, 11],
+  [-172, 5050, -172, 5112, 9],
+  [-205, 5042, -250, 5180, 10],
+];
+
 let made: { bodies: Body[]; trees: Array<{ tree: TreeAt; at: THREE.Vector3 }> } | null = null;
 
 export function backLand(): { bodies: Body[]; trees: Array<{ tree: TreeAt; at: THREE.Vector3 }> } {
@@ -100,6 +111,30 @@ export function backLand(): { bodies: Body[]; trees: Array<{ tree: TreeAt; at: T
       const tree: TreeAt = { kind: rand() < 0.3 ? 'palm' : 'almond', x: 0, z: 0, size: 0.8 + rand() * 0.4 };
       const z = r.z + e * 42;
       if (!taken(x - 1, x + 1, z - 1, z + 1)) trees.push({ tree, at: new THREE.Vector3(r.side * x, 0, z) });
+    }
+  }
+  // Round the airport: Mafoluku's rows south of Airport Road, and the streets of Ikeja north of the runway. Houses
+  // stand back to back, a street in front of each pair, lower the nearer they are to where the aircraft come over
+  for (const t of ROUND_THE_AIRPORT) for (let row = 0; row < t.rows; row++) {
+    const near = t.from + Math.floor(row / 2) * 35 + (row % 2) * 13;
+    for (let x = t.minX; x < t.maxX; ) {
+      const wide = 9.5 + rand() * 4.5;
+      const pick = rand();
+      const high = row < 2 ? 2 : 2 + Math.floor(rand() * 2.4);
+      const busy = row >= 2 && rand() < 0.12;
+      const floors = busy ? 5 : high;
+      if (pick < 0.9 && x + wide <= t.maxX) bodies.push({ kind: busy ? 'commercial' : 'tenement', floors, minX: x, maxX: x + wide, minZ: near, maxZ: near + 12, height: floors * (busy ? 3.4 : 3.2), front: { dx: 0, dz: row % 2 ? 1 : -1 } });
+      x += wide + (rand() < 0.14 ? 6.5 : 0.7);
+    }
+    // Trees in the street before each pair
+    if (row % 2 === 0) for (let x = t.minX + 6; x < t.maxX; x += 19 + rand() * 24) trees.push({ tree: { kind: rand() < 0.25 ? 'palm' : 'almond', x: 0, z: 0, size: 0.8 + rand() * 0.5 }, at: new THREE.Vector3(x, 0, near - 4) });
+  }
+  // And a belt of trees along the edge of its grass, thickest at the far end of the runway
+  for (const [x0, z0, x1, z1, step] of AIRPORT_TREES) {
+    const long = Math.hypot(x1 - x0, z1 - z0);
+    for (let d = 0; d < long; d += step * (0.6 + rand() * 0.8)) {
+      const k = d / long;
+      trees.push({ tree: { kind: rand() < 0.3 ? 'palm' : 'almond', x: 0, z: 0, size: 0.85 + rand() * 0.6 }, at: new THREE.Vector3(x0 + (x1 - x0) * k + (rand() - 0.5) * 6, 0, z0 + (z1 - z0) * k + (rand() - 0.5) * 6) });
     }
   }
   // Round the far side of the roundabout, where the road ends

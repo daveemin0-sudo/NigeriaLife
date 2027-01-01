@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { Expressway, RoadPiece } from '../../expressway/Expressway';
-import { EXPRESS, SIDE_WALK } from '../../expressway/layout';
+import { AIRPORT_GRASS, EXPRESS, SIDE_WALK } from '../../expressway/layout';
 import type { TreeAt } from '../../kit/Trees';
-import { bareEarth } from '../../../materials/OpenGround';
+import { bareEarth, openGround } from '../../../materials/OpenGround';
 import type { Grown, RealBlocks } from './RealBlocks';
 import { Ground, layExpress, layRing, layStreets, patches } from './RealGround';
 import { surfaceMaterial, type StreetPictures } from './StreetSurfaces';
@@ -43,8 +43,8 @@ export function openLongRoad(road: Expressway, blocks: RealBlocks, pics: StreetP
     m.userData.surface = true;
     return m;
   };
-  const land = (w: number, d: number, x: number, z: number) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), bareEarth());
+  const land = (w: number, d: number, x: number, z: number, of = bareEarth()) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), of);
     m.position.set(x, -0.045, z);
     m.name = 'open ground';
     m.receiveShadow = true;
@@ -57,7 +57,19 @@ export function openLongRoad(road: Expressway, blocks: RealBlocks, pics: StreetP
     const out: THREE.Object3D[] = [mesh(g, 'real road')];
     // (on Lagos Island as far west as the harbour)
     const west = p.z0 > EXPRESS.lagoonTo - 60 ? -160 : -260;
-    if (!p.water) out.push(land(260 - west, p.z1 - p.z0, (260 + west) / 2, (p.z0 + p.z1) / 2));
+    const [deep, mid] = [p.z1 - p.z0, (p.z0 + p.z1) / 2];
+    if (p.water) return out;
+    // On the mainland the yards between the houses are swept, with grass coming through, out to where the haze begins
+    if (p.z1 > EXPRESS.lagoonFrom) out.push(land(260 - west, deep, (260 + west) / 2, mid));
+    else out.push(land(1040, deep, 0, mid, openGround('town')));
+    // Round the airport it is all grass
+    const { minX, maxX, minZ, maxZ } = AIRPORT_GRASS;
+    const [from, to] = [Math.max(p.z0, minZ), Math.min(p.z1, maxZ)];
+    if (to > from) {
+      const lawn = land(maxX - minX, to - from, (minX + maxX) / 2, (from + to) / 2, openGround('lawn'));
+      lawn.position.y = -0.035;
+      out.push(lawn);
+    }
     return out;
   };
   road.goReal({
@@ -69,7 +81,7 @@ export function openLongRoad(road: Expressway, blocks: RealBlocks, pics: StreetP
   });
   const round = new Ground();
   layRing(round, EXPRESS.ring);
-  road.put(EXPRESS.ring.z, [mesh(round, 'real road'), land(520, 420, 0, EXPRESS.from - 210)]);
+  road.put(EXPRESS.ring.z, [mesh(round, 'real road'), land(1040, 420, 0, EXPRESS.from - 210, openGround('town'))]);
   // Allen Avenue and Awolowo Way: tarmac, its paint, and pavements cut into flags as the island's are
   for (const { road: r, x0, x1, group } of road.sideStreets.laid) {
     const [w, x] = [x1 - x0, (x0 + x1) / 2];
