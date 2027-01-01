@@ -24,16 +24,23 @@ export function wearOf(kind: Crowds, seat: number, female: boolean): Wear {
 }
 
 const lum = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
-/** Finds what of a figure is the cloth it was made with, so that it can be another */
-export function cutCloth(geo: THREE.BufferGeometry, made: number): void {
-  const colour = geo.getAttribute('color') as THREE.BufferAttribute, c = new THREE.Color(made), whole = Math.max(0.004, lum(c.r, c.g, c.b));
-  const mask = new Float32Array(colour.count), own = new Float32Array(colour.count * 3);
-  for (let i = 0; i < colour.count; i++) {
-    const [r, g, b] = [colour.getX(i), colour.getY(i), colour.getZ(i)], l = Math.max(1e-4, lum(r, g, b)), part = l / whole;
-    const off = Math.abs(r / l - c.r / whole) + Math.abs(g / l - c.g / whole) + Math.abs(b / l - c.b / whole);
-    const is = off < 0.55 && part > 0.3 && part < 2.2;
+/** Finds what of a figure is its cloth (the colour most of it is, that is neither skin nor hair), so that it can be another */
+export function cutCloth(geo: THREE.BufferGeometry, skin: string | undefined): void {
+  const colour = geo.getAttribute('color') as THREE.BufferAttribute, s = new THREE.Color(skin ?? '#6b4226'), sl = lum(s.r, s.g, s.b), n = colour.count;
+  const at = (i: number) => { const r = colour.getX(i), g = colour.getY(i), b = colour.getZ(i), l = Math.max(1e-4, lum(r, g, b)); return [r / l, g / l, b / l, l] as const; };
+  const bins = new Map<string, [count: number, r: number, g: number, b: number, l: number]>();
+  for (let i = 0; i < n; i++) {
+    const [r, g, b, l] = at(i);
+    if (l < 0.012 || Math.abs(r - s.r / sl) + Math.abs(g - s.g / sl) + Math.abs(b - s.b / sl) < 0.5) continue;
+    const key = [r, g, b].map((v) => Math.round(v * 1.6)).join(), bin = bins.get(key) ?? [0, 0, 0, 0, 0];
+    bins.set(key, [bin[0] + 1, bin[1] + r, bin[2] + g, bin[3] + b, bin[4] + l]);
+  }
+  const most = [...bins.values()].sort((x, y) => y[0] - x[0])[0] ?? [1, 1, 1, 1, 1], [cr, cg, cb, whole] = [most[1], most[2], most[3], most[4]].map((v) => v / most[0]);
+  const mask = new Float32Array(n), own = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const [r, g, b, l] = at(i), part = l / whole, is = Math.abs(r - cr) + Math.abs(g - cg) + Math.abs(b - cb) < 0.9 && part > 0.16 && part < 3;
     mask[i] = is ? 1 : 0;
-    own.set(is ? [part, part, part] : [r, g, b], i * 3);
+    own.set(is ? [Math.min(1.5, part), 0, 0] : [colour.getX(i), colour.getY(i), colour.getZ(i)], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(own, 3));
   geo.setAttribute('cloth', new THREE.BufferAttribute(mask, 1));
@@ -63,12 +70,18 @@ CONGREGATION.onBeforeCompile = (shader) => {
     vec3 dye = vWear.rgb;
     float kind = floor(vWear.a + 0.5);
     if (kind > 0.5) {
-      float size = kind < 1.5 ? 7.0 : kind < 2.5 ? 21.0 : 13.0;
+      float size = kind < 1.5 ? 8.0 + 5.0 * fract(vWear.r * 37.0 + vWearToo.g * 11.0) : kind < 2.5 ? 24.0 : 15.0;
       vec2 at = vWeave * size;
       float near = clamp(0.5 / max(0.001, fwidth(at.y)), 0.0, 1.0);
       vec2 cell = fract(at + vec2(step(1.0, mod(at.y, 2.0)) * 0.5, 0.0)) - 0.5;
       float d = length(cell), m;
-      if (kind < 1.5) m = smoothstep(0.44, 0.40, d) - smoothstep(0.31, 0.27, d) + smoothstep(0.15, 0.11, d);
+      if (kind < 1.5) {
+        // Flowers, rings or leaves, with small seeds between them, as on wax prints
+        float which = fract(vWear.g * 53.0 + vWearToo.r * 17.0), turn = atan(cell.y, cell.x), seeds = smoothstep(0.10, 0.06, length(abs(cell) - 0.44));
+        float petal = d * (1.0 + 0.34 * cos(turn * (which < 0.5 ? 6.0 : 5.0)));
+        m = which < 0.36 ? smoothstep(0.38, 0.33, petal) - smoothstep(0.17, 0.13, d) : which < 0.7 ? smoothstep(0.40, 0.36, d) - smoothstep(0.30, 0.26, d) + smoothstep(0.20, 0.15, petal) : smoothstep(0.09, 0.05, abs(cell.x - 0.16 * sin(at.y * 3.14159))) + smoothstep(0.17, 0.13, d);
+        m = 0.82 * min(1.0, m + seeds * 0.8);
+      }
       else if (kind < 2.5) m = 0.45 * smoothstep(0.34, 0.24, d);
       else m = 0.7 * step(0.68, fract(at.x));
       dye = mix(dye, vWearToo.rgb, m * mix(0.45, 1.0, near));

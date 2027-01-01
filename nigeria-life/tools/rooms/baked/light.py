@@ -105,7 +105,7 @@ def bake(room, lamp_level=.5, day_level=.6, samples=56, wide=2048, face=192, pas
         bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, target='IMAGE_TEXTURES', use_clear=True, margin=3)
         a = np.empty(wide * tall * 4, np.float32); img.pixels.foreach_get(a); got['flats', p] = a.reshape(tall, wide, 4)[..., :3].copy(); flat.select_set(False)
         print(p, 'sheets lit', f'{time.time() - t0:.0f}s', flush=True)
-        c.samples = samples * 4
+        c.samples = samples * 2
         for g, v in things.items():
             o = v['o']; o.select_set(True); bpy.context.view_layer.objects.active = o; o.data.color_attributes.active_color = o.data.color_attributes[p]
             bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, target='VERTEX_COLORS'); o.select_set(False)
@@ -117,10 +117,10 @@ def bake(room, lamp_level=.5, day_level=.6, samples=56, wide=2048, face=192, pas
     for g, list_ in room.bins.items():
         if not g.endswith('glow'): continue
         for w, nn, col in list_: shine.append(mesh('glow', w, np.arange(len(w)).reshape(-1, 3), None, None, shining(tuple(np.clip(col.mean(0), 0, 1)), 3)))
-    sc.render.resolution_x, sc.render.resolution_y = 1024, 512; c.samples = 24 if DRAFT else 96; c.use_denoising = True; sc.render.image_settings.file_format = 'OPEN_EXR'; sc.render.image_settings.color_mode = 'RGB'; sc.view_settings.view_transform = 'Raw' if 'Raw' in [v.name for v in bpy.types.ColorManagedViewSettings.bl_rna.properties['view_transform'].enum_items] else 'Standard'
+    sc.render.resolution_x, sc.render.resolution_y = 768, 384; c.samples = 16; c.use_denoising = True; sc.render.image_settings.file_format = 'OPEN_EXR'; sc.render.image_settings.color_mode = 'RGB'; sc.view_settings.view_transform = 'Raw' if 'Raw' in [v.name for v in bpy.types.ColorManagedViewSettings.bl_rna.properties['view_transform'].enum_items] else 'Standard'
     for p in passes:
         show(p); sc.render.filepath = f'/tmp/pano-{room.key}-{p}.exr'; bpy.ops.render.render(write_still=True)
-        im = bpy.data.images.load(sc.render.filepath); a = np.empty(1024 * 512 * 4, np.float32); im.pixels.foreach_get(a); panos[p] = a.reshape(512, 1024, 4)[::-1, :, :3].copy()
+        im = bpy.data.images.load(sc.render.filepath); a = np.empty(768 * 384 * 4, np.float32); im.pixels.foreach_get(a); panos[p] = a.reshape(384, 768, 4)[::-1, :, :3].copy()
     import pickle; pickle.dump((got, panos, {g: {k: a for k, a in v.items() if k != 'o'} for g, v in things.items()}, [{k: f[k] for k in ('at', 'light', 'P')} for f in room.flats], (wide, tall)), open(f'/tmp/lit-{room.key}.pkl', 'wb'))
     export(room, got, panos, things, wide, tall, lamp_level, day_level, face, passes, level_on, t0)
 

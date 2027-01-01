@@ -100,37 +100,6 @@ export const roseGlass = (): THREE.Texture => once('rose', () => canvasOf(384, 3
 }));
 
 // ------------------------------------------------------------------ The mosque
-/** Eight-pointed stars and the crosses between them, in glazed tile; drawn to be repeated */
-export const starTiles = (): THREE.Texture => once('stars', () => {
-  const map = canvasOf(256, 256, (g) => {
-    const roll = dice(41), glaze = (c: string) => { g.fillStyle = c; g.fill(); g.lineWidth = 3; g.strokeStyle = '#efe6cf'; g.stroke(); };
-    g.fillStyle = '#1b6a52'; g.fillRect(0, 0, 256, 256);
-    for (const cx of [0, 128, 256]) for (const cy of [0, 128, 256]) {
-      const star = (r: number) => { g.beginPath(); for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + Math.PI / 8 * 0, q = i % 2 ? r * 0.765 : r; g[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * q, cy + Math.sin(a) * q); } g.closePath(); };
-      star(64); glaze((cx + cy) % 256 ? '#245f9a' : '#e7d9b2'); star(40); glaze((cx + cy) % 256 ? '#e7d9b2' : '#1b6a52'); star(18); glaze('#c9982f');
-    }
-    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(${roll() > 0.5 ? '255,255,255' : '0,0,0'},0.05)`; g.fillRect(roll() * 256, roll() * 256, 2 + roll() * 20, 2); }
-  });
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  return map;
-});
-/** The carpet, a place for each to pray: 0.75 m by 1.4 m of it, its arch towards the front */
-export const prayerCarpet = (): THREE.Texture => once('carpet', () => {
-  const map = canvasOf(192, 360, (g) => {
-    const roll = dice(23), [w, h] = [192, 360];
-    g.fillStyle = '#7a1b22'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#d8b76a'; g.fillRect(0, h - 15, w, 15); g.fillStyle = '#123f2c'; g.fillRect(0, h - 11, w, 7);
-    const niche = (i: number, c: string) => { g.beginPath(); g.moveTo(20 + i, h - 28 - i); g.lineTo(20 + i, 118 + i * 0.4); g.quadraticCurveTo(22 + i, 62 + i, w / 2, 24 + i * 1.5); g.quadraticCurveTo(w - 22 - i, 62 + i, w - 20 - i, 118 + i * 0.4); g.lineTo(w - 20 - i, h - 28 - i); g.closePath(); g.fillStyle = c; g.fill(); };
-    niche(0, '#d8b76a'); niche(4, '#14492f'); niche(13, '#c9a557'); niche(16, '#17553a');
-    g.strokeStyle = '#d8b76a'; g.lineWidth = 3; g.beginPath(); g.moveTo(w / 2, 58); g.lineTo(w / 2, 92); g.stroke();
-    g.fillStyle = '#e6cb85'; g.beginPath(); g.moveTo(w / 2, 90); g.quadraticCurveTo(w / 2 + 18, 112, w / 2, 132); g.quadraticCurveTo(w / 2 - 18, 112, w / 2, 90); g.fill();
-    for (const y of [172, 222, 272]) { g.save(); g.translate(w / 2, y); g.fillStyle = y === 222 ? '#8f2a2c' : '#c9a557'; for (const a of [0, Math.PI / 4]) { g.save(); g.rotate(a); g.fillRect(-13, -13, 26, 26); g.restore(); } g.fillStyle = '#17553a'; g.fillRect(-6, -6, 12, 12); g.restore(); }
-    for (const x of [8, w - 8]) for (let y = 14; y < h - 20; y += 24) { g.fillStyle = '#d8b76a'; g.save(); g.translate(x, y); g.rotate(Math.PI / 4); g.fillRect(-4, -4, 8, 8); g.restore(); }
-    for (let y = 0; y < h; y += 3) for (let x = 0; x < w; x += 3) { g.fillStyle = `rgba(${roll() > 0.5 ? '255,240,210' : '0,0,0'},${0.03 + roll() * 0.07})`; g.fillRect(x, y, 3, 2); }
-  });
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  return map;
-});
 /** Gold letters on deep green in a ring */
 export const roundel = (word: string): THREE.Texture => once(`roundel ${word}`, () => canvasOf(256, 256, (g) => {
   const disc = (r: number, c: string) => { g.beginPath(); g.arc(128, 128, r, 0, 7); g.fillStyle = c; g.fill(); };
@@ -180,25 +149,6 @@ export const board = (lines: string[], { ground, ink, edge, font = 'Georgia, "Ti
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ink;
   lines.forEach((line, i) => { g.font = `${i ? 400 : 700} ${size[i]}px ${font}`; g.fillText(line, w / 2, y + size[i] * 0.65, w - 40); y += size[i] * 1.3; });
 });
-/** A woven rug, 5.3 m by 3.7 m: borders within borders, a medallion, sprigs all over its field */
-export const rug = (): THREE.Texture => once('rug', () => canvasOf(636, 444, (g) => {
-  const roll = dice(37), [w, h] = [636, 444];
-  g.fillStyle = '#e4d6b4'; g.fillRect(0, 0, w, h);
-  for (let y = 1; y < h; y += 5) { g.fillStyle = '#b9a67c'; g.fillRect(0, y, 9, 2); g.fillRect(w - 9, y, 9, 2); }
-  const frame = (i: number, c: string) => { g.fillStyle = c; g.fillRect(i + 8, i, w - 16 - i * 2, h - i * 2); };
-  frame(0, '#1d2f4a'); frame(8, '#c7a35a'); frame(11, '#7c2a26'); frame(48, '#c7a35a'); frame(51, '#1d2f4a'); frame(60, '#e4d6b4'); frame(64, '#8a302a');
-  const flower = (x: number, y: number, r: number, c: string[], turn = 0) => { g.save(); g.translate(x, y); g.rotate(turn); for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.beginPath(); g.ellipse(0, -r * 0.62, r * 0.24, r * 0.42, 0, 0, 7); g.fillStyle = c[i % 2]; g.fill(); } g.beginPath(); g.arc(0, 0, r * 0.26, 0, 7); g.fillStyle = c[2]; g.fill(); g.restore(); };
-  const leaf = (x: number, y: number, turn: number, r: number, c: string) => { g.save(); g.translate(x, y); g.rotate(turn); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * 0.5, -r * 0.5, 0, -r * 1.3); g.quadraticCurveTo(-r * 0.5, -r * 0.5, 0, 0); g.fillStyle = c; g.fill(); g.restore(); };
-  // The wide border: a flower and two leaves, over and over
-  for (let i = 0; i < 15; i++) for (const y of [30, h - 30]) { const x = 50 + i * 38.3; flower(x, y, i % 2 ? 11 : 15, ['#e4d6b4', '#c7a35a', '#1d2f4a']); leaf(x + 19, y + 6, 0.9, 8, '#4f6a4a'); leaf(x + 19, y - 4, 2.4, 8, '#4f6a4a'); }
-  for (let i = 1; i < 10; i++) for (const x of [38, w - 38]) { const y = 30 + i * 38.4; flower(x, y, i % 2 ? 11 : 15, ['#e4d6b4', '#c7a35a', '#1d2f4a']); }
-  // The field
-  for (let j = 0; j < 9; j++) for (let i = 0; i < 15; i++) { const x = 92 + i * 32.3 + (j % 2) * 16, y = 86 + j * 34; if (x > w - 84) continue; flower(x, y, 7, [['#e4d6b4', '#c7a35a'], ['#7f9ab0', '#e4d6b4']][(i + j) % 2].concat('#1d2f4a')); leaf(x, y + 8, 2.6, 8, '#5d7a50'); leaf(x, y + 8, 3.7, 8, '#5d7a50'); }
-  // The medallion, and its quarters in the corners
-  const medal = (x: number, y: number, r: number) => { for (const [f, c] of [[1, '#c7a35a'], [0.96, '#1d2f4a'], [0.7, '#c7a35a'], [0.67, '#e4d6b4'], [0.42, '#7c2a26']] as const) { g.beginPath(); for (let i = 0; i <= 64; i++) { const a = (i / 64) * Math.PI * 2, q = r * f * (1 + 0.1 * Math.cos(a * 8)); g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q * 1.35, y + Math.sin(a) * q); } g.fillStyle = c; g.fill(); } for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; flower(x + Math.cos(a) * r * 1.13, y + Math.sin(a) * r * 0.84, 9, ['#e4d6b4', '#c7a35a', '#8a302a'], a); } for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; leaf(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.46, a + Math.PI / 2, 14, '#4f6a4a'); } flower(x, y, r * 0.36, ['#e4d6b4', '#c7a35a', '#1d2f4a']); };
-  g.save(); g.beginPath(); g.rect(72, 64, w - 144, h - 128); g.clip(); for (const x of [72, w - 72]) for (const y of [64, h - 64]) medal(x, y, 62); medal(w / 2, h / 2, 104); g.restore();
-  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 4) { g.fillStyle = `rgba(${roll() > 0.5 ? '255,244,220' : '0,0,0'},${0.02 + roll() * 0.08})`; g.fillRect(x, y, 4, 1); }
-}));
 /** What hangs in the lobby: the lagoon at evening with its canoes, and two of cloth and calabashes */
 export const painting = (n: number): THREE.Texture => once(`painting${n}`, () => canvasOf(384, 304, (g) => {
   const roll = dice(211 + n * 17), [w, h] = [384, 304];

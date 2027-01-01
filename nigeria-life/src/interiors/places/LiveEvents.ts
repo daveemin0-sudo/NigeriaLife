@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { assemble, type Put } from '../real/RoomKit';
+import { board, flat, lit } from '../real/HallPictures';
+import { partsOf } from '../../world/kit/ShapeFile';
 import { Builder, signBoard } from '../../world/kit/ArchKit';
 import { HumanMeshBuilder } from '../../graphics/HumanMeshBuilder';
 import { bakeToGeometry } from '../../graphics/MeshBaker';
@@ -62,6 +65,10 @@ interface Stage {
   sign: [number, number, number, number];
   /** What only stands while a show is on: a stage and chairs set out, lights */
   build?(b: Builder): void;
+  /** Things shaped for it (tools/rooms/film.mjs) */
+  things?: Put[];
+  /** Its sign is what the screens behind the speaker show */
+  slide?: boolean;
 }
 
 const rows = (xs: number[], zs: number[], facing: number, sit: boolean): Array<[number, number, number, boolean]> => zs.flatMap((z) => xs.map((x): [number, number, number, boolean] => [x, z, facing, sit]));
@@ -76,16 +83,13 @@ const STAGES: Record<string, Stage> = {
     build: (b) => { b.box(0x1f2937, 10, 0.2, 0.2, 0, 4.3, -5.5); for (let i = 0; i < 5; i++) b.box([0xef4444, 0xfacc15, 0x22c55e, 0x3b82f6, 0xf97316][i], 0.4, 0.4, 0.4, -4 + i * 2, 3.9, -5.5, { glow: true }); },
   },
   'eko-grand-hotel': {
-    performer: [4, -2.8, 0, 0.5],
+    performer: [4.6, -2.6, 0, 0.5],
     crowd: rows([2.6, 4, 5.4], [0.6, 2], Math.PI, true),
     seat: { at: [6.8, 2], facing: Math.PI, sit: true },
-    sign: [4, 2.2, -4.05, 3.6],
-    // A low stage set out in the ballroom, a screen behind, rows of chairs
-    build: (b) => {
-      b.box(0x1f2937, 5, 0.5, 2.2, 4, 0, -2.8).box(0x111827, 0.6, 1.1, 0.5, 2.6, 0.5, -2.4);
-      b.box(0x0a0a0a, 4, 1.8, 0.1, 4, 1.3, -4).box(0x38bdf8, 3.8, 1.6, 0.02, 4, 1.4, -3.94, { glow: true });
-      for (const [x, z] of rows([2.6, 4, 5.4, 6.8], [0.6, 2], 0, false)) b.box(0xb45309, 0.5, 0.45, 0.5, x, 0, z).box(0xb45309, 0.5, 0.5, 0.08, x, 0.45, z + 0.22);
-    },
+    sign: [4, 1.45, -3.955, 3.84],
+    slide: true,
+    // A low stage set out in the lobby, a wall of screens behind, rows of chairs
+    things: [['riser', 4, -2.8], ['screenwall', 4, -4], ['lectern', 2.6, -2.5, 0, 0.5], ...rows([2.6, 4, 5.4, 6.8], [0.6, 2], 0, false).map(([x, z]): Put => ['goldchair', x, z, Math.PI])],
   },
   // Faith Arena has a service of its own going on all day (Worship.ts): its timetable stays here
   'afrika-shrine': {
@@ -186,6 +190,7 @@ class VenueShows {
       stage.build(b);
       this.group.add(b.build(`${key} show`));
     }
+    if (stage.things) void partsOf('rooms/film').then((parts) => { if (parts.size) this.group.add(assemble(parts, `${key} stage`, stage.things!)); });
     // The crowd, each one mesh
     stage.crowd.forEach(([x, z, facing, sit], i) => {
       const female = i % 2 === 1;
@@ -214,7 +219,7 @@ class VenueShows {
     });
     // A LIVE sign for each show held here
     for (const event of EVENTS.filter((e) => e.venue === key)) {
-      const sign = signBoard([event.kind === 'talk' ? '● ON AIR' : '● LIVE', event.title], stage.sign[3], stage.sign[3] * 0.32, '#b91c1c', '#ffffff');
+      const sign = stage.slide ? flat(lit(board([event.title.toUpperCase(), event.who, 'Live from the Eko Grand, Victoria Island'], { ground: '#0d1c3d', ink: '#ffffff', edge: '#3f7fd0', font: 'Inter, Arial, sans-serif', w: 1024, h: 474, sizes: [88, 44, 34] })), stage.sign[3], 1.78, 0, 0, 0) : signBoard([event.kind === 'talk' ? '● ON AIR' : '● LIVE', event.title], stage.sign[3], stage.sign[3] * 0.32, '#b91c1c', '#ffffff');
       sign.position.set(stage.sign[0], stage.sign[1], stage.sign[2]);
       sign.visible = false;
       this.group.add(sign);

@@ -59,13 +59,13 @@ for a_, b_, c_, d_, y in trays:
     R.flat('tray', (a_ - .3, y, b_ - .3), (c_ - a_ + .6, 0, 0), (0, 0, d_ - b_ + .6), 0xf1e8d6 if y < 6 else 0xe4d3b4, 'plaster', group='over', per=12)
     for o, u in (((a_, TOP, d_), (0, 0, b_ - d_)), ((c_, TOP, b_), (0, 0, d_ - b_)), ((a_, TOP, b_), (c_ - a_, 0, 0)), ((c_, TOP, d_), (a_ - c_, 0, 0))): R.flat('tray side', o, u, (0, .26, 0), 0xefe8da, 'plaster', group='over', per=12); u_ = np.array(u) / np.linalg.norm(u); nn = np.cross(u_, [0, 1, 0]); R.flat('tray wall', np.array(o) + [0, .26, 0] - nn * .3 - u_ * .3, np.array(u) + u_ * .6, (0, y - TOP - .26, 0), 0xefe8da, 'plaster', group='over', per=10)
     w, d = c_ - a_, d_ - b_; mx, mz = (a_ + c_) / 2, (b_ + d_) / 2; k = 1 if y > 6 else .42
-    for (px, pz, sx, sz) in ((mx, b_ - .15, w, .1), (mx, d_ + .15, w, .1), (a_ - .15, mz, .1, d), (c_ + .15, mz, .1, d)): R.lamp('area', (px, TOP + .3, pz), 11 * max(sx, sz) * k, (1, .78, .50), (sx, sz), to=(px + (mx - px) * .25, TOP + 2, pz + (mz - pz) * .25), when='both', spread=math.pi * .95)
+    for (px, pz, sx, sz) in ((mx, b_ - .15, w, .1), (mx, d_ + .15, w, .1), (a_ - .15, mz, .1, d), (c_ + .15, mz, .1, d)): R.lamp('area', (px, TOP + .3, pz), 11 * max(sx, sz) * k, (1, .84, .64), (sx, sz), to=(px + (mx - px) * .25, TOP + 2, pz + (mz - pz) * .25), when='both', spread=math.pi * .95)
     for side_, c0, c1, zz in (('x', a_, c_, b_), ('x', a_, c_, d_), ('z', b_, d_, a_), ('z', b_, d_, c_)):
         if side_ == 'x': R.box(c1 - c0 + .1, .05, .1, (c0 + c1) / 2, TOP - .05, zz, GOLD, 'gold', group='over', longest=3)
         else: R.box(.1, .05, c1 - c0 + .1, zz, TOP - .05, (c0 + c1) / 2, GOLD, 'gold', group='over', longest=3)
 for x in np.linspace(-3.4, 3.4, 7): R.box(.10, .22, 8.3, x, 6.06, .2, WALNUT, 'wood', group='over', longest=1.4, skip=((1, 1),))
 for side, at, a_, b_ in (('left', -X, -Z, Z), ('right', X, -Z, Z), ('back', -Z, -X, X), ('front', Z, -X, X)): straight(R, side, at, a_, b_, TOP, [(.2, 0), (.2, -.04), (.12, -.07), (.07, -.14), (0, -.16)], 0xefe8da, 'plaster', group='over')
-for x, z in [(x, z) for x in (-10.4, -8, -5.4, -2.6, 0, 2.8, 5.6, 8.4, 10.6) for z in (-8.9, -5.9)] + [(x, z) for x in (-10.4, -7.6, -4.6, 5.2, 8.2, 10.6) for z in (3.2, 6.2, 8.8)] + [(5.2, -3.2), (8.2, -3.2), (5.2, 0), (8.2, 0), (-10.6, -2), (-10.6, .8), (0, 6.2), (0, 8.8)]: downlight(R, x, z, TOP, 64, (1, .80, .56), when='both' if z < 0 else 'lamp')
+for x, z in [(x, z) for x in (-10.4, -8, -5.4, -2.6, 0, 2.8, 5.6, 8.4, 10.6) for z in (-8.9, -5.9)] + [(x, z) for x in (-10.4, -7.6, -4.6, 5.2, 8.2, 10.6) for z in (3.2, 6.2, 8.8)] + [(5.2, -3.2), (8.2, -3.2), (5.2, 0), (8.2, 0), (-10.6, -2), (-10.6, .8), (0, 6.2), (0, 8.8)]: downlight(R, x, z, TOP, 64, (1, .86, .68), when='both' if z < 0 else 'lamp')
 # ---- columns of marble with brass at head and foot
 for x, z in cols:
     R.box(.86, .14, .86, x, 0, z, 0x2a211b, 'black'); R.box(.78, .06, .78, x, .14, z, GOLD, 'gold'); R.box(.70, 4.3, .70, x, .2, z, 0xe6dccb, 'cream', longest=.35, scale=1.3)
@@ -78,7 +78,7 @@ R.put('receptiondesk', -5, -6, of=aim); R.puts([('queue', x, -4.9) for x in (-9,
 for x, z, t in sofas: R.model('velvet_sofa', x, z, t, size=1.07, of='velvet', tint=0xffffff); R.model('throw_pillows', x + (.72 if t == 0 else -.72), z - (.04 if t == 0 else -.04), t, .47, size=.62, of='cloth')
 for x, z, t in chairs: R.model('green_chair', x, z, t, of='velvet', size=1.05)
 R.flat('rug', (-8.0, .014, 1.25), (3.8, 0, 0), (0, 0, -3.74), 0xffffff, 'pile', group='floor', per=30, layer=R.skin('/home/claude/bake/models/persian_rug.m0.webp')[0], uvmap=None, bounce=R.skin('/home/claude/bake/models/persian_rug.m0.webp')[1])
-f = R.flats[-1]; T = f['T']; f['uv'] = np.stack([T[..., 1] / 3.74 * .98 + .01, T[..., 0] / 3.8 * .98 + .01], -1)
+f = R.flats[-1]; T = f['T']; f['uv'] = np.stack([.032 + .425 * T[..., 1] / 3.74, .21 + .76 * T[..., 0] / 3.8], -1)
 R.flat('rug fringe', (-8.08, .008, 1.3), (3.96, 0, 0), (0, 0, -3.84), 0xcfc4ac, 'cloth', group='floor', per=10)
 R.model('coffee_table_marble', -6.1, -.62, 0, size=.95, of='marble', tint=0xe9e2d4); R.model('antique_vase', -5.75, -.62, 0, .43, height=.30, of='gloss'); R.put('papers', -6.45, -.6, .5, .435, [1, .3, 1], of=aim)
 for x, z in ((-8.5, -2.25), (-8.5, 1.05), (-3.75, 1.1)): R.model('standing_lamp', x, z, 0, size=1.12, of='plastic'); R.lamp('point', (x, 1.45, z), 20, (1, .76, .46), .12, when='both')
@@ -98,7 +98,7 @@ R.put('towelcart', 11.1, 7.3, -H, of=furniture(rest='cloth'))
 # ---- lamps that hang
 def crystal(x, z, y, s):
     R.put('crystal', x, z, 0, y, s, group='over', of=furniture(metal=('gold', 0xcfa553)), longest=3)
-    for k in range(6): q = k / 6 * 2 * math.pi; R.lamp('point', (x + .7 * s * math.cos(q), y - .9 * s, z + .7 * s * math.sin(q)), 30 * s * s, (1, .80, .54), .06, when='both')
+    for k in range(6): q = k / 6 * 2 * math.pi; R.lamp('point', (x + .7 * s * math.cos(q), y - .9 * s, z + .7 * s * math.sin(q)), 30 * s * s, (1, .86, .66), .06, when='both')
 crystal(0, .2, 6.2, 1.55); crystal(-7.5, 4.9, 4.96, .72)
 for x in (-1.5, 0, 1.5): R.put('pendant', bx + x, bz, 0, 4.9, group='over', of=bar); R.lamp('point', (bx + x, 2.2, bz), 9, (1, .74, .42), .07, when='both')
 R.lamp('area', (-5, 2.0, -Z + .16), 48, (1, .72, .40), (7.0, 2.7), to=(-5, 1.9, 0), when='both', spread=math.pi * .9); R.lamp('area', (bx, 1.9, -Z + .5), 14, (1, .66, .34), (4.4, 1.4), to=(bx, 1.5, 0), when='both', spread=math.pi * .9)
@@ -106,6 +106,6 @@ R.lamp('area', (-5, 2.0, -Z + .16), 48, (1, .72, .40), (7.0, 2.7), to=(-5, 1.9, 
 sun = np.array([-1, -.62, -.38]); sun /= np.linalg.norm(sun)
 for z in (3.2, 5.2, 7.2, 8.75):
     R.glow_sheet((X + .28, .12, z + .95), (0, 0, -1.9), (0, 4.18, 0), (.82, .95, 1), 7)
-    for y, h in ((1.5, 2.7), (3.6, 1.25)): beam_of_sun(R, X + .03, y, z, 1.72, h, sun, 90, (1, .88, .68), spread=.03)
+    for y, h in ((1.5, 2.7), (3.6, 1.25)): beam_of_sun(R, X + .03, y, z, 1.72, h, sun, 70, (1, .90, .74), spread=.03)
 for s in (-1, 1): R.glow_sheet((s * 4.9 - 2.6, .3, Z + .24), (5.2, 0, 0), (0, 3.3, 0), (.85, .93, 1), 3.2)
-if __name__ == '__main__': R.finish(lamp_level=.46, day_level=.42)
+if __name__ == '__main__': R.finish(lamp_level=.34, day_level=.33)

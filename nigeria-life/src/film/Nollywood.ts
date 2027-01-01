@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { assemble } from '../interiors/real/RoomKit';
+import { partsOf } from '../world/kit/ShapeFile';
+import { RENDER_LAYERS } from '../interiors/InteriorTypes';
 import { BackendService } from '../backend/BackendService';
 import type { PlaceHost } from '../destinations/PlaceActions';
 import { Sequence, steps } from '../interactions/Sequence';
@@ -694,29 +697,29 @@ export function attachNollywood(room: PlaceInterior, key: string): void {
   setGroup.name = `nollywood ${key}`;
   const { mark, director, camera, light } = call.setSpot;
 
-  // 3D Cinema Camera on Tripod, Key Light Softbox, Clapperboard Stand & Actor Floor T-Mark
-  const b = new Builder();
+  // The camera on its legs, the soft lamp, the director's chair and a board on the floor (tools/rooms/film.mjs), and the actor's mark
   const [cx, cz] = camera;
   const [lx, lz] = light;
   const [mx, mz] = mark;
-  b.cylinder(0x1f2937, 0.04, 1.35, cx, 0, cz, { sides: 8 })
-    .cylinder(0x374151, 0.26, 0.05, cx, 0.02, cz, { sides: 10 })
-    .box(0x0f172a, 0.46, 0.28, 0.32, cx, 1.35, cz)
-    .box(0x1e293b, 0.22, 0.22, 0.18, cx + 0.3, 1.38, cz)
-    .cylinder(0x334155, 0.14, 0.08, cx - 0.08, 1.72, cz, { pitch: Math.PI / 2, sides: 14 })
-    .cylinder(0x334155, 0.14, 0.08, cx + 0.12, 1.72, cz, { pitch: Math.PI / 2, sides: 14 })
-    .box(0xef4444, 0.06, 0.06, 0.06, cx + 0.24, 1.66, cz, { glow: true });
-  b.cylinder(0x374151, 0.24, 0.05, lx, 0.02, lz, { sides: 10 })
-    .cylinder(0x1f2937, 0.035, 1.85, lx, 0, lz, { sides: 8 })
-    .box(0x111827, 0.65, 0.45, 0.14, lx, 1.75, lz)
-    .box(0xfef08a, 0.58, 0.38, 0.03, lx, 1.78, lz + 0.08, { glow: true });
-  b.box(0xfacc15, 0.65, 0.015, 0.1, mx, 0.01, mz)
-    .box(0xfacc15, 0.1, 0.015, 0.65, mx, 0.01, mz);
-  setGroup.add(b.build(`nollywood-rig-${key}`, { roughness: 0.55 }));
-
-  const sign = signBoard(['🎬 NOLLYWOOD SET', `${call.title} · ${call.studio}`], 2.2, 0.52, '#7c2d12', '#fef08a');
-  sign.position.set(director[0], 2.55, director[1]);
-  setGroup.add(sign);
+  const b = new Builder();
+  b.box(0xd9b84a, 0.34, 0.008, 0.05, mx, 0.02, mz).box(0xd9b84a, 0.05, 0.008, 0.34, mx, 0.02, mz + 0.16);
+  setGroup.add(b.build(`nollywood-rig-${key}`, { roughness: 0.8 }));
+  const to = (x: number, z: number) => Math.atan2(mx - x, mz - z), away = to(director[0], director[1]);
+  const [bx, bz] = [director[0] - Math.cos(away) * 1.0, director[1] + Math.sin(away) * 1.0];
+  void partsOf('rooms/film').then((parts) => {
+    if (!parts.size) return;
+    const crew = assemble(parts, 'film crew things', [['filmcamera', cx, cz, to(cx, cz)], ['softbox', lx, lz, to(lx, lz)], ['directorchair', director[0] + Math.cos(away) * 0.75, director[1] - Math.sin(away) * 0.75, away], ['floorboard', bx, bz, away]]);
+    const sign = signBoard(['FILMING HERE', `${call.title} · ${call.studio}`], 0.54, 0.34, '#1c1d20', '#f2ead6');
+    const back = sign.clone();
+    // (written on both sides of the board that leans on itself)
+    for (const [face, s] of [[sign, 1], [back, -1]] as const) { face.position.set(0, 0.56, s * 0.122); face.rotation.set(-s * 0.27, s > 0 ? 0 : Math.PI, 0, 'YXZ'); if (s < 0) face.rotation.x = -0.27; }
+    const words = new THREE.Group();
+    words.add(sign, back);
+    words.position.set(bx, 0, bz);
+    words.rotation.y = away;
+    setGroup.add(crew, words);
+    words.traverse((o) => o.layers.set(RENDER_LAYERS.INTERIOR));
+  });
 
   const faceMarkFromDir = Math.atan2(mark[0] - director[0], mark[1] - director[1]);
   const faceMarkFromCam = Math.atan2(mark[0] - camera[0], mark[1] - camera[1]);

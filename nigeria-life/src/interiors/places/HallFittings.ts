@@ -60,7 +60,7 @@ function arena(room: THREE.Object3D, file: LitRoom, name = 'FAITH ARENA'): THREE
   screen.name = 'great screen';
   inside.add(screen);
   const colours = [0x5a3cff, 0xff2a9a, 0x2a86ff, 0x9a34ff];
-  over.add(shafts([...Array.from({ length: 8 }, (_, i): [number, number, number, number, number, number, number] => { const x = -5.6 + 1.6 * i; return [x, 4.75, -8.3, x * 0.8, 0.75, -9.5, colours[i % 4]]; }), ...SIDES.map((s): [number, number, number, number, number, number, number] => [s * 3.2, 6.2, -2.6, s * 2.9, 1.2, -9.2, 0xffe2c0])]));
+  over.add(shafts([...Array.from({ length: 8 }, (_, i): [number, number, number, number, number, number, number] => { const x = -5.6 + 1.6 * i; return [x, 4.75, -8.3, x * 0.8, 0.75, -9.5, colours[i % 4]]; }), ...SIDES.map((s): [number, number, number, number, number, number, number] => [s * 3.2, 6.2, -2.6, s * 2.9, 1.2, -9.2, 0x8f7c66])]));
   for (const [i, words] of [['SUNDAY SERVICES', '7 am   ·   9 am   ·   11 am', 'Children’s church opens with each'], ['FRIDAY NIGHT VIGIL', '9 pm till midnight', 'Midweek service, Wednesday 6 pm']].entries()) over.add(flat(painted(board(words, { ground: i ? '#4c1d6e' : '#16306e', ink: '#ffffff', edge: '#e0b64c', font: sans, w: 900, h: 250, sizes: [84, 50, 30] }), 0.85), 5.0, 1.39, i ? -4.2 : 4.2, 2.4, front - 0.02, Math.PI));
   over.add(flat(painted(board(['YOU ARE BLESSED', 'Go in peace. See you on Sunday'], { ground: '#14172a', ink: '#f2d58a', font: sans, w: 560, h: 130, sizes: [44, 26] }), 0.6), 2.0, 0.46, 0, 2.86, front - 0.02, Math.PI));
   return [inside, over];

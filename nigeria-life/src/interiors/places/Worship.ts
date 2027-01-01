@@ -206,7 +206,7 @@ class Crowd {
         const geo = bakeToGeometry(holder, { congregation: true, far });
         if (!geo) continue;
         const own = this.wears.length > 0;
-        if (own) cutCloth(geo, look.outfitColor as number);
+        if (own) cutCloth(geo, look.skinTone as string | undefined);
         const mesh = new THREE.InstancedMesh(geo, own ? CONGREGATION : PEOPLE, mine.length);
         mesh.name = `${this.group.name}: ${name}`;
         mesh.frustumCulled = false;

@@ -609,6 +609,7 @@ const SPECS: PlaceSpec[] = [
   venue('ivory-rooftop', 'Ivory Rooftop', 'Victoria Island · lounge', 'Sky lounge · Cocktails · Sunset DJ', '#111827', 0x292524, 0x0f172a, (b) => {
     counter(b, 0, -6, 8, 0x111827, 0xd4af37); b.box(0x1f1c1e, 8, 0.94, 0.45, 0, 0, -7.97);
     for (const [x, z] of ROOF_SOFAS) { loungeSofa(b, x, z, 3, Math.PI, 0xf1ede4); b.cylinder(0x3a3836, 0.45, 0.44, x, 0, z - 1.1, { sides: 16 }); }
+    for (const x of [-5.2, -1.6]) b.cylinder(0xe8e2d6, 0.36, 1.09, x, 0, -3, { sides: 16 });
     b.box(0x111827, 2.2, 1.1, 0.8, 7, 0, -4); for (const [x, z] of [[9.0, -5.2], [5.1, -5.3]]) b.box(0x141518, 0.75, 1.8, 0.6, x, 0, z);
     for (const s of [-1, 1]) for (const z of [-6.8, -4.6, 3.4, 5.6]) b.box(0x26282c, 0.42, 0.8, 2, s * 9.42, 0, z);
     for (const x of [-7.9, -5.7]) b.box(0x26282c, 2, 0.8, 0.42, x, 0, -8.4);

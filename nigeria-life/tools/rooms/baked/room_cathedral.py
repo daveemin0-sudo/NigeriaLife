@@ -87,7 +87,7 @@ for s in (-1, 1): R.model('potted_plant_02', s * 9.0, -9.9, s, height=1.15, of={
 # ---- the roof: boards on rafters, trusses with arched braces standing on the piers
 up = RIDGE - EAVE
 for s in (-1, 1):
-    o, u = ((-X, EAVE, Z), (0, 0, -2 * Z)) if s < 0 else ((X, EAVE, -Z), (0, 0, 2 * Z)); R.flat(f'roof {s}', o, u, (-s * X, up, 0), 0x6b4226, 'boards', group='over', per=10, scale=1.1)
+    o, u = ((-X, EAVE, Z), (0, 0, -2 * Z)) if s < 0 else ((X, EAVE, -Z), (0, 0, 2 * Z)); R.flat(f'roof {s}', o, u, (-s * X, up, 0), 0x54331d, 'boards', group='over', per=10, scale=1.1)
     for k in range(1, 5): t = k / 5; beam(R, (s * X * (1 - t), EAVE + up * t - .05, -Z), (s * X * (1 - t), EAVE + up * t - .05, Z), .14, .12, DARK, 'oldwood', longest=1.6)
 beam(R, (0, RIDGE - .12, -Z), (0, RIDGE - .12, Z), .2, .26, DARK, 'oldwood', longest=1.6)
 for z in [-8.7] + bays:
@@ -111,7 +111,7 @@ for z in wins:
     for j in range(7):
         for i in range(3):
             y = 1.25 + (j + .5) * .45; hw = .67 if y < 3.35 else max(0, .67 * (1 - ((y - 3.35) / 1.3) ** 1.6))
-            if (i - 1) * .44 == 0 or abs((i - 1) * .44) < hw - .1: c = glass[rng.integers(len(glass))]; beam_of_sun(R, X + .03, y, z + (i - 1) * .44, .40, .42, sun, 170 if c[1] < .9 else 110, c, spread=.045)
+            if (i - 1) * .44 == 0 or abs((i - 1) * .44) < hw - .1: c = glass[rng.integers(len(glass))]; beam_of_sun(R, X + .03, y, z + (i - 1) * .44, .40, .42, sun, 85 if c[1] < .9 else 48, c, spread=.045)
 for x in (-7.6, -4.2, 4.2, 7.6): R.glow_sheet((x - .67, 1.25, Z + .40), (1.34, 0, 0), (0, 3.35, 0), (.74, .76, 1), 3.5)
 R.glow_sheet((-1.5, 4.5, Z + .40), (3.0, 0, 0), (0, 3.0, 0), (.85, .66, .95), 5)
 for x, w, h in ((0, 1.5, 3.0), (-2.05, 1.15, 2.35), (2.05, 1.15, 2.35)): R.glow_sheet((x + w / 2, 3.35, zb - .28), (-w, 0, 0), (0, h, 0), (.78, .74, 1), 8)
