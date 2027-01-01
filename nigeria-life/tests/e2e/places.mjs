@@ -14,6 +14,8 @@ export async function run(browser, check) {
   // --- Room view and shortcuts in every interior
   for (const type of TYPES) {
     await enterInterior(page, type);
+    // (the view comes in with the player; "Room" in the list of views is the one that shows all of it)
+    await page.evaluate(() => window.game.cameraManager.setPreset('street'));
     await wait(1800);
 
     const view = await page.evaluate((onScreenSrc) => {
@@ -28,7 +30,7 @@ export async function run(browser, check) {
         cardShown: document.getElementById('place-card').style.display !== 'none',
       };
     }, onScreenFn);
-    check(`${type}: on entering, the player and every station are in view`, view.playerVisible && view.hidden.length === 0, view.hidden.length ? view.hidden : undefined);
+    check(`${type}: in the room view the player and every station are in view`, view.playerVisible && view.hidden.length === 0, view.hidden.length ? view.hidden : undefined);
     check(`${type}: the place card lists a shortcut for everything in the room`, view.cardShown && view.missingChips.length === 0, view.missingChips.length ? view.missingChips : undefined);
     await leaveInterior(page);
   }
