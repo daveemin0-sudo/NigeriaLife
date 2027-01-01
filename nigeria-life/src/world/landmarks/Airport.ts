@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { chainFence } from './ChainFence';
 import { buildGrandTerminal, grandTerminalExtras, parkedCarSteps, parkedFootprints, parkRows, raisedParked, raisedSurfaces, TERMINAL } from './GrandTerminal';
 import { Decks } from '../plan/Decks';
 import { flyingAirliner, parkedAirliners } from './OutdoorAirliner';
@@ -392,16 +393,12 @@ export function createAirport(options: AirportOptions): AirportLandmark {
   b.tube(WHITE, 0.35, 0.28, 0.7, -154, 5.4, -141);
 
   // --- The fence between the street and the airfield --------------------------------------
-  const FENCE = 0x64748b;
   // Round the airfield: north beyond the runway, west and east; and across from the terminal's west end, airside from the car parks
-  b.box(FENCE, 121, 2.4, 0.2, -121.5, 0, -168, { solid: true });
-  b.box(FENCE, 0.2, 2.4, 51, -182, 0, -142.5, { solid: true });
-  b.box(FENCE, 0.2, 2.4, 52, -61, 0, -142, { solid: true });
-  b.box(FENCE, 31.4, 2.4, 0.2, -166.3, 0, -117, { solid: true });
-  b.box(FENCE, 4.4, 2.4, 0.2, -63.2, 0, -116, { solid: true });
-
+  const wire = chainFence(b, [[-61, -168, -182, -168], [-182, -168, -182, -117], [-61, -116, -61, -168], [-182, -117, -150.6, -117], [-65.4, -116, -61, -116]]);
   const group = b.build(options.ids[0]);
   group.position.set(site.x, 0, site.z);
+  wire.position.set(-DRAWN.x, 0, -DRAWN.z);
+  group.add(wire);
   const local = (x: number, y: number, z: number) => new THREE.Vector3(x - DRAWN.x, y, z - DRAWN.z);
 
   const hangarSign = { lines: [AIRLINE, 'Aircraft Maintenance & Engineering'], width: 10, height: 1.6, bg: '#f8fafc', ink: '#0b7a43', at: local(hangar.x + 9.14, 7.2, hangar.z), turn: Math.PI / 2 };
