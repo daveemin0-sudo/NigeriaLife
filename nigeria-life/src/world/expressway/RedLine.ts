@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { flight } from '../kit/Flight';
 import { Builder, signBoard } from '../kit/ArchKit';
 import { HumanMeshBuilder, type HumanConfig } from '../../graphics/HumanMeshBuilder';
 import { bakeToGeometry } from '../../graphics/MeshBaker';
@@ -271,17 +272,11 @@ export class RedLine {
       const ux = side * UP_X;
       const from = cz + CONCOURSE.half;
       const to = z - PLATFORM.half;
-      const urun = (to - from) / UP.steps;
-      const urise = (FLOOR - CONCOURSE.y) / UP.steps;
-      for (let k = 0; k < UP.steps; k++) b.box(0x94a3b8, UP.half * 2, 0.3, urun, ux, CONCOURSE.y + urise * (k + 1) - 0.3, from + (k + 0.5) * urun).box(0xe2e8f0, UP.half * 2, 0.03, urun, ux, CONCOURSE.y + urise * (k + 1), from + (k + 0.5) * urun);
+      flight(b, { x: ux, half: UP.half, steps: UP.steps, foot: { y: CONCOURSE.y, z: from }, head: { y: FLOOR, z: to }, post: false });
     }
     for (const side of [-1, 1]) {
       const sx = side * STAIR.x;
-      const rise = CONCOURSE.y / STAIR.steps;
-      for (let s = 0; s < STAIR.steps; s++) {
-        const zz = cz - CONCOURSE.half - (STAIR.steps - s - 0.5) * STAIR.run;
-        b.box(0x94a3b8, STAIR.half * 2, rise * (s + 1), STAIR.run, sx, 0, zz).box(0xe2e8f0, STAIR.half * 2, 0.03, STAIR.run, sx, rise * (s + 1), zz);
-      }
+      flight(b, { x: sx, half: STAIR.half, steps: STAIR.steps, foot: { y: 0, z: cz - CONCOURSE.half - STAIR.steps * STAIR.run }, head: { y: CONCOURSE.y, z: cz - CONCOURSE.half } });
       const foot = stairFoot(st, side);
       this.solid('Red Line stairs', sx - STAIR.half - 0.1, sx + STAIR.half + 0.1, foot.z, cz + CONCOURSE.half, CONCOURSE.y);
       // The ticket gate at the foot: two posts and a reader

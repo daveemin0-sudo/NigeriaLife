@@ -20,7 +20,7 @@ let flat = false;
  * bands and frames of a sheet that also holds the windows (`window`), or as the open ground between plots (`earth`).
  * `kept` is paint that somebody looks after (a bank, a hotel, a school); `panes` is a wall of glass
  */
-type Way = 'paint' | 'kept' | 'panes' | 'over' | 'plaster' | 'window' | 'earth' | 'sand' | 'town' | 'lawn';
+type Way = 'paint' | 'kept' | 'panes' | 'over' | 'plaster' | 'window' | 'earth' | 'sand' | 'town' | 'lawn' | 'oily';
 
 const HEAD = `
 uniform mediump sampler2DArray uColour;
@@ -60,6 +60,8 @@ const OPEN: Partial<Record<Way, string>> = {
   float grown = smoothstep(0.36, 0.5, texture(uColour, vec3(vStreetAt.zx * 0.041 + 0.37, 4.0)).g);
   diffuseColor.rgb = mix(swept, ${GRASS}, grown * 0.85);`),
   lawn: open(`diffuseColor.rgb = ${GRASS};`),
+  oily: open(`float spilt = smoothstep(0.5, 0.33, texture(uColour, vec3(vStreetAt.xz * 0.11 + 0.21, 4.0)).g);
+  diffuseColor.rgb = mix(vec3(0.15, 0.122, 0.092), vec3(0.045, 0.04, 0.037), spilt * 0.85) * (0.6 + 0.8 * patchy) * (0.65 + 0.8 * fine);`),
 };
 
 /** A wall of glass: panes and mullions from a photograph, in the colour of its glass, some rooms lit after dark */
@@ -204,7 +206,7 @@ function wayFor(o: THREE.Mesh, m: THREE.Material, plaster: ReadonlyMap<THREE.Mat
   if (plaster.has(m)) return 'plaster';
   if (s === windowMaterial()) return 'window';
   if (s.name === 'open ground') return 'earth';
-  if (s.name === 'open sand' || s.name === 'open town' || s.name === 'open lawn') return s.name.slice(5) as Way;
+  if (s.name === 'open sand' || s.name === 'open town' || s.name === 'open lawn' || s.name === 'open oily') return s.name.slice(5) as Way;
   if (o.name === 'panes') return 'panes';
   if (NOT_THESE.test(`${s.name} ${o.name} ${o.parent?.name ?? ''}`)) return null;
   if (s.emissiveIntensity > 0 && s.emissive.getHex() !== 0 && !s.map) return null;

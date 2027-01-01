@@ -1,7 +1,9 @@
+import * as THREE from 'three';
 import { signBoard, type Builder } from '../kit/ArchKit';
 import { palm } from '../landmarks/GrandTerminal';
 import { SignSheet, GADGET_SHOPS } from '../kit/SignSheet';
-import { lockups, tyreStack, bonnetUp, type Frame } from '../kit/AutoMarket';
+import { ROW, TRADES, lightLadipo, standLadipo, type Put } from '../kit/LadipoShops';
+import { openGround } from '../../materials/OpenGround';
 import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, tower, block, type Bay } from './Facades';
 import { duplex, plasticChair, table, toRoad, umbrella, windowRow } from './PlaceParts';
 import { shadeTree } from '../kit/Trees';
@@ -112,9 +114,9 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       // Bunting over the street
       for (let d = 12; d < place.depth - 4; d += 12) for (let i = 0; i < 9; i++) b.box([0xdc2626, 0xfacc15, 0x16a34a, 0x2563eb][i % 4], 0.05, 0.4, 0.5, at(d), 6.3 - Math.abs(i - 4) * 0.1, zc - street + 0.4 + i * (2 * street - 0.8) / 8, { solid: false });
       // The arch over the mouth of the street
-      for (const side of [-1, 1]) b.box(0x1d4ed8, 0.9, 7.5, 0.9, at(2), 0, zc + side * (street + 0.6));
-      b.box(0x1d4ed8, 1, 1.6, 2 * street + 2.2, at(2), 7.5, zc, { solid: false });
-      for (const flip of [0, Math.PI]) sheet.add(['WELCOME TO COMPUTER VILLAGE', 'Otigba Street · Ikeja'], '#1d4ed8', '#ffffff', 2 * street + 1.6, 1.4, at(2) + (flip ? 0.52 : -0.52) * s, 8.3, zc, (flip ? Math.PI : 0) + (s < 0 ? Math.PI / 2 : -Math.PI / 2));
+      for (const side of [-1, 1]) k.obstruct(at(2) - 0.55, at(2) + 0.55, zc + side * 4.6 - 0.55, zc + side * 4.6 + 0.55, 8);
+      if (!sketch.on) void standLadipo(group, [{ thing: 'gate', x: at(2), z: zc, yaw: Math.PI / 2 }]);
+      for (const flip of [0, Math.PI]) sheet.add(['WELCOME TO COMPUTER VILLAGE', 'Otigba Street · Ikeja'], '#1d4ed8', '#ffffff', 8.8, 1.5, at(2) + (flip ? 0.4 : -0.4) * s, 7.62, zc, (flip ? Math.PI : 0) + (s < 0 ? Math.PI / 2 : -Math.PI / 2));
       const signs = sheet.build('otigba signs');
       if (signs) group.add(signs);
       return { name: 'Computer Village', category: 'Gadget market', description: 'Otigba Street, Ikeja: the biggest gadget market in Africa. Plazas of phones, laptops, earbuds and consoles, new and UK-used, and repairers at their tables on every pavement.' };
@@ -234,37 +236,64 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       return { name: 'LASUTH', category: 'Hospital', description: 'Lagos State University Teaching Hospital: A&E open day and night, clinics, the lab, the pharmacy and the wards.' };
     }
     case 'ladipo-auto': {
-      // Ladipo: three dusty lanes running in from the road under the market's gate, lockup shops
-      // shoulder to shoulder down both sides of each, their fronts piled with tyres, engines,
-      // bumpers and pipes; cars parked and cars up on jacks with their bonnets open
+      // Ladipo: three lanes of black earth running in from the road under the market's gate, lockup shops shoulder
+      // to shoulder down both sides of each, every one with its own trade out at the front; cars parked, cars
+      // stripped to the shell on blocks, half a car just off the ship, an engine on a hoist, heaps of old tyres
       const sheet = new SignSheet();
       const zc = place.z;
-      const frame = (zLane: number): Frame => (u, v) => [at(u), zLane + v];
       const bays: Bay[] = [];
+      const puts: Put[] = [];
+      const solid = (x: number, z: number, hx: number, hz: number, high: number) => k.obstruct(x - hx, x + hx, z - hz, z + hz, high);
+      const LANE = 5.4;
       for (const [li, lane] of [zc - 30, zc, zc + 30].entries()) {
-        b.ground(0x6b6359, place.depth - 2, 7, at((place.depth - 2) / 2), 0.022, lane);
         for (const side of [-1, 1] as const) {
-          lockups(b, sheet, frame(lane), side > 0 ? Math.PI : 0, side, 6, 10, 6, 4.2, 6, li * 7 + (side > 0 ? 3 : 0));
-          const za = lane + side * 4.2;
-          const zb = lane + side * 10.2;
+          for (let i = 0; i < 10; i++) {
+            const trade = ROW[(i * 3 + li * 5 + (side > 0 ? 4 : 0)) % ROW.length];
+            const boards = TRADES[trade];
+            const [name, sub, colour] = boards[(i + li) % boards.length];
+            const x = at(9 + i * 6);
+            const yaw = side > 0 ? Math.PI : 0;
+            puts.push({ thing: trade, x, z: lane + side * LANE, yaw });
+            sheet.add([name, sub], colour, '#ffffff', 5.3, 0.72, x, 3.32, lane + side * (LANE - 1.74), yaw);
+          }
+          const [za, zb] = [lane + side * (LANE - 0.9), lane + side * (LANE + 6)];
           k.obstruct(Math.min(at(6), at(66)), Math.max(at(6), at(66)), Math.min(za, zb), Math.max(za, zb), 3.4);
         }
-        // Cars down the lane: parked along one edge, one on a jack with its bonnet up every so often
-        for (let u = 10; u < 62; u += 7) {
-          const car = { x: at(u), z: lane - 2.1, yaw: Math.PI / 2 };
-          bays.push(car);
-          if ((u + li) % 3 === 0) bonnetUp(b, car.x, car.z, car.yaw);
+        // Down one edge of the lane: cars waiting for a part, and cars that were parts all along
+        for (let n = 0; n < 7; n++) {
+          const [x, z] = [at(10.5 + n * 8), lane - 2.9];
+          const what = (n * 2 + li) % 7;
+          if (what === 1 || what === 4) { puts.push({ thing: 'shell', x, z, yaw: Math.PI / 2, tint: [0xa8483c, 0x6f8fb4, 0xd8d2c6, 0x6f8a68, 0xc79a54][(n + li * 2) % 5] }); solid(x, z, 2.2, 0.95, 1.4); }
+          else if (what === 2) { puts.push({ thing: 'hoist', x, z: z + 0.1, yaw: Math.PI / 2 }); solid(x, z + 0.1, 0.9, 1.35, 2.4); }
+          else if (what === 6) { puts.push({ thing: 'halfcut', x, z, yaw: -s * Math.PI / 2 }); solid(x, z, 1.5, 0.95, 1.1); }
+          else bays.push({ x, z, yaw: n % 2 ? Math.PI / 2 : -Math.PI / 2 });
         }
       }
       for (const c of bays) { const f = bayFootprint(c); k.obstruct(f.minX, f.maxX, f.minZ, f.maxZ, 1.5); }
       const cars = parkedCars(bays, 5350);
       if (cars) group.add(cars);
-      // Tyres stacked by the road, the gate over the main lane
-      for (let i = 0; i < 6; i++) tyreStack(b, at(2), zc - 14 - i * 1.0, 6 + (i % 3));
-      for (let i = 0; i < 6; i++) tyreStack(b, at(2), zc + 14 + i * 1.0, 5 + (i % 2));
-      for (const v of [-4.4, 4.4]) b.box(0x78350f, 0.9, 7, 0.9, at(2.5), 0, zc + v);
-      b.box(0x78350f, 1, 1.6, 9.8, at(2.5), 7, zc, { solid: false });
-      for (const flip of [0, Math.PI]) sheet.add(['LADIPO INTERNATIONAL AUTO SPARE PARTS MARKET', 'Mushin · Parts · Mechanics · Panel beaters'], '#7c2d12', '#ffffff', 9.4, 1.4, at(2.5) + (flip ? 0.52 : -0.52) * s, 7.8, zc, (flip ? Math.PI : 0) + (s < 0 ? Math.PI / 2 : -Math.PI / 2));
+      // Painted on the end walls of the rows, for whoever passes on the road
+      const WALLS: Array<[string, string, string, string]> = [['ENGINE & GEARBOX', 'Belgium · Cotonou · Japan', '#8f2418', '#f4e6b8'], ['WE BUY ACCIDENT CARS', 'Any condition · Cash', '#e7d9a2', '#1d1a17'], ['POST NO BILL', 'By order · Market union', '#b9ae98', '#7a1c14'], ['TYRES · RIMS · BATTERY', 'Inside, 3rd shop', '#1d4b7c', '#f2f2ea'], ['BRAKE PAD · PLUG · FILTER', 'Original only', '#2c5f3a', '#f5f0d8'], ['AC GAS · WIRING · SCAN', 'Ask of Baba', '#c9952b', '#201a12']];
+      for (const [li, lane] of [zc - 30, zc, zc + 30].entries()) for (const [e, side] of [-1, 1].entries()) { const [name, sub, bg, ink] = WALLS[li * 2 + e]; sheet.add([name, sub], bg, ink, 4.6, 1.5, at(5.97), 1.75, lane + side * (LANE + 3.1), (s < 0 ? 1 : -1) * Math.PI / 2); }
+      // Heaps of worn tyres by the road, half cars in a row beside them
+      for (const e of [-1, 1]) {
+        puts.push({ thing: 'heap', x: at(3.2), z: zc + e * 14.5, yaw: e }, { thing: 'heap', x: at(3.4), z: zc + e * 17.4, yaw: 2 + e });
+        k.obstruct(Math.min(at(2), at(4.6)), Math.max(at(2), at(4.6)), zc + e * 16 - 2.9, zc + e * 16 + 2.9, 0.9);
+      }
+      for (let i = 0; i < 4; i++) { const z = zc - 41.5 + i * 2.1; puts.push({ thing: 'halfcut', x: at(3.4), z, yaw: -s * Math.PI / 2, tint: [0xffffff, 0x9c3a30, 0x4d6f9e, 0x6d7270][i] }); solid(at(3), z, 1.5, 0.95, 1.1); }
+      // The gate over the main lane
+      puts.push({ thing: 'gate', x: at(2.5), z: zc, yaw: Math.PI / 2 });
+      for (const v of [-4.6, 4.6]) solid(at(2.5), zc + v, 0.55, 0.55, 8);
+      const earth = new THREE.Mesh(new THREE.PlaneGeometry(place.depth + 1.1, 92).rotateX(-Math.PI / 2), openGround('oily'));
+      // (from the back of the pavement to past the last shops)
+      earth.position.set(at((place.depth - 3.1) / 2), 0.02, zc);
+      earth.name = 'open oily';
+      earth.receiveShadow = true;
+      earth.userData.surface = true;
+      group.add(earth);
+      if (!sketch.on) void standLadipo(group, puts);
+      lightLadipo(group, puts, [-30, 0, 30].map((lane) => ({ minX: Math.min(at(3), at(69)), maxX: Math.max(at(3), at(69)), minZ: zc + lane - LANE, maxZ: zc + lane + LANE, y: 0.045 })));
+      for (const flip of [0, Math.PI]) sheet.add(['LADIPO INTERNATIONAL AUTO SPARE PARTS MARKET', 'Mushin · Parts · Mechanics · Panel beaters'], '#7c2d12', '#ffffff', 8.6, 1.45, at(2.5) + (flip ? 0.4 : -0.4) * s, 7.62, zc, (flip ? Math.PI : 0) + (s < 0 ? Math.PI / 2 : -Math.PI / 2));
       const signs = sheet.build('ladipo signs');
       if (signs) group.add(signs);
       return { name: 'Ladipo Auto Market', category: 'Auto parts & mechanics', description: 'Mushin\'s great spare parts market: lanes of lockup shops full of tyres, engines and body parts, new and tokunbo, and mechanics who can fix anything. Drive your car in.' };

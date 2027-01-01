@@ -4,7 +4,9 @@ import type { Builder } from '../../world/kit/ArchKit';
 import type { PlaceSpec, PlaceInterior, StationChoice } from './PlaceInterior';
 import { MallCrowd, MallPlayer, type CrowdSpot } from '../mall/MallCrowd';
 import { SignSheet } from '../../world/kit/SignSheet';
-import { lockups, tyreStack, engine, bonnetUp } from '../../world/kit/AutoMarket';
+import { TRADES, lightLadipo, standLadipo, type Put, type Trade } from '../../world/kit/LadipoShops';
+import { seededRandom } from '../../graphics/MeshBaker';
+import { sketch } from '../../world/kit/Sketch';
 import { parkedCars, type Bay } from '../../world/expressway/Facades';
 
 /**
@@ -38,41 +40,90 @@ const buy = (label: string, price: number, id: string, name: string, icon: strin
   item: { id, name, icon, price, category: 'tool', usable: false, description: `From Ladipo market. ${name}.` } as Omit<Item, 'quantity'>,
 });
 
+/** The lane's ground: trodden earth, black where oil has been let out on it, with the grit and the wheel marks over that */
+function oiledEarth(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d')!;
+  const rand = seededRandom(77);
+  g.fillStyle = '#6a5b48';
+  g.fillRect(0, 0, 512, 512);
+  // (drawn over the edges too, so that it repeats without a seam)
+  const blot = (x: number, y: number, r: number, ink: string) => {
+    for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) {
+      if (x + ox + r < 0 || x + ox - r > 512 || y + oy + r < 0 || y + oy - r > 512) continue;
+      const q = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+      q.addColorStop(0, ink);
+      q.addColorStop(1, ink.replace(/[\d.]+\)$/, '0)'));
+      g.fillStyle = q;
+      g.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r);
+    }
+  };
+  for (let i = 0; i < 70; i++) blot(rand() * 512, rand() * 512, 40 + rand() * 90, rand() < 0.6 ? 'rgba(34,28,23,0.34)' : 'rgba(138,118,90,0.28)');
+  for (let i = 0; i < 44; i++) blot(rand() * 512, rand() * 512, 8 + rand() * 34, 'rgba(16,14,13,0.7)');
+  for (let i = 0; i < 2600; i++) { g.fillStyle = rand() < 0.5 ? 'rgba(150,134,110,0.45)' : 'rgba(24,20,17,0.5)'; g.fillRect(rand() * 512, rand() * 512, 1 + rand() * 2.4, 1 + rand() * 2.4); }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(W / 4, L / 4);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 function build(b: Builder, group: THREE.Group): void {
   const sheet = new SignSheet();
-  b.ground(0x6b6359, 2 * LANE, 2 * L, 0, 0.02, 0);
-  for (let z = -L + 3; z < L; z += 6) b.ground(0x57534e, 1.2, 0.8, ((z * 7) % 5) - 2, 0.025, z);
-  const frame = (u: number, v: number): [number, number] => [v, u];
-  // West side: ten shops; east side: shops but for the mechanics' bay in the middle
-  lockups(b, sheet, frame, Math.PI / 2, -1, U0, 10, SHOP_W, LANE, DEEP, 0);
-  lockups(b, sheet, frame, -Math.PI / 2, 1, U0, 6, SHOP_W, LANE, DEEP, 5);
-  lockups(b, sheet, frame, -Math.PI / 2, 1, U0 + 8 * SHOP_W, 2, SHOP_W, LANE, DEEP, 9);
-  // The mechanics' bay: two cars on jacks, bonnets up, tools about, an engine hanging from a hoist
-  const bays: Bay[] = BAY_Z.map((z) => ({ x: LANE + 3.2, z, yaw: -Math.PI / 2 }));
-  for (const c of bays) {
-    bonnetUp(b, c.x, c.z, c.yaw);
-    b.occupy(c.x - 2.3, c.x + 2.3, c.z - 0.95, c.z + 0.95, 1.5);
-  }
-  b.box(0x3f3f46, 0.15, 4, 0.15, LANE + 6.5, 0, 9).box(0x3f3f46, 4.2, 0.15, 0.15, LANE + 4.5, 4, 9, { solid: false });
-  engine(b, LANE + 3.2, 9);
-  b.box(0x9ca3af, DEEP + 1, 0.08, 2 * SHOP_W, LANE + DEEP / 2, 3.4, 9, { solid: false });
-  b.occupy(LANE + DEEP - 0.5, W, 4, 14, 3.4);
-  sheet.add(['OGA MECHANIC', 'Engine · Gearbox · Suspension'], '#1e40af', '#ffffff', 4.6, 0.75, LANE - 0.05, 3.65, 9, -Math.PI / 2);
-  // The vulcaniser at the mouth of the lane: his compressor, a pile of tyres, a tyre on the rim stand
-  b.box(0xdc2626, 0.8, 0.7, 0.6, -LANE + 0.9, 0, L - 5).cylinder(0x111111, 0.35, 0.24, -LANE + 1.8, 0.6, L - 5, { sides: 12, solid: false });
-  tyreStack(b, -LANE + 0.8, L - 3.5, 6);
-  b.occupy(-LANE + 0.4, -LANE + 2.2, L - 5.4, L - 4.6, 0.9);
-  for (let i = 0; i < 5; i++) tyreStack(b, LANE - 0.8, -L + 6 + i * 1.0, 4 + (i % 3));
-  // Behind the shops: the next rows of the market, roofs and walls going on
+  // Black earth, oil let out on it for thirty years
+  const earth = new THREE.Mesh(new THREE.PlaneGeometry(2 * W, 2 * L).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: oiledEarth(), roughness: 0.96 }));
+  earth.position.y = 0.02;
+  earth.name = 'market earth';
+  earth.receiveShadow = true;
+  earth.userData.surface = true;
+  group.add(earth);
+  const puts: Put[] = [];
+  /** A lockup at `i` down one side, its boards, and the ground it takes up to the goods out at its front */
+  const shop = (side: -1 | 1, i: number, trade: Trade, board = 0) => {
+    const z = U0 + i * SHOP_W + SHOP_W / 2;
+    puts.push({ thing: trade, x: side * (LANE + 0.9), z, yaw: -side * Math.PI / 2, wide: SHOP_W });
+    const [name, sub, colour] = TRADES[trade][board % TRADES[trade].length];
+    sheet.add([name, sub], colour, '#ffffff', SHOP_W - 0.5, 0.72, side * (LANE - 0.84), 3.32, z, -side * Math.PI / 2);
+    b.occupy(Math.min(side * LANE, side * W), Math.max(side * LANE, side * W), z - SHOP_W / 2, z + SHOP_W / 2, 3.2);
+  };
+  // West side: ten shops, Alhaji's the fourth; east side the same but for the mechanics' bay in the middle, Ifeanyi's tyres the third
+  (['lamps', 'gearboxes', 'tyres', 'lamps', 'oils', 'panels', 'engines', 'exhausts', 'electrics', 'gearboxes'] as const).forEach((t, i) => shop(-1, i, i === 3 ? 'electrics' : t, i === 3 ? 0 : i));
+  (['engines', 'exhausts', 'tyres', 'panels', 'engines', 'oils'] as const).forEach((t, i) => shop(1, i, t, i === 2 ? 1 : i));
+  (['panels', 'engines'] as const).forEach((t, i) => shop(1, 8 + i, t, i + 1));
+  // The mechanics' bay: one car with its engine on the hoist behind it, one stripped to the shell on blocks
+  const bays: Bay[] = [{ x: LANE + 3.2, z: BAY_Z[0], yaw: -Math.PI / 2 }];
+  b.occupy(LANE + 0.9, LANE + 5.5, BAY_Z[0] - 0.95, BAY_Z[0] + 0.95, 1.5);
+  puts.push({ thing: 'shell', x: LANE + 3.2, z: BAY_Z[1], yaw: -Math.PI / 2, tint: 0x6f8fb4 }, { thing: 'hoist', x: LANE + 5, z: 9, yaw: 0 });
+  b.occupy(LANE + 1, LANE + 5.4, BAY_Z[1] - 0.95, BAY_Z[1] + 0.95, 1.4);
+  b.occupy(LANE + 3.7, LANE + 6.3, 8.1, 9.9, 2.4);
+  b.occupy(LANE + DEEP + 0.5, W, 4, 14, 3.4);
+  sheet.add(['OGA MECHANIC', 'Engine · Gearbox · Suspension'], '#1e40af', '#ffffff', 4.6, 0.75, LANE + 6.6, 3.1, 9, -Math.PI / 2);
+  // The vulcaniser at the mouth of the lane: his compressor on its tank, tyres in a heap, one on the rim stand
+  b.tube(0xa3271c, 0.24, 0.24, 1.0, -LANE + 0.9, 0.5, L - 5, { sides: 14 }).box(0x2b2d30, 0.34, 0.3, 0.3, -LANE + 0.9, 0.74, L - 5, { solid: false }).cylinder(0x3f4246, 0.16, 0.06, -LANE + 1.12, 0.85, L - 5, { sides: 12, solid: false, pitch: Math.PI / 2 });
+  puts.push({ thing: 'heap', x: -LANE + 0.6, z: L - 2.6, yaw: 1 });
+  b.occupy(-LANE + 0.2, -LANE + 2.1, L - 5.4, L - 4.6, 0.9).occupy(-LANE - 0.5, -LANE + 1.7, L - 3.6, L - 1.5, 0.8);
+  // Behind the shops: the next rows of the market, walls and zinc going on
   for (const side of [-1, 1]) {
-    b.box(0xc9bfb0, W - LANE - DEEP, 3.4, 2 * L, side * (LANE + DEEP + (W - LANE - DEEP) / 2), 0, 0);
-    b.box(0x857868, W - LANE - DEEP, 0.08, 2 * L, side * (LANE + DEEP + (W - LANE - DEEP) / 2), 3.5, 0, { solid: false });
+    b.box(0xa89c88, 2, 3.2, 2 * L, side * (W - 1), 0, 0);
+    for (let z = -L; z < L; z += 4) b.box([0x8d8a81, 0x7a4a30, 0x9c9486, 0x8b6f55][Math.abs(z / 4) % 4], 2.6, 0.06, 4.1, side * (W - 1.1), 3.3 + (Math.abs(z / 4) % 2) * 0.05, z + 2, { solid: false });
   }
+  // The lane ends at the next row's shops, standing across it
+  (['oils', 'tyres', 'lamps'] as const).forEach((t, i) => {
+    const x = (i - 1) * SHOP_W;
+    puts.push({ thing: t, x, z: -L + 0.5, yaw: 0, wide: SHOP_W });
+    const [name, sub, colour] = TRADES[t][i === 1 ? 0 : TRADES[t].length - 1];
+    sheet.add([name, sub], colour, '#ffffff', SHOP_W - 0.5, 0.72, x, 3.32, -L + 2.24, 0);
+  });
+  b.occupy(-LANE, LANE, -L, -L + 1.4, 3.2);
+  if (!sketch.on) void standLadipo(group, puts);
+  lightLadipo(group, puts, [{ minX: -LANE - 0.9, maxX: LANE + 0.9, minZ: -L + 0.5, maxZ: L, y: 0.045 }]);
   const signs = sheet.build('ladipo signs');
   if (signs) group.add(signs);
-  // Cars parked along the west edge of the lane, and the two on jacks in the bay
+  // Cars waiting along the west edge of the lane, and the one in the bay
   const parked: Bay[] = [];
-  for (let z = -20; z <= 20; z += 8) parked.push({ x: -LANE + 1.1, z, yaw: 0 });
+  for (let z = -16; z <= 20; z += 12) parked.push({ x: -LANE + 1.1, z, yaw: 0 });
   for (const c of parked) b.occupy(c.x - 0.95, c.x + 0.95, c.z - 2.3, c.z + 2.3, 1.5);
   const cars = parkedCars([...parked, ...bays], 5351);
   if (cars) group.add(cars);

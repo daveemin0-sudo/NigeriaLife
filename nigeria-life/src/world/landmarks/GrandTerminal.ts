@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { carLot, carShapes } from '../expressway/Facades';
+import type { Shapes } from '../kit/NearFar';
 import type { Builder } from '../kit/ArchKit';
 import { buildKitCar } from '../vehicles/KitCar';
 import { bakeToGeometry } from '../../graphics/MeshBaker';
@@ -311,6 +313,8 @@ export function buildGrandTerminal(b: Builder, rows: 1 | 2): void {
   b.occupy(R.west, R.east - 3, R.north.minZ, R.north.maxZ, 1.5);
   b.occupy(R.west + 0.5, R.east, R.south.minZ, R.south.maxZ, 1.5);
   // Its ground floor, open both ends: in from the car park's aisle in the east, out to the ramp road in the west
+  b.ground(0x9a968d, pw, P.south - P.north, (P.west + P.east) / 2, 0.014, pz);
+  for (let x = P.west + 1.3; x <= P.east - 5; x += 2.6) for (const z of [R.rowA, R.rowB]) b.ground(WHITE, 0.1, 4.4, x, 0.022, z);
   b.ground(0x3f3f46, pw, 5, (P.west + P.east) / 2, 0.021, R.aisle);
   for (const x of [P.east + 2, P.west - 1]) b.ground(0x3f3f46, x > P.east ? 4.4 : 2.4, 5, x, 0.022, R.aisle);
   for (let x = P.west + 3; x < P.east - 2; x += 5) b.ground(WHITE, 1.6, 0.14, x, 0.03, R.aisle);
@@ -557,47 +561,33 @@ export function grandTerminalExtras(name: string, code: string, local: (x: numbe
  */
 export function parkedCarSteps(local: (x: number, y: number, z: number) => THREE.Vector3, rows: 1 | 2, into: THREE.Object3D): () => boolean {
   const bays = parked(rows);
-  const made = new Map<string, THREE.BufferGeometry | null>();
+  const made = new Map<string, Shapes | null>();
   const keys = [...new Set(bays.map((p) => `${p.car}|${p.paint}`))];
   const turn = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
   const one = new THREE.Vector3(1, 1, 1);
-  const BATCH = 48;
   let nextKey = 0;
-  let nextBay = 0;
-  let material: THREE.MeshStandardMaterial | null = null;
   return () => {
     if (nextKey < keys.length) {
       const key = keys[nextKey++];
       const [car, paint] = key.split('|');
       const model = car === 'taxi' ? buildKitCar('corolla_2008', undefined, { taxi: true, light: true }) : buildKitCar(car, Number(paint), { light: true });
-      made.set(key, bakeToGeometry(model.group));
+      const whole = bakeToGeometry(model.group);
+      made.set(key, whole && carShapes(whole.index ? whole.toNonIndexed() : whole));
       return true;
     }
-    if (nextBay >= bays.length) return false;
-    const cars: THREE.BufferGeometry[] = [];
-    for (const p of bays.slice(nextBay, nextBay + BATCH)) {
-      const geo = made.get(`${p.car}|${p.paint}`);
-      if (!geo) continue;
-      const copy = geo.clone();
-      copy.applyMatrix4(new THREE.Matrix4().compose(local(p.x, p.y ?? 0, p.z), turn.setFromAxisAngle(up, p.yaw), one));
-      cars.push(copy);
-    }
-    nextBay += BATCH;
-    if (cars.length) {
-      material ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.35 });
-      const lot = new THREE.Mesh(mergeGeometries(cars, false), material);
-      lot.name = 'parked cars';
-      // Measured for the city plan through each car's own footprint, not through the box round them all
-      lot.userData.surface = true;
-      lot.castShadow = true;
+    const stand = bays.flatMap((p) => {
+      const shape = made.get(`${p.car}|${p.paint}`);
+      return shape ? [{ shape, m: new THREE.Matrix4().compose(local(p.x, p.y ?? 0, p.z), turn.setFromAxisAngle(up, p.yaw), one) }] : [];
+    });
+    if (stand.length) {
+      const lot = carLot(stand);
       lot.receiveShadow = true;
       // Made after the rest, so the layer the rest of the landmark is drawn on is passed on
       lot.layers.mask = into.layers.mask;
       into.add(lot);
       lot.updateMatrixWorld(true);
-      for (const copy of cars) copy.dispose();
     }
-    return nextBay < bays.length;
+    return false;
   };
 }

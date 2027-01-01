@@ -305,7 +305,8 @@ export function createStadium(options: StadiumOptions): StadiumLandmark {
     crowd.setColorAt(index, tint.setHex(shirts[Math.floor(random() * shirts.length)]));
   });
   crowd.userData.surface = true;
-  crowd.frustumCulled = false;
+  // (drawn only where the stadium is in view: they stay within its walls)
+  crowd.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 6, 0), 62);
   group.add(crowd);
 
   // --- The players and the ball -----------------------------------------------------------
@@ -317,7 +318,8 @@ export function createStadium(options: StadiumOptions): StadiumLandmark {
     players.setColorAt(index, tint.setHex(player.keeper ? 0xfacc15 : player.team === 0 ? 0xf8fafc : 0xdc2626));
   });
   players.userData.surface = true;
-  players.frustumCulled = false;
+  // (drawn only where the stadium is in view: they stay within its walls)
+  players.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 6, 0), 62);
   players.castShadow = true;
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }));
   ball.userData.surface = true;

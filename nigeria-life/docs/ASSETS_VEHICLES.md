@@ -26,3 +26,8 @@ were taken from public GitHub copies that carry the Sketchfab licence record bes
 
 The container ship, the harbour tug, the reach stacker, the forklift and the old lorry in `public/models/port/` are
 made for the game: `tools/port/port.mjs`. Nothing in them comes from elsewhere; the shipping lines' names are invented.
+
+## Ladipo auto parts market (January 2027)
+
+The lockup shops, stripped cars, hoist, tyre heaps and lattice gate in `public/models/ladipo/` are made for the game:
+`tools/ladipo/ladipo.mjs`. Nothing in them comes from elsewhere.

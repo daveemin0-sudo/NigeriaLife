@@ -66,6 +66,9 @@ export async function run(browser, check) {
   await play(page, 1);
 
   // ------------------------------------------------------------------ The Red Line from the phone
+  // From Broad Street, where the nearest station is Oyingbo over the bridge (the trip above ends next to Yaba's)
+  await page.evaluate(() => { const g = window.game; g.player.mesh.position.set(4, 0, -100); g.player.position.copy(g.player.mesh.position); });
+  await play(page, 1);
   await page.evaluate(() => { window.game.hud.phoneModal.open(); window.game.hud.phoneModal.openApp('ride', 'train'); });
   await wait(500);
   const board = await page.evaluate(() => ({

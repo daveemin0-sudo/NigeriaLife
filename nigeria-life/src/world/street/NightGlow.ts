@@ -85,9 +85,25 @@ export function lightAtNight(object: THREE.Object3D, material: THREE.Material & 
 }
 
 let dark = 0;
+/** How dark it is out, as a uniform: for a shader that lights something by lamps of its own */
+export const darkUniform: THREE.IUniform<number> = { value: 0 };
+const own: Array<(level: number) => void> = [];
+/** Joins something that is lit off its own generator, which a power cut does not reach */
+export function lightOnGenerator(object: THREE.Object3D, material: THREE.Material & { opacity: number }, full: number): void {
+  const show = (level: number) => {
+    object.visible = level > 0.01;
+    material.opacity = level * full;
+  };
+  show(dark);
+  own.push(show);
+}
 /** How dark it is out: 0 by day, 1 at night, power cut or no */
 export const darkness = (): number => dark;
-export const setDarkness = (level: number): void => void (dark = level);
+export function setDarkness(level: number): void {
+  if (level === dark) return;
+  darkUniform.value = dark = level;
+  for (const show of own) show(level);
+}
 /** What glows in `root` is put away for good: it leaves the lamps' clock, which would else hold on to it */
 export function forgetAtNight(root: THREE.Object3D): void {
   const gone = new Set<THREE.Object3D>();
@@ -106,7 +122,7 @@ export function setNightGlow(level: number): void {
 }
 
 /** The glows about a set of lamps (or lanterns): `size` metres across, in one colour */
-export function lampHalos(lamps: readonly LampSpot[], size: number, color: number, full = 0.62): THREE.Points {
+export function lampHalos(lamps: readonly LampSpot[], size: number, color: number, full = 0.62, join = lightAtNight): THREE.Points {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(lamps.flatMap((l) => [l.x, l.y, l.z]), 3));
   const material = new THREE.PointsMaterial({
@@ -114,7 +130,7 @@ export function lampHalos(lamps: readonly LampSpot[], size: number, color: numbe
   });
   const points = new THREE.Points(geometry, material);
   points.name = 'lamp glows';
-  lightAtNight(points, material, full);
+  join(points, material, full);
   return points;
 }
 
