@@ -3,30 +3,12 @@
 // hospitals and police stations; ward beds, curtains and drips; a cell. Each is a part of its own, in metres, the floor
 // at y 0, its front to +z; what is steel or glass of it is named `part|metal`, `part|glass`. Nothing here is from elsewhere.
 // node rooms.mjs ../../public/models/rooms
-import { THREE, TAU, V, maker, shade, write } from '../kit.mjs';
+import { THREE, TAU, V } from '../kit.mjs';
+import { at, both, finish, part } from './part.mjs';
 
-const all = new Map();
 let seed = 11;
 const rand = (a = 0, b = 1) => ((seed = (seed * 16807) % 2147483647), a + (b - a) * (seed / 2147483647));
-const both = (fn) => [-1, 1].forEach(fn);
 const WHITE = 0xe9e9e4, GREY = 0x9aa0a6, DARK = 0x23262b, STEEL = 0xc9ced2, WOOD = 0x8a5a34, WOOD2 = 0x6d4426, BLACK = 0x141518;
-const at = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(1, 1, 1));
-
-function part(name, build, { reach = 0.9 } = {}) {
-  const m = maker(false);
-  const lay = (mat) => (g, colour = WHITE, t) => m.put(mat === 'plain' ? name : `${name}|${mat}`, 'plain', g, colour, t);
-  // (only what is big enough for its rounded edge to be seen has one)
-  const box = (w, h, d, x = 0, y = 0, z = 0, r = 0.015, turn = [0, 0, 0]) => (r > 0.007 && Math.max(w, h, d) > 0.12 ? m.box(w, h, d, x, y, z, r, turn) : new THREE.BoxGeometry(w, h, d).applyMatrix4(at(x, y, z, ...turn)));
-  const k = { ...m, box, p: lay('plain'), m: lay('metal'), g: lay('glass'), cyl: (r, h, n = 14, r2 = r, open = false) => new THREE.CylinderGeometry(r2, r, h, n, 1, open), ball: (r, a = 12, b = 8) => new THREE.SphereGeometry(r, a, b), lathe: (pts, n = 18) => new THREE.LatheGeometry((pts[0][0] === 0 && pts.at(-1)[1] < pts[0][1] ? [...pts].reverse() : pts).map(([r, y]) => new THREE.Vector2(r, y)), n) };
-  /** A box by its middle */
-  k.b = (w, h, d, x, y, z, colour = WHITE, r = 0.012, turn) => k.p(box(w, h, d, x, y, z, r, turn), colour);
-  k.mb = (w, h, d, x, y, z, colour = STEEL, r = 0.006, turn) => k.m(box(w, h, d, x, y, z, r, turn), colour);
-  k.bar = (pts, r = 0.014, colour = STEEL, sides = 7) => k.m(m.tube(pts, r, sides), colour);
-  k.post = (a, b, r = 0.014, colour = STEEL, sides = 8) => k.m(m.rod(a, b, r, sides), colour);
-  build(k);
-  shade(m.parts, { reach, dusty: false });
-  for (const [n, mats] of m.parts) all.set(n, mats);
-}
 
 // ------------------------------------------------------------------ A supermarket
 const shelf = (k, W, D, levels, face, { H = 1.95, back = true } = {}) => {
@@ -323,4 +305,4 @@ part('vault', (k) => { // a round steel door in its frame, a wheel and its bolts
 part('atm', (k) => { k.b(0.78, 1.85, 0.66, 0, 0.925, 0, 0xd7dbde, 0.05); k.b(0.8, 0.34, 0.68, 0, 1.68, 0.004, 0x17457f, 0.05); k.b(0.6, 0.5, 0.05, 0, 1.24, 0.31, 0x2b3036, 0.02); k.b(0.44, 0.32, 0.02, 0, 1.3, 0.338, BLACK, 0.01); k.b(0.62, 0.05, 0.26, 0, 0.94, 0.38, 0x8f969c, 0.015, [0.14, 0, 0]); for (let r = 0; r < 4; r++) for (let i = 0; i < 3; i++) k.b(0.03, 0.01, 0.024, -0.05 + i * 0.045, 0.99 - r * 0.005, 0.32 + r * 0.035, 0xe8ebed, 0.003, [0.14, 0, 0]); k.b(0.14, 0.03, 0.02, 0.22, 1.02, 0.34, 0x22c55e, 0.004); k.b(0.3, 0.035, 0.02, 0, 0.8, 0.335, BLACK, 0.004); both((s) => k.b(0.02, 0.5, 0.2, s * 0.36, 1.25, 0.42, 0x9aa0a6, 0.008)); });
 part('queue', (k) => { k.m(k.lathe([[0, 0.03], [0.05, 0.035], [0.15, 0.012], [0.16, 0]], 18), 0xc9a23a); k.post([0, 0.02, 0], [0, 0.95, 0], 0.024, 0xd4ae48, 12); k.m(k.ball(0.045, 12, 8), 0xd4ae48, at(0, 0.98, 0)); });
 
-await write(all, `${process.argv[2]}/rooms.glb`, { ratio: 0.5 });
+await finish(`${process.argv[2]}/rooms.glb`);

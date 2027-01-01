@@ -5,6 +5,8 @@ import { Sequence, steps } from '../../interactions/Sequence';
 import type { InteriorDefinition, InteriorNPCDef } from '../InteriorTypes';
 import type { ShellLook } from '../real/RoomShell';
 import { InteriorPrefabs } from '../InteriorPrefabs';
+import { Fitting, placeKit } from '../real/RoomKit';
+import { FITTINGS } from './PlaceFittings';
 import { InteriorNPCMesh } from '../InteriorNPCMesh';
 import { HumanMeshBuilder } from '../../graphics/HumanMeshBuilder';
 import { bakeToGeometry } from '../../graphics/MeshBaker';
@@ -186,7 +188,7 @@ export const PlaceLook: { apply: (look: NonNullable<StationChoice['look']>) => v
 export function lookOf(key: string): ShellLook {
   const dark = /lounge|nightlife|underground|imperial|shrine|rooftop|hustle|cubana/.test(key);
   const inner = /suite|-room$|-floor|-pool|upper|mall/.test(key);
-  return { ceiling: dark ? 'dark' : /market|viewing|amala|suya|salon|barber|polling|ladipo|chop|station|ibinabo|school/.test(key) ? 'boards' : 'tiles', front: !inner };
+  return { ceiling: dark ? 'dark' : /market|viewing|amala|suya|salon|barber|polling|ladipo|chop|station|ibinabo|school/.test(key) ? 'boards' : 'tiles', front: !inner, band: key !== 'lagos-barbers' };
 }
 
 export class PlaceInterior {
@@ -241,6 +243,16 @@ export class PlaceInterior {
       npcs: [],
     };
   }
+
+  /** Plain shapes that say where things stand until the furniture is here (and how they are sat on) */
+  public readonly standIns: THREE.Object3D[] = [];
+  private fitting: Fitting | null = null;
+  /** The furniture is put in as the player comes, behind the fade */
+  public async ready(): Promise<void> {
+    const fit = FITTINGS[this.spec.key];
+    if (fit) await (this.fitting ??= new Fitting(() => this.group, fit, () => this.standIns, placeKit)).ready();
+  }
+  public rewarm(): boolean { return this.fitting?.rewarm() ?? false; }
 
   private isBuilt = false;
   /** Builds the room and its people the first time it is needed (InteriorManager, on the way in) */
@@ -331,7 +343,7 @@ export class PlaceInterior {
     for (const work of PLACE_WORK[this.spec.key] ?? []) work.build?.(b);
     // Keep footprints before build() clears the part buffers (footprints stay on the Builder)
     const furnitureFootprints = b.footprints.slice();
-    for (const part of b.buildRoom(`${this.spec.key} furniture`, width, length, { roughness: 0.7 })) this.group.add(part);
+    for (const part of b.buildRoom(`${this.spec.key} furniture`, width, length, { roughness: 0.7 })) { this.group.add(part); this.standIns.push(part); }
     // What was built (not the people, nor the cards put in before or after): where the seats are found
     this.built = this.group.children.filter((child) => !before.has(child));
     if (this.spec.sign) {

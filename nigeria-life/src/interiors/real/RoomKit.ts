@@ -6,19 +6,23 @@ import { goodsMaterial, labelsReady, pile, type Placed } from './Goods';
 
 /**
  * The furniture of the city's rooms, shaped in tools/rooms/rooms.mjs and read from one file. Pieces that stand together
- * are made into one: its painted and wooden parts one surface, its steel another, its glass a third.
+ * are made into one: its painted and wooden parts one surface, its steel another, its glass a third, its mirrors a fourth.
  */
 export type Put = [name: string, x: number, z: number, turn?: number, y?: number, size?: number | [number, number, number]];
 
 export const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 });
 const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.82 });
 const glass = new THREE.MeshStandardMaterial({ color: 0xdcecf0, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.16, depthWrite: false });
-const MADE_OF = { plain, metal, glass } as const;
+const mirror = new THREE.MeshStandardMaterial({ color: 0xc4d0d6, roughness: 0.05, metalness: 1 });
+const MADE_OF = { plain, metal, glass, mirror } as const;
 
 let kit: Promise<Map<string, THREE.BufferGeometry>> | null = null;
 let parts: Map<string, THREE.BufferGeometry> | null = null;
 /** (asked for again the next time, should it not have come) */
 export const roomKit = () => (kit ??= partsOf('rooms/rooms').then((all) => { if (all.size) parts = all; else kit = null; return all; }));
+/** The pieces of the salons, the gym and the market (tools/rooms/places.mjs), with all the rest */
+let more: Promise<Map<string, THREE.BufferGeometry>> | null = null;
+export const placeKit = () => (more ??= Promise.all([roomKit(), partsOf('rooms/places')]).then(([all, own]) => { if (!own.size || !all.size) { more = null; return new Map(); } return new Map([...all, ...own]); }));
 /** Something small made of the kit in the middle of things (a basket, a bag), once the kit is here */
 export const fromKit = (name: string): THREE.Group | null => (parts?.has(name) ? assemble(parts, name, [[name, 0, 0]]) : null);
 
@@ -56,13 +60,15 @@ export class Fitting {
   private readonly room: () => THREE.Object3D;
   private readonly fit: (parts: Map<string, THREE.BufferGeometry>) => THREE.Object3D[];
   private readonly stands: () => THREE.Object3D[];
-  constructor(room: () => THREE.Object3D, fit: (parts: Map<string, THREE.BufferGeometry>) => THREE.Object3D[], stands: () => THREE.Object3D[] = () => []) {
+  private readonly kit: () => Promise<Map<string, THREE.BufferGeometry>>;
+  constructor(room: () => THREE.Object3D, fit: (parts: Map<string, THREE.BufferGeometry>) => THREE.Object3D[], stands: () => THREE.Object3D[] = () => [], kit = roomKit) {
+    this.kit = kit;
     this.room = room;
     this.fit = fit;
     this.stands = stands;
   }
   ready(): Promise<void> {
-    return (this.done ??= Promise.all([roomKit(), labelsReady()]).then(([parts]) => {
+    return (this.done ??= Promise.all([this.kit(), labelsReady()]).then(([parts]) => {
       if (!parts.size) { this.done = null; return; }
       for (const old of this.stands()) old.removeFromParent();
       for (const o of this.fit(parts)) { o.traverse((c) => c.layers.set(RENDER_LAYERS.INTERIOR)); if (!o.parent) this.room().add(o); }

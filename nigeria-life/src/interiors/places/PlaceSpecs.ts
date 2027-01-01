@@ -13,7 +13,8 @@ import { BONNY_CAMP } from './BonnyCamp';
 import { LEKKI_PHASE_1 } from './LekkiPhase1';
 import { CHRISLAND, GREENSPRINGS } from './School';
 import { attachMarket } from './MarketLife';
-import { dressBarber } from './BarberDressing';
+import { dressBarber, dressSalon } from './BarberDressing';
+import { MARKET_FLOOR } from './PlaceFittings';
 import { teachingHospital as realHospital } from './TeachingHospital';
 import { IKEJA_MALL_UPPER } from '../mall/IkejaMallUpper';
 import type * as THREE from 'three';
@@ -485,7 +486,7 @@ const MARKET: PlaceSpec = {
   build: (b) => {
     // Rows of stalls down the hall, each its own trade
     stall(b, -11, -8, 0xdc2626, (b, x, z) => { pile(b, x - 0.7, z, 0xdc2626); pile(b, x, z, 0xef4444, 0.3); pile(b, x + 0.7, z, 0xf97316, 0.3); });
-    stall(b, -5, -8, 0x16a34a, (b, x, z) => { sack(b, x - 0.8, z - 0.9); sack(b, x, z - 0.9, 0xfef3c7); pile(b, x - 0.4, z, 0xfef9c3); pile(b, x + 0.5, z, 0xa16207); });
+    stall(b, -5, -8, 0x16a34a, (b, x, z) => { pile(b, x - 0.4, z, 0xfef9c3); pile(b, x + 0.5, z, 0xa16207); });
     stall(b, 1, -8, 0xf59e0b, (b, x, z) => { for (let i = 0; i < 5; i++) b.box(0x78350f, 0.18, 0.18, 0.7, x - 0.9 + i * 0.4, 0.92, z, { yaw: 0.3 }); b.box(0xfacc15, 0.9, 0.2, 0.3, x + 0.6, 0.92, z + 0.2); });
     stall(b, 7, -8, 0x7f1d1d, (b, x, z) => { for (let i = 0; i < 4; i++) b.box(0xb91c1c, 0.3, 0.55, 0.12, x - 0.8 + i * 0.5, 1.6, z - 0.3); b.box(0x9f1239, 1.6, 0.12, 0.6, x, 0.92, z); });
     stall(b, -11, -1, 0x0369a1, (b, x, z) => { for (let i = 0; i < 6; i++) b.box(i % 2 ? 0x78350f : 0x94a3b8, 0.5, 0.06, 0.16, x - 0.9 + (i % 3) * 0.6, 0.94 + Math.floor(i / 3) * 0.08, z - 0.2 + Math.floor(i / 3) * 0.3, { yaw: 0.4 }); });
@@ -496,9 +497,8 @@ const MARKET: PlaceSpec = {
     b.box(0x78350f, 6, 0.9, 0.08, 10, 0, 6).box(0x78350f, 6, 0.9, 0.08, 10, 0, 10).box(0x78350f, 0.08, 0.9, 4, 7, 0, 8).box(0x78350f, 0.08, 0.9, 4, 13, 0, 8);
     goat(b, 9, 7.2, 0.6); goat(b, 11.2, 8.4, -1.2, 0xf5f5f4); goat(b, 9.6, 9.1, 2.4, 0x78350f); goat(b, 12, 6.9, 0.2, 0x292524);
     b.box(0xa16207, 1.6, 1, 1, 4.5, 0, 8).box(0xf5f5f4, 0.25, 0.3, 0.35, 4.2, 1, 8).box(0xb45309, 0.25, 0.3, 0.35, 4.8, 1, 8.1);
-    // Baskets down the aisle
-    for (let i = 0; i < 6; i++) b.cylinder(0xa16207, 0.35, 0.35, -12 + i * 1.2, 0, 7, { sides: 10 }).dome([0xdc2626, 0xf97316, 0xfacc15][i % 3], 0.3, -12 + i * 1.2, 0.35, 7);
-    marketAtmosphere(b);
+    // Sacks and baskets set down in the way
+    for (const [x, z] of MARKET_FLOOR) b.cylinder(0xa16207, 0.32, 0.45, x, 0, z, { sides: 10 });
   },
   staff: [
     { name: 'Mama Bisi', title: 'Pepper & tomato seller', at: [-11, -9.4], facing: 0, outfit: 0xdb2777, gender: 'female', says: 'Customer! Fresh pepper, rodo, tatashe, tomato. I go do you well!' },
@@ -824,6 +824,8 @@ const SPECS: PlaceSpec[] = [
     b.box(0xe5e7eb, 1.4, 0.06, 1.6, 9.25, 0, -4.2);
     b.cylinder(0x94a3b8, 0.03, 2.25, 9.84, 0, -4.2).box(0x94a3b8, 0.34, 0.04, 0.06, 9.7, 2.22, -4.2).cylinder(0xcbd5e1, 0.14, 0.04, 9.56, 2.16, -4.2);
     b.box(0xe0f2fe, 1.5, 2.0, 0.05, 9.25, 0.1, -3.36);
+    // Bikes, kettlebells, the squat rack, the pulleys and the punch bag (their shapes: PlaceFittings)
+    b.occupy(-9.3, -8.1, -2, 2, 1.1).occupy(9.3, 9.9, 4.2, 6.2, 0.6).occupy(2.5, 4.7, -7.9, -6.3, 2.3).occupy(5.7, 7.3, -8.6, -7.4, 2.3).occupy(6.1, 7.1, 6.2, 7.2, 2.4);
   }, [{ name: 'Coach Tunde', title: 'Trainer', at: [0, -3], facing: 0, outfit: 0xea580c, gender: 'male', says: 'Oya, ten more! Pain is temporary!' }], [
     { id: 'treadmill', name: '🏃 Treadmill', at: [-8, -6], stand: [-8, -6], who: 'Coach Tunde', role: 'Trainer', text: 'Day pass?', choices: [{ label: 'Run for half an hour (day pass)', price: 15000, note: 'Health +10, Fitness', arms: 'swing', seconds: 6, effect: (be) => { need({ health: 10, energy: -20, hygiene: -20 })(be as never); (be as unknown as { addSkillExp(s: string, n: number): void }).addSkillExp('fitness', 2); }, said: 'Five kilometres. Your legs are shaking. Fitness up.' }] },
     { id: 'weights', name: '🏋️ Weights', at: [4, 0], stand: [4, 1.1], who: 'Coach Tunde', role: 'Trainer', text: 'Bench or squat?', choices: [{ label: 'Lift with the trainer', price: 15000, note: 'Health +10, Fitness', arms: 'carry', seconds: 6, effect: (be) => { need({ health: 10, energy: -20, hygiene: -20 })(be as never); (be as unknown as { addSkillExp(s: string, n: number): void }).addSkillExp('fitness', 2); }, said: 'The coach shouted till the last rep. Fitness up.' }] },
@@ -1486,11 +1488,12 @@ const OUTDOOR: PlaceSpec[] = [
 const barberChair = styleChair;
 
 const SIDE: PlaceSpec[] = [
-  venue('allen-salon', 'Allen Hair & Barbing Salon', 'Allen Avenue · salon', 'Braids · Fades · Nails', '#db2777', 0xf5f5f4, 0xfbcfe8, (b) => {
+  venue('allen-salon', 'Allen Hair & Barbing Salon', 'Allen Avenue · salon', 'Braids · Fades · Nails', '#db2777', 0xf5f5f4, 0xfbcfe8, (b, room) => {
     for (const x of [-5, -2.5]) barberChair(b, x, -4);
     for (const x of [2.5, 5]) barberChair(b, x, -4);
     table(b, -4, 3, 0xf8fafc, 2, 0xdb2777);
     bench(b, 3, 4.5, 4, 0x111827);
+    if (room) dressSalon(b, room);
   }, [
     { name: 'Oga Kaka', title: 'Barber', at: [-3.7, -3.3], facing: 0, outfit: 0x111827, gender: 'male', says: 'Low cut? Punk? Skin fade? Sit down, I go do you well.' },
     { name: 'Aunty Joy', title: 'Stylist', at: [3.7, -3.3], facing: 0, outfit: 0xdb2777, gender: 'female', says: 'Braids, wash and set, nails. Sit down, my dear.' },

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { dado } from '../real/Dado';
 import type { Builder } from '../../world/kit/ArchKit';
 import { board, footballScreen } from '../buka/BukaDressing';
 import { buildRealFurniture } from '../../housing/real/RealFurniture';
@@ -16,21 +17,6 @@ const L = 12;
 const BACK = -L / 2 + 0.22;
 
 const font = (size: number, weight = 800) => `${weight} ${size}px "Righteous", "Arial Black", system-ui, sans-serif`;
-
-function mirror(): THREE.Mesh {
-  return board(1.1, 0.9, 260, (g, w, h) => {
-    g.fillStyle = '#a16207';
-    g.fillRect(0, 0, w, h);
-    const glass = g.createLinearGradient(0, 0, w, h);
-    glass.addColorStop(0, '#e0f2fe');
-    glass.addColorStop(0.45, '#bae6fd');
-    glass.addColorStop(0.5, '#f8fafc');
-    glass.addColorStop(0.55, '#bae6fd');
-    glass.addColorStop(1, '#7dd3fc');
-    g.fillStyle = glass;
-    g.fillRect(12, 12, w - 24, h - 24);
-  }, 0.25);
-}
 
 function hairstyles(): THREE.Mesh {
   return board(1.0, 1.3, 300, (g, w, h) => {
@@ -68,7 +54,7 @@ function hairstyles(): THREE.Mesh {
   });
 }
 
-function priceList(): THREE.Mesh {
+function priceList(items: Array<[string, string]>): THREE.Mesh {
   return board(0.95, 1.2, 300, (g, w, h) => {
     g.fillStyle = '#b91c1c';
     g.fillRect(0, 0, w, h);
@@ -80,7 +66,6 @@ function priceList(): THREE.Mesh {
     g.fillText('PRICE LIST', w / 2, 50);
     g.textAlign = 'left';
     g.font = font(17, 600);
-    const items: Array<[string, string]> = [['Low cut', '1,500'], ['Skin fade', '2,000'], ['Low fade', '2,500'], ['High fade', '3,000'], ['Afro', '2,000'], ['Waves', '3,500'], ['Beard trim', '1,000'], ['Dye', '2,500']];
     items.forEach(([name, price], i) => {
       g.fillStyle = '#1f2937';
       g.fillText(name, 26, 96 + i * 36);
@@ -106,18 +91,16 @@ function on(room: THREE.Group, m: THREE.Mesh, x: number, y: number): void {
 }
 
 export function dressBarber(b: Builder, room: THREE.Group): void {
-  // A red dado along the back wall with a white band, as the shop's own colours
-  b.box(0x991b1b, W - 0.4, 1.0, 0.04, 0, 0, BACK, { solid: false });
-  b.box(0xffffff, W - 0.4, 0.07, 0.05, 0, 1.0, BACK + 0.005, { solid: false });
+  // Red gloss paint round the walls with a white band, the shop's own colours
+  room.add(dado(W / 2 - 0.2, L / 2 - 0.2, { from: [138, 26, 26], to: [120, 20, 20], height: 1.0 }));
   // A framed mirror before each chair, a shelf of combs, sprays and powder under each
   for (const x of [-4.2, -1.4, 1.4]) {
-    on(room, mirror(), x, 1.45);
     b.box(0xe7e5e4, 1.0, 0.04, 0.22, x, 0.95, BACK + 0.11, { solid: false });
     for (let k = 0; k < 4; k++) b.cylinder([0x1d4ed8, 0xf8fafc, 0x111827, 0xdc2626][k], 0.035, 0.16 + (k % 2) * 0.06, x - 0.36 + k * 0.24, 0.99, BACK + 0.12, { sides: 8, solid: false });
   }
   // The hairstyles poster, the price list, the football
   on(room, hairstyles(), -5.9, 2.05);
-  on(room, priceList(), 3.05, 2.05);
+  on(room, priceList([['Low cut', '1,500'], ['Skin fade', '2,000'], ['Low fade', '2,500'], ['High fade', '3,000'], ['Afro', '2,000'], ['Waves', '3,500'], ['Beard trim', '1,000'], ['Dye', '2,500']]), 3.05, 2.05);
   const tv = footballScreen();
   tv.scale.setScalar(0.62);
   on(room, tv, 4.75, 2.25);
@@ -139,4 +122,14 @@ export function dressBarber(b: Builder, room: THREE.Group): void {
   // A fan in the corner, a plant by the door
   real(room, 'standing_fan', 6.2, -2.0, -2.4);
   real(room, 'pachira_aquatica', -6.1, 5.0, 0);
+}
+
+/** A hair salon: its prices and the styles on the wall between the mirrors, a plant by the window; what stands by the walls takes its floor */
+export function dressSalon(b: Builder, room: THREE.Group): void {
+  for (const [m, x] of [[hairstyles(), -0.62], [priceList([['Low cut & shave', '5,000'], ['Skin fade', '8,000'], ['Knotless braids', '35,000'], ['Wash and set', '12,000'], ['Mani & pedi', '15,000']]), 0.62]] as const) {
+    m.position.set(x, 2.0, -6.76);
+    room.add(m);
+  }
+  b.occupy(6.7, 7.9, -0.75, 1.35, 1).occupy(-7.9, -6.6, -2.4, -0.2, 1).occupy(-7.95, -7.5, 1.6, 4.6, 2).occupy(-7.95, -7.5, 0.2, 0.9, 0.9);
+  real(room, 'pachira_aquatica', 7.1, 5.9, 0);
 }
