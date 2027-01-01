@@ -39,3 +39,4 @@ tools/characters/node_modules/
 
 # Pictures the ridelegs suite takes for looking at
 tests/e2e/ridelegs-shots/
+__pycache__/
