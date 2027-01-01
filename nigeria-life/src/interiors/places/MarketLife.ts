@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PlaceInterior } from './PlaceInterior';
 import { Kit, M } from '../airport/TerminalKit';
 import { MallCrowd, MallPlayer, type CrowdSpot } from '../mall/MallCrowd';
+import { MARKET_HEAPS } from './PlaceFittings';
 import { SignSheet } from '../../world/kit/SignSheet';
 import { relight } from '../mall/MallKit';
 
@@ -41,6 +42,9 @@ export function attachMarket(room: PlaceInterior): void {
     room.block(x, z, 0.62, 1.22, 0.9);
     sheet.add([name, sub], bg, '#ffffff', 2.2, 0.55, x + (yaw ? -1.03 : 1.03), 2.72, z, yaw ? -Math.PI / 2 : Math.PI / 2);
   });
+  // (and the coolers set out before the plastics stall)
+  room.block(-13.95, -5.2, 0.2, 1.1, 0.45);
+  for (const [x, z] of MARKET_HEAPS) room.block(x, z, 0.4, 1.1, 0.98);
   const plain = k.build('market life');
   g.add(plain);
   room.standIns.push(plain);
@@ -50,18 +54,20 @@ export function attachMarket(room: PlaceInterior): void {
   // The crowd: buyers from stall to stall, porters, people at the edge stalls
   const nodes: Array<[number, number]> = [];
   const links: Array<[number, number]> = [];
-  for (const x of [-13.4, -8, -2, 4, 10, 13.2]) for (const z of [11.5, 4.6, 2.4, -4.6]) nodes.push([x, z]);
+  // (the last way down the hall keeps off the goat pen's rails at the front, and the wholesaler behind)
+  for (const x of [-13.4, -8, -2, 4, 10, 13.2]) for (const z of [11.8, 4.6, 2.4, -4.6]) nodes.push([x === 13.2 ? (z > 3 ? 14.1 : 11.9) : x, z]);
   const per = 4;
   for (let c = 0; c < 6; c++) for (let r = 0; r < per; r++) {
     const i = c * per + r;
-    if (r + 1 < per) links.push([i, i + 1]);
+    // No way through the coop or the pen
+    if (r + 1 < per && !(r === 0 && (c === 3 || c === 4))) links.push([i, i + 1]);
     if (c + 1 < 6) links.push([i, i + per]);
   }
   const spots: CrowdSpot[] = [];
   for (const [x, z] of STALLS) spots.push({ x: x + 0.6, z: z + 1.6, yaw: Math.PI, group: 'mall', stay: [5, 12], mode: 'talk' });
-  for (const [x, z, yaw] of EDGE) spots.push({ x: x + (yaw ? -1.4 : 1.4), z, yaw: yaw ? Math.PI / 2 : -Math.PI / 2, group: 'mall', stay: [4, 10] });
-  spots.push({ x: 10, z: 11.6, yaw: Math.PI, group: 'mall', stay: [6, 12], mode: 'talk' });
-  const door = nodes.findIndex(([x, z]) => x === -2 && z === 11.5);
+  for (const [x, z, yaw] of EDGE) spots.push({ x: x + (yaw ? -1.4 : z === -5.2 ? 1.6 : 1.4), z, yaw: yaw ? Math.PI / 2 : -Math.PI / 2, group: 'mall', stay: [4, 10] });
+  spots.push({ x: 8.3, z: 10.8, yaw: Math.PI, group: 'mall', stay: [6, 12], mode: 'talk' });
+  const door = nodes.findIndex(([x, z]) => x === -2 && z === 11.8);
   const crowd = new MallCrowd({
     nodes, links, doors: [door], spots, seats: [],
     shoppers: 0, walkers: 18,

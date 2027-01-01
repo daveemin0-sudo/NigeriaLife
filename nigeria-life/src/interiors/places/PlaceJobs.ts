@@ -97,7 +97,7 @@ export const PLACE_WORK: Record<string, WorkSpec[]> = {
     ]),
   ],
   'i-fitness': [W('i-fitness-lekki',
-    { name: 'Mrs Ibru', title: 'Gym manager', at: [-8.5, 6], facing: HALF, outfit: 0xea580c, gender: 'female', says: 'Our trainers work by the session. Are you fit enough?' },
+    { name: 'Mrs Ibru', title: 'Gym manager', at: [-6.7, 6.75], facing: Math.PI, outfit: 0xea580c, gender: 'female', says: 'Our trainers work by the session. Are you fit enough?' },
     'train a client',
     'Trainers are paid by the session',
     'Your client is on the treadmill.',

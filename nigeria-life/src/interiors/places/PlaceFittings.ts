@@ -22,7 +22,7 @@ function barbers(parts: Parts): THREE.Object3D[] {
     assemble(parts, 'barbers', [
       ...chairs([[-4.2, 'barberchair', 'vanity'], [-1.4, 'barberchair', 'vanity'], [1.4, 'barberchair', 'vanity']], -3.6),
       ['bench', -3.25, 3.6, Math.PI, 0, [0.87, 1, 1]], ['bench', -1.15, 3.6, Math.PI, 0, [0.87, 1, 1]], ['papers2', -3.9, 3.6, 0.3, 0.46],
-      ['barbercounter', 4.6, 0.4], ['towels', 3.7, 0.62, 0, 1.09, [0.8, 0.8, 0.8]], ['pole', 6.2, 3.2],
+      ['barbercounter', 4.6, 0.4], ['towels', 3.7, 0.62, 0, 1.09, [0.8, 0.8, 0.8]], ['pole', 6.2, 3.2], ['dispenser', 6.5, 1.9, -HALF],
     ]),
     assemble(parts, 'barbers shelf', [shelf], goods),
   ];
@@ -33,7 +33,8 @@ const salon = (parts: Parts): THREE.Object3D[] => [
     ...chairs([[-5, 'stylechair', 'vanity'], [-2.5, 'stylechair', 'vanity'], [2.5, 'stylechair', 'vanitywhite'], [5, 'stylechair', 'vanitywhite']], -4),
     ['nailtable', -4, 3, 0, 0, [1.15, 1, 1.5]], ['softchair', -4, 2.02], ['softchair', -4, 3.98, Math.PI],
     ['sofa', 1.9, 4.5, Math.PI], ['sofa', 4.15, 4.5, Math.PI],
-    ['hooddryer', 7.25, 0.9, -HALF], ['hooddryer', 7.25, -0.3, -HALF], ['washunit', -7.0, -1.9, HALF], ['washunit', -7.0, -0.7, HALF], ['towels', -7.72, 0.55, HALF, 0.9],
+    ['hooddryer', 7.25, 0.9, -HALF], ['hooddryer', 7.25, -0.3, -HALF], ['washunit', -7.0, -1.9, HALF], ['washunit', -7.0, -0.7, HALF], ['towelshelf', -7.72, 0.55, HALF, 0.9], ['towels', -7.72, 0.55, HALF, 0.9],
+    ['telly', 7.84, 3.4, -HALF, 2.1], ['dispenser', 7.6, 2.3, -HALF],
   ]),
   assemble(parts, 'salon hair', [['hairwall', -7.84, 3.1, HALF]]),
 ];
@@ -43,10 +44,10 @@ const gym = (parts: Parts): THREE.Object3D[] => [
     ...[0, 1, 2, 3, 4].map((i): Put => ['treadmill', -8 + i * 2.2, -6]),
     ...[[4, 0], [6.5, 0], [4, 2.5], [6.5, 2.5]].map(([x, z]): Put => ['benchpress', x, z]),
     ...[-1.7, 0, 1.7].map((z): Put => ['spinbike', -8.7, z, -HALF]),
-    ['dumbbells', 9.5, 1], ['kettles', 9.6, 5.2], ['mats', -4.6, 1.5], ['gymdesk', -6, 6],
+    ['dumbbells', 9.5, 1], ['kettles', 9.6, 5.2], ['mats', -4.6, 1.5], ['gymdesk', -6, 6], ['dispenser', -9.55, 3.4, HALF],
   ]),
   assemble(parts, 'gym racks', [['squatrack', 3.6, -7.2], ['cables', 6.5, -7.9], ['punchbag', 6.6, 6.4, Math.PI]]),
-  assemble(parts, 'gym shower', [['shower', 9.22, -4.16]]),
+  assemble(parts, 'gym shower', [['shower', 9.05, -4.16]]),
   assemble(parts, 'gym mirror', [['wallmirror', -4, -8.8]]),
 ];
 
@@ -65,6 +66,11 @@ export const MARKET_FLOOR: Array<[x: number, z: number, what: string]> = [
   [-5.95, -7.0, 'sackrice'], [-4.05, -7.02, 'sackgarri'], [-6.5, -7.35, 'sackbeans'], [-3.5, -7.4, 'sackrice'],
   [-12.1, 7, 'baskettomato'], [-11.3, 7.35, 'basketonion'], [-11.9, 7.85, 'basketorange'], [-7.6, 7.1, 'basketorange'], [-6.8, 7.3, 'baskettomato'], [-3.1, 7.2, 'basketonion'], [-9.4, -6.95, 'headpan'], [2.6, -7.0, 'basketorange'],
 ];
+/** Cloth hung in lengths down the bare walls, and the wholesalers' bales under it */
+export const MARKET_RAILS: Array<[x: number, z: number, turn: number]> = [
+  [-15.72, 5.2, HALF], [-15.72, 9.6, HALF], [15.72, 5.2, -HALF], [15.72, 9.6, -HALF], [-9.6, -12.72, 0], [5.9, -12.72, 0],
+];
+export const MARKET_HEAPS: Array<[x: number, z: number]> = [[-15.1, 5.2], [-15.1, 9.6], [15.1, 5.2]];
 export const MARKET_BALES: Array<[x: number, y: number, z: number]> = [0, 1, 2, 3, 4, 5].map((i) => [1.4 + (i % 2) * 1.1, Math.floor(i / 2) * 0.49, 10.6]);
 
 function market(parts: Parts): THREE.Object3D[] {
@@ -89,6 +95,8 @@ function market(parts: Parts): THREE.Object3D[] {
       rows.forEach((what, r) => { for (let i = 0; i < 12; i++) stock.push([what[Math.floor(i / 2)], x + facing * (0.38 - r * 0.33), 0.91 + r * 0.03, z - facing * (-1.02 + i * 0.185), turn]); });
     }
   }
+  for (const [x, z, turn] of MARKET_RAILS) near[x < -2 ? 0 : 1].push(['clothrail', x, z, turn]);
+  for (const [x, z] of MARKET_HEAPS) for (const [dz, y] of [[-0.55, 0], [0.55, 0], [0.05, 0.49]]) near[x < -2 ? 0 : 1].push(['bale', x, z + dz, HALF, y]);
   // Cubes and tins among the spices
   for (let i = 0; i < 10; i++) stock.push([(['cubes', 'tomato', 'cubes', 'sardine'] as GoodName[])[i % 4], -5.95 + i * 0.2, 0.91, -1.36, 0]);
   const low = assemble(parts, 'market goods on the floor', [

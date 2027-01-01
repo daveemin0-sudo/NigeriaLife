@@ -495,6 +495,8 @@ const MARKET: PlaceSpec = {
     stall(b, 7, -1, 0x7c3aed, (b, x, z) => { for (let i = 0; i < 5; i++) b.box([0xe11d48, 0x0ea5e9, 0xfacc15, 0x10b981, 0x7c3aed][i], 0.4, 0.25, 0.9, x - 0.9 + i * 0.45, 0.92, z); });
     // The goat pen, with goats in it, and a coop of chickens beside it
     b.box(0x78350f, 6, 0.9, 0.08, 10, 0, 6).box(0x78350f, 6, 0.9, 0.08, 10, 0, 10).box(0x78350f, 0.08, 0.9, 4, 7, 0, 8).box(0x78350f, 0.08, 0.9, 4, 13, 0, 8);
+    // (the whole pen is solid: nobody goes through the rails to the goats)
+    b.occupy(7, 13, 6, 10, 0.95);
     goat(b, 9, 7.2, 0.6); goat(b, 11.2, 8.4, -1.2, 0xf5f5f4); goat(b, 9.6, 9.1, 2.4, 0x78350f); goat(b, 12, 6.9, 0.2, 0x292524);
     b.box(0xa16207, 1.6, 1, 1, 4.5, 0, 8).box(0xf5f5f4, 0.25, 0.3, 0.35, 4.2, 1, 8).box(0xb45309, 0.25, 0.3, 0.35, 4.8, 1, 8.1);
     // Sacks and baskets set down in the way
@@ -509,7 +511,7 @@ const MARKET: PlaceSpec = {
     { name: 'Mama Ngozi', title: 'Spice seller', at: [-5, -2.4], facing: 0, outfit: 0xea580c, gender: 'female', says: 'Curry, thyme, Maggi, crayfish, ogiri. Everything for your soup.' },
     { name: 'Oga Femi', title: 'Oil seller', at: [1, -2.4], facing: 0, outfit: 0x15803d, gender: 'male', says: 'Palm oil, groundnut oil, by litre or keg.' },
     { name: 'Alhaja Kudi', title: 'Cloth seller', at: [7, -2.4], facing: 0, outfit: 0x7c3aed, gender: 'female', says: 'Original lace, Ankara, aso-oke. Owambe ready!' },
-    { name: 'Baba Sule', title: 'Goat seller', at: [10, 11], facing: Math.PI, outfit: 0xf8fafc, gender: 'male', says: 'Healthy goat! Ram for Sallah. Chicken too.' },
+    { name: 'Baba Sule', title: 'Goat seller', at: [11.5, 10.9], facing: -Math.PI / 2, outfit: 0xf8fafc, gender: 'male', says: 'Healthy goat! Ram for Sallah. Chicken too.' },
   ],
   attach: attachMarket,
   stations: [
@@ -824,14 +826,16 @@ const SPECS: PlaceSpec[] = [
     b.box(0xe5e7eb, 1.4, 0.06, 1.6, 9.25, 0, -4.2);
     b.cylinder(0x94a3b8, 0.03, 2.25, 9.84, 0, -4.2).box(0x94a3b8, 0.34, 0.04, 0.06, 9.7, 2.22, -4.2).cylinder(0xcbd5e1, 0.14, 0.04, 9.56, 2.16, -4.2);
     b.box(0xe0f2fe, 1.5, 2.0, 0.05, 9.25, 0.1, -3.36);
-    // Bikes, kettlebells, the squat rack, the pulleys and the punch bag (their shapes: PlaceFittings)
-    b.occupy(-9.3, -8.1, -2, 2, 1.1).occupy(9.3, 9.9, 4.2, 6.2, 0.6).occupy(2.5, 4.7, -7.9, -6.3, 2.3).occupy(5.7, 7.3, -8.6, -7.4, 2.3).occupy(6.1, 7.1, 6.2, 7.2, 2.4);
+    // The benches as wide as their bars
+    for (const x of [4, 6.5]) for (const z of [0, 2.5]) b.occupy(x - 1.05, x + 1.05, z - 0.62, z + 0.68, 1.1);
+    // Bikes, kettlebells, the squat rack, the pulleys, the punch bag and the water (their shapes: PlaceFittings)
+    b.occupy(-9.3, -8.1, -2, 2, 1.1).occupy(9.3, 9.9, 4.2, 6.2, 0.6).occupy(2.5, 4.7, -7.9, -6.3, 2.3).occupy(5.7, 7.3, -8.6, -7.4, 2.3).occupy(6.1, 7.1, 6.2, 7.2, 2.4).occupy(-9.75, -9.35, 3.2, 3.6, 1.3);
   }, [{ name: 'Coach Tunde', title: 'Trainer', at: [0, -3], facing: 0, outfit: 0xea580c, gender: 'male', says: 'Oya, ten more! Pain is temporary!' }], [
-    { id: 'treadmill', name: '🏃 Treadmill', at: [-8, -6], stand: [-8, -6], who: 'Coach Tunde', role: 'Trainer', text: 'Day pass?', choices: [{ label: 'Run for half an hour (day pass)', price: 15000, note: 'Health +10, Fitness', arms: 'swing', seconds: 6, effect: (be) => { need({ health: 10, energy: -20, hygiene: -20 })(be as never); (be as unknown as { addSkillExp(s: string, n: number): void }).addSkillExp('fitness', 2); }, said: 'Five kilometres. Your legs are shaking. Fitness up.' }] },
-    { id: 'weights', name: '🏋️ Weights', at: [4, 0], stand: [4, 1.1], who: 'Coach Tunde', role: 'Trainer', text: 'Bench or squat?', choices: [{ label: 'Lift with the trainer', price: 15000, note: 'Health +10, Fitness', arms: 'carry', seconds: 6, effect: (be) => { need({ health: 10, energy: -20, hygiene: -20 })(be as never); (be as unknown as { addSkillExp(s: string, n: number): void }).addSkillExp('fitness', 2); }, said: 'The coach shouted till the last rep. Fitness up.' }] },
+    { id: 'treadmill', name: '🏃 Treadmill', at: [-8, -6.8], stand: [-8, -6], who: 'Coach Tunde', role: 'Trainer', text: 'Day pass?', choices: [{ label: 'Run for half an hour (day pass)', price: 15000, note: 'Health +10, Fitness', arms: 'swing', legs: 'walk', seconds: 6, effect: (be) => { need({ health: 10, energy: -20, hygiene: -20 })(be as never); (be as unknown as { addSkillExp(s: string, n: number): void }).addSkillExp('fitness', 2); }, said: 'Five kilometres. Your legs are shaking. Fitness up.' }] },
+    { id: 'weights', name: '🏋️ Weights', at: [4, 0], stand: [4, 1.1], who: 'Coach Tunde', role: 'Trainer', text: 'Bench or squat?', choices: [{ label: 'Lift with the trainer', price: 15000, note: 'Health +10, Fitness', arms: 'carry', holds: 'curlbar', seconds: 6, effect: (be) => { need({ health: 10, energy: -20, hygiene: -20 })(be as never); (be as unknown as { addSkillExp(s: string, n: number): void }).addSkillExp('fitness', 2); }, said: 'The coach shouted till the last rep. Fitness up.' }] },
     { id: 'shower', name: '🚿 Shower', at: [9.85, -4.2], stand: [9.15, -4.2], who: 'Changing room', role: 'i-Fitness', text: 'Towels and soap at the desk. Hot water today.', choices: [{ label: 'Shower and change', note: 'Hygiene full', arms: 'reach', seconds: 5, effect: (be) => { (be as unknown as { takeShower(): void }).takeShower(); }, said: '🚿 Hot water, soap and a clean towel. Fresh again.' }] },
-    { id: 'desk', name: '💳 Membership', at: [-6, 6], stand: [-6, 4.7], who: 'Front desk', role: 'i-Fitness', text: 'Monthly membership?', choices: [{ label: 'Monthly membership', price: 120000, note: 'Health +15', effect: need({ health: 15 }), said: 'Card on your phone. See you every morning by six.' }] },
-  ], [{ at: [-5.8, -6], facing: Math.PI, outfit: 0x2563eb }, { at: [6.5, 2.5], facing: 0, outfit: 0xdb2777, gender: 'female' }]),
+    { id: 'desk', name: '💳 Membership', at: [-5.2, 6], stand: [-5.2, 4.7], who: 'Front desk', role: 'i-Fitness', text: 'Monthly membership?', choices: [{ label: 'Monthly membership', price: 120000, note: 'Health +15', effect: need({ health: 15 }), said: 'Card on your phone. See you every morning by six.' }] },
+  ], [{ at: [-5.8, -6], facing: Math.PI, outfit: 0x2563eb, wear: 'casual_tee', runs: 0.06 }, { at: [8.75, 2.2], facing: Math.PI / 2, outfit: 0xdb2777, gender: 'female', wear: 'casual_tee' }]),
   venue('lekki-conservation', 'Lekki Conservation Centre', 'Lekki · nature park', 'Canopy walk · Nature trail', '#166534', 0x3f6212, 0x166534, (b, room) => {
     // Horizon forest past the rails — no grey void
     if (room) attachOpenAirPark(room, 44, 52);
@@ -1498,16 +1502,16 @@ const SIDE: PlaceSpec[] = [
     { name: 'Oga Kaka', title: 'Barber', at: [-3.7, -3.3], facing: 0, outfit: 0x111827, gender: 'male', says: 'Low cut? Punk? Skin fade? Sit down, I go do you well.' },
     { name: 'Aunty Joy', title: 'Stylist', at: [3.7, -3.3], facing: 0, outfit: 0xdb2777, gender: 'female', says: 'Braids, wash and set, nails. Sit down, my dear.' },
   ], [
-    { id: 'barber', name: '💈 The barber’s chair', at: [-2.5, -4], stand: [-2.5, -2.8], who: 'Oga Kaka', role: 'Barber', text: 'Which cut?', choices: [
+    { id: 'barber', name: '💈 The barber’s chair', at: [-2.5, -4], stand: [-2.5, -2.8], tended: {}, who: 'Oga Kaka', role: 'Barber', text: 'Which cut?', choices: [
       { label: 'A low cut and a shave', price: 5000, note: 'Hygiene +15', sit: true, seconds: 6, effect: need({ hygiene: 15, social: 5 }), said: 'Clippers buzzing, a hot towel, a clean shave. You look fresh.' },
       { label: 'A skin fade with a design', price: 8000, note: 'Hygiene +15, Social +10', sit: true, seconds: 7, effect: need({ hygiene: 15, social: 10 }), said: 'A sharp fade and a line cut into the side. Everybody will ask who cut it.' },
     ] },
-    { id: 'braids', name: '💇 Braids & styling', at: [2.5, -4], stand: [2.5, -2.8], who: 'Aunty Joy', role: 'Stylist', text: 'What are we doing today?', choices: [
+    { id: 'braids', name: '💇 Braids & styling', at: [2.5, -4], stand: [2.5, -2.8], tended: {}, who: 'Aunty Joy', role: 'Stylist', text: 'What are we doing today?', choices: [
       { label: 'Knotless braids', price: 35000, note: 'Social +20', sit: true, seconds: 9, effect: need({ social: 20, fun: 5 }), said: 'Three hours of gist and Nollywood on the TV, and long knotless braids.' },
       { label: 'A wash and set', price: 12000, note: 'Hygiene +20', sit: true, seconds: 6, effect: need({ hygiene: 20, social: 5 }), said: 'Washed, conditioned, set and shining.' },
     ] },
-    { id: 'nails', name: '💅 Nails', at: [-4, 3], stand: [-4, 4.2], who: 'Aunty Joy', role: 'Stylist', text: 'Manicure? Pedicure? Both?', choices: [
-      { label: 'A manicure and pedicure', price: 15000, note: 'Hygiene +15, Fun +10', sit: true, seconds: 6, effect: need({ hygiene: 15, fun: 10 }), said: 'Filed, polished, done. Gold on the tips.' },
+    { id: 'nails', name: '💅 Nails', at: [-4, 3], stand: [-4, 4.2], tended: { seat: [-4, 2.02, 0] }, who: 'Aunty Joy', role: 'Stylist', text: 'Manicure? Pedicure? Both?', choices: [
+      { label: 'A manicure and pedicure', price: 15000, note: 'Hygiene +15, Fun +10', sit: true, seconds: 9, effect: need({ hygiene: 15, fun: 10 }), said: 'Filed, polished, done. Gold on the tips.' },
     ] },
   ], [{ at: [5, -3.6], facing: Math.PI, outfit: 0x2563eb, sit: true }, { at: [2, 4.4], facing: Math.PI, outfit: 0xfacc15, sit: true, gender: 'female' }], [16, 14]),
 
@@ -1627,7 +1631,7 @@ const LAGOS_BARBERS: PlaceSpec = {
   name: 'Lagos Executive Barbershop',
   district: 'Lagos Island · Broad Street',
   room: { width: 14, length: 12, height: 3.6, floor: 0xd6d3d1, wall: 0xf5f0e6 },
-  sign: { text: 'LAGOS BARBERS', sub: 'Low cut · Fade · Afro · Waves', bg: '#b91c1c' },
+  sign: { text: 'LAGOS BARBERS', sub: 'Low cut · Fade · Afro · Waves', bg: '#b91c1c', at: [-1.4, 2.98, 0.6] },
   build: (b, room) => {
     // Three chairs along the mirror wall, a waiting bench by the door, the clipper counter
     for (const x of [-4.2, -1.4, 1.4]) barberChair(b, x, -3.6);
@@ -1650,7 +1654,7 @@ const LAGOS_BARBERS: PlaceSpec = {
     { id: 'wait', name: '🪑 The waiting bench', at: [-1.2, 3.6], stand: [-1.2, 2.4], who: 'Master Kazeem', role: 'Barber', text: 'Have a seat. I go soon call you.', choices: [
       { label: 'Wait for the chair', note: 'No charge', sit: true, seconds: 3, said: 'You wait. The clippers buzz on the customer ahead of you. Then he nods you over.' },
     ] },
-    { id: 'chair', name: '💈 The barber’s chair', at: [-1.4, -3.6], stand: [-1.4, -2.1], who: 'Master Kazeem', role: 'Barber', text: 'Which cut? The price is on it. You pay when I finish.', choices: [
+    { id: 'chair', name: '💈 The barber’s chair', at: [-1.4, -3.6], stand: [-1.4, -2.1], tended: {}, who: 'Master Kazeem', role: 'Barber', text: 'Which cut? The price is on it. You pay when I finish.', choices: [
       cut('A low cut', 1500, 'low_cut', 'Clippers over the crown, a clean edge. You stand up with a low cut.', 'none'),
       cut('A skin fade', 2000, 'buzz', 'Taken down to the skin at the sides, a shadow on top. Fresh.', 'stubble'),
       cut('A low fade', 2500, 'fade', 'Full on top, faded low. He dusts your neck with the brush.', 'none'),

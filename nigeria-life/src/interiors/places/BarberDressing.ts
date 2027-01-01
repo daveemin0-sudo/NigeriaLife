@@ -100,11 +100,11 @@ export function dressBarber(b: Builder, room: THREE.Group): void {
   }
   // The hairstyles poster, the price list, the football
   on(room, hairstyles(), -5.9, 2.05);
-  on(room, priceList([['Low cut', '1,500'], ['Skin fade', '2,000'], ['Low fade', '2,500'], ['High fade', '3,000'], ['Afro', '2,000'], ['Waves', '3,500'], ['Beard trim', '1,000'], ['Dye', '2,500']]), 3.05, 2.05);
+  on(room, priceList([['Low cut', '1,500'], ['Skin fade', '2,000'], ['Low fade', '2,500'], ['High fade', '3,000'], ['Afro', '2,000'], ['Waves', '3,500'], ['Beard trim', '1,000'], ['Dye', '2,500']]), 2.8, 1.95);
   const tv = footballScreen();
   tv.scale.setScalar(0.62);
-  on(room, tv, 4.75, 2.25);
-  b.box(0x111827, 1.0, 0.6, 0.06, 4.75, 1.95, BACK + 0.01, { solid: false });
+  on(room, tv, 4.05, 2.25);
+  b.box(0x111827, 1.0, 0.6, 0.06, 4.05, 1.95, BACK + 0.01, { solid: false });
   // Towels over the chairs' backs, hair on the floor round them
   for (const x of [-4.2, -1.4, 1.4]) {
     b.box(0xf8fafc, 0.42, 0.04, 0.3, x, 1.12, -3.25, { solid: false });
@@ -119,6 +119,8 @@ export function dressBarber(b: Builder, room: THREE.Group): void {
   b.box(0xd1d5db, 0.5, 0.36, 0.3, 5.3, 1.11, 0.25, { solid: false });
   b.box(0x60a5fa, 0.42, 0.26, 0.02, 5.3, 1.16, 0.41, { glow: true, solid: false });
   for (let k = 0; k < 3; k++) b.box(0xf1f5f9, 0.4, 0.02, 0.3, -3.6 + k * 0.05, 0.47 + k * 0.02, 3.6, { yaw: 0.1 * k, solid: false });
+  // The water dispenser by the wall (its shape: PlaceFittings)
+  b.occupy(6.3, 6.7, 1.7, 2.1, 1.3);
   // A fan in the corner, a plant by the door
   real(room, 'standing_fan', 6.2, -2.0, -2.4);
   real(room, 'pachira_aquatica', -6.1, 5.0, 0);
@@ -130,6 +132,6 @@ export function dressSalon(b: Builder, room: THREE.Group): void {
     m.position.set(x, 2.0, -6.76);
     room.add(m);
   }
-  b.occupy(6.7, 7.9, -0.75, 1.35, 1).occupy(-7.9, -6.6, -2.4, -0.2, 1).occupy(-7.95, -7.5, 1.6, 4.6, 2).occupy(-7.95, -7.5, 0.2, 0.9, 0.9);
+  b.occupy(6.7, 7.9, -0.75, 1.35, 1).occupy(-7.9, -6.6, -2.4, -0.2, 1).occupy(-7.95, -7.5, 1.6, 4.6, 2).occupy(-7.95, -7.5, 0.2, 0.9, 0.9).occupy(7.4, 7.8, 2.1, 2.5, 1.3);
   real(room, 'pachira_aquatica', 7.1, 5.9, 0);
 }
