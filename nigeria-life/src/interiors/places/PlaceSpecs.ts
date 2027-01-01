@@ -2525,7 +2525,7 @@ const PH_MORE: PlaceSpec[] = [
       { name: 'Comrade Tonye', title: 'Student union', at: [8, -6.4], facing: 0, outfit: 0x14532d, gender: 'male', cap: true, says: 'Aluta continua! Uniport, unique!' },
       { name: 'Sister Ebiere', title: 'Bookshop', at: [8, 6.1], facing: Math.PI, outfit: 0x7c2d12, gender: 'female', says: 'Handouts, past questions, textbooks.' },
     ], [
-      { id: 'lecture', name: '📚 Sit in on the lecture', at: [-4, 1], stand: [-3.9, 1.22], who: 'Dr. Amadi', role: 'Petroleum Engineering', text: 'Visitors may sit at the back. No phones.', choices: [
+      { id: 'lecture', name: '📚 Sit in on the lecture', at: [-4, 1], stand: [-4, 1.4], who: 'Dr. Amadi', role: 'Petroleum Engineering', text: 'Visitors may sit at the back. No phones.', choices: [
         { label: 'Sit in and take notes', note: 'Academics +1 · Energy -6', sit: true, seconds: 9, effect: (be) => { be.addSkillExp('academics', 1); be.modifyNeed('energy' as never, -6); }, said: 'Darcy\'s law, two diagrams, and a joke only the engineers laughed at. You understood most of it.' },
       ] },
       { id: 'union', name: '🍛 The union canteen', at: [8, -5.5], stand: [8, -4.1], who: 'Comrade Tonye', role: 'Student union', text: 'Rice and stew, student price.', choices: [
