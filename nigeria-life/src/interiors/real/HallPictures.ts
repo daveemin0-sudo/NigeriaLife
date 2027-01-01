@@ -216,7 +216,7 @@ export function worshipScreen(w: number, h: number, words: [string, string]): TH
   });
   const text = canvasOf(768, 240, (g) => {
     g.clearRect(0, 0, 768, 240); g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(10,6,40,0.8)'; g.shadowBlur = 16; g.fillStyle = '#ffffff';
-    g.fillRect(376, 14, 16, 92); g.fillRect(350, 40, 68, 15); g.font = '800 72px Inter, Arial, sans-serif'; g.fillText(words[0], 384, 152, 700); g.font = '500 28px Inter, Arial, sans-serif'; g.fillText(words[1], 384, 210, 700);
+    g.fillRect(378, 6, 12, 62); g.fillRect(360, 22, 48, 11); g.font = '800 72px Inter, Arial, sans-serif'; g.fillText(words[0], 384, 106, 700); g.font = '500 28px Inter, Arial, sans-serif'; g.fillText(words[1], 384, 158, 700);
   });
   const group = new THREE.Group();
   const back = flat(lit(rays, 0xd0d0d8), w, h, 0, 0, 0);
@@ -240,7 +240,7 @@ export const daylight = (): THREE.MeshBasicMaterial => {
 export const garden = (): THREE.MeshBasicMaterial => {
   const material = new THREE.MeshBasicMaterial({ map: once('garden', () => canvasOf(768, 360, (g) => {
     const roll = dice(149), [w, h] = [768, 360], sky = g.createLinearGradient(0, 0, 0, 200); sky.addColorStop(0, '#a9c8e6'); sky.addColorStop(1, '#eef3ef'); g.fillStyle = sky; g.fillRect(0, 0, w, h);
-    g.filter = 'blur(2px)';
+    g.filter = 'blur(3px)';
     for (const [y, c, n] of [[196, 124, 90], [226, 112, 110], [252, 104, 120]] as const) for (let i = 0; i < n; i++) { const x = roll() * w, r = 14 + roll() * 22; g.beginPath(); g.ellipse(x, y + roll() * 26, r, r * 0.8, 0, 0, 7); g.fillStyle = `hsl(${c - 18 + roll() * 20} ${26 + roll() * 20}% ${(252 - y) * 0.28 + 22 + roll() * 14}%)`; g.fill(); }
     for (const [x, y, s] of [[90, 268, 1.1], [300, 262, 0.85], [470, 272, 1.25], [690, 264, 0.95]]) {
       g.strokeStyle = '#6a5a44'; g.lineWidth = 9 * s; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 8 * s, y - 90 * s, x - 4 * s, y - 160 * s); g.stroke();
