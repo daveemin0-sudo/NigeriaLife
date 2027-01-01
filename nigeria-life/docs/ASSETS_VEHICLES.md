@@ -31,3 +31,8 @@ made for the game: `tools/port/port.mjs`. Nothing in them comes from elsewhere; 
 
 The lockup shops, stripped cars, hoist, tyre heaps and lattice gate in `public/models/ladipo/` are made for the game:
 `tools/ladipo/ladipo.mjs`. Nothing in them comes from elsewhere.
+
+## Lekki's roadside (January 2027)
+
+The market stalls, kiosks, yards, bus shelter, beach huts, sunbeds and rough grass in `public/models/roadside/` are made for
+the game: `tools/roadside/roadside.mjs`. Nothing in them comes from elsewhere.
