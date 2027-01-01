@@ -1020,14 +1020,12 @@ function attachVenueHeadlineStage(
   const [tx, tz] = spot.manager;
 
   const b = new Builder();
-  // Gold stage monitor wedges & wireless performance mic stand
-  b.box(0x18181b, 0.52, 0.26, 0.36, mx - 0.45, 0, mz - 0.35)
-    .box(0xfacc15, 0.44, 0.04, 0.28, mx - 0.45, 0.26, mz - 0.35)
-    .box(0x18181b, 0.52, 0.26, 0.36, mx + 0.45, 0, mz - 0.35)
-    .box(0xfacc15, 0.44, 0.04, 0.28, mx + 0.45, 0.26, mz - 0.35)
-    .cylinder(0xd4af37, 0.22, 0.04, mx, 0, mz, { sides: 12 })
-    .cylinder(0xfacc15, 0.025, 1.45, mx, 0, mz, { sides: 8 })
-    .cylinder(0xa855f7, 0.055, 0.18, mx, 1.46, mz, { sides: 10 });
+  // Two monitors on the floor, turned up at whoever sings, and a microphone on its stand
+  for (const s of [-0.45, 0.45]) b.box(0x1b1c20, 0.5, 0.2, 0.34, mx + s, 0, mz - 0.38).box(0x2c2f34, 0.46, 0.02, 0.28, mx + s, 0.2, mz - 0.38, { pitch: 0.3, solid: false });
+  b.cylinder(0x1b1c20, 0.15, 0.025, mx, 0, mz, { sides: 20 })
+    .cylinder(0x8d9298, 0.011, 1.42, mx, 0.02, mz, { sides: 8 })
+    .cylinder(0x1b1c20, 0.018, 0.16, mx, 1.44, mz, { sides: 10, topRadius: 0.022 })
+    .cylinder(0x6b6f75, 0.032, 0.055, mx, 1.6, mz, { sides: 12, topRadius: 0.026 });
   stageGroup.add(b.build(`studio-stage-rig-${key}`, { roughness: 0.45 }));
 
   const faceMic = Math.atan2(mx - tx, mz - tz);

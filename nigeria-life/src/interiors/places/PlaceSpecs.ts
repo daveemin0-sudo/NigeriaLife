@@ -32,6 +32,7 @@ import { buildKitCar } from '../../world/vehicles/KitCar';
 import { FX_BUNDLES, SPRAY_HARD, buyCost, sellProceeds, formatHard, FX_BUY, FX_SELL } from '../../life/HardCurrency';
 import { attachOpenAirBeach, attachOpenAirLake } from './OpenAirBeach';
 import { attachOpenAirPark } from './OpenAirPark';
+import { CHANCEL, LOBBY, MOSQUE_COLUMNS, ROOF_SOFAS, WUDU } from './HallFittings';
 
 /**
  * The insides of the places along the expressway: each laid out for what is done there, with
@@ -65,6 +66,7 @@ const hospitalBed = (b: Builder, x: number, z: number, sheet = 0x93c5fd) => {
  * Five-star hotel lobby: reception, chandelier, lounge, pool, lift bay, luggage.
  * Keep restaurant/buffet near (−6,3) and pool near (6,5) for existing stations.
  */
+const onFloor = ([x, z]: [number, number]): [number, number, number] => [x, 0, z];
 const grandLobby = (b: Builder, accent = 0xb45309, withBar = false) => {
   counter(b, -5, -6, 7, accent, 0xf8fafc, 1.05);
   for (const x of [-7, -5, -3]) {
@@ -96,116 +98,28 @@ const grandLobby = (b: Builder, accent = 0xb45309, withBar = false) => {
 };
 
 /**
- * Eko Grand Hotel lobby (VI): reception, concierge, lounge, restaurant, bar, pool deck, lift bay.
- * Station anchors unchanged: restaurant (−6,3), pool (6,5); Hotel.ts reception/lift at (−5,−6) / (10.78,−7.5).
+ * Eko Grand Hotel lobby (VI): reception along the back with the lounge before it, the bar beside the lifts, the restaurant
+ * at the front on the left and the pool on the right, flowers in the middle. The ballroom floor (x 1.5 to 7, z -4 to 2.5)
+ * is left clear for what is put on there (LiveEvents).
  */
-const ekoGrandHotelLobby = (b: Builder, accent = 0xb45309) => {
-  const wall = 0xe7d3b3;
-  const cream = 0xf5f5f4;
-  const marble = 0xf8fafc;
-  const wood = 0x5b3a1e;
-  const gold = 0xd4af37;
-  const walnut = 0x7c2d12;
-
-  screen(b, 0, -9.1, 8.5, 1.0, 2.5, accent);
-  b.box(gold, 5.2, 0.65, 0.06, 0, 3.15, -9.06, { solid: false });
-  b.box(marble, 4.8, 0.42, 0.03, 0, 3.15, -9.02, { solid: false });
-  b.box(accent, 2.2, 0.5, 0.06, -9, 2.35, -9.06, { solid: false });
-  b.box(0x0284c7, 1.8, 0.4, 0.03, -9, 2.35, -9.02, { glow: true, solid: false });
-
-  for (const wx of [-8, -4, 0, 4, 8]) hospitalWindow(b, wx, -9.05, 2.3);
-  for (const wz of [-5.5, -1.5, 2.5, 6.5]) {
-    hospitalWindow(b, -11.95, wz, 2.1, 1.4, false);
-    hospitalWindow(b, 11.95, wz, 2.1, 1.4, false);
-  }
-
-  b.box(0x334155, 3.4, 2.85, 0.16, 0, 0, 9.88);
-  b.box(0xbae6fd, 1.35, 2.45, 0.04, -1.0, 1.42, 9.93, { glow: true, solid: false });
-  b.box(0xbae6fd, 1.35, 2.45, 0.04, 1.0, 1.42, 9.93, { glow: true, solid: false });
-  b.box(gold, 3.5, 0.12, 0.08, 0, 2.85, 9.92, { solid: false });
-
-  hospitalWallX(b, 0.5, -11, 11, wall, -5.8);
-  hospitalWallZ(b, 3.8, -9.2, 3.5, 0xf3e8d8, 0.2);
-  hospitalWallZ(b, -3.2, 2.5, 8.8, 0xf3e8d8, 5.8);
-  b.box(gold, 0.08, 2.5, 3.2, 3.8, 0, -2.8, { solid: false });
-  b.box(gold, 0.08, 2.5, 3.2, -3.2, 0, 5.5, { solid: false });
-
-  counter(b, -5, -6, 7, accent, marble, 1.08);
-  for (const x of [-7, -5, -3]) {
-    b.box(0x0f172a, 0.42, 0.32, 0.05, x, 1.52, -6.28, { solid: false });
-    b.box(0x38bdf8, 0.36, 0.26, 0.02, x, 1.54, -6.23, { glow: true, solid: false });
-  }
-  for (let i = 0; i < 5; i++) {
-    b.cylinder(0x94a3b8, 0.035, 0.95, -4 + i * 1.1, 0, -3.8, { solid: false });
-    b.box(gold, 1.0, 0.02, 0.02, -4 + i * 1.1, 0.92, -3.8, { solid: false });
-  }
-
-  desk(b, 2.5, -7.4, cream);
-  b.box(gold, 1.3, 0.38, 0.04, 2.5, 1.05, -7.52, { glow: true, solid: false });
-  desk(b, -9.2, -3.2, 0xe7e5e4);
-  b.box(0x1e3a8a, 0.55, 0.45, 0.08, -9.2, 1.05, -3.2, { solid: false });
-
-  b.box(0xc4b5a0, 3.0, 0.012, 18, 0, 0.01, -1.5, { solid: false });
-  b.box(gold, 0.1, 0.015, 18, -1.35, 0.012, -1.5, { solid: false });
-  b.box(gold, 0.1, 0.015, 18, 1.35, 0.012, -1.5, { solid: false });
-  b.box(0x9a3412, 12, 0.02, 4.5, 0, 0.01, 3.5, { solid: false });
-
-  b.cylinder(gold, 0.12, 1.35, 0, 3.65, 0).dome(0xfde68a, 1.1, 0, 3.25, 0, { glow: true });
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    b.cylinder(0xfacc15, 0.035, 0.28, Math.sin(a) * 1.0, 3.35, Math.cos(a) * 1.0, { glow: true, solid: false });
-  }
-
-  const sofa = (x: number, z: number, w: number, col: number) => {
-    loungeSofa(b, x, z, Math.max(2, Math.round((w - 0.3) / 0.64)), 0, col, 0xb45309);
-  };
-  sofa(-8, -0.5, 2.6, walnut);
-  sofa(-1.5, 0.8, 2.2, 0x1e3a8a);
-  sofa(1.5, -0.2, 2.4, walnut);
-  for (const [x, z] of [[-6.5, 2.2], [-3.5, 1.8], [3.5, 1.5]] as const) bench(b, x, z, 2.2, wood);
-
-  counter(b, -8, 4.2, 2.8, wood, marble, 0.95);
-  b.box(gold, 1.6, 0.35, 0.04, -8, 1.05, 4.15, { solid: false });
-  for (const [x, z] of [[-7.2, 3.0], [-4.8, 3.2], [-6.5, 5.2], [-4, 5.8], [-8.2, 6.2]] as const) table(b, x, z, marble, 4, wood);
-
-  counter(b, 4.5, -5.2, 4.2, 0x1c1917, gold, 1.05);
-  bottles(b, 4.5, -7.0, 3.8);
-  for (const z of [-5.5, -4.2]) {
-    b.box(0x78350f, 0.75, 0.08, 0.4, 3.2, 0.72, z, { solid: false });
-    b.cylinder(0xfacc15, 0.07, 0.22, 3.2, 0.82, z, { glow: true, solid: false });
-    b.occupy(2.85, 3.55, z - 0.22, z + 0.22, 0.9);
-  }
-
-  b.box(0x0284c7, 7, 0.08, 4.2, 6, 0.01, 5.2, { glow: true });
-  b.occupy(2.5, 9.5, 3.1, 7.3, 0.2);
-  for (const z of [3.4, 7.0]) {
-    b.box(marble, 0.75, 0.38, 1.85, 9.0, 0, z);
-    b.box(marble, 0.75, 0.58, 0.12, 9.0, 0.38, z - 0.88, { solid: false });
-    b.box(accent, 0.55, 0.25, 0.08, 9.0, 0.55, z - 0.82, { solid: false });
-  }
-  b.box(0x0ea5e9, 1.1, 0.55, 0.45, 7.5, 0, 6.5);
-  for (let i = 0; i < 4; i++) b.box([0xf8fafc, 0x38bdf8, 0xfacc15, 0xf8fafc][i], 0.35, 0.22, 0.2, 7.5, 0.38 + i * 0.28, 6.35, { solid: false });
-
-  b.box(0x334155, 1.7, 2.55, 0.14, 10.5, 0, -7.5);
-  b.box(0xcbd5e1, 0.72, 2.25, 0.04, 10.15, 0.1, -7.42, { solid: false });
-  b.box(0xcbd5e1, 0.72, 2.25, 0.04, 10.85, 0.1, -7.42, { solid: false });
-  b.box(walnut, 0.85, 2.2, 0.1, 9.0, 0, -7.5, { solid: false });
-  b.box(gold, 0.65, 0.35, 0.04, 9.0, 1.8, -7.44, { glow: true, solid: false });
-
-  b.box(0x64748b, 0.95, 0.92, 0.6, 2, 0, -7.2);
-  b.box(0x1e3a8a, 0.72, 0.48, 0.42, 2, 0.95, -7.2, { solid: false });
-  b.box(0x64748b, 0.55, 0.85, 0.55, -1.5, 0, -7.2);
-  for (const dx of [-0.22, 0.22]) b.cylinder(0x1f2937, 0.16, 0.06, 2 + dx, 0.45, -6.85, { solid: false });
-
-  for (const [x, z, col] of [[-10, 6.5, 0x7c2d12], [10, -6, 0x5b3a1e], [-9.5, -7.5, accent], [9.5, 7, 0x78350f]] as const) {
-    plant(b, x, z);
-    b.box(col, 0.65, 1.1, 0.06, x, 1.1, z, { solid: false });
-  }
-  for (const [x, z] of [[-7, 7.5], [5, 7.8], [0, 7.2]] as const) bench(b, x, z, 2.4, 0x57534e);
-  b.box(0x0f172a, 1.4, 1.6, 0.08, 6.5, 0.8, -8.2, { solid: false });
-  b.box(gold, 1.1, 1.3, 0.04, 6.5, 0.8, -8.16, { glow: true, solid: false });
-  b.box(0x44403c, 0.22, 0.35, 0.25, -6, 0.92, -2.5, { solid: false });
-  b.box(0x44403c, 0.22, 0.35, 0.25, 5.5, 0.92, 2.8, { solid: false });
+const ekoGrandHotelLobby = (b: Builder) => {
+  counter(b, -5, -6, 7, 0x6b4629, 0xf8fafc, 0.86);
+  for (const x of [-7, -5, -3]) b.box(0x24262b, 0.5, 0.32, 0.04, x, 1.2, -6.18, { solid: false });
+  desk(b, -8.7, -3.1, 0xe7e5e4);
+  for (const [x, z, t] of LOBBY.sofas) loungeSofa(b, x, z, 3, t, t ? 0x23405a : 0xcfc2aa);
+  for (const [x, z, t] of LOBBY.chairs) loungeSofa(b, x, z, 1, t, 0x7a4a2a);
+  b.cylinder(0x17171b, 0.45, 0.44, ...onFloor(LOBBY.rug), { sides: 20 }).cylinder(0x3a2012, 0.8, 0.76, 0, 0, 0.2, { sides: 24 }).cylinder(0xf4f1ea, 0.2, 0.9, 0, 0.76, 0.2, { sides: 12, solid: false });
+  for (const [x, z] of LOBBY.tables) table(b, x, z, 0xf7f5ef, 4, 0xd9c8a0);
+  const [fx, fz] = LOBBY.buffet, [px, pz] = LOBBY.pool, [bx, bz, bw] = LOBBY.bar;
+  counter(b, fx, fz, 4, 0x4a2c1a, 0xefebe2, 0.66, 0.9);
+  counter(b, bx, bz, 4.8, 0x1c1917, 0xd4af37, 0.7); b.box(0x1a1216, 4.8, 2.8, 0.42, bx, 0, bw + 0.21);
+  b.box(0x38abc2, 6.9, 0.38, 4.5, px, 0, pz);
+  for (const x of [5.0, 7.0, 9.0]) b.box(0xf4f1ea, 0.66, 0.42, 1.9, x, 0, 9.0);
+  b.box(0x8a5a34, 0.45, 0.9, 0.95, 11.1, 0, 7.3).box(0x5b3a22, 0.46, 1.1, 0.6, 2.5, 0, 8.3).box(0xd4a94a, 1.14, 1.0, 0.64, 8.7, 0, -4.9);
+  for (const [x, z] of LOBBY.columns) b.box(0xe9e5db, 0.64, 4.9, 0.64, x, 0, z);
+  for (const [x, z] of LOBBY.palms) b.cylinder(0xf0ece2, 0.26, 0.46, x, 0, z, { sides: 12 });
+  const [lx, lz] = LOBBY.lift;
+  for (const s of [-1, 1]) b.box(0xe9e5db, 0.9, 4.9, 0.85, lx + 0.48, 0, lz + s * 1.38);
 };
 
 /**
@@ -693,15 +607,20 @@ const SPECS: PlaceSpec[] = [
     { at: [6, 12], facing: -0.8, outfit: 0x16a34a, gender: 'female' },
   ], [40, 36], true),
   venue('ivory-rooftop', 'Ivory Rooftop', 'Victoria Island · lounge', 'Sky lounge · Cocktails · Sunset DJ', '#111827', 0x292524, 0x0f172a, (b) => {
-    counter(b, 0, -6, 8, 0x111827, 0xd4af37); bottles(b, 0, -7.8, 8);
-    for (const [x, z] of [[-6, 0], [-2, 2], [2, 2], [6, 0]]) { b.box(0xf8fafc, 2.2, 0.45, 0.9, x, 0, z).box(0xf8fafc, 2.2, 0.55, 0.2, x, 0.45, z + 0.4); b.cylinder(0xd4af37, 0.4, 0.5, x, 0, z - 1.1, { sides: 12 }); }
-    b.box(0x111827, 2, 1.2, 1, 7, 0, -4).box(0x22d3ee, 1.8, 0.1, 0.8, 7, 1.2, -4, { glow: true });
+    counter(b, 0, -6, 8, 0x111827, 0xd4af37); b.box(0x1f1c1e, 8, 0.94, 0.45, 0, 0, -7.97);
+    for (const [x, z] of ROOF_SOFAS) { loungeSofa(b, x, z, 3, Math.PI, 0xf1ede4); b.cylinder(0x3a3836, 0.45, 0.44, x, 0, z - 1.1, { sides: 16 }); }
+    b.box(0x111827, 2.2, 1.1, 0.8, 7, 0, -4); for (const [x, z] of [[9.0, -5.2], [5.1, -5.3]]) b.box(0x141518, 0.75, 1.8, 0.6, x, 0, z);
+    for (const s of [-1, 1]) for (const z of [-6.8, -4.6, 3.4, 5.6]) b.box(0x26282c, 0.42, 0.8, 2, s * 9.42, 0, z);
+    for (const x of [-7.9, -5.7]) b.box(0x26282c, 2, 0.8, 0.42, x, 0, -8.4);
+    for (const [x, z] of [[-8.9, 1.4], [9.0, 1.5], [-4.4, 3.4]]) b.cylinder(0xf0ece2, 0.25, 0.46, x, 0, z, { sides: 12 });
   }, [
-    { name: 'Tobi', title: 'Bartender', at: [0, -7], facing: 0, outfit: 0x111827, gender: 'male', tie: true, says: 'Good evening. What are we drinking?' },
-    { name: 'DJ Kaywise', title: 'DJ', at: [7, -4.8], facing: 0, outfit: 0xf59e0b, gender: 'male', says: 'Amapiano or Afrobeats?' },
+    { name: 'Tobi', title: 'Bartender', at: [0, -7], facing: 0, outfit: 0xf8fafc, gender: 'male', tie: true, wear: 'button_shirt', busy: true, says: 'Good evening. What are we drinking?' },
+    { name: 'DJ Kaywise', title: 'DJ', at: [7, -4.8], facing: 0, outfit: 0xf59e0b, gender: 'male', wear: 'ankara_shirt', busy: true, says: 'Amapiano or Afrobeats?' },
   ], [
     { id: 'bar', name: '🍸 The bar', at: [0, -6], stand: [0, -4.6], who: 'Tobi', role: 'Bartender', text: 'Cocktail or a bottle?', choices: [
       { label: 'A cocktail', price: 25000, note: 'Fun +20, Social +15', effect: need({ fun: 20, social: 15 }), said: 'A smoky old fashioned with the whole of Lagos lit below.' },
+    ] },
+    { id: 'table', name: '🍾 A table', at: [-2, 2], stand: [-2, 1.3], who: 'Tobi', role: 'Bartender', text: 'The table is yours. Shall I bring a bottle?', choices: [
       { label: 'Bottle service at a table', price: 350000, note: 'Social +40, Fun +30', sit: true, seconds: 5, effect: need({ social: 40, fun: 30 }), said: 'Sparklers came out. Everybody on the roof knows your name now.' },
     ] },
     { id: 'sofa', name: '🌇 Sit by the edge', at: [-6, 0], stand: [-6, -0.5], who: 'Host', role: 'Ivory Rooftop', text: 'Best view in Lagos.', choices: [{ label: 'Sit and watch the city', note: 'Fun +10', sit: true, seconds: 5, effect: need({ fun: 10 }), said: 'Orange sky over the lagoon. Beautiful.' }] },
@@ -719,7 +638,7 @@ const SPECS: PlaceSpec[] = [
       ...SPRAY_HARD.map(anySpray),
       { label: 'Ask where to change money', note: 'Free', arms: 'talk' as const, seconds: 2, effect: () => {}, said: '"Victoria Island bureau de change, near here. Change naira for dollars or pounds, then come spray."' },
     ] },
-  ], [{ at: [2, 2.2], facing: Math.PI, outfit: 0xf8fafc, sit: true, gender: 'female' }, { at: [-2, 2.2], facing: Math.PI, outfit: 0xdc2626, sit: true }]),
+  ], [{ at: [2.64, 1.93], facing: Math.PI, outfit: 0xf8fafc, sit: true, gender: 'female' }, { at: [6.64, -0.07], facing: Math.PI, outfit: 0xdc2626, sit: true }]),
   venue('the-library', 'The Library', 'Victoria Island · fine dining', 'Speakeasy · Private dining', '#78350f', 0x3f2a1d, 0x1c1917, (b) => {
     // Leave the east bay clear for the customers' toilet door on the back wall
     for (const x of [-8, -4, 0, 4]) { b.box(0x3b2416, 3.4, 3.6, 0.5, x, 0, -8.6); for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) b.box([0x7f1d1d, 0x1e3a8a, 0x14532d, 0xa16207][(i + r) % 4], 0.3, 0.6, 0.3, x - 1.4 + i * 0.35, 0.3 + r * 0.85, -8.4); }
@@ -858,16 +777,25 @@ const SPECS: PlaceSpec[] = [
   ], [{ at: [-3, -2], facing: 0, outfit: 0xdc2626 }, { at: [3, -1], facing: 0, outfit: 0xfacc15, gender: 'female' }, { at: [1, 0], facing: 0.4, outfit: 0x16a34a }], [24, 20]),
   venue('redemption-cathedral', 'Redemption Cathedral', 'Island · church', 'Sunday service 8 am & 11 am', '#7f1d1d', 0xe7e5e4, 0xf5f5f4, (b) => {
     pews(b, 6, -3, 7);
-    stage(b, 0, -8, 8, 3, 0x7f1d1d);
-    b.box(0xfacc15, 0.3, 2.6, 0.3, 0, 0.7, -9).box(0xfacc15, 1.6, 0.3, 0.3, 0, 2.5, -9, { glow: true });
-    b.box(0x78350f, 0.8, 1.1, 0.6, 0, 0.7, -7.2); b.box(0xd4af37, 0.6, 0.5, 0.5, 6, 0, 7);
+    // The chancel: a platform across the front with steps up its middle; an organ on the left, its pipes behind it
+    b.box(0xd9cfba, CHANCEL.half * 2, 0.75, CHANCEL.front - CHANCEL.back, 0, 0, (CHANCEL.front + CHANCEL.back) / 2).box(0xd9cfba, 4, 0.36, 0.84, 0, 0, CHANCEL.front + 0.42);
+    b.box(0x3a2012, 0.17, 2.1, 0.12, 0, 1.6, -10.6).box(0x3a2012, 1.2, 0.17, 0.12, 0, 2.6, -10.6).box(0xf7f4ec, 2.4, 0.97, 0.84, 0, 0.75, -9.95).box(0x6b4226, 0.8, 1.1, 0.6, 0, 0.75, -7.25);
+    b.box(0x6b4226, 1.7, 1.2, 0.8, -6.8, 0, -7.8).box(0x6b4226, 3.5, 3.6, 0.4, -7.3, 0, -10.55).box(0x2a2622, 1.4, 0.9, 0.56, -8.6, 0, -4.5);
+    b.box(0x6b4226, 0.56, 0.94, 0.46, 6, 0, 7).box(0x8a5a34, 1.5, 0.76, 0.6, 7.9, 0, 9.9).cylinder(0xd9cfba, 0.4, 0.98, -8.2, 0, 8.4, { sides: 8 });
+    for (const s of [-1, 1]) for (const z of [-4.6, -0.6, 3.4, 7.4]) b.box(0xd9cfba, 0.4, 3.4, 0.62, s * 9.6, 0, z);
   }, [], [
     { id: 'offering', name: '🙏 Offering box', at: [6, 7], stand: [6, 5.8], who: 'Sister Grace', role: 'Usher', text: 'Give what you can.', choices: [{ label: 'Give an offering', price: 2000, note: 'Social +8', effect: need({ social: 8 }), said: 'God bless you! Your offering is received.' }, { label: 'Give a big seed', price: 50000, note: 'Social +20', effect: need({ social: 20 }), said: 'The pastor prayed for you by name.' }] },
   ], [], [20, 22]),
   venue('central-mosque', 'Lagos Central Mosque', 'Lagos Island · mosque', 'Jumat prayers Friday 1 pm', '#15803d', 0x065f46, 0xf8fafc, (b) => {
-    b.box(0xd4af37, 1.6, 3, 0.3, 0, 0, -8.8); for (let i = 0; i < 5; i++) b.cylinder(0xcbd5e1, 0.05, 0.6, -8 + i * 0.6, 0.6, 7.5).box(0x9ca3af, 3.4, 0.6, 0.6, -6.8, 0, 7.8);
+    b.box(0xe7d9b2, 2.7, 3.7, 0.5, 0, 0, -8.55).box(0x6b4226, 1, 2, 1.9, 2.6, 0, -7.75);
+    for (const [x, z] of MOSQUE_COLUMNS) b.cylinder(0xf1ead9, 0.3, 3, x, 0, z, { sides: 16 });
+    // The ablution taps by the door, shelves for shoes and for books, fans
+    b.box(0xe8ecea, 3.5, 1.3, 0.2, -6.8, 0, WUDU + 0.3).box(0xaeb8b6, 3.5, 0.3, 0.7, -6.8, 0, WUDU - 0.2).box(0x14532d, 0.6, 0.98, 0.46, 5.5, 0, 7.6);
+    for (const z of [7.5, 5.4]) b.box(0x8a5a34, 0.34, 1.25, 1.84, 9.58, 0, z);
+    for (const x of [-8.6, -7.2]) b.box(0x6b4226, 1.3, 1.4, 0.34, x, 0, -8.6);
+    for (const [x, z] of [[-5.3, -7.3], [7.4, -6.2]]) b.cylinder(0x2a2d33, 0.22, 1.5, x, 0, z, { sides: 10 });
   }, [], [
-    { id: 'wudu', name: '🚰 Ablution taps', at: [-6.8, 7.8], stand: [-6.8, 6.6], who: 'Ablution', role: 'Lagos Central Mosque', text: 'Wash before you pray.', choices: [{ label: 'Wash', note: 'Hygiene +20', arms: 'reach', seconds: 3, effect: need({ hygiene: 20 }), said: 'Cool water on your hands, face and feet.' }] },
+    { id: 'wudu', name: '🚰 Ablution taps', at: [-6.8, WUDU], stand: [-6.8, WUDU - 1.2], who: 'Ablution', role: 'Lagos Central Mosque', text: 'Wash before you pray.', choices: [{ label: 'Wash', note: 'Hygiene +20', arms: 'reach', seconds: 3, effect: need({ hygiene: 20 }), said: 'Cool water on your hands, face and feet.' }] },
   ], []),
   venue('sankofa-motors', 'Sankofa Motors', 'Mainland · car showroom', 'New & tokunbo', '#0f172a', 0xf8fafc, 0x0f172a, (b) => {
     for (const x of [-7, 0, 7]) b.cylinder(0xd4d4d8, 2.6, 0.12, x, 0, -3, { sides: 24 });
@@ -891,22 +819,21 @@ const SPECS: PlaceSpec[] = [
     { at: [0, 6.5], facing: Math.PI, outfit: 0xfacc15 },
   ], [24, 20]),
   venue('eko-grand-hotel', 'Eko Grand Hotel', 'Victoria Island · hotel', '★★★★★ · Rooms · Restaurant', '#b45309', 0xf5f5f4, 0xe7d3b3, (b) => {
-    ekoGrandHotelLobby(b, 0xb45309);
+    ekoGrandHotelLobby(b);
   }, [
-    { name: 'Front desk', title: 'Receptionist', at: [-5, -7], facing: 0, outfit: 0xb45309, gender: 'female', says: 'Welcome to Eko Grand. How can we help?' },
-    { name: 'Porter Tunde', title: 'Bellboy', at: [2, -6.2], facing: 0, outfit: 0x1e3a8a, gender: 'male', says: 'Your bags, sir? I take them up.' },
-    { name: 'Mr Lawal', title: 'Hotel manager', at: [-9.2, -4.2], facing: 0, outfit: 0xb45309, gender: 'male', tie: true, says: 'Five-star service. Can you give it?' },
-    { name: 'Concierge Adaeze', title: 'Concierge', at: [2.5, -8.4], facing: 0, outfit: 0x1e3a8a, gender: 'female', says: 'Theatre tickets, airport pickup, anything — just ask.' },
-    { name: 'Chef Emeka', title: 'Restaurant', at: [-8, 5], facing: Math.PI / 2, outfit: 0xf8fafc, gender: 'male', chef: true, says: 'Seafood okra is the special today.' },
-    { name: 'Waiter Kunle', title: 'Dining', at: [-4, 4.2], facing: 0, outfit: 0x0f172a, gender: 'male', tie: true, says: 'Your table is ready, sir.' },
-    { name: 'Pool attendant', title: 'Pool', at: [8.5, 5], facing: -Math.PI / 2, outfit: 0x0284c7, gender: 'male', says: 'Towel and a lounger ready.' },
-    { name: 'Barman Segun', title: 'Lobby bar', at: [4.5, -6.4], facing: 0, outfit: 0x111827, gender: 'male', says: 'Chapman or a Heineken?' },
+    { name: 'Front desk', title: 'Receptionist', at: [-5, -7], facing: 0, outfit: 0x7c3a12, gender: 'female', wear: 'suit', says: 'Welcome to Eko Grand. How can we help?' },
+    { name: 'Porter Tunde', title: 'Bellboy', at: [7.7, -5.1], facing: 0, outfit: 0x6d1420, gender: 'male', wear: 'suit', says: 'Your bags, sir? I take them up.' },
+    { name: 'Concierge Adaeze', title: 'Concierge', at: [3.15, 8.3], facing: -Math.PI / 2, outfit: 0x1e3a8a, gender: 'female', wear: 'suit', says: 'Theatre tickets, airport pickup, anything — just ask.' },
+    { name: 'Chef Emeka', title: 'Restaurant', at: [-7.4, 9.35], facing: Math.PI, outfit: 0xf8fafc, gender: 'male', chef: true, busy: true, says: 'Seafood okra is the special today.' },
+    { name: 'Waiter Kunle', title: 'Dining', at: [-8.6, 4.35], facing: -2.43, outfit: 0xf8fafc, gender: 'male', tie: true, wear: 'button_shirt', busy: 'talk', says: 'Your table is ready, sir.' },
+    { name: 'Pool attendant', title: 'Pool', at: [11.15, 5.6], facing: -Math.PI / 2, outfit: 0x0284c7, gender: 'male', wear: 'polo_shirt', says: 'Towel and a lounger ready.' },
+    { name: 'Barman Segun', title: 'Lobby bar', at: [5.9, -8.6], facing: 0, outfit: 0x1f2024, gender: 'male', wear: 'button_shirt', busy: true, says: 'Chapman or a Heineken?' },
   ], [
-    { id: 'restaurant', name: '🍽️ Restaurant', at: [-6, 3], stand: [-6, 3.95], who: 'Waiter', role: 'Eko Grand Hotel', text: 'Lunch?', choices: [{ label: 'Seafood okra and pounded yam', price: 18000, note: 'Hunger +60', sit: true, seconds: 6, effect: need({ hunger: 60, fun: 10 }), said: 'Seafood okra, five-star style.' }] },
-    { id: 'pool', name: '🏊 The pool', at: [6, 5], stand: [3.5, 5], who: 'Pool attendant', role: 'Eko Grand Hotel', text: 'Towel?', choices: [{ label: 'A swim', price: 10000, note: 'Fun +25, Hygiene +20', arms: 'swing', seconds: 6, effect: need({ fun: 25, hygiene: 20 }), said: 'Cool water, warm sun. You floated for an hour.' }] },
+    { id: 'restaurant', name: '🍽️ Restaurant', at: [-6, 3.3], stand: [-6, 4.28], who: 'Waiter', role: 'Eko Grand Hotel', text: 'Lunch?', choices: [{ label: 'Seafood okra and pounded yam', price: 18000, note: 'Hunger +60', sit: true, seconds: 6, effect: need({ hunger: 60, fun: 10 }), said: 'Seafood okra, five-star style.' }] },
+    { id: 'pool', name: '🏊 The pool', at: [5.2, 5], stand: [3.3, 5], who: 'Pool attendant', role: 'Eko Grand Hotel', text: 'Towel?', choices: [{ label: 'A swim', price: 10000, note: 'Fun +25, Hygiene +20', arms: 'swing', seconds: 6, effect: need({ fun: 25, hygiene: 20 }), said: 'Cool water, warm sun. You floated for an hour.' }] },
   ], [
-    { at: [-4.8, 4.2], facing: Math.PI, outfit: 0x0f172a, sit: true },
-    { at: [-6, 3.95], facing: Math.PI, outfit: 0xdb2777, sit: true, gender: 'female' },
+    { at: [-9.5, 4.28], facing: Math.PI, outfit: 0x0f172a, sit: true },
+    { at: [-10.48, 3.3], facing: Math.PI / 2, outfit: 0xdb2777, sit: true, gender: 'female' },
   ], [24, 20]),
   POLICE_COMMAND,
   NICON_HOTEL,
@@ -1188,8 +1115,9 @@ const IKEJA: PlaceSpec[] = [
   venue('faith-arena', 'Faith Arena', 'Ikeja · church', 'Sunday 7, 9 & 11 am', '#1e3a8a', 0xe7e5e4, 0xdbeafe, (b) => {
     pews(b, 8, -4, 9);
     stage(b, 0, -10, 14, 4, 0x1e3a8a);
-    screen(b, -9, -11.8, 5, 2.4, 3.4, 0x38bdf8); screen(b, 9, -11.8, 5, 2.4, 3.4, 0x38bdf8);
-    b.box(0x1e3a8a, 1.6, 0.9, 0.7, 9, 0, 9);
+    screen(b, 0, -12.6, 10, 3, 1.2, 0x3b1f78); for (const x of [-9, 9]) screen(b, x, -11.8, 4.6, 1.5, 3.4, 0x38bdf8);
+    for (const s of [-1, 1]) { b.box(0x141518, 1, 2.3, 0.8, s * 8.2, 0, -9.3).cylinder(0xf0ece2, 0.16, 0.9, s * 7.5, 0, -7.5, { sides: 12 }); }
+    b.box(0x1e3a8a, 1.7, 0.78, 0.8, 9, 0, 9).box(0x2a2d33, 2.2, 0.77, 0.85, -6.5, 0, 10.4).cylinder(0x2a2c30, 0.35, 1.3, -3.6, 0, 10.2, { sides: 6 });
   }, [], [
     { id: 'tithe', name: '📒 Tithes desk', at: [9, 9], stand: [9, 7.7], who: 'Church office', role: 'Faith Arena', text: 'Tithes and pledges, with a receipt.', choices: [{ label: 'Pay your tithe', price: 100000, note: 'Social +25', effect: need({ social: 25 }), said: 'Recorded, with a receipt and a prayer.' }, {
       label: 'Pay a different amount', note: 'Social +25', amount: {
@@ -1201,7 +1129,7 @@ const IKEJA: PlaceSpec[] = [
         said: (amount) => `₦${amount.toLocaleString()} recorded, with a receipt and a prayer.`,
       },
     }] },
-  ], [], [24, 26]),
+  ], [{ at: [-6.5, 11.15], facing: Math.PI, outfit: 0x1f2937, gender: 'male' }, { at: [9, 9.8], facing: Math.PI, outfit: 0x1e3a8a, gender: 'female' }], [24, 26]),
   venue('mmia-terminal', 'Murtala Muhammed International Airport', 'Ikeja · LOS', 'Departures · Arrivals', '#0b7a43', 0xf1f5f9, 0xe2e8f0, (b) => {
     for (let i = 0; i < 4; i++) counter(b, -9 + i * 4, -7, 3, 0x0b7a43, 0xf8fafc);
     screen(b, 0, -11.8, 12, 2, 3.6, 0xfacc15);
@@ -2652,6 +2580,14 @@ for (const spec of [...ABUJA_SPECS, ...PH_SPECS]) {
   if (amala) amala.room.finish = 'grey_granite';
   const ekoLobby = SPECS.find((s) => s.key === 'eko-grand-hotel');
   if (ekoLobby) ekoLobby.room.finish = 'calacatta_gold';
+  // Furnished whole (HallFittings.ts), with their names on boards of their own: no painted sign across the wall
+  for (const [key, floor, wall, finish] of [
+    ['redemption-cathedral', 0xe7e5e4, 0xe2d8c2, 'terrazzo'], ['central-mosque', 0xe7e5e4, 0xf1ead9, 'terrazzo'], ['faith-arena', 0x3d4356, 0x8b93ab, undefined],
+    ['eko-grand-hotel', 0xf5f5f4, 0xe9dcc4, 'calacatta_gold'], ['ivory-rooftop', 0x292524, 0x3a3532, undefined],
+  ] as const) {
+    const s = [...SPECS, ...IKEJA].find((p) => p.key === key);
+    if (s) { s.sign = undefined; Object.assign(s.room, { floor, wall, finish }); }
+  }
 }
 
 {

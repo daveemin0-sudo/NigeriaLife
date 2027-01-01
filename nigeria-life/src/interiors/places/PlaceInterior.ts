@@ -19,7 +19,7 @@ import type { ArmPose, LegPose } from '../../interactions/Poses';
 import type { Item } from '../../backend/types';
 import type { BackendService } from '../../backend/BackendService';
 import { PLACE_WORK, type WorkSpec } from './PlaceJobs';
-import { attachShows } from './LiveEvents';
+import { EventClock, attachShows } from './LiveEvents';
 import { attachWorship, Figure } from './Worship';
 import { attachHotel, knowHotelRoom } from './Hotel';
 import { attachViewing } from './ViewingCentre';
@@ -119,8 +119,10 @@ export interface StaffSpec {
   tie?: boolean;
   /** Works sitting down, on a seat this high */
   seat?: number;
-  /** Has their hands busy at what is before them while nobody speaks to them (one who sits always has) */
-  busy?: boolean;
+  /** Has their hands busy at what is before them while nobody speaks to them (one who sits always has), or is in talk with whoever they face */
+  busy?: boolean | 'talk';
+  /** A uniform, where the name of the job does not bring one */
+  wear?: Outfit;
   says: string;
 }
 
@@ -199,9 +201,13 @@ export const PlaceLook: { apply: (look: NonNullable<StationChoice['look']>) => v
 
 /** A lounge is dark under a black ceiling, a room up in a hotel or a mall has no street at its front, a plain hall has boards overhead */
 export function lookOf(key: string): ShellLook {
-  const dark = /lounge|nightlife|underground|imperial|shrine|rooftop|hustle|cubana/.test(key);
-  const inner = /suite|-room$|-floor|-pool|upper|mall/.test(key);
-  return { ceiling: dark ? 'dark' : /market|viewing|amala|suya|salon|barber|polling|ladipo|chop|station|ibinabo|school/.test(key) ? 'boards' : 'tiles', front: !inner, band: key !== 'lagos-barbers' };
+  const dark = /lounge|nightlife|underground|imperial|shrine|hustle|cubana|faith-arena/.test(key);
+  const inner = /suite|-room$|-floor|-pool|upper|mall|rooftop/.test(key);
+  const timber = /cathedral|ecumenical|rooftop/.test(key), plaster = /mosque|eko-grand-hotel/.test(key);
+  return {
+    ceiling: dark ? 'dark' : timber ? 'timber' : plaster ? 'plaster' : /market|viewing|amala|suya|salon|barber|polling|ladipo|chop|station|ibinabo|school/.test(key) ? 'boards' : 'tiles',
+    front: !inner, band: !(timber || plaster || key === 'faith-arena' || key === 'lagos-barbers'),
+  };
 }
 
 export class PlaceInterior {
@@ -251,6 +257,8 @@ export class PlaceInterior {
       ambientLightColor: openAir ? 0xfff1d6 : 0xfffaf0,
       ambientLightIntensity: openAir ? 0.95 : 1.4,
       openAir,
+      // (a bar on a roof: daylight through its glass, its lamps turned low once it is dark out there)
+      lampsNow: spec.key === 'ivory-rooftop' ? () => { const h = ((EventClock.now().hour % 24) + 24) % 24; return 0.5 + 0.5 * THREE.MathUtils.smoothstep(h, 5.6, 7.4) * (1 - THREE.MathUtils.smoothstep(h, 17.4, 19.4)); } : undefined,
       rooms: [{ id: `${spec.key}_room`, name: spec.name, size: { width, length, height: openAir ? 0.5 : height }, centerOffset: new THREE.Vector3(), floorColor: spec.room.floor, wallColor: spec.room.wall }],
       stations: [],
       npcs: [],
@@ -265,6 +273,8 @@ export class PlaceInterior {
     const fit = FITTINGS[this.spec.key];
     if (fit) await (this.fitting ??= new Fitting(() => this.group, fit, () => this.standIns, kitOf(this.spec.key))).ready();
   }
+  /** Its furniture has taken the plain shapes' place */
+  public get furnished(): boolean { return this.fitting?.in ?? false; }
   public rewarm(): boolean { return this.fitting?.rewarm() ?? false; }
 
   private isBuilt = false;
@@ -391,11 +401,11 @@ export class PlaceInterior {
     this.spec.staff.forEach((s, i) => {
       const def: InteriorNPCDef = {
         id: `${this.spec.key}_staff_${i}`, name: s.name, role: s.title, title: s.title, relativePosition: new THREE.Vector3(s.at[0], 0, s.at[1]), rotationY: s.facing,
-        outfitColor: s.outfit, gender: s.gender, hasChefHat: s.chef, hasPoliceCap: s.cap, hasTie: s.tie, dialogueGreeting: s.says, actions: [], light: this.spec.staff.length > 3,
+        outfitColor: s.outfit, gender: s.gender, hasChefHat: s.chef, hasPoliceCap: s.cap, hasTie: s.tie, wear: s.wear, dialogueGreeting: s.says, actions: [], light: this.spec.staff.length > 3,
       };
       const npc = new InteriorNPCMesh(def);
       if (s.seat) npc.keepAt({ legs: 'sit', arms: 'work', height: s.seat });
-      else if (s.busy) npc.keepAt({ legs: 'stand', arms: 'work' });
+      else if (s.busy) npc.keepAt({ legs: 'stand', arms: s.busy === 'talk' ? 'talk' : 'work' });
       this.npcs.push(npc);
       this.group.add(npc.group);
       this.interactiveList.push({ mesh: npc.group, id: `interior_npc_${def.id}`, name: `${s.name} (${s.title})`, category: this.spec.name, description: s.says, interactionPoint: this.world(s.at[0] + Math.sin(s.facing) * 1.3, s.at[1] + Math.cos(s.facing) * 1.3) });

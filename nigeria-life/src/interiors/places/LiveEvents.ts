@@ -97,7 +97,7 @@ const STAGES: Record<string, Stage> = {
   'ivory-rooftop': {
     crowd: rows([3.6, 5, 6.4], [-1.2, 0.2], Math.PI, false),
     seat: { at: [4.2, 1.4], facing: Math.PI, sit: false },
-    sign: [0, 3.2, -8.6, 5],
+    sign: [0, 4.52, -8.4, 2.4],
   },
   'viewing-centre': {
     crowd: rows([-3.75, -0.75, 0.75, 3.75], [-2, -0.4, 1.2], Math.PI, true),

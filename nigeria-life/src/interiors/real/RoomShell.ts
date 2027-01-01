@@ -11,7 +11,7 @@ import { assetUrl } from '../../assets/assetUrl';
  * of what stands on it. The light is worked out once and kept in small pictures: nothing is added to each frame's work.
  */
 export interface RoomSize { width: number; length: number; height: number }
-export type CeilingKind = 'tiles' | 'boards' | 'dark';
+export type CeilingKind = 'tiles' | 'boards' | 'dark' | 'timber' | 'plaster';
 
 /** Metres between lamps, and how far the first stands from a wall */
 const APART = 3.6;
@@ -150,6 +150,8 @@ const streetPicture = () => {
   return street;
 };
 const outside = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+/** (its colour is shared with whatever else has daylight behind it) */
+export const outsideLight = outside.color;
 /** The light out there: 1 at noon, next to nothing at night. Called as the player goes in, and now and then after */
 export function setOutsideLight(day: number): void {
   outside.color.setRGB(0.05 + 1.05 * day, 0.06 + 1.04 * day, 0.1 + 1.0 * day);
@@ -210,10 +212,11 @@ export function finishShell(room: THREE.Group, size: RoomSize, wallColor: number
   // Everything seen only with the eye in the room hangs from the ceiling (InteriorManager shows and hides it by its name)
   const at = (o: THREE.Object3D) => { o.traverse((c) => c.layers.set(RENDER_LAYERS.INTERIOR)); return o; };
   const dark = ceiling === 'dark';
+  const bare = dark || ceiling === 'plaster';
   const over = ceiling === 'tiles' ? tilePicture().clone() : boardPicture().clone();
   over.repeat.set(width / 1.2, length / 1.2);
   const top = new THREE.Mesh(plane(width, length, 0, 0, 0, Math.PI / 2), new THREE.MeshStandardMaterial({
-    map: dark ? null : over, color: dark ? 0x17161a : new THREE.Color(1.75, 1.72, 1.66), roughness: 0.95,
+    map: bare ? null : over, color: dark ? 0x17161a : ceiling === 'timber' ? new THREE.Color(0.42, 0.24, 0.13) : ceiling === 'plaster' ? new THREE.Color(1.7, 1.64, 1.52) : new THREE.Color(1.75, 1.72, 1.66), roughness: 0.95,
     aoMap: light(48, 48, (u, v) => 0.94 * corner(width / 2 - Math.abs(u - 0.5) * width, 0.9) * corner(length / 2 - Math.abs(v - 0.5) * length, 0.9)),
   }));
   top.name = 'inside view ceiling';
@@ -223,12 +226,12 @@ export function finishShell(room: THREE.Group, size: RoomSize, wallColor: number
     const lit = new THREE.Mesh(mergeGeometries(lamps.map(([x, z]) => plane(0.58, 1.18, x, -0.012, z, Math.PI / 2))), new THREE.MeshBasicMaterial({ map: panelPicture(), color: new THREE.Color(1.5, 1.48, 1.42), fog: false }));
     lit.name = 'ceiling lamps';
     top.add(lit);
-  } else if (dark) {
+  } else if (bare) {
     const spots = new THREE.Mesh(mergeGeometries(lamps.map(([x, z]) => new THREE.CircleGeometry(0.07, 12).rotateX(Math.PI / 2).translate(x, -0.01, z))), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.3, 0.9), fog: false }));
     spots.name = 'ceiling lamps';
     spots.userData.dim = 0.5;
     top.add(spots);
-  } else {
+  } else if (ceiling === 'boards') {
     // Bare tubes on their battens
     const tube = new THREE.Mesh(mergeGeometries(lamps.map(([x, z]) => new THREE.CylinderGeometry(0.016, 0.016, 1.15, 6).rotateX(Math.PI / 2).translate(x, -0.075, z))), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.62, 1.6), fog: false }));
     const batten = new THREE.Mesh(mergeGeometries(lamps.flatMap(([x, z]) => [box(0.07, 0.045, 1.22, x, -0.022, z), box(0.05, 0.07, 0.04, x, -0.06, z - 0.59), box(0.05, 0.07, 0.04, x, -0.06, z + 0.59)])), new THREE.MeshStandardMaterial({ color: 0xe8e8e2, roughness: 0.5 }));

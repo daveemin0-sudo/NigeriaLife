@@ -291,9 +291,9 @@ const DATE_VENUE_SPOTS: Record<string, DateVenueSpot> = {
   'ivory-rooftop': {
     venueKey: 'ivory-rooftop',
     venueName: 'Ivory Rooftop',
-    dateAt: [4.2, 1.8],
-    playerStand: [4.2, 3.1],
-    tableAt: [3.2, 2.4],
+    dateAt: [7.2, 5.2],
+    playerStand: [7.2, 6.5],
+    tableAt: [6.2, 5.8],
     facing: 0,
   },
   'allen-lounge': {

@@ -106,6 +106,8 @@ export class InteriorNPCMesh {
       hairstyle = isFemale ? 'bob_wig' : 'short_crop';
     }
 
+    if (def.wear) outfit = def.wear;
+
     // Build the anatomical human rig
     this.humanRig = HumanMeshBuilder.createHuman({
       gender,
