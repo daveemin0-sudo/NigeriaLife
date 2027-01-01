@@ -30,6 +30,8 @@ export const CLUB = {
   sofa: { x: -8.6, z: -3, halfWidth: 0.6, halfLength: 1.6 },
   sofaStand: new THREE.Vector3(-7.4, 0, -3),
   sofaSeat: new THREE.Vector3(-8.7, 0, -3),
+  /** The low table at its end, with the bottles on it */
+  sofaTable: new THREE.Vector3(-7.5, 0, -1.4),
 };
 
 export interface Drink {
@@ -116,7 +118,12 @@ export class ClubService {
     this.nav.blockRect(CLUB.desk.x, CLUB.desk.z, CLUB.desk.halfWidth, CLUB.desk.halfLength);
     this.nav.blockRect(CLUB.booth.x, CLUB.booth.z, CLUB.booth.halfWidth, CLUB.booth.halfLength);
     this.nav.blockRect(CLUB.bar.x, CLUB.bar.z, CLUB.bar.halfWidth, CLUB.bar.halfLength);
-    this.nav.blockRect(CLUB.sofa.x, CLUB.sofa.z, CLUB.sofa.halfWidth, CLUB.sofa.halfLength);
+    // (both booths, the low table at the end of each, and the stacks beside the decks)
+    for (const z of [CLUB.sofa.z, 2.9]) {
+      this.nav.blockRect(CLUB.sofa.x, z, CLUB.sofa.halfWidth, CLUB.sofa.halfLength);
+      this.nav.blockDisc(CLUB.sofaTable.x, z + 1.6, 0.42);
+    }
+    for (const side of [-3.7, 3.7]) this.nav.blockRect(CLUB.booth.x + side, -7.2, 0.55, 0.45);
     try {
       const saved = JSON.parse(localStorage.getItem(profileKey('nigeria_life_club_v1')) || 'null');
       if (saved && typeof saved.paid === 'number') this.night = { ...this.night, ...saved };
@@ -386,12 +393,12 @@ export class ClubService {
       host.say('No bottle left to pop. The bar has more.', 'info');
       return;
     }
-    const table = this.world(new THREE.Vector3(CLUB.sofaStand.x + 0.4, 0, CLUB.sofaStand.z));
+    const table = this.world(CLUB.sofaTable);
     host.director.perform({
       id: 'pop a bottle', actor: host.actor, point: this.world(CLUB.sofaStand), target: table, animation: { arms: 'wave' }, seconds: 2.2, effectAt: 0.5, ifStuck: 'snap',
       effect: () => {
         this.bottles -= 1;
-        const local = new THREE.Vector3(CLUB.sofaStand.x + 0.6, 0.8, CLUB.sofaStand.z);
+        const local = CLUB.sofaTable.clone().setY(0.75);
         this.balling.pop(local, this.hosting ? 0xd4af37 : 0x14532d);
         this.backend.modifyNeed('fun', 20);
         this.backend.modifyNeed('social', 10);

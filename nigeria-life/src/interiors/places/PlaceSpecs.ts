@@ -18,7 +18,7 @@ import { MARKET_FLOOR } from './PlaceFittings';
 import { teachingHospital as realHospital } from './TeachingHospital';
 import { IKEJA_MALL_UPPER } from '../mall/IkejaMallUpper';
 import type * as THREE from 'three';
-import type { Builder } from '../../world/kit/ArchKit';
+import { signBoard, type Builder } from '../../world/kit/ArchKit';
 import { fineFridge, fineSofa } from '../../housing/FineFurniture';
 import { furnishLobby, furnishOffice, layFine, type CityLook } from './CityDress';
 import { HOTEL_SPECS } from './Hotel';
@@ -336,7 +336,7 @@ const allenBankBranchFloor = (b: Builder) => {
   for (const z of [2.07, 3.7]) b.box(0x27303d, 5.9, 0.47, 0.5, -2, 0, z - 0.02).box(0x27303d, 5.9, 0.5, 0.08, -2, 0.47, z + 0.27);
   b.box(0xe6e9ea, 0.5, 1.25, 0.34, 2.3, 0, 5.2);
   // Customer service on one side, the account officer on the other, files behind, a sofa to wait on
-  for (const [x, z] of [[-8.1, 2.2], [6, 3]]) { b.box(0x6a4023, 1.9, 0.77, 0.85, x, 0, z); officeChair(b, x + 0.85, z + 1.2, Math.PI); }
+  for (const [x, z] of [[-8.1, 2.2], [6, 3]]) { b.box(0x6a4023, 1.9, 0.77, 0.85, x, 0, z); officeChair(b, x + 0.85, z + 1.2, Math.PI); officeChair(b, x + 0.2, z - 0.9, 0); }
   b.box(0x7d8a86, 0.62, 1.34, 1.5, 9.6, 0, 2.9);
   b.box(0x2a2522, 0.86, 0.45, 2.2, 9.45, 0, 6).box(0x2a2522, 0.2, 0.45, 2.2, 9.78, 0.45, 6);
   // Two cash machines with their backs to the street, the detector at the door, water
@@ -1130,14 +1130,18 @@ const IKEJA: PlaceSpec[] = [
     b.box(0x1e1e26, 6, 0.04, 4, 0, 0, -2, { solid: false });
     // The one who plays, at the side of the floor, with a stack at each hand
     b.box(0x15151a, 0.7, 1.04, 2.9, 7.6, 0, -2).box(0x17181b, 0.75, 2.1, 0.95, 8.7, 0, -4.5).box(0x17181b, 0.75, 2.1, 0.95, 8.7, 0, 0.5);
-  }, [{ name: 'Barman Ike', title: 'Barman', at: [0, -7], facing: 0, outfit: 0x111827, gender: 'male', says: 'What are we drinking tonight?' }, { name: 'DJ Lace', title: 'On the decks', at: [8.5, -2], facing: -Math.PI / 2, outfit: 0xdb2777, gender: 'female', says: 'Afrobeats till we close. What do you want to hear?' }], [
+  }, [{ name: 'Barman Ike', title: 'Barman', at: [0, -7], facing: 0, outfit: 0x111827, gender: 'male', busy: true, says: 'What are we drinking tonight?' }, { name: 'DJ Lace', title: 'On the decks', at: [8.5, -2], facing: -Math.PI / 2, outfit: 0xdb2777, gender: 'female', busy: true, says: 'Afrobeats till we close. What do you want to hear?' }], [
     { id: 'bar', name: '🍾 The bar', at: [0, -6], stand: [0, -4.7], who: 'Barman Ike', role: 'Allen Lounge', text: 'What can I make you?', choices: [
       { label: 'A cocktail', price: 15000, note: 'Fun +20', effect: need({ fun: 20, social: 10 }), said: 'A cold cocktail and the bass in your chest.' },
     ] },
-    { id: 'table', name: '🍾 A table', at: [2, 4], stand: [2, 3.5], who: 'Waitress', role: 'Allen Lounge', text: 'A table tonight?', choices: [{ label: 'A bottle at a table', price: 250000, note: 'Social +35', sit: true, seconds: 5, effect: need({ social: 35, fun: 25 }), said: 'The sparklers came out to your table.' }] },
-    { id: 'shisha', name: '💨 Shisha & small chops', at: [-6, 2], stand: [-6, 1.5], who: 'Waitress', role: 'Allen Lounge', text: 'Flavour?', choices: [{ label: 'Shisha and a small chops platter', price: 27000, note: 'Fun +20, Hunger +30', sit: true, seconds: 6, effect: need({ fun: 20, hunger: 30, social: 10 }), said: 'Mint shisha, puff-puff, samosa and spring rolls.' }] },
+    { id: 'table', name: '🍾 A table', at: [2, 4], stand: [0.9, 2.9], seat: { at: [2, 4], from: [1.45, 3.25] }, who: 'Waitress', role: 'Allen Lounge', text: 'A table tonight?', choices: [{ label: 'A bottle at a table', price: 250000, note: 'Social +35', sit: true, seconds: 5, effect: need({ social: 35, fun: 25 }), said: 'The sparklers came out to your table.' }] },
+    { id: 'shisha', name: '💨 Shisha & small chops', at: [-6, 2], stand: [-4.9, 0.9], seat: { at: [-6, 2], from: [-5.45, 1.25] }, who: 'Waitress', role: 'Allen Lounge', text: 'Flavour?', choices: [{ label: 'Shisha and a small chops platter', price: 27000, note: 'Fun +20, Hunger +30', sit: true, seconds: 6, effect: need({ fun: 20, hunger: 30, social: 10 }), said: 'Mint shisha, puff-puff, samosa and spring rolls.' }] },
     { id: 'floor', name: '💃 The dance floor', at: [0, -2], stand: [0, -2], who: 'DJ Lace', role: 'Allen Lounge', text: 'Oya shake body!', choices: [{ label: 'Dance', note: 'Fun +30', dance: true, seconds: 8, effect: need({ fun: 30, social: 10 }), said: 'The DJ played your song. You owned the floor.' }] },
-  ], [{ at: [-2, 4], facing: Math.PI, outfit: 0xf8fafc, sit: true, gender: 'female' }, { at: [1, -2], facing: 0.6, outfit: 0xfacc15 }], [20, 18]),
+  ], [
+    { at: [-2.4, 4], facing: Math.PI, outfit: 0xf8fafc, sit: true, gender: 'female' }, { at: [-1.6, 4], facing: Math.PI, outfit: 0x7c2d12, sit: true, gender: 'male' },
+    { at: [6.35, 2], facing: Math.PI, outfit: 0x0f766e, sit: true, gender: 'male' }, { at: [5.55, 2], facing: Math.PI, outfit: 0xbe185d, sit: true, gender: 'female' },
+    { at: [1.7, -1.5], facing: -2.2, outfit: 0xfacc15, gender: 'male', does: 'dance' }, { at: [1.1, -2.7], facing: 0.5, outfit: 0xa855f7, gender: 'female', does: 'dance' },
+  ], [20, 18]),
   venue('oshodi-interchange', 'Oshodi Transport Interchange', 'Oshodi · terminal', 'BRT · Danfo · Interstate', '#1d4ed8', 0xd4d4d8, 0xe0f2fe, (b) => {
     for (const x of [-6, 0, 6]) counter(b, x, -6, 3, 0x1d4ed8, 0xf8fafc);
     for (let r = 0; r < 3; r++) bench(b, -4 + r * 4, 3, 3, 0x9ca3af);
@@ -1456,14 +1460,19 @@ const SIDE: PlaceSpec[] = [
     { at: [4.2, 4.8], facing: -0.8, outfit: 0x15803d },
   ], [14, 12]),
 
-  venue('allen-bank', 'Eko Commercial Bank, Allen', 'Allen Avenue · bank', 'Allen Avenue branch · ATM', '#1e3a8a', 0xe5e7eb, 0xf8fafc, (b) => {
+  venue('allen-bank', 'Eko Commercial Bank, Allen', 'Allen Avenue · bank', 'Allen Avenue branch · ATM', '#1e3a8a', 0xe5e7eb, 0xf8fafc, (b, room) => {
     allenBankBranchFloor(b);
+    // (over the machines, on the wall they stand against)
+    const board = signBoard(['CASH MACHINES', 'Open day and night'], 2.6, 0.62, '#1e3a8a', '#ffffff');
+    board.position.set(-6.9, 2.75, 7.76);
+    board.rotation.y = Math.PI;
+    room?.add(board);
   }, [
-    { name: 'Teller', title: 'Teller', at: [-2, -6], facing: 0, outfit: 0x1e3a8a, gender: 'female', says: 'Next customer, please.' },
-    { name: 'Mr Ajayi', title: 'Account officer', at: [6, 2.2], facing: 0, outfit: 0x0f172a, gender: 'male', tie: true, says: 'Accounts, loans, cards. How can I help?' },
+    { name: 'Teller', title: 'Teller', at: [-2, -6], facing: 0, outfit: 0x1e3a8a, gender: 'female', busy: true, says: 'Next customer, please.' },
+    { name: 'Mr Ajayi', title: 'Account officer', at: [6.2, 2.1], facing: 0, seat: 0.5, outfit: 0x0f172a, gender: 'male', tie: true, says: 'Accounts, loans, cards. How can I help?' },
     { name: 'Guard Musa', title: 'Security', at: [1.6, 6.5], facing: -2.4, outfit: 0x334155, gender: 'male', cap: true, says: 'Walk through the detector. No weapons.' },
-    { name: 'Adeola', title: 'Customer service', at: [-8.1, 1.3], facing: 0, outfit: 0x2563eb, gender: 'female', says: 'Account opening forms? BVN update? Sit, I will help.' },
-    { name: 'Teller Bola', title: 'Teller', at: [1, -6], facing: 0, outfit: 0x1e3a8a, gender: 'female', says: 'Cash or transfer?' },
+    { name: 'Adeola', title: 'Customer service', at: [-7.9, 1.3], facing: 0, seat: 0.5, outfit: 0x2563eb, gender: 'female', says: 'Account opening forms? BVN update? Sit, I will help.' },
+    { name: 'Teller Bola', title: 'Teller', at: [1, -6], facing: 0, outfit: 0x1e3a8a, gender: 'female', busy: true, says: 'Cash or transfer?' },
   ], [
     { id: 'teller', name: '🏦 The teller', at: [-2, -5], stand: [-2, -3.7], who: 'Teller', role: 'Eko Commercial Bank', text: 'Paying in or taking out?', choices: [
       { label: 'Pay ₦10,000 cash into my account', note: 'From your wallet', arms: 'reach', seconds: 2.5, effect: (be) => { be.depositToBank(10000); }, said: 'Counted, stamped, and the teller hands back your slip.' },
@@ -1493,15 +1502,15 @@ const SIDE: PlaceSpec[] = [
     b.box(0x2a2522, 2.2, 0.45, 0.86, -5.2, 0, 6.35).box(0x2a2522, 2.2, 0.45, 0.2, -5.2, 0.45, 6.68); b.cylinder(0x17171b, 0.42, 0.44, -5.2, 0, 5.1);
     b.box(0xe8eef0, 0.34, 1.1, 0.34, 8.6, 0, 6.3);
   }, [
-    { name: 'Mr Tunji', title: 'Tailor', at: [0, -4], facing: 0, outfit: 0x7c3aed, gender: 'male', says: 'Let me take your measurement. Agbada? Kaftan?' },
+    { name: 'Mr Tunji', title: 'Tailor', at: [0, -4], facing: 0, outfit: 0x7c3aed, gender: 'male', busy: true, says: 'Let me take your measurement. Agbada? Kaftan?' },
     { name: 'Bimbo', title: 'Seamstress', at: [-5.58, -6], facing: 0, seat: 0.52, outfit: 0xdb2777, gender: 'female', says: 'Your owambe outfit, sharp sharp.' },
   ], [
-    { id: 'tailor', name: '🧵 Get measured', at: [0, -3], stand: [0, -1.6], who: 'Mr Tunji', role: 'Tailor', text: 'Stand straight. What are we sewing?', choices: [
+    { id: 'tailor', name: '🧵 Get measured', at: [0, -3], stand: [0, -1.6], who: 'Mr Tunji', role: 'Tailor', text: 'Stand straight. What are we sewing?', tended: {}, choices: [
       buy('A kaftan, sewn to measure', 45000, { id: 'kaftan', name: 'Kaftan, sewn to measure', icon: '👔', price: 45000, category: 'luxury', usable: false, description: 'A plain kaftan with fine embroidery at the neck.' }, 'Measured, cut and sewn. It fits like it was made for you, because it was.', 'Ready while you wait'),
       buy('An agbada, embroidered', 120000, { id: 'agbada', name: 'Agbada, embroidered', icon: '🥻', price: 120000, category: 'luxury', usable: false, description: 'Three pieces, heavy embroidery. Chairman of the occasion.' }, 'Three pieces, gold embroidery. You will be the chairman of the occasion.', 'Ready while you wait'),
       buy('An Ankara dress for owambe', 35000, { id: 'ankara_dress', name: 'Ankara dress', icon: '👗', price: 35000, category: 'luxury', usable: false, description: 'Bright Ankara, cut to your shape.' }, 'Bright Ankara with a peplum. Owambe ready!', 'Ready while you wait'),
-    ] },
-  ], [{ at: [3, 1], facing: -0.6, outfit: 0xf59e0b, gender: 'female' }], [18, 14]),
+    ].map((c) => ({ ...c, arms: 'rest' as const, seconds: 7 })) },
+  ], [{ at: [6.9, 4.2], facing: Math.PI / 2, outfit: 0xf59e0b, gender: 'female' }, { at: [-5.8, 6.35], facing: Math.PI, outfit: 0x1d4ed8, gender: 'male', sit: true }], [18, 14]),
 
   venue('awolowo-pharmacy', 'Awolowo Way Pharmacy', 'Obafemi Awolowo Way · pharmacy', 'Medicines · Checks · Advice', '#16a34a', 0xf1f5f9, 0xdcfce7, (b) => {
     b.box(0xeef2f0, 8.8, 2.3, 0.44, -2.55, 0, -5.75); counter(b, 0, -3, 5, 0x1f7a6a, 0xf8fafc, 0.66);
@@ -1511,16 +1520,16 @@ const SIDE: PlaceSpec[] = [
     b.box(0xeef2f0, 0.44, 2.3, 4.45, -6.75, 0, -0.375).box(0x0d5c9c, 0.62, 2.1, 2.42, 6.66, 0, -1.4).box(0xe8eef0, 0.34, 1.1, 0.34, 6.6, 0, 1);
     b.box(0xb8bec4, 3.3, 0.44, 0.5, -3.9, 0, 5.3).box(0xb8bec4, 3.3, 0.45, 0.08, -3.9, 0.44, 5.6);
     b.box(0xdfe3e4, 0.5, 1.4, 0.38, 5.9, 0, 3.6).box(0xe6ebe9, 0.14, 1.5, 0.7, 6.7, 0, 5.1);
-  }, [{ name: 'Pharmacist Nkechi', title: 'Pharmacist', at: [0, -4], facing: 0, outfit: 0xf8fafc, gender: 'female', says: 'What do you need? Any prescription?' }], [
+  }, [{ name: 'Pharmacist Nkechi', title: 'Pharmacist', at: [0, -4], facing: 0, outfit: 0xf8fafc, gender: 'female', busy: true, says: 'What do you need? Any prescription?' }], [
     { id: 'counter', name: '💊 The counter', at: [0, -3], stand: [0, -1.7], who: 'Pharmacist Nkechi', role: 'Pharmacist', text: 'Tell me how you feel.', choices: [
       buy('Malaria treatment', 6500, { id: 'malaria_pack', name: 'Malaria treatment pack', icon: '💊', price: 6500, category: 'medicine', usable: true, description: 'Three days of tablets. Finish the dose.' }, 'Three days of tablets. Finish the dose.'),
       buy('Paracetamol', 1000, { id: 'paracetamol', name: 'Paracetamol', icon: '💊', price: 1000, category: 'medicine', usable: true, description: 'For headache and fever.' }, 'A strip of paracetamol.'),
       buy('Multivitamins, a month', 4500, { id: 'multivitamins', name: 'Multivitamins', icon: '💊', price: 4500, category: 'medicine', usable: true, description: 'One a day.' }, 'A month of multivitamins.'),
     ] },
-    { id: 'check', name: '🩺 Blood pressure check', at: [4, 2], stand: [4, 3.3], who: 'Pharmacist Nkechi', role: 'Pharmacist', text: 'Sit down, roll up your sleeve.', choices: [
-      { label: 'Check my blood pressure', price: 2000, note: 'Health +5', sit: true, seconds: 4, effect: need({ health: 5 }), said: '120 over 80. Very good. Reduce the salt anyway.' },
+    { id: 'check', name: '🩺 Blood pressure check', at: [4, 2], stand: [4, 3.3], who: 'Pharmacist Nkechi', role: 'Pharmacist', text: 'Sit down, roll up your sleeve.', tended: {}, choices: [
+      { label: 'Check my blood pressure', price: 2000, note: 'Health +5', sit: true, seconds: 7, effect: need({ health: 5 }), said: '120 over 80. Very good. Reduce the salt anyway.' },
     ] },
-  ], [{ at: [-2, 1.5], facing: Math.PI, outfit: 0x2563eb }], [14, 12]),
+  ], [{ at: [-1.75, -1.75], facing: Math.PI, outfit: 0x2563eb }, { at: [-3.1, 5.3], facing: Math.PI, outfit: 0xbe185d, gender: 'female', sit: true }, { at: [-4.7, 5.3], facing: Math.PI, outfit: 0x92400e, gender: 'male', sit: true }], [14, 12]),
 
   venue('awolowo-school', 'Ikeja Computer School', 'Obafemi Awolowo Way · training', 'Coding · Design · Office skills', '#1d4ed8', 0xe5e7eb, 0xdbeafe, (b) => {
     for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) desk(b, -4 + i * 4, -1 + r * 3.2);

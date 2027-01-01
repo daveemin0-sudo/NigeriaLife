@@ -15,7 +15,7 @@ export function furnishClub(parts: Map<string, THREE.BufferGeometry>): THREE.Obj
   return [
     assemble(parts, 'club bar', [...line.front.map(turned), ['barthings', bar.x, bar.z - 1.9, -HALF, 1.1], ['barthings', bar.x, bar.z + 2.2, -HALF, 1.1], ...[-5.2, -4.2, -0.8, 0.2].map((z): Put => ['barstool', 6.45, z])]),
     assemble(parts, 'club bottles', line.back.map(turned)),
-    assemble(parts, 'club booths', [sofa.z, 2.9].flatMap((z): Put[] => [['booth', -8.95, z, HALF], ['gloss', -7.5, z + 1.6], ['service', -7.5, z + 1.6, z, 0.44]])),
+    assemble(parts, 'club booths', [sofa.z, 2.9].flatMap((z): Put[] => [['booth', -8.95, z, HALF], ['wallpanel', -9.76, z, HALF], ['gloss', -7.5, z + 1.6], ['service', -7.5, z + 1.6, z, 0.44]])),
     assemble(parts, 'club door', [['doordesk', desk.x, desk.z], ...[4.4, 5.6, 6.8].map((z): Put => ['queue', 3.3, z]), ['velvetrope', 3.3, 5, HALF], ['velvetrope', 3.3, 6.2, HALF]]),
     assemble(parts, 'club stage', [['decks', booth.x, booth.z], ['stack', booth.x - 3.7, -7.2], ['stack', booth.x + 3.7, -7.2]]),
     assemble(parts, 'club rig', [

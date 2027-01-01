@@ -140,7 +140,7 @@ function lounge(parts: Parts): THREE.Object3D[] {
     ])),
     assemble(parts, 'lounge floor', [['litfloor', 0, -2], ['decks', 7.6, -2, -HALF, 0, [0.8, 1, 1]], ['stack', 8.7, -4.5, -HALF, 0, 0.85], ['stack', 8.7, 0.5, -HALF, 0, 0.85]]),
     assemble(parts, 'lounge lamps', [
-      ...[-3, -1, 1, 3].map((x): Put => ['pendant', x, -6, 0, 5]), ['mirrorball', 0, -2, 0, 5], ['neonpink', -9.76, 0, HALF, 3.1, [17, 1, 1]], ['neonpink', 9.76, 0, -HALF, 3.1, [17, 1, 1]], ['neonpink', -6.9, -8.76, 0, 3.1, [5.8, 1, 1]], ['neonpink', 6.9, -8.76, 0, 3.1, [5.8, 1, 1]],
+      ...[-3, -1, 1, 3].map((x): Put => ['pendant', x, -6, 0, 5]), ['mirrorball', 0, -2, 0, 5], ['neonpink', -9.76, 0, HALF, 3.1, [17, 1, 1]], ['neonpink', 9.76, 0, -HALF, 3.1, [17, 1, 1]], ['neonsign', -9.76, 1.4, HALF, 2.05], ['neonsign', 9.76, 4.4, -HALF, 2.05], ['neonpink', -6.9, -8.76, 0, 3.1, [5.8, 1, 1]], ['neonpink', 6.9, -8.76, 0, 3.1, [5.8, 1, 1]],
       ['truss', 0, -0.2, 0, 4.5, [0.8, 1, 1]], ['truss', 0, -3.8, 0, 4.5, [0.8, 1, 1]], ...[-2.6, 0, 2.6].flatMap((x): Put[] => [['wash', x, -0.2, x, 4.36], ['wash', x, -3.8, x + 2, 4.36]]),
     ]),
   ];
@@ -149,7 +149,7 @@ function lounge(parts: Parts): THREE.Object3D[] {
 const fashion = (parts: Parts): THREE.Object3D[] => [
   assemble(parts, 'cutting room', [
     ['cuttingtable', 0, -3], ['sewing', -5.6, -5.5], ['sewing', -3.6, -5.5], ['ironboard', -5.4, -1.9, 0.12],
-    ['styles', 1.9, -6.76, 0, 1.75],
+    ['styles', 1.9, -6.76, 0, 1.75], ['styles', 8.76, 0.05, -HALF, 2.25],
   ]),
   assemble(parts, 'cloth', [-3, -0.6, 1.8].map((z): Put => ['clothrack', -8.85, z, HALF])),
   assemble(parts, 'finished work', [['formagbada', 4, -5.2], ['formgown', 5.2, -5.2, 0.15], ['formkaftan', 8.0, -3.6, -0.9], ['garments', 8.3, -1.1, HALF], ['garments', 8.3, 1.2, HALF]]),
@@ -184,7 +184,7 @@ const allenBank = (parts: Parts): THREE.Object3D[] => [
     ['padseats', -2, 2.07], ['padseats', -2, 3.7], ['ticket', 2.3, 5.2], ...[0, 1, 2, 3, 4, 5].map((i): Put => ['queue', -4.5 + i, -2.5]), ...[0, 1, 2, 3, 4].map((i): Put => ['belt', -4 + i, -2.5, 0, 0, [0.333, 1, 1]]),
     ...[-9.7, -7, 3.1, 6.1, 9.1].map((x): Put => ['queue', x, -5]), ['belt', -8.35, -5, 0, 0, [0.9, 1, 1]], ['belt', 4.6, -5], ['belt', 7.6, -5],
     ...[-5, -2, 1].flatMap((x): Put[] => [['tellerdesk', x, -7.1], ['computer', x - 0.15, -7.15, Math.PI, 0.78]]),
-    ...([[-8.1, 2.2], [6, 3]] as const).flatMap(([x, z]): Put[] => [['desk', x, z], ['computer', x + 0.4, z + 0.05, 0, 0.768], ['papers', x - 0.55, z + 0.05, 0.1, 0.768, [1, 0.6, 1]], ['pens', x - 0.1, z + 0.15, 0, 0.768], ['officechair', x + 0.85, z + 1.2, Math.PI]]),
+    ...([[-8.1, 2.2], [6, 3]] as const).flatMap(([x, z]): Put[] => [['desk', x, z], ['computer', x + 0.4, z + 0.05, 0, 0.768], ['papers', x - 0.55, z + 0.05, 0.1, 0.768, [1, 0.6, 1]], ['pens', x - 0.1, z + 0.15, 0, 0.768], ['officechair', x + 0.85, z + 1.2, Math.PI], ['officechair', x + 0.2, z - 0.9]]),
     ['phone', 5.7, 2.85, Math.PI, 0.768], ['cabinet', 9.6, 2.4, -HALF], ['cabinet', 9.6, 2.9, -HALF], ['cabinet', 9.6, 3.4, -HALF], ['sofa', 9.45, 6, -HALF], ['dispenser', 9.6, -1.5, -HALF],
   ]),
   assemble(parts, 'cash machines', [['atm', -7.5, 6.9, Math.PI], ['atm', -6.3, 6.9, Math.PI], ['detector', 0, 6.3, 0, 0, [1.5, 1, 1]]]),

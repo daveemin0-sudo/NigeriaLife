@@ -15,10 +15,10 @@ import { crowdMaterial } from './real/PeopleMaterial';
  * in the same clothes is drawn in one go, and so is everyone with the same face: in full close to the
  * camera, and in about a thousand triangles further off, with the same picture on both.
  */
-export type BakedMode = 'walk' | 'idle' | 'talk' | 'dance' | 'sit' | 'down' | 'kneel' | 'lead' | 'lead_idle' | 'carry' | 'carry_idle';
+export type BakedMode = 'walk' | 'idle' | 'talk' | 'dance' | 'sit' | 'down' | 'kneel' | 'lead' | 'lead_idle' | 'carry' | 'carry_idle' | 'work' | 'desk';
 
 /** The movements each action is taken from: people doing the same thing are not doing it alike */
-const MOVES: Record<BakedMode, string[]> = { walk: ['walk', 'walk', 'walk2'], idle: ['idle', 'idle', 'idle3', 'idle2', 'phone', 'text'], talk: ['talk', 'talk2', 'listen', 'talk3', 'laugh'], dance: ['dance', 'dance2'], sit: ['sit', 'sit', 'sit_talk'], down: ['fall'], kneel: ['kneel'], lead: ['lead'], lead_idle: ['lead_idle'], carry: ['carry'], carry_idle: ['carry_idle'] };
+const MOVES: Record<BakedMode, string[]> = { walk: ['walk', 'walk', 'walk2'], idle: ['idle', 'idle', 'idle3', 'idle2', 'phone', 'text'], talk: ['talk', 'talk2', 'listen', 'talk3', 'laugh'], dance: ['dance', 'dance2'], sit: ['sit', 'sit', 'sit_talk'], down: ['fall'], kneel: ['kneel'], lead: ['lead'], lead_idle: ['lead_idle'], carry: ['carry'], carry_idle: ['carry_idle'], work: ['work'], desk: ['desk'] };
 const COLOURS = ['P_SKIN', 'P_TOP', 'P_BOTTOM', 'P_SECOND', 'P_THIRD'] as const;
 
 interface Batch {
@@ -137,7 +137,7 @@ export class BakedPeople {
     const [width] = buildOf(id);
     const size = scale * SIZE[gender];
     this.p.set(x, y, z);
-    if (mode === 'sit') {
+    if (mode === 'sit' || mode === 'desk') {
       this.p.x += Math.sin(yaw) * SIT_FORWARD * scale;
       this.p.z += Math.cos(yaw) * SIT_FORWARD * scale;
     }

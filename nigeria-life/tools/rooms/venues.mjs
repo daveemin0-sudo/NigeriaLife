@@ -106,6 +106,15 @@ part('pendant', (k) => { k.post([0, 0, 0], [0, -2.7, 0], 0.006, BLACK, 5); k.m(k
 part('litfloor', (k) => { // 6 by 4 m of black gloss squares, light in the seams between them
   k.b(6.1, 0.03, 4.1, 0, 0.015, 0, 0x0c0c10, 0.004); k.l(new THREE.PlaneGeometry(6, 4).rotateX(-H).translate(0, 0.0315, 0), 0x7a35d8); for (let x = 0; x < 6; x++) for (let z = 0; z < 4; z++) k.m(k.box(0.972, 0.012, 0.972, -2.5 + x, 0.034, -1.5 + z, 0), (x + z) % 2 ? 0x2a2a33 : 0x1e1e26);
 });
+part('wallpanel', (k) => { // 3.6 m of padded wall over a booth, its back at z 0: tall cushions between brass, a lamp at either end
+  k.b(3.6, 1.5, 0.03, 0, 1.95, 0.015, NIGHT, 0); for (let i = 0; i < 9; i++) k.p(k.sheet(range(3, (r) => range(5, (j) => { const u = -1 + j / 2; return V(-1.6 + i * 0.4 + u * 0.19, 1.24 + r * 0.71, 0.03 + 0.06 * (1 - u * u)); })), { crease: 1.2 }), i % 2 ? 0x4a1d55 : 0x3d1747);
+  both((s) => { k.mb(3.6, 0.025, 0.05, 0, 1.95 + s * 0.74, 0.04, GOLD); k.mb(0.07, 0.3, 0.05, s * 1.4, 2.0, 0.11, GOLD); k.l(k.cyl(0.05, 0.34, 9).translate(s * 1.4, 2.0, 0.17), 0xffd9a0); });
+});
+part('neonsign', (k) => { // on a wall behind it, its middle at y 0: a dark round board with a palm and a glass drawn on it in light
+  k.p(k.cyl(0.82, 0.03, 32).rotateX(H), 0x120c16, at(0, 0, 0.015)); k.l(new THREE.TorusGeometry(0.78, 0.016, 5, 40), 0xff4aa0, at(0, 0, 0.05)); const tube = (pts, c) => k.l(k.tube(pts.map(([x, y]) => [x, y, 0.06]), 0.015, 5), c);
+  tube([[-0.34, -0.5], [-0.3, -0.2], [-0.2, 0.12]], 0xffb45a); for (const [x, y, d] of [[-0.62, 0.0, 0.16], [-0.56, 0.32, 0.12], [-0.22, 0.52, 0.06], [0.1, 0.36, 0.12], [0.2, 0.06, 0.16]]) tube([[-0.2, 0.12], [(x - 0.2) / 2, (y + 0.12) / 2 + d], [x, y]], 0x3affa0);
+  tube([[0.1, -0.12], [0.5, -0.12], [0.3, -0.36], [0.1, -0.12]], 0x4ad8ff); tube([[0.3, -0.36], [0.3, -0.56]], 0x4ad8ff); tube([[0.18, -0.56], [0.42, -0.56]], 0x4ad8ff); tube([[0.34, -0.2], [0.52, 0.1]], 0xffe07a);
+});
 // A metre of lit tube on a wall behind it
 part('neonpink', (k) => k.l(k.box(1, 0.045, 0.03, 0, 0, 0.02, 0), 0xff4aa0));
 part('mirrorball', (k) => { k.post([0, 0, 0], [0, -0.4, 0], 0.008, STEEL, 5); const g = new THREE.SphereGeometry(0.3, 18, 11).toNonIndexed(); g.computeVertexNormals(); k.m(g, 0xa4b0ba, at(0, -0.7, 0)); });

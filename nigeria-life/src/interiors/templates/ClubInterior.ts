@@ -19,7 +19,7 @@ const DANCERS: Array<[number, number, string, 'male' | 'female', number]> = [
   [-4, -0.8, 'Zainab', 'female', 0xa855f7],
   [1.9, -0.7, 'Dayo', 'male', 0xfacc15],
   [-3.2, 1.3, 'Ifeoma', 'female', 0x10b981],
-  [1.4, 1.5, 'Femi', 'male', 0xef4444],
+  [1.4, 1.5, 'Sina', 'male', 0xef4444],
 ];
 
 const BEAM_COLOURS = [0xec4899, 0x8b5cf6, 0x22d3ee, 0xf59e0b];
@@ -52,7 +52,7 @@ export class ClubInterior {
       {
         id: 'npc_club_cashier', name: 'Amaka', role: 'Teller', title: 'Door desk', gender: 'female',
         relativePosition: CLUB.cashier.clone(), rotationY: 0, outfitColor: 0x111827,
-        dialogueGreeting: 'Good evening. Gate fee is five thousand, and you are in till we close.', actions: [],
+        dialogueGreeting: 'Good evening. Gate fee is five hundred thousand, and you are in till we close.', actions: [],
       },
       {
         id: 'npc_club_barman', name: 'Tunde', role: 'Barman', title: 'Barman', gender: 'male',
@@ -78,12 +78,12 @@ export class ClubInterior {
     const lounge: InteriorNPCDef[] = [
       {
         id: 'npc_club_guest_0', name: 'Chief Okoro', role: 'Guest', title: 'In the lounge', gender: 'male',
-        relativePosition: new THREE.Vector3(-7.5, 0, 2.2), rotationY: Math.PI / 2, outfitColor: 0xfef3c7,
+        relativePosition: new THREE.Vector3(-8.75, 0, 2.3), rotationY: Math.PI / 2, outfitColor: 0xfef3c7,
         dialogueGreeting: 'Young one, the lounge is for those who buy a bottle.', actions: [],
       },
       {
         id: 'npc_club_guest_1', name: 'Bisi', role: 'Guest', title: 'In the lounge', gender: 'female',
-        relativePosition: new THREE.Vector3(-7.1, 0, 3.5), rotationY: Math.PI * 0.75, outfitColor: 0xdb2777,
+        relativePosition: new THREE.Vector3(-8.75, 0, 3.25), rotationY: Math.PI / 2, outfitColor: 0xdb2777,
         dialogueGreeting: 'The DJ is on fire tonight.', actions: [],
       },
     ];
@@ -348,6 +348,9 @@ export class ClubInterior {
       const isBarman = npcDef.id === 'npc_club_barman';
       if (isCashier) cashier = npc;
       if (isBarman) barman = npc;
+      if (isCashier || isBarman || npcDef.id === 'npc_club_dj') npc.keepAt({ legs: 'stand', arms: 'work' });
+      else if (npcDef.id.startsWith('npc_club_dancer_')) npc.keepAt({ legs: 'dance', arms: 'rest' });
+      else if (npcDef.id.startsWith('npc_club_guest_')) npc.keepAt({ legs: 'sit', arms: npcDef.gender === 'female' ? 'talk' : 'rest', height: 0.46 });
       if (npcDef.id.startsWith('npc_club_dancer_')) {
         this.dancers.push({ npc, phase: this.dancers.length * 1.7, yaw: npcDef.rotationY });
         this.service.nav.blockDisc(npcDef.relativePosition.x, npcDef.relativePosition.z, 0.3);
@@ -404,8 +407,7 @@ export class ClubInterior {
     // The crowd on the floor moves to it
     for (const dancer of this.dancers) {
       if (dancer.npc.actor.busy) continue;
-      dancer.npc.group.position.y = Math.abs(Math.sin(time * 5.87 + dancer.phase)) * 0.13;
-      dancer.npc.group.rotation.y = dancer.yaw + Math.sin(time * 2.93 + dancer.phase) * 0.55;
+      dancer.npc.group.rotation.y = dancer.yaw + Math.sin(time * 0.7 + dancer.phase) * 0.5;
     }
   }
 }

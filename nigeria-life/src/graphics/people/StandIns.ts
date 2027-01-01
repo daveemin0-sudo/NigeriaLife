@@ -4,6 +4,7 @@ import { SkinnedCrowd } from './SkinnedCrowd';
 import { BakedPeople, type BakedMode } from './BakedPeople';
 import { clipForPose, type StreetLook } from './SkinnedCharacter';
 import type { PoseState } from '../../interactions/Poses';
+import { sitLift } from './SitFit';
 
 /** How long what a rig was told (an animation, a pose) holds before its movement decides instead */
 const FRESH_MS = 450;
@@ -19,6 +20,7 @@ const doingOf = (state: string): Doing =>
 /** A pose (from an interaction) as the action a far-off model is baked in */
 const bakedOf = (pose: PoseState): BakedMode => {
   const clip = clipForPose(pose);
+  if (pose.arms === 'work') return pose.legs === 'sit' ? 'desk' : 'work';
   return clip === 'sit' || clip === 'sit_talk' ? 'sit' : clip === 'walk' || clip === 'push' ? 'walk' : clip === 'talk' ? 'talk' : clip === 'dance' ? 'dance' : 'idle';
 };
 
@@ -154,7 +156,7 @@ export class StandIns {
       const yaw = this.facing.setFromQuaternion(this.turn, 'YXZ').y;
       const mode: BakedMode = s.pose ? bakedOf(s.pose) : s.doing;
       const cycle = mode === 'walk' ? this.clock * 1.15 + s.entry.id * 0.37 : this.clock / 3 + s.entry.id * 0.37;
-      this.bakedFor(s.mask).draw(s.entry.id, s.entry.look as StreetLook, s.entry.id, this.at.x, this.at.y, this.at.z, yaw, this.scale.y, mode, cycle);
+      this.bakedFor(s.mask).draw(s.entry.id, s.entry.look as StreetLook, s.entry.id, this.at.x, this.at.y + (s.pose?.legs === 'sit' ? sitLift(s.pose.height) : 0), this.at.z, yaw, this.scale.y, mode, cycle);
     }
     for (const b of this.baked.values()) b.end();
   }

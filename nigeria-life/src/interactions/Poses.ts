@@ -28,7 +28,9 @@ export type ArmPose = 'rest' | 'swing' | 'wave' | 'eat' | 'carry' | 'reach' | 't
   /** Both palms open in front of the chest (a supplication, a hymn book) */
   | 'palms'
   /** Both hands raised to the ears (Allahu akbar) */
-  | 'takbir';
+  | 'takbir'
+  /** Busy with both hands at what is in front: cutting, counting, mixing, typing; sitting, as at a machine */
+  | 'work';
 
 export interface PoseState {
   legs: LegPose;
@@ -184,6 +186,7 @@ export function poseTargets(pose: PoseState, time: number, out: JointValues): Jo
       out.leftArmZ = 0.14;
       out.rightArmZ = -0.14;
       break;
+    case 'work':
     case 'reach':
       // Leaning in to pick something up or set it down
       out.leftArmX = -1.05;

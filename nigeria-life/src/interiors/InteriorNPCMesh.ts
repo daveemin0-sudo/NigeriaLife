@@ -3,6 +3,8 @@ import type { InteriorNPCDef } from './InteriorTypes';
 import { HumanMeshBuilder, type HumanRig, type Gender, type Outfit, type Hairstyle } from '../graphics/HumanMeshBuilder';
 import { Actor } from '../interactions/Actor';
 import { InteractionDirector } from '../interactions/InteractionDirector';
+import type { PoseState } from '../interactions/Poses';
+import { RigRegistry } from '../graphics/people/RigRegistry';
 
 /**
  * InteriorNPCMesh
@@ -73,6 +75,10 @@ export class InteriorNPCMesh {
     } else if (lowerRole.includes('police') || lowerRole.includes('sergeant') || def.hasPoliceCap) {
       outfit = 'security_uniform';
       hairstyle = 'police_cap';
+    } else if (lowerRole.includes('account officer')) {
+      // (an officer of the bank, not of the law)
+      outfit = isFemale ? 'casual_blouse' : 'lecturer_suit';
+      hairstyle = isFemale ? 'bob_wig' : 'short_crop';
     } else if (lowerRole.includes('security') || lowerRole.includes('faan') || lowerRole.includes('officer')) {
       outfit = 'security_uniform';
       hairstyle = isFemale ? 'braids' : 'fade';
@@ -180,8 +186,21 @@ export class InteriorNPCMesh {
     return '👤';
   }
 
+  private work: PoseState | null = null;
+  /** What they do when nobody has them do anything else: at work, sat down, dancing (else they stand about) */
+  public keepAt(pose: PoseState): void {
+    this.work = pose;
+    if (pose.legs === 'sit') this.badge.position.y -= 0.42;
+  }
+
   public update(_delta: number, time: number): void {
     if (this.actor.scripted) return;
+    if (this.work) {
+      // (told every frame, as an interaction would; one that takes them off it finds them back at it after)
+      RigRegistry.notePose(this.humanRig, this.work);
+      this.humanRig.updateAnimation(time + this.animOffset, this.work.legs === 'sit' ? 'sit' : this.work.legs === 'dance' ? 'dance' : false);
+      return;
+    }
     // Natural idle breathing & postural sway animation
     this.humanRig.updateAnimation(time + this.animOffset, false);
   }
