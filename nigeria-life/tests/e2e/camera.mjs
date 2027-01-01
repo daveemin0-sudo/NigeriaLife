@@ -77,7 +77,8 @@ export async function run(browser, check) {
       g.player.mesh.rotation.y = 0;
       g.cameraManager.setPreset('eye');
     });
-    await advance(page, 0.3);
+    // (the view eases open from 55 to 62 over about two thirds of a second)
+    await advance(page, 1);
     const eyeInfo = await page.evaluate(() => {
       const g = window.game;
       const dir = new g.modules.THREE.Vector3();
