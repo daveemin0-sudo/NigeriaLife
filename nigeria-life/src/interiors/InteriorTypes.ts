@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { OpeningHours } from '../destinations/Hours';
+import type { Outfit } from '../graphics/HumanMeshBuilder';
 
 export type GameLocationMode = 'street' | 'interior' | 'world-map';
 
@@ -78,6 +79,8 @@ export interface InteriorNPCDef {
   hasPoliceCap?: boolean;
   hasChefHat?: boolean;
   hasTie?: boolean;
+  /** What they have on, said outright */
+  wear?: Outfit;
   /** Drawn with the lighter street model (a crowded place full of people) */
   light?: boolean;
   /** The name badge over the head: always shown (the default), or only when the player is close */
@@ -119,6 +122,8 @@ export interface InteriorDefinition {
    * not a boxed interior. Cutaway walls are not used.
    */
   openAir?: boolean;
+  /** How bright its lamps are kept, when that changes with the hour (1 is a shop's) */
+  lampsNow?: () => number;
   rooms: InteriorRoomDef[];
   stations: InteriorStationDef[];
   npcs: InteriorNPCDef[];

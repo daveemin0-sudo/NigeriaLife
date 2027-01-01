@@ -942,6 +942,7 @@ export class InteriorManager {
     if (!this.isPlayerInside() || !this.currentInterior) return;
 
     this.animTime += delta;
+    if (this.roomLight !== null && this.currentInterior.lampsNow) this.roomLight = this.currentInterior.lampsNow();
 
     // Only update animations and NPCs of the active interior
     this.getActiveTemplate()?.update(delta, this.animTime);

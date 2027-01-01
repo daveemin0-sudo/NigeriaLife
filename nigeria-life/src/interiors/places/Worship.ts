@@ -584,17 +584,42 @@ function addNote(basket: THREE.Group, n: number): void {
   basket.add(note);
 }
 
+let cane: THREE.CanvasTexture | null = null;
+/** Cane plaited over and under: twelve stakes round a basket, seven turns up it */
+function caneWeave(): THREE.CanvasTexture {
+  if (cane) return cane;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = '#5c3817';
+  g.fillRect(0, 0, 128, 128);
+  for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) {
+    const x = i * 32 + (j % 2) * 16, shine = g.createLinearGradient(0, j * 16, 0, j * 16 + 16);
+    for (const [at, c] of [[0, '#8f5f2c'], [0.4, '#dcae6a'], [1, '#85561f']] as const) shine.addColorStop(at, c);
+    g.fillStyle = shine;
+    for (const o of [0, -128]) { g.beginPath(); g.ellipse(x + 16 + o, j * 16 + 8, 17, 6.6, 0, 0, 7); g.fill(); }
+  }
+  cane = new THREE.CanvasTexture(canvas);
+  cane.colorSpace = THREE.SRGBColorSpace;
+  cane.wrapS = cane.wrapT = THREE.RepeatWrapping;
+  cane.repeat.set(8, 1);
+  return cane;
+}
 function basketOn(b: Builder, group: THREE.Group, x: number, z: number): THREE.Group {
-  b.cylinder(0x44403c, 0.05, 0.62, x, 0, z, { sides: 8 }).cylinder(0x44403c, 0.22, 0.04, x, 0, z, { sides: 12 });
+  // (a turned stand of dark wood, its foot spread)
+  for (const [r, h, y, c] of [[0.23, 0.035, 0, 0x3a2012], [0.15, 0.03, 0.035, 0x5b3a22], [0.05, 0.14, 0.065, 0x3a2012], [0.068, 0.03, 0.2, 0xc79a3c], [0.032, 0.3, 0.23, 0x3a2012], [0.05, 0.025, 0.38, 0xc79a3c], [0.04, 0.17, 0.405, 0x3a2012], [0.2, 0.045, 0.575, 0x5b3a22]] as const) b.cylinder(c, r, h, x, y, z, { sides: 14 });
   const basket = new THREE.Group();
   basket.name = 'offering basket';
   basket.position.set(x, 0.62, z);
-  const weave = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.24, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.9, side: THREE.DoubleSide }));
-  weave.position.y = 0.12;
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.26, 16), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 }));
+  // Split cane, over and under, its rim bound
+  const plait = new THREE.MeshStandardMaterial({ map: caneWeave(), roughness: 0.85, side: THREE.DoubleSide });
+  const weave = new THREE.Mesh(new THREE.LatheGeometry([[0.24, 0], [0.29, 0.06], [0.325, 0.14], [0.34, 0.24]].map(([r, y]) => new THREE.Vector2(r, y)), 24), plait);
+  const bound = new THREE.MeshStandardMaterial({ color: 0x8a5a2c, roughness: 0.8 });
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.02, 6, 26).rotateX(Math.PI / 2).translate(0, 0.24, 0), bound), foot = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.014, 5, 22).rotateX(Math.PI / 2).translate(0, 0.008, 0), bound);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.27, 20), new THREE.MeshStandardMaterial({ color: 0x6d1420, roughness: 0.95 }));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = 0.01;
-  basket.add(weave, floor);
+  floor.position.y = 0.03;
+  basket.add(weave, rim, foot, floor);
   group.add(basket);
   return basket;
 }

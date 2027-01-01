@@ -78,6 +78,27 @@ export const leadedGlass = (n: number): THREE.Texture => once(`glass${n % 4}`, (
   for (const y of [0.18, 0.44, 0.7, 0.96]) { g.fillStyle = '#14130f'; g.fillRect(0, h * y, w, 3); }
 }));
 
+/** A round window over a church's door: twelve petals of glass about a small cross */
+export const roseGlass = (): THREE.Texture => once('rose', () => canvasOf(384, 384, (g) => {
+  const roll = dice(59), c = 192, turn = Math.PI * 2;
+  const lead = (wide: number) => { g.lineWidth = wide; g.strokeStyle = '#14130f'; g.stroke(); };
+  const pane = (hue: number, sat: number, light: number) => { g.fillStyle = `hsl(${hue + roll() * 12 - 6} ${sat}% ${light + roll() * 14 - 7}%)`; g.fill(); };
+  const ring = (r0: number, r1: number, n: number, colour: (k: number) => [number, number, number], wide: number, off = 0) => { for (let k = 0; k < n; k++) { const a = ((k + off) / n) * turn, b = a + turn / n; g.beginPath(); g.arc(c, c, r1, a, b); g.arc(c, c, r0, b, a, true); g.closePath(); pane(...colour(k)); lead(wide); } };
+  g.beginPath(); g.arc(c, c, 191, 0, 7); g.fillStyle = '#14130f'; g.fill();
+  ring(160, 186, 48, (k) => ([[4, 74, 44], [218, 72, 44], [44, 80, 56]] as Array<[number, number, number]>)[k % 3], 2);
+  ring(64, 158, 24, (k) => (k % 2 ? [216, 74, 40] : [222, 66, 52]), 2);
+  for (let k = 0; k < 12; k++) {
+    const a = ((k + 0.5) / 12) * turn; g.save(); g.translate(c, c); g.rotate(a);
+    for (const [w, h, s, l] of [[20, k % 2 ? 2 : 350, 76, 46], [10, 46, 84, 62]] as const) { g.beginPath(); g.moveTo(66, 0); g.bezierCurveTo(88, -w * 1.5, 140, -w * 1.3, 152, 0); g.bezierCurveTo(140, w * 1.3, 88, w * 1.5, 66, 0); g.closePath(); pane(h, s, l); lead(2.6); }
+    g.restore();
+    g.beginPath(); g.arc(c + Math.cos(a + turn / 24) * 140, c + Math.sin(a + turn / 24) * 140, 10, 0, 7); pane(140, 46, 46); lead(2.4);
+  }
+  ring(44, 64, 16, (k) => (k % 2 ? [44, 82, 58] : [4, 74, 44]), 2.4);
+  g.beginPath(); g.arc(c, c, 43, 0, 7); pane(46, 84, 74); lead(4);
+  g.beginPath(); g.rect(c - 6, c - 32, 12, 64); g.rect(c - 22, c - 16, 44, 12); g.fillStyle = '#8a1a24'; g.fill();
+  for (const r of [44, 64, 159, 188]) { g.beginPath(); g.arc(c, c, r, 0, 7); lead(5); }
+}));
+
 // ------------------------------------------------------------------ The mosque
 /** Eight-pointed stars and the crosses between them, in glazed tile; drawn to be repeated */
 export const starTiles = (): THREE.Texture => once('stars', () => {
@@ -216,7 +237,7 @@ export function worshipScreen(w: number, h: number, words: [string, string]): TH
   });
   const text = canvasOf(768, 240, (g) => {
     g.clearRect(0, 0, 768, 240); g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(10,6,40,0.8)'; g.shadowBlur = 16; g.fillStyle = '#ffffff';
-    g.fillRect(378, 6, 12, 62); g.fillRect(360, 22, 48, 11); g.font = '800 72px Inter, Arial, sans-serif'; g.fillText(words[0], 384, 106, 700); g.font = '500 28px Inter, Arial, sans-serif'; g.fillText(words[1], 384, 158, 700);
+    g.font = '800 66px Inter, Arial, sans-serif'; g.fillText(words[0], 384, 46, 700); g.font = '600 27px Inter, Arial, sans-serif'; g.fillText(words[1], 384, 96, 700); g.globalAlpha = 0.9; g.fillRect(377, 122, 14, 106); g.fillRect(352, 150, 64, 14);
   });
   const group = new THREE.Group();
   const back = flat(lit(rays, 0xd0d0d8), w, h, 0, 0, 0);
@@ -228,6 +249,25 @@ export function worshipScreen(w: number, h: number, words: [string, string]): TH
   group.add(back, front);
   return group;
 }
+
+/** The floor of a pool, 6 m by 3.6 m: small glass tiles, two dark lanes, and the light the water throws on it */
+export const poolFloor = (): THREE.Texture => once('pool', () => canvasOf(900, 540, (g) => {
+  const roll = dice(173), [w, h] = [900, 540], t = 12;
+  g.fillStyle = '#bfe6ea'; g.fillRect(0, 0, w, h);
+  for (let j = 0; j < h / t; j++) for (let i = 0; i < w / t; i++) { const lane = (j > 10 && j < 15) || (j > 29 && j < 34), edge = i < 4 || i > w / t - 5; g.fillStyle = lane && !edge ? `hsl(${206 + roll() * 8} 62% ${30 + roll() * 7}%)` : `hsl(${186 + roll() * 9} ${48 + roll() * 10}% ${52 + roll() * 9}%)`; g.fillRect(i * t + 0.8, j * t + 0.8, t - 1.6, t - 1.6); }
+  // Ripples of light: a net of soft bright lines, its cells drawn out by the water's movement
+  const point = (i: number, j: number): [number, number] => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453, r = Math.sin(i * 269.5 + j * 183.3) * 43758.5453; return [(i + (s - Math.floor(s)) * 0.8) * 62 - 40, (j + (r - Math.floor(r)) * 0.8) * 50 - 40]; };
+  g.lineCap = 'round';
+  for (const [wide, alpha] of [[9, 0.1], [4, 0.16], [1.6, 0.34]]) { g.strokeStyle = `rgba(240,255,255,${alpha})`; g.lineWidth = wide; for (let j = 0; j < 13; j++) for (let i = 0; i < 17; i++) for (const [a, b] of [[1, 0], [0, 1]]) { const p = point(i, j), q = point(i + a, j + b); g.beginPath(); g.moveTo(...p); g.quadraticCurveTo((p[0] + q[0]) / 2 + (b ? 14 : 0), (p[1] + q[1]) / 2 + (a ? 12 : 0), ...q); g.stroke(); } }
+  const deep = g.createLinearGradient(0, 0, w, 0); deep.addColorStop(0, 'rgba(6,60,96,0.34)'); deep.addColorStop(0.7, 'rgba(6,60,96,0)'); g.fillStyle = deep; g.fillRect(0, 0, w, h);
+}));
+/** Words bent out of a lit tube, their light on the wall behind them */
+export const neon = (word: string, colour: string, font = 'italic 600 150px "Brush Script MT", "Segoe Script", "Snell Roundhand", cursive'): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, map: canvasOf(768, 256, (g) => {
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = font; g.lineJoin = 'round';
+  g.shadowColor = colour; g.strokeStyle = colour;
+  for (const [blur, wide] of [[46, 10], [20, 8]]) { g.shadowBlur = blur; g.lineWidth = wide; g.strokeText(word, 384, 132, 720); }
+  g.shadowBlur = 6; g.fillStyle = '#fff6ea'; g.fillText(word, 384, 132, 720);
+}) });
 
 // ------------------------------------------------------------------ Light from outside
 /** Plain daylight behind a screen or through glass, as bright as it is out there */

@@ -32,7 +32,7 @@ import { buildKitCar } from '../../world/vehicles/KitCar';
 import { FX_BUNDLES, SPRAY_HARD, buyCost, sellProceeds, formatHard, FX_BUY, FX_SELL } from '../../life/HardCurrency';
 import { attachOpenAirBeach, attachOpenAirLake } from './OpenAirBeach';
 import { attachOpenAirPark } from './OpenAirPark';
-import { CHANCEL, LOBBY, MOSQUE_COLUMNS, ROOF_SOFAS } from './HallFittings';
+import { CHANCEL, LOBBY, MOSQUE_COLUMNS, ROOF_SOFAS, WUDU } from './HallFittings';
 
 /**
  * The insides of the places along the expressway: each laid out for what is done there, with
@@ -614,8 +614,8 @@ const SPECS: PlaceSpec[] = [
     for (const x of [-7.9, -5.7]) b.box(0x26282c, 2, 0.8, 0.42, x, 0, -8.4);
     for (const [x, z] of [[-8.9, 1.4], [9.0, 1.5], [-4.4, 3.4]]) b.cylinder(0xf0ece2, 0.25, 0.46, x, 0, z, { sides: 12 });
   }, [
-    { name: 'Tobi', title: 'Bartender', at: [0, -7], facing: 0, outfit: 0x111827, gender: 'male', tie: true, says: 'Good evening. What are we drinking?' },
-    { name: 'DJ Kaywise', title: 'DJ', at: [7, -4.8], facing: 0, outfit: 0xf59e0b, gender: 'male', says: 'Amapiano or Afrobeats?' },
+    { name: 'Tobi', title: 'Bartender', at: [0, -7], facing: 0, outfit: 0xf8fafc, gender: 'male', tie: true, wear: 'button_shirt', busy: true, says: 'Good evening. What are we drinking?' },
+    { name: 'DJ Kaywise', title: 'DJ', at: [7, -4.8], facing: 0, outfit: 0xf59e0b, gender: 'male', wear: 'ankara_shirt', busy: true, says: 'Amapiano or Afrobeats?' },
   ], [
     { id: 'bar', name: '🍸 The bar', at: [0, -6], stand: [0, -4.6], who: 'Tobi', role: 'Bartender', text: 'Cocktail or a bottle?', choices: [
       { label: 'A cocktail', price: 25000, note: 'Fun +20, Social +15', effect: need({ fun: 20, social: 15 }), said: 'A smoky old fashioned with the whole of Lagos lit below.' },
@@ -790,12 +790,12 @@ const SPECS: PlaceSpec[] = [
     b.box(0xe7d9b2, 2.7, 3.7, 0.5, 0, 0, -8.55).box(0x6b4226, 1, 2, 1.9, 2.6, 0, -7.75);
     for (const [x, z] of MOSQUE_COLUMNS) b.cylinder(0xf1ead9, 0.3, 3, x, 0, z, { sides: 16 });
     // The ablution taps by the door, shelves for shoes and for books, fans
-    b.box(0xe8ecea, 3.5, 1.3, 0.2, -6.8, 0, 8.1).box(0xaeb8b6, 3.5, 0.3, 0.7, -6.8, 0, 7.6).box(0x14532d, 0.6, 0.98, 0.46, 5.5, 0, 7.6);
+    b.box(0xe8ecea, 3.5, 1.3, 0.2, -6.8, 0, WUDU + 0.3).box(0xaeb8b6, 3.5, 0.3, 0.7, -6.8, 0, WUDU - 0.2).box(0x14532d, 0.6, 0.98, 0.46, 5.5, 0, 7.6);
     for (const z of [7.5, 5.4]) b.box(0x8a5a34, 0.34, 1.25, 1.84, 9.58, 0, z);
     for (const x of [-8.6, -7.2]) b.box(0x6b4226, 1.3, 1.4, 0.34, x, 0, -8.6);
     for (const [x, z] of [[-5.3, -7.3], [7.4, -6.2]]) b.cylinder(0x2a2d33, 0.22, 1.5, x, 0, z, { sides: 10 });
   }, [], [
-    { id: 'wudu', name: '🚰 Ablution taps', at: [-6.8, 7.8], stand: [-6.8, 6.6], who: 'Ablution', role: 'Lagos Central Mosque', text: 'Wash before you pray.', choices: [{ label: 'Wash', note: 'Hygiene +20', arms: 'reach', seconds: 3, effect: need({ hygiene: 20 }), said: 'Cool water on your hands, face and feet.' }] },
+    { id: 'wudu', name: '🚰 Ablution taps', at: [-6.8, WUDU], stand: [-6.8, WUDU - 1.2], who: 'Ablution', role: 'Lagos Central Mosque', text: 'Wash before you pray.', choices: [{ label: 'Wash', note: 'Hygiene +20', arms: 'reach', seconds: 3, effect: need({ hygiene: 20 }), said: 'Cool water on your hands, face and feet.' }] },
   ], []),
   venue('sankofa-motors', 'Sankofa Motors', 'Mainland · car showroom', 'New & tokunbo', '#0f172a', 0xf8fafc, 0x0f172a, (b) => {
     for (const x of [-7, 0, 7]) b.cylinder(0xd4d4d8, 2.6, 0.12, x, 0, -3, { sides: 24 });
@@ -821,13 +821,13 @@ const SPECS: PlaceSpec[] = [
   venue('eko-grand-hotel', 'Eko Grand Hotel', 'Victoria Island · hotel', '★★★★★ · Rooms · Restaurant', '#b45309', 0xf5f5f4, 0xe7d3b3, (b) => {
     ekoGrandHotelLobby(b);
   }, [
-    { name: 'Front desk', title: 'Receptionist', at: [-5, -7], facing: 0, outfit: 0xb45309, gender: 'female', says: 'Welcome to Eko Grand. How can we help?' },
-    { name: 'Porter Tunde', title: 'Bellboy', at: [7.7, -5.1], facing: 0, outfit: 0x1e3a8a, gender: 'male', says: 'Your bags, sir? I take them up.' },
-    { name: 'Concierge Adaeze', title: 'Concierge', at: [3.15, 8.3], facing: -Math.PI / 2, outfit: 0x1e3a8a, gender: 'female', says: 'Theatre tickets, airport pickup, anything — just ask.' },
-    { name: 'Chef Emeka', title: 'Restaurant', at: [-7.4, 9.35], facing: Math.PI, outfit: 0xf8fafc, gender: 'male', chef: true, says: 'Seafood okra is the special today.' },
-    { name: 'Waiter Kunle', title: 'Dining', at: [-7.75, 5.2], facing: 0, outfit: 0x0f172a, gender: 'male', tie: true, says: 'Your table is ready, sir.' },
-    { name: 'Pool attendant', title: 'Pool', at: [11.15, 5.6], facing: -Math.PI / 2, outfit: 0x0284c7, gender: 'male', says: 'Towel and a lounger ready.' },
-    { name: 'Barman Segun', title: 'Lobby bar', at: [5.9, -8.6], facing: 0, outfit: 0x111827, gender: 'male', says: 'Chapman or a Heineken?' },
+    { name: 'Front desk', title: 'Receptionist', at: [-5, -7], facing: 0, outfit: 0x7c3a12, gender: 'female', wear: 'suit', says: 'Welcome to Eko Grand. How can we help?' },
+    { name: 'Porter Tunde', title: 'Bellboy', at: [7.7, -5.1], facing: 0, outfit: 0x6d1420, gender: 'male', wear: 'suit', says: 'Your bags, sir? I take them up.' },
+    { name: 'Concierge Adaeze', title: 'Concierge', at: [3.15, 8.3], facing: -Math.PI / 2, outfit: 0x1e3a8a, gender: 'female', wear: 'suit', says: 'Theatre tickets, airport pickup, anything — just ask.' },
+    { name: 'Chef Emeka', title: 'Restaurant', at: [-7.4, 9.35], facing: Math.PI, outfit: 0xf8fafc, gender: 'male', chef: true, busy: true, says: 'Seafood okra is the special today.' },
+    { name: 'Waiter Kunle', title: 'Dining', at: [-8.6, 4.35], facing: -2.43, outfit: 0xf8fafc, gender: 'male', tie: true, wear: 'button_shirt', busy: 'talk', says: 'Your table is ready, sir.' },
+    { name: 'Pool attendant', title: 'Pool', at: [11.15, 5.6], facing: -Math.PI / 2, outfit: 0x0284c7, gender: 'male', wear: 'polo_shirt', says: 'Towel and a lounger ready.' },
+    { name: 'Barman Segun', title: 'Lobby bar', at: [5.9, -8.6], facing: 0, outfit: 0x1f2024, gender: 'male', wear: 'button_shirt', busy: true, says: 'Chapman or a Heineken?' },
   ], [
     { id: 'restaurant', name: '🍽️ Restaurant', at: [-6, 3.3], stand: [-6, 4.28], who: 'Waiter', role: 'Eko Grand Hotel', text: 'Lunch?', choices: [{ label: 'Seafood okra and pounded yam', price: 18000, note: 'Hunger +60', sit: true, seconds: 6, effect: need({ hunger: 60, fun: 10 }), said: 'Seafood okra, five-star style.' }] },
     { id: 'pool', name: '🏊 The pool', at: [5.2, 5], stand: [3.3, 5], who: 'Pool attendant', role: 'Eko Grand Hotel', text: 'Towel?', choices: [{ label: 'A swim', price: 10000, note: 'Fun +25, Hygiene +20', arms: 'swing', seconds: 6, effect: need({ fun: 25, hygiene: 20 }), said: 'Cool water, warm sun. You floated for an hour.' }] },
