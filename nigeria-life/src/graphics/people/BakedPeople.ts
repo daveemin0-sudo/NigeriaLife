@@ -242,6 +242,7 @@ export class BakedPeople {
   /**
    * A procedural person (a rig's group) about to be baked into a still mesh, as one of these people: standing,
    * or seated (legs raised) with their hips where the rig's are, so whatever lowers it onto a seat still does.
+   * With `userData.stride` (0 to 1) on the rig's group, at that moment of a walk.
    * Full detail for one person baked on their own; less for one among many (a carriage, a congregation).
    */
   public static statueFor(obj: THREE.Object3D, alone: boolean): THREE.BufferGeometry | null {
@@ -253,15 +254,16 @@ export class BakedPeople {
     const moves = PeopleLibrary.movesOf(gender);
     if (!moves) return null;
     const seated = (rig.leftLeg.rotation.x + rig.rightLeg.rotation.x) / 2 < -0.9;
+    const stride = rig.group.userData.stride as number | undefined;
     const who = castFor({ ...look, gender }, entry.id);
     const body = pieceOf(who.body, gender, 'bodies', entry.id), head = pieceOf(who.head, gender, 'heads', entry.id);
     if (!body || !head) return null;
     const hat = who.hat ? PeopleLibrary.get(who.hat.piece) : null;
     const parts = [body, head, ...(hat ? [hat] : [])].map((piece) => {
-      const key = `${piece.id}|${seated}|${alone}`;
+      const key = `${piece.id}|${seated}|${alone}|${stride ?? ''}`;
       let still = BakedPeople.posed.get(key);
       if (!still) {
-        still = pose(alone ? piece.near : piece.far, moves, seated ? 'sit' : 'idle', SIZE[gender]);
+        still = pose(alone ? piece.near : piece.far, moves, seated ? 'sit' : stride === undefined ? 'idle' : 'walk', SIZE[gender], stride);
         BakedPeople.posed.set(key, still);
       }
       return { still, shape: alone ? piece.near : piece.far, piece };
@@ -350,10 +352,10 @@ function moment(clip: Clip, mode: BakedMode, name: string, gender: Gender, cycle
   return out;
 }
 
-/** A shape posed in the middle of a clip, in metres */
-function pose(shape: THREE.BufferGeometry, moves: Moves, name: string, size: number): { position: Float32Array; normal: Float32Array; hip: number } {
+/** A shape posed in the middle of a clip (or `turn` of the way through it), in metres */
+function pose(shape: THREE.BufferGeometry, moves: Moves, name: string, size: number, turn = 0.5): { position: Float32Array; normal: Float32Array; hip: number } {
   const clip = moves.baked.get(name)!;
-  const row = (clip.row + Math.floor(clip.frames / 2)) * moves.joints.length * 12;
+  const row = (clip.row + Math.floor(clip.frames * turn)) * moves.joints.length * 12;
   const p = shape.getAttribute('position'), n = shape.getAttribute('normal'), si = shape.getAttribute('skinIndex'), sw = shape.getAttribute('skinWeight');
   const position = new Float32Array(p.count * 3), normal = new Float32Array(p.count * 3);
   const d = moves.data;

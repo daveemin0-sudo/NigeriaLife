@@ -87,6 +87,10 @@ export class InteriorNPCMesh {
     } else if (lowerRole.includes('chef') || lowerRole.includes('cook') || def.hasChefHat) {
       outfit = 'chef_attire';
       hairstyle = 'chef_toque';
+    } else if (lowerRole.includes('gym')) {
+      // (the gym's own shirt, not office clothes)
+      outfit = 'casual_tee';
+      hairstyle = isFemale ? 'braids' : 'fade';
     } else if (lowerRole.includes('bank_manager') || lowerRole.includes('manager')) {
       outfit = 'senator';
       hairstyle = 'short_crop';
