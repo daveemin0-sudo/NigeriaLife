@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { signBoard, type Builder } from '../kit/ArchKit';
 import { palm } from '../landmarks/GrandTerminal';
 import { SignSheet, GADGET_SHOPS } from '../kit/SignSheet';
-import { ROW, TRADES, standLadipo, type Put } from '../kit/LadipoShops';
+import { ROW, TRADES, lightLadipo, standLadipo, type Put } from '../kit/LadipoShops';
 import { openGround } from '../../materials/OpenGround';
 import { asphalt, bayRow, lamps, palms, parkedCars, bayFootprint, pylon, canopy, lettering, tower, block, type Bay } from './Facades';
 import { duplex, plasticChair, table, toRoad, umbrella, windowRow } from './PlaceParts';
@@ -280,17 +280,19 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
         puts.push({ thing: 'heap', x: at(3.2), z: zc + e * 14.5, yaw: e }, { thing: 'heap', x: at(3.4), z: zc + e * 17.4, yaw: 2 + e });
         k.obstruct(Math.min(at(2), at(4.6)), Math.max(at(2), at(4.6)), zc + e * 16 - 2.9, zc + e * 16 + 2.9, 0.9);
       }
-      for (let i = 0; i < 4; i++) { const z = zc - 41.5 + i * 2.1; puts.push({ thing: 'halfcut', x: at(3.4), z, yaw: -s * Math.PI / 2 }); solid(at(3), z, 1.5, 0.95, 1.1); }
+      for (let i = 0; i < 4; i++) { const z = zc - 41.5 + i * 2.1; puts.push({ thing: 'halfcut', x: at(3.4), z, yaw: -s * Math.PI / 2, tint: [0xffffff, 0x9c3a30, 0x4d6f9e, 0x6d7270][i] }); solid(at(3), z, 1.5, 0.95, 1.1); }
       // The gate over the main lane
       puts.push({ thing: 'gate', x: at(2.5), z: zc, yaw: Math.PI / 2 });
       for (const v of [-4.6, 4.6]) solid(at(2.5), zc + v, 0.55, 0.55, 8);
-      const earth = new THREE.Mesh(new THREE.PlaneGeometry(place.depth - 1, 92).rotateX(-Math.PI / 2), openGround('oily'));
-      earth.position.set(at((place.depth - 1) / 2), 0.02, zc);
+      const earth = new THREE.Mesh(new THREE.PlaneGeometry(place.depth + 1.1, 92).rotateX(-Math.PI / 2), openGround('oily'));
+      // (from the back of the pavement to past the last shops)
+      earth.position.set(at((place.depth - 3.1) / 2), 0.02, zc);
       earth.name = 'open oily';
       earth.receiveShadow = true;
       earth.userData.surface = true;
       group.add(earth);
       if (!sketch.on) void standLadipo(group, puts);
+      lightLadipo(group, puts, [-30, 0, 30].map((lane) => ({ minX: Math.min(at(3), at(69)), maxX: Math.max(at(3), at(69)), minZ: zc + lane - LANE, maxZ: zc + lane + LANE, y: 0.045 })));
       for (const flip of [0, Math.PI]) sheet.add(['LADIPO INTERNATIONAL AUTO SPARE PARTS MARKET', 'Mushin · Parts · Mechanics · Panel beaters'], '#7c2d12', '#ffffff', 8.6, 1.45, at(2.5) + (flip ? 0.4 : -0.4) * s, 7.62, zc, (flip ? Math.PI : 0) + (s < 0 ? Math.PI / 2 : -Math.PI / 2));
       const signs = sheet.build('ladipo signs');
       if (signs) group.add(signs);

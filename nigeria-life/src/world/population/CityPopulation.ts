@@ -387,7 +387,9 @@ export interface CrowdPlan {
 }
 
 /** Places along the long road where people stand about, and how many of those there they draw */
-const CROWDS: Record<string, number> = { 'balogun-market': 0.6, 'computer-village': 0.6, 'oshodi-interchange': 0.85, 'ladipo-auto': 0.45, 'amala-shitta': 0.35, 'viewing-centre': 0.35, 'polling-unit': 0.35, 'lagoon-beach': 0.6, 'afrika-shrine': 0.35, 'ikeja-city-mall': 0.25, 'central-mosque': 0.2, 'faith-arena': 0.2 };
+const CROWDS: Record<string, number> = { 'balogun-market': 0.6, 'computer-village': 0.6, 'oshodi-interchange': 0.85, 'ladipo-auto': 0.35, 'amala-shitta': 0.35, 'viewing-centre': 0.35, 'polling-unit': 0.35, 'lagoon-beach': 0.6, 'afrika-shrine': 0.35, 'ikeja-city-mall': 0.25, 'central-mosque': 0.2, 'faith-arena': 0.2 };
+/** Markets that are lanes between rows of shops: how far each lane is from the middle, so nobody stands about behind the shops */
+const LANES: Record<string, readonly number[] | undefined> = { 'ladipo-auto': [-30, 0, 30] };
 const BUSY = [...ROADSIDE.filter((p) => !p.at && (CROWDS[p.id] ?? 0) >= 0.35).map((p) => ({ z: p.z, reach: p.length / 2 + 25 })), ...STATIONS.map(({ z }) => ({ z, reach: 90 }))];
 
 const LAGOS_CROWD: CrowdPlan = {
@@ -413,7 +415,7 @@ const LAGOS_CROWD: CrowdPlan = {
     crowds: ROADSIDE.filter((p) => !p.at && CROWDS[p.id]).map((p) => {
       const front = EXPRESS.half + EXPRESS.walk;
       const [a, b] = [p.side * (front + 0.8), p.side * (front + p.depth * 0.55)];
-      return { minX: Math.min(a, b), maxX: Math.max(a, b), z: p.z, long: p.length * 0.9, people: CROWDS[p.id] };
+      return { minX: Math.min(a, b), maxX: Math.max(a, b), z: p.z, long: p.length * 0.9, people: CROWDS[p.id], lanes: LANES[p.id] };
     }),
     // (the road to Epe; Eko Bridge, and the avenue west of the harbour)
     further: { at: (x, z) => x > 1150 || x < -252 || (x < -175 && z > -700), runs: [...LEKKI_WALKS, ...WEST_WALKS], stalls: MARKET_KEEPERS },
@@ -431,7 +433,7 @@ export interface Roadwalk {
   /** How busy the pavement is there, 0 to 1 */
   busy: (z: number) => number;
   /** Markets, stops and yards where people stand about: the ground they stand on, and how many */
-  crowds: ReadonlyArray<{ minX: number; maxX: number; z: number; long: number; people: number }>;
+  crowds: ReadonlyArray<{ minX: number; maxX: number; z: number; long: number; people: number; lanes?: readonly number[] }>;
   /** Streets that leave the road: which side, where, how far they run, and their pavement either side of the middle */
   streets: ReadonlyArray<{ side: number; z: number; from: number; to: number; near: number; far: number }>;
   /** Another long road's pavements (the one to Epe): past `from` along x the same people are met on those */
@@ -1279,7 +1281,7 @@ export class CityPopulation {
     if (crowd && this.rand() < crowd.people) {
       for (let k = 0; k < 8; k++) {
         const x = crowd.minX + this.rand() * (crowd.maxX - crowd.minX);
-        const at = crowd.z + (this.rand() - 0.5) * crowd.long;
+        const at = crowd.z + (crowd.lanes ? crowd.lanes[Math.floor(this.rand() * crowd.lanes.length)] + (this.rand() - 0.5) * 7.6 : (this.rand() - 0.5) * crowd.long);
         if (Math.abs(at - z) > 14 || solids?.at(x, at, 0.35)) continue;
         a.x = x;
         a.z = at;

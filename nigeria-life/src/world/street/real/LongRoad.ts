@@ -54,6 +54,13 @@ export function openLongRoad(road: Expressway, blocks: RealBlocks, pics: StreetP
   const lay = (p: RoadPiece): THREE.Object3D[] => {
     const g = new Ground();
     layExpress(g, { half: EXPRESS.half, median: EXPRESS.median, lanes: EXPRESS.lanes, z0: p.z0, z1: p.z1, walks: p.walks, bays: p.bays, medians: p.medians });
+    // Where the airport's grass ends and the houses' yards begin, a concrete gutter, black down the middle
+    for (const z of [AIRPORT_GRASS.minZ, AIRPORT_GRASS.maxZ]) {
+      if (z < p.z0 || z >= p.z1) continue;
+      const [x, w] = [(-238 + AIRPORT_GRASS.maxX - 6) / 2, 232 + AIRPORT_GRASS.maxX];
+      g.flat('dirtyConcrete', { x, y: 0.0, z, w, d: 1.5 }, 0xb3ada0, { step: 6 });
+      g.flat('dirtyConcrete', { x, y: 0.012, z, w, d: 0.55 }, 0x2c2a26, { step: 6 });
+    }
     const out: THREE.Object3D[] = [mesh(g, 'real road')];
     // (on Lagos Island as far west as the harbour)
     const west = p.z0 > EXPRESS.lagoonTo - 60 ? -160 : -260;

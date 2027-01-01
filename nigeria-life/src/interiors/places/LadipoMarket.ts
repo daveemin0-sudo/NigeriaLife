@@ -4,7 +4,7 @@ import type { Builder } from '../../world/kit/ArchKit';
 import type { PlaceSpec, PlaceInterior, StationChoice } from './PlaceInterior';
 import { MallCrowd, MallPlayer, type CrowdSpot } from '../mall/MallCrowd';
 import { SignSheet } from '../../world/kit/SignSheet';
-import { TRADES, standLadipo, type Put, type Trade } from '../../world/kit/LadipoShops';
+import { TRADES, lightLadipo, standLadipo, type Put, type Trade } from '../../world/kit/LadipoShops';
 import { seededRandom } from '../../graphics/MeshBaker';
 import { sketch } from '../../world/kit/Sketch';
 import { parkedCars, type Bay } from '../../world/expressway/Facades';
@@ -109,7 +109,16 @@ function build(b: Builder, group: THREE.Group): void {
     b.box(0xa89c88, 2, 3.2, 2 * L, side * (W - 1), 0, 0);
     for (let z = -L; z < L; z += 4) b.box([0x8d8a81, 0x7a4a30, 0x9c9486, 0x8b6f55][Math.abs(z / 4) % 4], 2.6, 0.06, 4.1, side * (W - 1.1), 3.3 + (Math.abs(z / 4) % 2) * 0.05, z + 2, { solid: false });
   }
+  // The lane ends at the next row's shops, standing across it
+  (['oils', 'tyres', 'lamps'] as const).forEach((t, i) => {
+    const x = (i - 1) * SHOP_W;
+    puts.push({ thing: t, x, z: -L + 0.5, yaw: 0, wide: SHOP_W });
+    const [name, sub, colour] = TRADES[t][i === 1 ? 0 : TRADES[t].length - 1];
+    sheet.add([name, sub], colour, '#ffffff', SHOP_W - 0.5, 0.72, x, 3.32, -L + 2.24, 0);
+  });
+  b.occupy(-LANE, LANE, -L, -L + 1.4, 3.2);
   if (!sketch.on) void standLadipo(group, puts);
+  lightLadipo(group, puts, [{ minX: -LANE - 0.9, maxX: LANE + 0.9, minZ: -L + 0.5, maxZ: L, y: 0.045 }]);
   const signs = sheet.build('ladipo signs');
   if (signs) group.add(signs);
   // Cars waiting along the west edge of the lane, and the one in the bay

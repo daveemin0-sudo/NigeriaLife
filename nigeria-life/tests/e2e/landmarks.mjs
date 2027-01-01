@@ -69,8 +69,8 @@ export async function run(browser, check) {
   const great = ['surulere-stadium', 'apapa-port', 'dest_lagos_airport', 'quilox-club', 'jibowu-park'].map((id) => built.landmarks[id]);
   check('the stadium, the port, the airport, the nightclub and the motor park are each built from many parts, not a box: a thousand triangles or more in a handful of draw calls',
     // The port has a ship, cranes, a yard of textured containers and the sea: up to 48 (its containers are 8 batches)
-    // The airport's trees are photographed ones now, drawn on their own: one more than the rest
-    great.every((p) => !!p && p.triangles > 1000 && p.meshes <= (p === built.landmarks['apapa-port'] ? 60 : p === built.landmarks.dest_lagos_airport ? 25 : 24) && p.bodies >= 1), built.landmarks);
+    // The airport's trees are photographed ones now, drawn on their own, and so is the wire of its fence, which is see-through: two more than the rest
+    great.every((p) => !!p && p.triangles > 1000 && p.meshes <= (p === built.landmarks['apapa-port'] ? 60 : p === built.landmarks.dest_lagos_airport ? 26 : 24) && p.bodies >= 1), built.landmarks);
   check('nothing of the generated city stands on the ground of any of them', places.every((p) => p.inZone === 0), built.landmarks);
   check('the streets on the west side of the island, Breadfruit Street, Davies Street and Apongbon Street, are laid their whole length',
     ['Breadfruit Street', 'Apongbon Street', 'Davies Street'].every((road) => built.roads.includes(road)) && built.gaps.length === 0, { roads: built.roads, gaps: built.gaps });

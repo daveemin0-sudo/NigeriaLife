@@ -7,7 +7,8 @@ import * as THREE from 'three';
 
 /** A shape from the whole of it down to its plainest, and how many metres off each but the last is given up */
 export interface Shapes { levels: readonly THREE.BufferGeometry[]; until: readonly number[] }
-export interface Standing { shape: Shapes; m: THREE.Matrix4 }
+/** (`tint` colours the whole of it, over its own paint) */
+export interface Standing { shape: Shapes; m: THREE.Matrix4; tint?: THREE.Color }
 
 /** So that a thing at the line between two shapes does not flicker: it goes back to the better one a little nearer */
 const SLACK = 5;
@@ -18,10 +19,11 @@ export function nearFar(things: readonly Standing[], material: THREE.Material): 
   const mesh = new THREE.BatchedMesh(things.length, corners, 0, material);
   mesh.sortObjects = false;
   const ids = new Map(shapes.map((s) => [s, s.levels.map((g) => mesh.addGeometry(g))]));
-  const stand = things.map(({ shape, m }) => {
+  const stand = things.map(({ shape, m, tint }) => {
     const levels = ids.get(shape)!;
     const id = mesh.addInstance(levels[levels.length - 1]);
     mesh.setMatrixAt(id, m);
+    if (tint) mesh.setColorAt(id, tint);
     return { id, levels, until: shape.until, at: new THREE.Vector3().setFromMatrixPosition(m), now: levels.length - 1 };
   });
   mesh.computeBoundingSphere();

@@ -313,6 +313,8 @@ export function buildGrandTerminal(b: Builder, rows: 1 | 2): void {
   b.occupy(R.west, R.east - 3, R.north.minZ, R.north.maxZ, 1.5);
   b.occupy(R.west + 0.5, R.east, R.south.minZ, R.south.maxZ, 1.5);
   // Its ground floor, open both ends: in from the car park's aisle in the east, out to the ramp road in the west
+  b.ground(0x9a968d, pw, P.south - P.north, (P.west + P.east) / 2, 0.014, pz);
+  for (let x = P.west + 1.3; x <= P.east - 5; x += 2.6) for (const z of [R.rowA, R.rowB]) b.ground(WHITE, 0.1, 4.4, x, 0.022, z);
   b.ground(0x3f3f46, pw, 5, (P.west + P.east) / 2, 0.021, R.aisle);
   for (const x of [P.east + 2, P.west - 1]) b.ground(0x3f3f46, x > P.east ? 4.4 : 2.4, 5, x, 0.022, R.aisle);
   for (let x = P.west + 3; x < P.east - 2; x += 5) b.ground(WHITE, 1.6, 0.14, x, 0.03, R.aisle);
