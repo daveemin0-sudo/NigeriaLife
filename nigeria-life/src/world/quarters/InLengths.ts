@@ -98,7 +98,7 @@ export abstract class InLengths<T, P, Q extends Length> {
       dropBoards(l.quarter.group);
       l.quarter.group.traverse((o) => {
         const mesh = o as THREE.InstancedMesh;
-        if (mesh.isInstancedMesh) mesh.dispose();
+        if (mesh.isInstancedMesh || (o as unknown as THREE.BatchedMesh).isBatchedMesh) mesh.dispose();
         mesh.geometry?.dispose();
       });
     });

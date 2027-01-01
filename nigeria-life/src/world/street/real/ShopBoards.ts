@@ -58,13 +58,17 @@ class Hung {
   }
 }
 
+export type ShopsAt = (x: number, z: number) => 'shops' | 'quiet' | null;
+/** One paint for all of them: the long roads hang theirs as the player comes by */
+let look: THREE.Material | null = null;
+
 /** `quiet`: how many of the fronts away from the shops carry anything */
-export function shopBoards(fronts: readonly Front[], picture: THREE.Texture, wanted: (x: number, z: number) => 'shops' | 'quiet' | null): THREE.Group {
+export function shopBoards(fronts: readonly Front[], picture: THREE.Texture, wanted: ShopsAt, seed = 5150): THREE.Group {
   const group = new THREE.Group();
   group.name = 'shop boards';
-  const rand = seededRandom(5150);
+  const rand = seededRandom(seed);
   const pieces = new Map<string, Hung>();
-  const look = boardMaterial(picture);
+  look ??= boardMaterial(picture);
   let last = -1;
   const next = (list: Cell[]) => {
     let i = Math.floor(rand() * list.length);

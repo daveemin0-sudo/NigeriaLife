@@ -59,9 +59,9 @@ export class Ground {
     return this.index.length / 3;
   }
 
-  /** A level piece. `open`: how much of the sky it sees */
-  public flat(photo: Photo, { x, y, z, w, d }: Laid, tint: number, { step = 2, open = 0.85, shade, bend }: { step?: number; open?: number; shade?: Shade; bend?: (x: number, z: number) => number } = {}): void {
-    const [nx, nz] = [Math.max(1, Math.round(w / step)), Math.max(1, Math.round(d / step))];
+  /** A level piece. `open`: how much of the sky it sees; `along`: how finely it is cut the short way of it */
+  public flat(photo: Photo, { x, y, z, w, d }: Laid, tint: number, { step = 2, along = step, open = 0.85, shade, bend }: { step?: number; along?: number; open?: number; shade?: Shade; bend?: (x: number, z: number) => number } = {}): void {
+    const [nx, nz] = [Math.max(1, Math.round(w / (w < d ? along : step))), Math.max(1, Math.round(d / (d < w ? along : step)))];
     const base = this.layer.length;
     for (let j = 0; j <= nz; j++) {
       for (let i = 0; i <= nx; i++) {
@@ -345,8 +345,10 @@ export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid
   for (const p of open(laid.road)) {
     const alongX = p.d > p.w;
     const half = Math.max(p.w, p.d) / 2;
+    // (finely cut only across the way it goes, where the wheels' tracks are)
     g.flat('asphalt', p, 0xb9b4ab, {
-      step: 1.3,
+      step: 1.5,
+      along: 3,
       shade: (x, z, colour) => {
         const across = Math.abs(alongX ? z - p.z : x - p.x);
         const n = patches(x * 0.3, z * 0.3);
@@ -358,7 +360,7 @@ export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid
     });
   }
   for (const p of open(laid.paint)) {
-    g.flat('plain', p, 0xd2cfc4, { step: 0.5, shade: (x, z, colour) => colour.multiplyScalar(1 - 0.62 * THREE.MathUtils.clamp(patches(x * 2, z * 2) * 1.8 - 0.4, 0, 1)) });
+    g.flat('plain', p, 0xd2cfc4, { step: 1.3, shade: (x, z, colour) => colour.multiplyScalar(1 - 0.62 * THREE.MathUtils.clamp(patches(x * 2, z * 2) * 1.8 - 0.4, 0, 1)) });
   }
 
   const walks = open(laid.walk);
@@ -366,7 +368,7 @@ export function layStreets(laid: Record<'road' | 'walk' | 'paint' | 'yard', Laid
   const there = new Set(walks.map((p) => key(p.x, p.z)));
   for (const p of walks) {
     g.flat('slabs', { ...p, y: TOP }, 0xc9c2b3, {
-      step: 1.1,
+      step: 2,
       open: 0.78,
       shade: (x, z, colour) => {
         const n = patches(x * 0.6 + 5, z * 0.45);

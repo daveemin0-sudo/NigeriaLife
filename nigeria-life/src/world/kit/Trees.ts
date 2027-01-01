@@ -122,6 +122,8 @@ export interface TreeAt {
   x: number;
   z: number;
   size: number;
+  /** No tree but a bush: its leaves come down to the ground */
+  low?: boolean;
 }
 
 /** How tall the almond tree is at size 1 */

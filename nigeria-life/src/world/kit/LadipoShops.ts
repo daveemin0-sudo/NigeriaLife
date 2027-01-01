@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { AssetManager } from '../../assets/AssetManager';
-import { assetUrl } from '../../assets/assetUrl';
 import { nearFar, type Shapes } from './NearFar';
+import { partsOf } from './ShapeFile';
 import { darkUniform, lampHalos, lampPools, lightOnGenerator, poolMaterial, type GroundPatch } from '../street/NightGlow';
 
 /**
@@ -31,27 +30,9 @@ export interface Put { thing: Thing; x: number; z: number; yaw: number; wide?: n
 let shapes: Promise<Map<string, Shapes>> | null = null;
 function fetchShapes(): Promise<Map<string, Shapes>> {
   return (shapes ??= Promise.all(['ladipo', 'ladipo.far'].map(async (file) => {
-    const out = new Map<string, THREE.BufferGeometry>();
-    const gltf = await AssetManager.getInstance().loadGLTF(assetUrl(`models/ladipo/${file}.glb`));
-    gltf?.scene.updateMatrixWorld(true);
-    gltf?.scene.traverse((o: THREE.Object3D) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      // The file keeps its numbers small: made whole ones before they are moved
-      const g = new THREE.BufferGeometry();
-      for (const key of ['position', 'normal', 'color']) {
-        const from = m.geometry.attributes[key];
-        const plain = new Float32Array(from.count * 3);
-        for (let i = 0; i < from.count; i++) for (let c = 0; c < 3; c++) plain[i * 3 + c] = from.getComponent(i, c);
-        g.setAttribute(key, new THREE.BufferAttribute(plain, 3));
-      }
-      g.setIndex(m.geometry.index);
-      const name = m.name || o.parent?.name || '';
-      const whole = g.applyMatrix4(m.matrixWorld).toNonIndexed();
-      // Whether it is a shop, with a bulb of its own
-      whole.setAttribute('bulb', new THREE.BufferAttribute(new Float32Array(whole.attributes.position.count).fill(name in TRADES ? 1 : 0), 1));
-      out.set(name, whole);
-    });
+    const out = await partsOf(`ladipo/${file}`);
+    // Whether it is a shop, with a bulb of its own
+    for (const [name, g] of out) g.setAttribute('bulb', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(name in TRADES ? 1 : 0), 1));
     return out;
   })).then(([near, far]) => new Map([...near].map(([name, g]) => [name, { levels: far.has(name) ? [g, far.get(name)!] : [g], until: far.has(name) ? [name === 'gate' ? 60 : 12] : [] }]))));
 }

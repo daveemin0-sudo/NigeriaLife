@@ -1,9 +1,11 @@
 import { ALMOND_TALL, shadeTree } from '../kit/Trees';
 import * as THREE from 'three';
 import { Builder } from '../kit/ArchKit';
+import { standRoadside, type RoadPut } from '../kit/RoadsideModels';
+import { openGround } from '../../materials/OpenGround';
 import { sketch } from '../kit/Sketch';
 import type { Body } from '../density/CityFabric';
-import { PANE, archedWindow, gable, portico, toRoad, windowRow, framedWindow, umbrella, duplex } from './PlaceParts';
+import { PANE, archedWindow, gable, portico, toRoad, windowRow, framedWindow, duplex } from './PlaceParts';
 import type { Obstruction } from '../plan/CityPlan';
 import type { InteractiveObject } from '../World';
 import { PlaceActions, type PlaceHost } from '../../destinations/PlaceActions';
@@ -386,18 +388,17 @@ export class Roadside {
         break;
       }
       case 'lagoon-beach': {
-        // Sand down to the lagoon, umbrellas, loungers and palms
-        b.box(0xe8d5a3, place.depth, 0.08, place.length, depthMid, 0, place.z);
-        const colours = [0xdc2626, 0xfacc15, 0x16a34a, 0x2563eb, 0xf97316];
-        for (let i = 0; i < 18; i++) {
-          const x = faceX + s * (8 + (i % 6) * 15);
-          const z = z0 + 12 + Math.floor(i / 6) * 34;
-          umbrella(b, x, z, colours[i % colours.length], 0xf4f1ea, 1.7, 2.3, 0.08);
-          // A lounger: slats on a low frame, its back raised
-          for (let k = 0; k < 6; k++) b.box(0xb08a57, 0.7, 0.04, 0.15, x + 1.4, 0.36, z - 0.35 + k * 0.2, { solid: false });
-          b.box(0xb08a57, 0.7, 0.04, 0.8, x + 1.4, 0.55, z - 0.8, { solid: false, pitch: 0.55 });
-          for (const [dx, dz] of [[-0.3, -0.4], [0.3, -0.4], [-0.3, 0.7], [0.3, 0.7]]) b.box(0x7a5c36, 0.06, 0.36, 0.06, x + 1.4 + dx, 0, z + dz, { solid: false });
-        }
+        // Sand down to the ocean, sunbeds under umbrellas, huts of palm thatch
+        const sand = new THREE.Mesh(new THREE.PlaneGeometry(place.depth, place.length).rotateX(-Math.PI / 2), openGround('sand'));
+        sand.position.set(depthMid, 0.03, place.z);
+        sand.name = 'open sand';
+        sand.receiveShadow = true;
+        sand.userData.surface = true;
+        group.add(sand);
+        const puts: RoadPut[] = [];
+        for (let i = 0; i < 18; i++) puts.push({ thing: 'sunbeds', x: faceX + s * (17 + (i % 6) * 15 + (Math.floor(i / 6) % 2) * 5), z: z0 + 12 + Math.floor(i / 6) * 34 + Math.sin(i * 7) * 3, yaw: (s * Math.PI) / 2 + Math.sin(i * 3) * 0.2, tint: [0xffffff, 0xffd2c2, 0xd4efd4, 0xfff0b8][i % 4] });
+        for (let i = 0; i < 6; i++) puts.push({ thing: 'hut', x: faceX + s * (24 + i * 13), z: z0 + 28 + (i % 2) * 62 + Math.sin(i * 5) * 3, yaw: i * 1.1, size: 0.95 + (i % 3) * 0.1 });
+        group.add(standRoadside(puts));
         for (let i = 0; i < 10; i++) {
           const x = faceX + s * (4 + i * 10);
           const z = z0 + 4 + (i % 2) * (place.length - 8);

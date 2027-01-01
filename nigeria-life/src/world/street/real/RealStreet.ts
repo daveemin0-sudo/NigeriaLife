@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { shopBoards } from './ShopBoards';
+import { shopBoards, type ShopsAt } from './ShopBoards';
 import type { Obstruction } from '../../plan/CityPlan';
 import { assetUrl } from '../../../assets/assetUrl';
 import { nextFrame, sheetMaterial, streetPictures, surfaceMaterial } from './StreetSurfaces';
@@ -169,7 +169,7 @@ export class RealStreet {
   public readonly greens: THREE.Vector3[] = [];
 
   /** The rest of Lagos in the same look: its other buildings and streets, once Broad Street itself is up */
-  public async openCity(fabric: CityFabric, more: { bodies: Body[]; trees: Grown[]; houses: VillaSpot[]; shops: (x: number, z: number) => 'shops' | 'quiet' | null; smart: (x: number, z: number) => number }, trees: THREE.Object3D[], detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): Promise<THREE.Object3D> {
+  public async openCity(fabric: CityFabric, more: { bodies: Body[]; trees: Grown[]; houses: VillaSpot[]; shops: ShopsAt; smart: (x: number, z: number) => number }, trees: THREE.Object3D[], detail: 'phone' | 'full', compile: (group: THREE.Object3D) => Promise<unknown>): Promise<THREE.Object3D> {
     const city = new THREE.Group();
     city.name = 'real city';
     siteLook.material = this.surface();
@@ -194,6 +194,7 @@ export class RealStreet {
     shops.flipY = false;
     shops.anisotropy = detail === 'full' ? 8 : 2;
     this.renderer.initTexture(shops);
+    this.shops = { picture: shops, at: more.shops };
     this.boards = shopBoards(this.blocks.fronts, shops, more.shops);
     city.add(this.boards);
     const ground = layStreets(fabric.laid(), covers);
@@ -256,6 +257,7 @@ export class RealStreet {
   }
   public shadeTriangles = 0;
   private boards: THREE.Group | null = null;
+  private shops: { picture: THREE.Texture; at: ShopsAt } | null = null;
   private sites: THREE.Group | null = null;
 
   /** The road out over the lagoon, the mainland and Ikeja: its ground, its trees and the places along it */
@@ -277,6 +279,8 @@ export class RealStreet {
     const it = this.blocks.raise(quarter.bodies(), quarter.villas(), [...quarter.trees().map(({ tree, at }) => ({ ...tree, at })), ...uproot(quarter.group)], seed, paint);
     if (it) {
       quarter.housesStand();
+      // (its shops' boards come and go with it)
+      if (this.shops) quarter.group.add(shopBoards(it.fronts, this.shops.picture, this.shops.at, seed));
       await openQuarter(quarter, this.pics!);
     }
     return it;

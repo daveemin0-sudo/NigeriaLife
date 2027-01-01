@@ -20,7 +20,7 @@ let flat = false;
  * bands and frames of a sheet that also holds the windows (`window`), or as the open ground between plots (`earth`).
  * `kept` is paint that somebody looks after (a bank, a hotel, a school); `panes` is a wall of glass
  */
-type Way = 'paint' | 'kept' | 'panes' | 'over' | 'plaster' | 'window' | 'earth' | 'sand' | 'town' | 'lawn' | 'oily';
+type Way = 'paint' | 'kept' | 'panes' | 'over' | 'plaster' | 'window' | 'earth' | 'sand' | 'town' | 'lawn' | 'oily' | 'bush';
 
 const HEAD = `
 uniform mediump sampler2DArray uColour;
@@ -60,6 +60,12 @@ const OPEN: Partial<Record<Way, string>> = {
   float grown = smoothstep(0.36, 0.5, texture(uColour, vec3(vStreetAt.zx * 0.041 + 0.37, 4.0)).g);
   diffuseColor.rgb = mix(swept, ${GRASS}, grown * 0.85);`),
   lawn: open(`diffuseColor.rgb = ${GRASS};`),
+  bush: open(`float dry = texture(uColour, vec3(vStreetAt.zx * 0.019 + 0.13, 4.0)).g;
+  vec3 blades = texture(uColour, vec3(vStreetAt.xz / 3.3, 24.0)).rgb;
+  float lit = dot(blades, vec3(0.35, 0.5, 0.15));
+  vec3 rank = mix(blades * vec3(0.95, 0.9, 0.7), lit * vec3(1.75, 1.42, 0.8), 0.3 + 0.6 * smoothstep(0.3, 0.52, dry)) * (0.5 + 0.9 * patchy);
+  float bare = smoothstep(0.4, 0.53, texture(uColour, vec3(vStreetAt.zx * 0.047 + 0.61, 4.0)).g + 0.22 * (fine - 0.45));
+  diffuseColor.rgb = mix(rank, vec3(0.4, 0.32, 0.215) * (0.66 + 0.5 * patchy) * (0.72 + 0.55 * fine), bare * 0.92);`),
   oily: open(`float spilt = smoothstep(0.5, 0.33, texture(uColour, vec3(vStreetAt.xz * 0.11 + 0.21, 4.0)).g);
   diffuseColor.rgb = mix(vec3(0.15, 0.122, 0.092), vec3(0.045, 0.04, 0.037), spilt * 0.85) * (0.6 + 0.8 * patchy) * (0.65 + 0.8 * fine);`),
 };
@@ -206,7 +212,7 @@ function wayFor(o: THREE.Mesh, m: THREE.Material, plaster: ReadonlyMap<THREE.Mat
   if (plaster.has(m)) return 'plaster';
   if (s === windowMaterial()) return 'window';
   if (s.name === 'open ground') return 'earth';
-  if (s.name === 'open sand' || s.name === 'open town' || s.name === 'open lawn' || s.name === 'open oily') return s.name.slice(5) as Way;
+  if (s.name === 'open sand' || s.name === 'open town' || s.name === 'open lawn' || s.name === 'open oily' || s.name === 'open bush') return s.name.slice(5) as Way;
   if (o.name === 'panes') return 'panes';
   if (NOT_THESE.test(`${s.name} ${o.name} ${o.parent?.name ?? ''}`)) return null;
   if (s.emissiveIntensity > 0 && s.emissive.getHex() !== 0 && !s.map) return null;

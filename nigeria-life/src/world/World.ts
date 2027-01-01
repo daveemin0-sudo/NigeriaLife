@@ -20,7 +20,7 @@ import { WeatherSystem } from './WeatherSystem';
 import { CityManager } from '../cities/CityManager';
 import { SkyEnvironmentManager } from './SkyEnvironmentManager';
 import { AtmosphereManager } from './AtmosphereManager';
-import { bareEarth } from '../materials/OpenGround';
+import { bareEarth, openGround } from '../materials/OpenGround';
 import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { markStillGroup } from '../graphics/StillMatrices';
 import { LagosStreetLifeSystem } from './LagosStreetLifeSystem';
@@ -547,7 +547,10 @@ export class World {
       const rest = [this.roads.group, this.buildings.group, this.cityDensity.group, this.districts.group, this.landmarks.group, this.atmosphere.group];
       const plots = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), bareEarth());
       plots.receiveShadow = true;
-      await this.realStreet.wear([...rest, this.expressway.group, this.groundMesh, plots], detail, plaster, compile);
+      // (and the rough grass out at Lekki, which is not there yet)
+      const bush = new THREE.Mesh(plots.geometry, openGround('bush'));
+      bush.receiveShadow = true;
+      await this.realStreet.wear([...rest, this.expressway.group, this.groundMesh, plots, bush], detail, plaster, compile);
       this.realStreet.openRoad(this.expressway);
       // The building sites drawn before stay as what is solid and what is tapped
       for (const root of [this.buildings.group, this.landmarks.group]) root.traverse((o) => {
