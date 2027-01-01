@@ -24,18 +24,18 @@ function bench(node) {
   const cyl = (r, h, n = 10, r2 = r) => new THREE.CylinderGeometry(r2, r, h, FAR ? Math.min(6, n) : n);
   const it = { m, put, box, rod, tube, sheet, at, cyl };
   /** A tyre lying flat (or turned by `rx`), its tread ribbed by the light on its shoulders */
-  it.tyre = (x, y, z, r = 0.33, rx = 0, ry = 0, rim = 0) => {
+  it.tyre = (x, y, z, r = 0.33, rx = 0, ry = 0, rim = 0, under = false) => {
     const w = r * 0.62;
-    const prof = FAR ? [[r * 0.6, -w / 2], [r, -w / 2], [r, w / 2], [r * 0.6, w / 2]] : [[r * 0.6, -w * 0.34], [r * 0.8, -w / 2], [r, -w * 0.3], [r, w * 0.3], [r * 0.8, w / 2], [r * 0.6, w * 0.34]];
+    const prof = FAR ? [[r * 0.6, -w / 2], [r, -w / 2], [r, w / 2], [r * 0.6, w / 2]] : under ? [[r * 0.84, -w / 2], [r, -w * 0.28], [r, w * 0.28], [r * 0.84, w / 2]] : [[r * 0.6, -w * 0.34], [r * 0.8, -w / 2], [r, -w * 0.3], [r, w * 0.3], [r * 0.8, w / 2], [r * 0.6, w * 0.34]];
     const t = at(x, y, z, rx, ry, 0);
-    put(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a, b)), FAR ? 7 : 11), mix(RUBBER, 0x3a352e, rand() * 0.5), t);
+    put(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a, b)), FAR ? 7 : under ? 9 : 11), mix(RUBBER, 0x3a352e, rand() * 0.5), t);
     if (rim) { put(cyl(r * 0.6, w * 0.5, 12), rim, t); if (!FAR) put(cyl(r * 0.16, w * 0.62, 8), 0x55575a, t); }
   };
   it.tyres = (x, z, n, r = 0.33) => {
-    if (FAR) { put(cyl(r, n * r * 0.62, 7), RUBBER, at(x, (n * r * 0.62) / 2, z)); return; }
-    for (let i = 0; i < n; i++) it.tyre(x + span(-0.03, 0.03), r * 0.31 + i * r * 0.62, z + span(-0.03, 0.03), r); };
+    if (FAR || z < -0.5) { if (!FAR) it.tyre(x, (n - 0.5) * r * 0.62, z, r, 0, 0, 0, false); put(cyl(r * 0.97, (n - 1) * r * 0.62, 9), 0x1d1c1e, at(x, ((n - 1) * r * 0.62) / 2, z)); if (!FAR) return; put(cyl(r, n * r * 0.62, 7), RUBBER, at(x, (n * r * 0.62) / 2, z)); return; }
+    for (let i = 0; i < n; i++) it.tyre(x + span(-0.03, 0.03), r * 0.31 + i * r * 0.62, z + span(-0.03, 0.03), r, 0, 0, 0, i < n - 1); };
   /** An engine out of a car: block, sump, head, cam cover, manifold, pulleys, hoses; on a tyre or the ground */
-  it.engine = (x, y, z, yaw = 0, s = 1) => {
+  it.engine = (x, y, z, yaw = 0, s = 1, back = false) => {
     const p = (g, c, dx, dy, dz, rx = 0, ry = 0, rz = 0) => put(g, c, at(x, y, z, 0, yaw, 0, s).multiply(at(dx, dy, dz, rx, ry, rz)));
     if (FAR) { put(box(0.42, 0.62, 0.66, 0, 0.36, 0), 0x55524b, at(x, y, z, 0, yaw, 0, s)); return; }
     const B = (w, h, d, r = 0.02) => box(w, h, d, 0, 0, 0, r);
@@ -45,7 +45,7 @@ function bench(node) {
     p(B(0.3, 0.12, 0.54, 0.02), ALLOY, 0, 0.55, 0);
     p(B(0.24, 0.09, 0.5, 0.04), pick([0x23262b, 0x8b1d1d, 0x6f7376, 0x1e3a5f]), 0, 0.65, 0);
     p(cyl(0.24, 0.2, 9, 0.15), ALLOY, 0, 0.34, -0.36, Math.PI / 2);
-    p(cyl(0.09, 0.05, 10), BLACK, 0.02, 0.24, 0.29, Math.PI / 2); p(cyl(0.06, 0.05, 8), 0x9b9d9f, -0.1, 0.46, 0.29, Math.PI / 2); p(cyl(0.075, 0.15, 8), ALLOY, 0.2, 0.4, 0.2, Math.PI / 2);
+    if (back) return; p(cyl(0.09, 0.05, 10), BLACK, 0.02, 0.24, 0.29, Math.PI / 2); p(cyl(0.06, 0.05, 8), 0x9b9d9f, -0.1, 0.46, 0.29, Math.PI / 2); p(cyl(0.075, 0.15, 8), ALLOY, 0.2, 0.4, 0.2, Math.PI / 2);
     for (let i = 0; i < 4; i++) p(rod([0.15, 0.52, -0.18 + i * 0.12], [0.33, 0.36, -0.06 + i * 0.05], 0.028, 5), RUST, 0, 0, 0);
     p(tube([[-0.16, 0.6, 0.2], [-0.3, 0.7, 0.05], [-0.24, 0.62, -0.25]], 0.024, 5), BLACK, 0, 0, 0);
   };
@@ -107,8 +107,8 @@ const CAR_PAINTS = [0xb9bcc0, 0x1f2226, 0x7e1717, 0x1d3a6b, 0xe3e1da, 0x3d4a3a, 
 const THINGS = {
   engines(k) {
     lockup(k, { wall: 0xb9ae98, door: 0x2f5d50, n: 1 });
-    for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) { const x = -2.35 + i * 0.92 + span(-0.06, 0.06), z = 0.62 - r * 1.05 + span(-0.06, 0.06); if (r === 0 && (i === 2 || i === 3)) continue; k.engine(x, 0.06, z, span(-0.25, 0.25) + (rand() < 0.5 ? Math.PI : 0), span(0.95, 1.12)); }
-    for (let i = 0; i < 6; i++) k.engine(-2.3 + i * 0.9, 1.02, -3.4, span(-0.2, 0.2), 1); k.put(k.box(5.5, 0.08, 0.8, 0, 0.98, -3.4, 0.01), WOOD); k.put(k.box(5.5, 0.9, 0.6, 0, 0.5, -3.5, 0.01), 0x2c2723);
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) { const x = -2.35 + i * 0.92 + span(-0.06, 0.06), z = 0.62 - r * 1.05 + span(-0.06, 0.06); if (r === 0 && (i === 2 || i === 3)) continue; k.engine(x, 0.06, z, span(-0.25, 0.25) + (rand() < 0.5 ? Math.PI : 0), span(0.95, 1.12), r > 0); }
+    for (let i = 0; i < 6; i++) k.engine(-2.3 + i * 0.9, 1.02, -3.4, span(-0.2, 0.2), 1, true); k.put(k.box(5.5, 0.08, 0.8, 0, 0.98, -3.4, 0.01), WOOD); k.put(k.box(5.5, 0.9, 0.6, 0, 0.5, -3.5, 0.01), 0x2c2723);
   },
   gearboxes(k) {
     lockup(k, { wall: 0x8fa3a0, door: 0x7a2e22, n: 2, tarp: 0x2c5f8f });
@@ -199,7 +199,7 @@ const THINGS = {
 };
 
 const [out] = process.argv.slice(2);
-for (const [far, file] of [[0, 'ladipo.glb'], [0.27, 'ladipo.far.glb']]) {
+for (const [far, file] of [[0, 'ladipo.glb'], [0.4, 'ladipo.far.glb']]) {
   const parts = new Map();
   let n = 0;
   for (const [name, make] of Object.entries(THINGS)) {

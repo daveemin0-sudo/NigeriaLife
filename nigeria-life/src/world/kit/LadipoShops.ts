@@ -48,7 +48,7 @@ function fetchShapes(): Promise<Map<string, Shapes>> {
       out.set(m.name || o.parent?.name || '', g.applyMatrix4(m.matrixWorld).toNonIndexed());
     });
     return out;
-  })).then(([near, far]) => new Map([...near].map(([name, g]) => [name, { levels: far.has(name) ? [g, far.get(name)!] : [g], until: far.has(name) ? [name === 'gate' ? 60 : 21] : [] }]))));
+  })).then(([near, far]) => new Map([...near].map(([name, g]) => [name, { levels: far.has(name) ? [g, far.get(name)!] : [g], until: far.has(name) ? [name === 'gate' ? 60 : 12] : [] }]))));
 }
 
 /** Puts these into `into` once their shapes are here */

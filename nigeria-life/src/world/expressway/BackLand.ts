@@ -43,9 +43,9 @@ function clear(side: number, near: number, far: number, z0: number, z1: number):
 
 /** Quarters deep behind the road: behind Ladipo's shops in Mushin, and up against the airport's land. Where their first row starts and how many rows (in metres up the road, as everything here) */
 const DEEP_QUARTERS = [
-  { minX: -236, maxX: -94, from: 4282, rows: 8 },
+  { minX: -236, maxX: -94, from: 4300, rows: 6 },
   { minX: -238, maxX: -50, from: 4964, rows: 4 },
-  { minX: -238, maxX: -42, from: 5204, rows: 6 },
+  { minX: -238, maxX: -42, from: 5204, rows: 4 },
 ];
 const AIRPORT_TREES: Array<[number, number, number, number, number]> = [
   [-44, 5186, -250, 5186, 11],
