@@ -33,14 +33,17 @@ function clear(side: number, near: number, far: number, z0: number, z1: number):
   if (z1 > 1165 && z0 < SHORE + 60) return false;
   // The airport's terminal, car parks and apron, west of the road
   if (side < 0 && z1 > 4883 && z0 < 5353) return false;
+  // (and the deep quarters, which have rows of their own)
+  if (side < 0 && DEEP_QUARTERS.some((q) => far > -q.maxX - 6 && z1 > q.from - 6 && z0 < q.from + Math.ceil(q.rows / 2) * 35)) return false;
   const front = EXPRESS.half + EXPRESS.walk;
   for (const p of PLACES) if (p.side === side && z1 > p.z - p.length / 2 - 3 && z0 < p.z + p.length / 2 + 3 && near < front + 2 + p.depth + 3) return false;
   for (const r of STREETS) if (r.side === side && near < front + r.length + 40 && z1 > r.z - BESIDE && z0 < r.z + BESIDE) return false;
   return far > near;
 }
 
-/** The quarters up against the airport's land: where their first row starts and how many rows (in metres up the road, as everything here) */
-const ROUND_THE_AIRPORT = [
+/** Quarters deep behind the road: behind Ladipo's shops in Mushin, and up against the airport's land. Where their first row starts and how many rows (in metres up the road, as everything here) */
+const DEEP_QUARTERS = [
+  { minX: -236, maxX: -94, from: 4282, rows: 8 },
   { minX: -238, maxX: -50, from: 4964, rows: 4 },
   { minX: -238, maxX: -42, from: 5204, rows: 6 },
 ];
@@ -113,9 +116,9 @@ export function backLand(): { bodies: Body[]; trees: Array<{ tree: TreeAt; at: T
       if (!taken(x - 1, x + 1, z - 1, z + 1)) trees.push({ tree, at: new THREE.Vector3(r.side * x, 0, z) });
     }
   }
-  // Round the airport: Mafoluku's rows south of Airport Road, and the streets of Ikeja north of the runway. Houses
+  // Mushin behind Ladipo; and round the airport Mafoluku's rows south of Airport Road, and the streets of Ikeja north of the runway. Houses
   // stand back to back, a street in front of each pair, lower the nearer they are to where the aircraft come over
-  for (const t of ROUND_THE_AIRPORT) for (let row = 0; row < t.rows; row++) {
+  for (const t of DEEP_QUARTERS) for (let row = 0; row < t.rows; row++) {
     const near = t.from + Math.floor(row / 2) * 35 + (row % 2) * 13;
     for (let x = t.minX; x < t.maxX; ) {
       const wide = 9.5 + rand() * 4.5;

@@ -272,6 +272,9 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
       for (const c of bays) { const f = bayFootprint(c); k.obstruct(f.minX, f.maxX, f.minZ, f.maxZ, 1.5); }
       const cars = parkedCars(bays, 5350);
       if (cars) group.add(cars);
+      // Painted on the end walls of the rows, for whoever passes on the road
+      const WALLS: Array<[string, string, string, string]> = [['ENGINE & GEARBOX', 'Belgium · Cotonou · Japan', '#8f2418', '#f4e6b8'], ['WE BUY ACCIDENT CARS', 'Any condition · Cash', '#e7d9a2', '#1d1a17'], ['POST NO BILL', 'By order · Market union', '#b9ae98', '#7a1c14'], ['TYRES · RIMS · BATTERY', 'Inside, 3rd shop', '#1d4b7c', '#f2f2ea'], ['BRAKE PAD · PLUG · FILTER', 'Original only', '#2c5f3a', '#f5f0d8'], ['AC GAS · WIRING · SCAN', 'Ask of Baba', '#c9952b', '#201a12']];
+      for (const [li, lane] of [zc - 30, zc, zc + 30].entries()) for (const [e, side] of [-1, 1].entries()) { const [name, sub, bg, ink] = WALLS[li * 2 + e]; sheet.add([name, sub], bg, ink, 4.6, 1.5, at(5.97), 1.75, lane + side * (LANE + 3.1), (s < 0 ? 1 : -1) * Math.PI / 2); }
       // Heaps of worn tyres by the road, half cars in a row beside them
       for (const e of [-1, 1]) {
         puts.push({ thing: 'heap', x: at(3.2), z: zc + e * 14.5, yaw: e }, { thing: 'heap', x: at(3.4), z: zc + e * 17.4, yaw: 2 + e });
