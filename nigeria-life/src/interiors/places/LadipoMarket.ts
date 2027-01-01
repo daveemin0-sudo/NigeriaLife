@@ -95,7 +95,7 @@ function build(b: Builder, group: THREE.Group): void {
   // The mechanics' bay: one car with its engine on the hoist behind it, one stripped to the shell on blocks
   const bays: Bay[] = [{ x: LANE + 3.2, z: BAY_Z[0], yaw: -Math.PI / 2 }];
   b.occupy(LANE + 0.9, LANE + 5.5, BAY_Z[0] - 0.95, BAY_Z[0] + 0.95, 1.5);
-  puts.push({ thing: 'shell', x: LANE + 3.2, z: BAY_Z[1], yaw: -Math.PI / 2 }, { thing: 'hoist', x: LANE + 5, z: 9, yaw: 0 });
+  puts.push({ thing: 'shell', x: LANE + 3.2, z: BAY_Z[1], yaw: -Math.PI / 2, tint: 0x6f8fb4 }, { thing: 'hoist', x: LANE + 5, z: 9, yaw: 0 });
   b.occupy(LANE + 1, LANE + 5.4, BAY_Z[1] - 0.95, BAY_Z[1] + 0.95, 1.4);
   b.occupy(LANE + 3.7, LANE + 6.3, 8.1, 9.9, 2.4);
   b.occupy(LANE + DEEP + 0.5, W, 4, 14, 3.4);

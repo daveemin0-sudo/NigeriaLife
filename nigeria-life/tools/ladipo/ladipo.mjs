@@ -161,7 +161,7 @@ const THINGS = {
   },
   /** A saloon stripped to its shell on blocks: no doors, no glass, no wheels, the engine bay empty */
   shell(k) {
-    const c = 0x6f2a24, in_ = 0x231f1c;
+    const c = 0xb4aca0, in_ = 0x231f1c;
     const prof = [[-2.1, 0.5], [-2.15, 0.86], [-1.5, 0.95], [-0.95, 1.36], [0.35, 1.4], [0.98, 0.98], [2.02, 0.82], [2.1, 0.5]];
     both((s) => { k.put(k.sheet(prof.slice(0, 3).map(([z, y]) => [V(s * 0.82, 0.34, z), V(s * 0.84, (0.34 + y) / 2, z), V(s * 0.76, y, z)]), { flip: s < 0 }), c); k.put(k.sheet(prof.slice(5).map(([z, y]) => [V(s * 0.82, 0.34, z), V(s * 0.84, (0.34 + y) / 2, z), V(s * 0.76, y, z)]), { flip: s < 0 }), c);
       k.put(k.box(0.1, 0.14, 2.6, s * 0.78, 0.38, -0.25, 0.03), c); for (const [a, b] of [[[0.98, 0.95], [0.35, 1.38]], [[-0.3, 0.45], [-0.32, 1.38]], [[-1.5, 0.92], [-0.95, 1.35]]]) k.put(k.rod([s * 0.77, a[1], a[0]], [s * 0.6, b[1], b[0]], 0.045, 6), c); });

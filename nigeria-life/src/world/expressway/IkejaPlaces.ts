@@ -263,7 +263,7 @@ export function buildIkejaPlace(k: PlaceShape): Card | null {
         for (let n = 0; n < 7; n++) {
           const [x, z] = [at(10.5 + n * 8), lane - 2.9];
           const what = (n * 2 + li) % 7;
-          if (what === 1 || what === 4) { puts.push({ thing: 'shell', x, z, yaw: Math.PI / 2 }); solid(x, z, 2.2, 0.95, 1.4); }
+          if (what === 1 || what === 4) { puts.push({ thing: 'shell', x, z, yaw: Math.PI / 2, tint: [0xa8483c, 0x6f8fb4, 0xd8d2c6, 0x6f8a68, 0xc79a54][(n + li * 2) % 5] }); solid(x, z, 2.2, 0.95, 1.4); }
           else if (what === 2) { puts.push({ thing: 'hoist', x, z: z + 0.1, yaw: Math.PI / 2 }); solid(x, z + 0.1, 0.9, 1.35, 2.4); }
           else if (what === 6) { puts.push({ thing: 'halfcut', x, z, yaw: -s * Math.PI / 2 }); solid(x, z, 1.5, 0.95, 1.1); }
           else bays.push({ x, z, yaw: n % 2 ? Math.PI / 2 : -Math.PI / 2 });
