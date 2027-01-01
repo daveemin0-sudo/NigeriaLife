@@ -42,7 +42,7 @@ export async function launch() {
 /** A private browser context: a brand new player with an empty save. */
 export const newPlayer = (browser) => browser.createBrowserContext();
 
-/** Opens the game and waits until it is running. `before` is script text run before the page loads; `url` overrides GAME_URL. */
+/** Opens the game and waits until it is running. `before` is script text run before the page loads; `url` overrides GAME_URL; `host` opens it at that address. */
 export async function open(ctx, opts = {}) {
   const page = await ctx.newPage();
   page.setDefaultNavigationTimeout(120000); // (a test machine that draws without a graphics chip loads slowly)
@@ -76,6 +76,19 @@ export async function open(ctx, opts = {}) {
   // Suites about what a ride does once under way skip the drive up to the kerb; `ridepickup` tests that itself
   if (!opts.realPickup) await page.evaluateOnNewDocument(() => { window.__nlInstantPickup = true; });
   if (opts.before) await page.evaluateOnNewDocument(opts.before);
+  // At another address (a test version's, the live one's), with the game still served from GAME_URL
+  if (opts.host) {
+    await page.setRequestInterception(true);
+    page.on('request', async (r) => {
+      const u = new URL(r.url());
+      if (u.host !== opts.host) return void r.continue().catch(() => {});
+      try {
+        const res = await fetch(new URL(u.pathname.slice(1) + u.search, GAME_URL));
+        await r.respond({ status: res.status, contentType: res.headers.get('content-type') ?? undefined, body: Buffer.from(await res.arrayBuffer()) });
+      } catch { r.abort().catch(() => {}); }
+    });
+    opts = { ...opts, url: `https://${opts.host}/` };
+  }
   await page.goto(opts.url || GAME_URL, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction('window.game', { timeout: 120000 });
   // The loading splash covers the game until every shader is compiled: a click before it lifts lands on the

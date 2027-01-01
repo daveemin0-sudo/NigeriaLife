@@ -158,6 +158,7 @@ void Promise.all([fontsReady, peopleReady, carsReady]).then(async () => {
         story: () => (game.canStartStory() ? NineKeys.progress() : null),
         canSignIn: () => game.modules.OnlineAccount.get()?.account?.kind === 'guest',
         signIn: () => game.openSignIn('login'),
+        saveNow: () => game.saveWorldState(),
         drift: (delta) => game.cameraManager.rotate(delta * 0.1),
         frame: (on) => game.cameraManager.setPreset(on ? 'isometric' : 'street'),
       });

@@ -84,6 +84,9 @@ async function readKept(): Promise<Kept | null> {
   });
 }
 
+/** The number of the second copy (0 if there is none): a registry put in this one's place must have a higher one */
+export const keptRevision = async (): Promise<number> => (await readKept())?.rev ?? 0;
+
 async function keep(kept: Kept): Promise<void> {
   const db = await openDatabase();
   if (!db) return;
