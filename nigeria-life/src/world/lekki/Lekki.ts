@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, signBoard } from '../kit/ArchKit';
 import { surf, waterSheet } from '../../graphics/Water';
 import { openGround } from '../../materials/OpenGround';
@@ -159,7 +160,17 @@ export function planLength(i: number): LengthPlan {
   return { i, town, plots, things, dressing };
 }
 
-const hung = ({ parts, faces }: Hoarding): THREE.Object3D[] => [...parts, ...faces.map((f) => f.mesh)];
+/** A hoarding as two draws: its steel, and both its adverts, which are cut from the one sheet */
+const hung = ({ parts: [steel, ...plates], faces: [a, b] }: Hoarding): THREE.Object3D[] => {
+  const [p, q] = [a, b].map(({ mesh }) => (mesh.updateMatrix(), mesh.geometry.applyMatrix4(mesh.matrix)));
+  const uv = q.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + (b.base.offset.x - a.base.offset.x) / a.base.repeat.x, uv.getY(i) + (b.base.offset.y - a.base.offset.y) / a.base.repeat.y);
+  const both = new THREE.Mesh(mergeGeometries([p, q]), a.mesh.material);
+  both.name = 'hoarding sign';
+  for (const g of [p, q]) g.dispose();
+  for (const plate of plates) plate.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+  return [steel, both];
+};
 
 /** A board on a gantry over the side of the road the traffic going `dir` along it is on */
 function gantry(q: LekkiLength, x: number, dir: 1 | -1, lines: string[], solid: (r: Rect) => void): void {
@@ -175,6 +186,7 @@ function gantry(q: LekkiLength, x: number, dir: 1 | -1, lines: string[], solid: 
 }
 
 export class LekkiLength extends Quarter {
+  protected override readonly inOnePiece = true;
   private readonly x0: number;
   public readonly i: number;
   /** What is still to be done of building it, a step at a time so that no frame of a drive waits for the whole */
@@ -207,11 +219,11 @@ export class LekkiLength extends Quarter {
     return true;
   }
 
-  /** The stalls, kiosks, yards and grass along it, a stretch of ninety metres to a draw; the poles and wires; a hoarding */
+  /** The stalls, kiosks, yards and grass along it, in one draw, and what is down by the water another; the poles and wires; a hoarding */
   private roadside(it: AreaThings, { puts, waiting, poles, board }: Dressing): void {
     const cells = new Map<string, RoadPut[]>();
     for (const p of [...it.stalls, ...puts]) {
-      const key = `${Math.floor(p.x / 90)},${Math.floor(p.z / 90)}`;
+      const key = `${p.z > 560}`;
       cells.set(key, [...(cells.get(key) ?? []), p]);
     }
     for (const list of cells.values()) this.later(list[0].x, list[0].z, () => [standRoadside(list)]);

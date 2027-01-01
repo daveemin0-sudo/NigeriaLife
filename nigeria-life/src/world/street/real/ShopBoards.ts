@@ -63,7 +63,7 @@ export type ShopsAt = (x: number, z: number) => 'shops' | 'quiet' | null;
 let look: THREE.Material | null = null;
 
 /** `quiet`: how many of the fronts away from the shops carry anything */
-export function shopBoards(fronts: readonly Front[], picture: THREE.Texture, wanted: ShopsAt, seed = 5150): THREE.Group {
+export function shopBoards(fronts: readonly Front[], picture: THREE.Texture, wanted: ShopsAt, seed = 5150, piece = PIECE): THREE.Group {
   const group = new THREE.Group();
   group.name = 'shop boards';
   const rand = seededRandom(seed);
@@ -83,7 +83,7 @@ export function shopBoards(fronts: readonly Front[], picture: THREE.Texture, wan
     const [cx, cz] = [(b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2];
     const kind = wanted(cx, cz);
     if (!kind) continue;
-    const key = `${Math.floor(cx / PIECE + 0.5)},${Math.floor(cz / PIECE)}`;
+    const key = piece === Infinity ? 'all' : `${Math.floor(cx / piece + 0.5)},${Math.floor(cz / piece)}`;
     if (!pieces.has(key)) pieces.set(key, new Hung());
     const hung = pieces.get(key)!;
     const [long, deep] = dx !== 0 ? [b.maxZ - b.minZ, b.maxX - b.minX] : [b.maxX - b.minX, b.maxZ - b.minZ];

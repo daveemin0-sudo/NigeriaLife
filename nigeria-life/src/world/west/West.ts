@@ -62,6 +62,7 @@ export function planWest(i: number): WestPlan {
 const TURN: Rect = { minX: WEST.x - 13, maxX: WEST.x + 13, minZ: WEST.south - 14, maxZ: WEST.south - 7 };
 
 export class WestLength extends Quarter {
+  protected override readonly inOnePiece = true;
   public readonly i: number;
   private readonly z0: number;
   private readonly steps: Array<() => void>;

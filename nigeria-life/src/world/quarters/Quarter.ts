@@ -68,6 +68,8 @@ const AFTER = 200;
 export abstract class Quarter {
   public readonly group = new THREE.Group();
   public readonly obstructions: Array<Obstruction & { pole?: boolean }> = [];
+  /** A length of a long road: small enough that all its ground is one draw */
+  protected readonly inOnePiece: boolean = false;
   /** What was drawn in code of the ground, which the photographs take the place of */
   public readonly drawnGround: THREE.Object3D[] = [];
   protected readonly tiles: Tile[] = [];
@@ -359,11 +361,17 @@ export abstract class Quarter {
   /** Ground of its own to be laid with the rest (a turning place) */
   protected alsoLaid(_at: (r: Rect) => GroundLaid): void {}
 
+  /** Lays a square of its ground (or all of it) */
+  public lay(x: number, z: number, ground: THREE.Object3D): void {
+    if (this.inOnePiece) this.group.add(ground);
+    else this.put(x, z, ground);
+  }
+
   /** The ground as laid, square by square, for the photographs to be put on */
   public laid(): Map<string, GroundLaid> {
     const out = new Map<string, GroundLaid>();
     const at = (r: Rect): GroundLaid => {
-      const key = `${Math.floor((r.minX + r.maxX) / 2 / TILE)},${Math.floor((r.minZ + r.maxZ) / 2 / TILE)}`;
+      const key = this.inOnePiece ? 'all' : `${Math.floor((r.minX + r.maxX) / 2 / TILE)},${Math.floor((r.minZ + r.maxZ) / 2 / TILE)}`;
       let it = out.get(key);
       if (!it) out.set(key, (it = { road: [], walk: [], paint: [], yard: [], fore: [], lane: [] }));
       return it;

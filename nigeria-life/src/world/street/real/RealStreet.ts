@@ -280,7 +280,7 @@ export class RealStreet {
     if (it) {
       quarter.housesStand();
       // (its shops' boards come and go with it)
-      if (this.shops) quarter.group.add(shopBoards(it.fronts, this.shops.picture, this.shops.at, seed));
+      if (this.shops) quarter.group.add(shopBoards(it.fronts, this.shops.picture, this.shops.at, seed, Infinity));
       await openQuarter(quarter, this.pics!);
     }
     return it;
