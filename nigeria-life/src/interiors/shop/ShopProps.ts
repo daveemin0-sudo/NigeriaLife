@@ -1,16 +1,8 @@
 import * as THREE from 'three';
-import type { Product, ProductShape, ShelfSectionDef } from './ShopCatalog';
-
-const shelfBodyMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55 });
-const shelfBoardMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
-const fridgeBodyMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.3, metalness: 0.2 });
-const fridgeInsideMat = new THREE.MeshBasicMaterial({ color: 0xdff4ff });
-const counterMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.5 });
-const counterTopMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
-const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
-const basketMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 });
-const bagMat = new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.75 });
-const bagPrintMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 });
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Product, ShelfSectionDef } from './ShopCatalog';
+import { GOODS, type GoodName, type Placed, type Unit, goodShape, goodSize, goodsMaterial, stockShelves, takeable } from '../real/Goods';
+import { assemble, fromKit } from '../real/RoomKit';
 
 export const SHELF = { width: 4.4, depth: 0.7, height: 2.1 };
 export const COUNTER = { width: 3.4, depth: 0.9, height: 0.95 };
@@ -19,111 +11,111 @@ export const STOCK_PER_PRODUCT = 6;
 /** Most things one basket takes */
 export const BASKET_LIMIT = 8;
 
-const productGeometries: Record<ProductShape, THREE.BufferGeometry> = {
-  box: new THREE.BoxGeometry(0.2, 0.28, 0.14),
-  bottle: new THREE.CylinderGeometry(0.035, 0.062, 0.3, 10),
-  can: new THREE.CylinderGeometry(0.062, 0.062, 0.17, 12),
-  loaf: new THREE.BoxGeometry(0.3, 0.15, 0.15),
-  pack: new THREE.BoxGeometry(0.24, 0.2, 0.09),
-};
-const productHeights: Record<ProductShape, number> = { box: 0.28, bottle: 0.3, can: 0.17, loaf: 0.15, pack: 0.2 };
-const productMaterials = new Map<string, THREE.MeshStandardMaterial>();
+/** What each thing the shop sells looks like (real/Goods.ts) */
+const LOOKS: Record<string, GoodName> = { gala: 'sausage', plantain_chips: 'chips', power_bank: 'powerbank' };
+const lookOf = (product: Product): GoodName => LOOKS[product.id] ?? (product.id in GOODS ? (product.id as GoodName) : 'biscuits');
+const centred = new Map<GoodName, THREE.BufferGeometry>();
 
-/** One unit of a product: the thing on the shelf, in the basket and on the counter. */
+/** One unit of a product, as it is in the basket and on the counter: its middle at its origin */
 export function createProductMesh(product: Product): THREE.Mesh {
-  let material = productMaterials.get(product.id);
-  if (!material) {
-    material = new THREE.MeshStandardMaterial({ color: product.color, roughness: 0.55 });
-    productMaterials.set(product.id, material);
-  }
-  const mesh = new THREE.Mesh(productGeometries[product.shape], material);
+  const look = lookOf(product);
+  const tall = goodSize(look)[1];
+  let geo = centred.get(look);
+  if (!geo) centred.set(look, (geo = goodShape(look).clone().translate(0, -tall / 2, 0)));
+  const mesh = new THREE.Mesh(geo, goodsMaterial());
   mesh.name = `product_${product.id}`;
-  mesh.userData.height = productHeights[product.shape];
+  mesh.userData.height = tall;
   return mesh;
 }
 
-function signTexture(text: string, icon: string, background: string): THREE.CanvasTexture {
+/** A name board: white letters on the shop's blue, a yellow line under them */
+function sign(text: string, w: number, h: number, ground: string, bothSides = false): THREE.Mesh {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
-  canvas.height = 96;
+  canvas.height = Math.round((512 * h) / w);
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = background;
-  ctx.fillRect(0, 0, 512, 96);
+  const H = canvas.height;
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, 0, 512, H);
+  ctx.fillStyle = '#f2c200';
+  ctx.fillRect(0, H * 0.86, 512, H * 0.14);
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '800 46px Inter, system-ui, sans-serif';
-  ctx.fillText(`${icon}  ${text.toUpperCase()}`, 256, 50, 490);
+  ctx.font = `800 ${Math.round(H * 0.62)}px Inter, system-ui, sans-serif`;
+  ctx.fillText(text.toUpperCase(), 256, H * 0.46, 490);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
-  return texture;
+  // (read from the aisle behind as well: a second face, not the first one seen through, which reads backwards)
+  const face = new THREE.PlaneGeometry(w, h).translate(0, 0, 0.008);
+  return new THREE.Mesh(bothSides ? mergeGeometries([face, face.clone().rotateY(Math.PI)]) : face, new THREE.MeshStandardMaterial({ map: texture, roughness: 0.5 }));
 }
 
 export interface ShelfUnit {
   group: THREE.Group;
   /** Units on show for each product, in the order they are taken */
-  stock: Map<string, THREE.Mesh[]>;
+  stock: Map<string, Unit[]>;
+  /** Puts the shelf itself under the goods, once the furniture is here */
+  dress: (parts: Map<string, THREE.BufferGeometry>) => void;
 }
 
+/** How each kind of shelf stands: the part, its boards (the two that are taken from first, top one first), where its back and its front edge are, and its name board */
+const STANDS = {
+  fridge: { part: 'chiller', take: [0.89, 0.53], others: [0.17, 1.25], z: -0.45, front: 0.15, sign: { w: 2.6, h: 0.22, y: 1.95, z: 0.278 } },
+  wall: { part: 'wallshelf', take: [1.22, 0.86], others: [0.13, 0.5, 1.58], z: -0.4, front: 0.12, sign: { w: 2.6, h: 0.25, y: 2.06, z: 0.165 } },
+  island: { part: 'gondola', take: [1.22, 0.86], others: [0.13, 0.5], z: -0.05, front: 0.3, sign: { w: 1.9, h: 0.26, y: 1.94, z: -0.05 } },
+};
+/** What else stands on each shelf, that is not for sale one by one */
+const BESIDE: Record<string, GoodName[]> = {
+  drinks: ['juice', 'beer', 'butter', 'juice'],
+  food: ['spaghetti', 'oats', 'tomato', 'rice', 'cocoa', 'oil', 'cubes', 'garri', 'sugar', 'sardine'],
+  snacks: ['tea', 'cocoa', 'sugar', 'oats', 'butter', 'cubes'],
+  household: ['soap', 'powder', 'bleach', 'toothpaste', 'spray', 'tissue'],
+};
+
 /**
- * A shelf unit holding one section of the shop. It faces local +Z; products stand in four
- * columns, two shelves high, so what is left of each can be seen from across the room.
+ * A shelf holding one section of the shop. It faces local +Z; what can be taken stands in four columns on two boards,
+ * three of each to a board, so what is left of each can be seen; other goods fill the boards round them.
  */
 export function createShelfUnit(section: ShelfSectionDef, fridge: boolean): ShelfUnit {
   const group = new THREE.Group();
   group.name = `shop_shelf_${section.id}`;
-  const stock = new Map<string, THREE.Mesh[]>();
-  const { width, depth, height } = SHELF;
-
-  const back = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.08), fridge ? fridgeBodyMat : shelfBodyMat);
-  back.position.set(0, height / 2, -depth / 2 + 0.04);
-  group.add(back);
-  for (const side of [-1, 1]) {
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.08, height, depth), fridge ? fridgeBodyMat : shelfBodyMat);
-    panel.position.set(side * (width / 2 - 0.04), height / 2, 0);
-    group.add(panel);
-  }
-  if (fridge) {
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.2, height - 0.5), fridgeInsideMat);
-    glow.position.set(0, height / 2 - 0.05, -depth / 2 + 0.09);
-    group.add(glow);
-  }
-
-  const levels = [0.55, 1.15];
-  for (const y of [0.12, ...levels.map((level) => level - 0.03), height - 0.3]) {
-    const board = new THREE.Mesh(new THREE.BoxGeometry(width - 0.16, 0.05, depth - 0.06), fridge ? fridgeBodyMat : shelfBoardMat);
-    board.position.set(0, y, 0.02);
-    group.add(board);
-  }
-
-  // Name board along the top, readable from the aisle
-  const sign = new THREE.Mesh(
-    new THREE.PlaneGeometry(width - 0.2, 0.42),
-    new THREE.MeshBasicMaterial({ map: signTexture(section.name, section.icon, fridge ? '#0369a1' : '#1e3a8a') })
-  );
-  sign.position.set(0, height - 0.03, depth / 2 + 0.01);
-  group.add(sign);
-
-  const columnWidth = (width - 0.3) / section.products.length;
-  section.products.forEach((product, column) => {
-    const units: THREE.Mesh[] = [];
-    const centerX = -width / 2 + 0.15 + columnWidth * (column + 0.5);
-    const perLevel = STOCK_PER_PRODUCT / levels.length;
-    // Taken from the top shelf first, front to back, so the gap is easy to see
-    for (let level = levels.length - 1; level >= 0; level--) {
-      for (let i = 0; i < perLevel; i++) {
-        const unit = createProductMesh(product);
-        const spread = (i - (perLevel - 1) / 2) * Math.min(0.3, (columnWidth - 0.2) / perLevel + 0.12);
-        unit.position.set(centerX + spread, levels[level] + (unit.userData.height as number) / 2, 0.14);
-        group.add(unit);
-        units.push(unit);
-      }
+  const stand = fridge ? STANDS.fridge : section.id === 'food' ? STANDS.wall : STANDS.island;
+  const { width } = SHELF;
+  const beside = BESIDE[section.id] ?? BESIDE.food;
+  const taken: Placed[] = [];
+  const edge = width / 2 - 0.08;
+  const rest: Placed[] = stockShelves(beside, stand.others, -edge, edge, stand.front);
+  if (stand === STANDS.island) rest.push(...stockShelves(['cereal', 'tissue', 'rice', 'powder', 'garri', 'oats', 'diapers'], [0.13, 0.5, 0.86, 1.22], -edge, edge, 0.38, -1).map(([n, x, y, z, turn]): Placed => [n, x, y, z, turn]));
+  const column = (2 * edge) / section.products.length;
+  const perBoard = STOCK_PER_PRODUCT / stand.take.length;
+  section.products.forEach((product, c) => {
+    const look = lookOf(product);
+    const [w, , d] = goodSize(look);
+    const middle = -edge + column * (c + 0.5), step = w + 0.012, half = (perBoard * step) / 2;
+    for (const y of stand.take) {
+      for (let i = 0; i < perBoard; i++) taken.push([look, middle + (i - (perBoard - 1) / 2) * step, y, stand.front - d / 2 - 0.012, (i - 1) * 0.03]);
+      rest.push(...stockShelves(beside, [y], middle - column / 2, middle - half, stand.front), ...stockShelves(beside, [y], middle + half, middle + column / 2, stand.front));
     }
-    stock.set(product.id, units);
   });
+  const { mesh, units } = takeable(taken, rest);
+  mesh.name = 'goods';
+  group.add(mesh);
+  const board = sign(section.name, stand.sign.w, stand.sign.h, fridge ? '#0d5c9c' : '#1d5fae', stand === STANDS.island);
+  board.position.set(0, stand.sign.y, stand.sign.z);
+  group.add(board);
 
-  return { group, stock };
+  const stock = new Map(section.products.map((product, i) => [product.id, units.slice(i * STOCK_PER_PRODUCT, (i + 1) * STOCK_PER_PRODUCT)]));
+  let dressed = false;
+  return {
+    group, stock,
+    dress(parts) {
+      if (dressed) return;
+      dressed = true;
+      group.add(assemble(parts, 'shelf', [[stand.part, 0, stand.z]]));
+    },
+  };
 }
 
 /** A hand basket. Things put in it sit in two layers of six. */
@@ -136,24 +128,8 @@ export interface Basket {
 export function createBasket(): Basket {
   const group = new THREE.Group();
   group.name = 'shop_basket';
-  const w = 0.5;
-  const d = 0.34;
-  const h = 0.2;
-  const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.025, d), basketMat);
-  base.position.y = 0.012;
-  group.add(base);
-  for (const side of [-1, 1]) {
-    const long = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), basketMat);
-    long.position.set(0, h / 2, side * (d / 2 - 0.01));
-    group.add(long);
-    const short = new THREE.Mesh(new THREE.BoxGeometry(0.02, h, d), basketMat);
-    short.position.set(side * (w / 2 - 0.01), h / 2, 0);
-    group.add(short);
-  }
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(d / 2 - 0.02, 0.012, 6, 14, Math.PI), darkMat);
-  handle.rotation.y = Math.PI / 2;
-  handle.position.y = h;
-  group.add(handle);
+  const made = fromKit('basket');
+  if (made) group.add(made);
 
   return {
     group,
@@ -165,34 +141,12 @@ export function createBasket(): Basket {
   };
 }
 
-/** The stack of empty baskets by the door. */
-export function createBasketStack(): THREE.Group {
-  const group = new THREE.Group();
-  group.name = 'shop_basket_stack';
-  for (let i = 0; i < 4; i++) {
-    const basket = createBasket().group;
-    basket.position.y = 0.12 + i * 0.07;
-    group.add(basket);
-  }
-  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.12, 0.44), darkMat);
-  stand.position.y = 0.06;
-  group.add(stand);
-  return group;
-}
-
 /** A carrier bag, what the cashier hands over once everything is paid for. */
 export function createShoppingBag(): THREE.Group {
   const group = new THREE.Group();
   group.name = 'shop_bag';
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, 0.16), bagMat);
-  body.position.y = 0.18;
-  group.add(body);
-  const print = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.165), bagPrintMat);
-  print.position.y = 0.2;
-  group.add(print);
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.01, 6, 12, Math.PI), bagMat);
-  handle.position.y = 0.36;
-  group.add(handle);
+  const made = fromKit('bag');
+  if (made) group.add(made);
   return group;
 }
 
@@ -200,40 +154,23 @@ export interface CheckoutCounter {
   group: THREE.Group;
   /** Shows the running total on the till's screen */
   setDisplay: (text: string) => void;
+  dress: (parts: Map<string, THREE.BufferGeometry>) => void;
 }
 
 /** The till: a counter that faces local +Z (the customer's side), with a screen the customer can read. */
 export function createCheckoutCounter(): CheckoutCounter {
   const group = new THREE.Group();
   group.name = 'shop_checkout';
-  const { width, depth, height } = COUNTER;
-
-  const body = new THREE.Mesh(new THREE.BoxGeometry(width, height - 0.05, depth), counterMat);
-  body.position.y = (height - 0.05) / 2;
-  body.castShadow = true;
-  group.add(body);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(width + 0.1, 0.05, depth + 0.1), counterTopMat);
-  top.position.y = height - 0.025;
-  group.add(top);
-
-  // Till with a screen turned toward the customer
-  const till = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.4), darkMat);
-  till.position.set(width / 2 - 0.45, height + 0.1, -0.1);
-  group.add(till);
-
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 96;
   const ctx = canvas.getContext('2d')!;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.18), new THREE.MeshBasicMaterial({ map: texture }));
-  screen.position.set(width / 2 - 0.45, height + 0.34, 0.02);
-  screen.rotation.x = -0.25;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2), new THREE.MeshBasicMaterial({ map: texture }));
+  screen.position.set(0.72, COUNTER.height + 0.463, -0.18);
+  screen.rotation.x = -0.16;
   group.add(screen);
-  const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.05), darkMat);
-  stalk.position.set(width / 2 - 0.45, height + 0.24, -0.02);
-  group.add(stalk);
 
   const setDisplay = (text: string) => {
     ctx.fillStyle = '#052e16';
@@ -247,5 +184,5 @@ export function createCheckoutCounter(): CheckoutCounter {
   };
   setDisplay('WELCOME');
 
-  return { group, setDisplay };
+  return { group, setDisplay, dress: (parts) => void group.add(assemble(parts, 'till', [['till', 0, 0]])) };
 }

@@ -1,3 +1,5 @@
+import { roomReflections } from '../interiors/real/RoomLight';
+import { setOutsideLight } from '../interiors/real/RoomShell';
 import * as THREE from 'three';
 import { MaterialLibrary } from '../materials/MaterialLibrary';
 import { SkyDome } from './SkyDome';
@@ -628,7 +630,7 @@ export class SkyEnvironmentManager {
     // Forced floors (hemi ≥ 1.55, exposure ≥ 1.08) blew mansion parlours white.
     // A home lends its rooms its own reflections (src/housing/real/InteriorEnv.ts); out of it, the sky's are back
     if (!(this.indoors && this.indoorResidence)) {
-      const own = this.envByPeriod.get(this.currentPeriod);
+      const own = this.indoors && this.roomLight !== null ? roomReflections(this.pmrem) : this.envByPeriod.get(this.currentPeriod);
       if (own !== undefined && this.scene.environment !== own) this.scene.environment = own;
       this.scene.environmentIntensity = 1;
     }
@@ -664,6 +666,18 @@ export class SkyEnvironmentManager {
           this.sunLight.color.setHex(0xfff1dc);
           this.renderer.toneMappingExposure = 0.5;
         }
+      } else if (this.roomLight !== null) {
+        // Lit all round by its own lamps (src/interiors/real/RoomLight.ts), whatever the hour
+        const k = this.roomLight * (this.indoorBlackout ? 0.45 : 1);
+        this.scene.environmentIntensity = k;
+        this.hemiLight.color.setHex(0xfff6ea);
+        this.hemiLight.groundColor.setHex(0x8d857a);
+        this.hemiLight.intensity = 0.3 * k;
+        this.sunLight.intensity = 0.35 * k;
+        this.sunLight.color.setHex(0xfff1dc);
+        this.renderer.toneMappingExposure = 1;
+        const h = this.currentHour;
+        setOutsideLight(THREE.MathUtils.smoothstep(h, 5.6, 7.8) * (1 - THREE.MathUtils.smoothstep(h, 17.6, 19.4)));
       } else {
         const cut = this.indoorBlackout;
         this.hemiLight.color.setHex(cut ? 0xffe2bd : 0xfffaf0);
@@ -686,6 +700,8 @@ export class SkyEnvironmentManager {
    * the forced bright fill is skipped so room lamps + hour sky drive exposure.
    */
   public indoorResidence = false;
+  /** In a room with lamps of its own look: how bright they are. Null anywhere else */
+  public roomLight: number | null = null;
   /** 0 to 1: how far the player is into the real street, whose air is as thick as it is in Lagos */
   public streetHaze = 0;
   /** The world map is open: fog density is zeroed without removing the fog object (avoiding shader recompiles) */

@@ -351,6 +351,7 @@ export function school(look: SchoolLook): PlaceSpec {
 
     // The children, in uniform, and those going along the corridor
     const crowd = new MallCrowd({
+      emptyHanded: true,
       nodes: [[0, 12.0], [0, 6.5], [0, 0], [-9.2, 0], [3.6, 0], [6.8, 0], [-16.4, 0], [16.6, 0], [8.0, 0], [8.0, 3.6], [13.4, 9.4], [16.0, 9.4], [6.8, -3.2]],
       links: [[0, 1], [1, 2], [2, 3], [2, 4], [4, 5], [3, 6], [5, 8], [8, 7], [8, 9], [5, 12], [1, 0]],
       doors: [0],

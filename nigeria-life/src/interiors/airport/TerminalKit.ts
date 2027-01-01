@@ -258,7 +258,11 @@ export function signMesh(lines: string[], width: number, height: number, style: 
   }
   const rows = lines.length;
   const size = Math.min(c.height / (rows * 1.35), (c.width / Math.max(...lines.map((l) => l.length), 1)) * 1.7);
-  g.font = `${style.font ?? '700'} ${Math.round(size)}px "Outfit", "Segoe UI", Arial, sans-serif`;
+  const face = (px: number) => { g.font = `${style.font ?? '700'} ${Math.round(px)}px "Outfit", "Segoe UI", Arial, sans-serif`; };
+  face(size);
+  // (capitals are wider than that reckons with: the longest line keeps inside its board)
+  const widest = Math.max(...lines.map((l) => g.measureText(l).width));
+  if (widest > c.width * 0.94) face((size * c.width * 0.94) / widest);
   g.fillStyle = style.fg;
   g.textBaseline = 'middle';
   g.textAlign = style.align ?? 'center';

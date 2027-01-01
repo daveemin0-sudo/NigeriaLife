@@ -1,11 +1,7 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Dish } from './BukaMenu';
-
-const plateMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
-const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 });
-const woodDarkMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.75 });
-const clothMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
-const seatMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 });
+import { assemble, plain, type Put } from '../real/RoomKit';
 
 export const TABLE_RADIUS = 1.05;
 export const TABLE_TOP = 0.8;
@@ -20,151 +16,88 @@ export interface Meal {
   dispose: () => void;
 }
 
+/** A heap with an uneven skin, `grain` how much; the darker where it is steeper */
+function heap(r: number, h: number, colour: number, grain: number, x = 0, z = 0): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(1, 18, 7, 0, Math.PI * 2, 0, Math.PI / 2);
+  const at = g.getAttribute('position');
+  for (let i = 0; i < at.count; i++) {
+    const [px, py, pz] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const n = 1 + grain * (Math.sin(px * 23 + pz * 9) * 0.5 + Math.sin(pz * 31 - px * 7) * 0.5);
+    at.setXYZ(i, px * r * n + x, py * h * n, pz * r * n + z);
+  }
+  return tinted(g, colour, grain * 1.6);
+}
+function tinted(from: THREE.BufferGeometry, colour: number, uneven = 0): THREE.BufferGeometry {
+  const g = from.index ? from.toNonIndexed() : from;
+  g.deleteAttribute('uv');
+  g.computeVertexNormals();
+  const c = new THREE.Color(colour);
+  const n = g.getAttribute('position').count;
+  const all = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const k = 1 + uneven * (((Math.floor(i / 3) * 7919) % 13) / 13 - 0.5); all.set([c.r * k, c.g * k, c.b * k], i * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(all, 3));
+  return g;
+}
+const lump = (w: number, h: number, d: number, colour: number, x: number, y: number, z: number, turn = 0) => tinted(new THREE.SphereGeometry(0.5, 8, 5).scale(w, h, d).rotateY(turn).translate(x, y, z), colour, 0.25);
+const plateShape = () => tinted(new THREE.LatheGeometry([[0, 0], [0.15, 0], [0.17, 0.01], [0.245, 0.032], [0.25, 0.038], [0.165, 0.02], [0.15, 0.016], [0, 0.016]].map(([x, y]) => new THREE.Vector2(x, y)), 24), 0xf3f3ef);
+
+/** What is on the plate, the last thing eaten first: the heap in three sizes, then the pieces round it */
+function courses(look: Dish['look']): { heaps: THREE.BufferGeometry[]; pieces: THREE.BufferGeometry[] } {
+  const three = (r: number, h: number, colour: number, grain: number, x: number, z: number) => [0.6, 0.82, 1].map((k) => heap(r * k, h * (0.4 + 0.6 * k * k), colour, grain, x, z));
+  if (look === 'rice_orange' || look === 'rice_yellow') {
+    const orange = look === 'rice_orange';
+    const meat = orange ? 0x6a2c10 : 0x5a3216;
+    const leg = mergeGeometries([lump(0.13, 0.065, 0.08, meat, 0.1, 0.045, -0.08, 0.5), tinted(new THREE.CylinderGeometry(0.009, 0.012, 0.09, 6).rotateZ(Math.PI / 2).rotateY(0.5).translate(0.18, 0.05, -0.125), 0xe8d6b4)]);
+    const dodo = [0, 1, 2].map((i) => lump(0.085, 0.018, 0.045, i % 2 ? 0xd98a1c : 0xc8701a, 0.12 - i * 0.05, 0.026 + i * 0.006, 0.09 + i * 0.025, -0.5 + i * 0.4));
+    const extra = orange ? [] : [lump(0.02, 0.02, 0.02, 0x3a8a2e, -0.08, 0.085, 0.03), lump(0.02, 0.02, 0.02, 0xc43a1c, -0.02, 0.09, -0.04), lump(0.022, 0.018, 0.02, 0x3a8a2e, -0.03, 0.088, 0.04)];
+    return { heaps: three(0.125, 0.08, orange ? 0xcf5214 : 0xe0b434, 0.09, -0.04, 0), pieces: [leg, ...dodo, ...extra] };
+  }
+  if (look === 'swallow_dark' || look === 'swallow_yellow') {
+    const dark = look === 'swallow_dark';
+    const soup = mergeGeometries([heap(0.085, 0.022, dark ? 0x3c5a14 : 0xa84a12, 0.12, 0.085, 0), lump(0.02, 0.01, 0.02, 0xd8801a, 0.06, 0.036, 0.03), lump(0.024, 0.01, 0.016, 0x4f7a1e, 0.1, 0.036, -0.02)]);
+    return { heaps: three(0.085, 0.085, dark ? 0x4a3c34 : 0xe3c566, 0.012, -0.08, 0.01), pieces: [soup, lump(0.06, 0.045, 0.05, 0x4a2410, 0.1, 0.05, -0.025, 0.6), lump(0.05, 0.04, 0.05, 0x54290f, 0.06, 0.048, 0.045, -0.3)] };
+  }
+  // Suya: sticks of meat, onion and tomato
+  const sticks = [0, 1, 2, 3].map((i) => mergeGeometries([
+    tinted(new THREE.CylinderGeometry(0.0035, 0.0035, 0.34, 5).rotateZ(Math.PI / 2).translate(0, 0.03 + (i % 2) * 0.008, -0.09 + i * 0.06), 0xcaa66a),
+    ...[0, 1, 2, 3, 4].map((j) => lump(0.05, 0.024, 0.042, j % 2 ? 0x6a2a12 : 0x7c3416, -0.09 + j * 0.044, 0.03 + (i % 2) * 0.008, -0.09 + i * 0.06, j)),
+  ]));
+  return { heaps: [], pieces: [...sticks, lump(0.06, 0.012, 0.06, 0xe4c8dc, -0.11, 0.024, 0.13), lump(0.055, 0.014, 0.055, 0xc8321c, 0.12, 0.024, -0.13)] };
+}
+
+const served = new Map<string, THREE.BufferGeometry>();
+/** A plate with so many of its things left, made once for every plate like it */
+function plateOf(look: Dish['look'], left: number, all: ReturnType<typeof courses>): THREE.BufferGeometry {
+  const key = `${look}:${left}`;
+  let g = served.get(key);
+  if (!g) {
+    const inHeap = Math.min(all.heaps.length, left);
+    const on = [...(inHeap ? [all.heaps[inHeap - 1]] : []), ...all.pieces.slice(0, left - inHeap)].map((p) => p.clone().translate(0, 0.012, 0));
+    served.set(key, (g = mergeGeometries([plateShape(), ...on])));
+  }
+  return g;
+}
+
 export function createMeal(dish: Dish): Meal {
   const group = new THREE.Group();
   group.name = `meal_${dish.id}`;
-
-  const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.2, 0.04, 20), plateMat);
-  plate.position.y = 0.02;
-  group.add(plate);
-
-  // Everything edible sits in `food`; pieces are removed one by one, then the mound shrinks
-  const food = new THREE.Group();
-  food.position.y = 0.04;
-  group.add(food);
-  const owned: THREE.Material[] = [];
-  const mat = (color: number) => {
-    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.85 });
-    owned.push(material);
-    return material;
-  };
-  const pieces: THREE.Object3D[] = [];
-  let mound: THREE.Mesh | null = null;
-
-  const dome = (radius: number, color: number, x: number, z: number) => {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(color));
-    mesh.position.set(x, 0, z);
-    food.add(mesh);
-    return mesh;
-  };
-  const chunk = (w: number, h: number, d: number, color: number, x: number, y: number, z: number, turn = 0) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
-    mesh.position.set(x, y, z);
-    mesh.rotation.y = turn;
-    food.add(mesh);
-    pieces.push(mesh);
-  };
-
-  if (dish.look === 'rice_orange' || dish.look === 'rice_yellow') {
-    const orange = dish.look === 'rice_orange';
-    mound = dome(0.17, orange ? 0xea580c : 0xfacc15, -0.04, 0);
-    chunk(0.11, 0.07, 0.08, orange ? 0x7c2d12 : 0x713f12, 0.14, 0.035, -0.06, 0.4); // chicken or liver
-    chunk(0.1, 0.03, 0.05, 0xf59e0b, 0.13, 0.015, 0.09, -0.5); // fried plantain
-    chunk(0.1, 0.03, 0.05, 0xf59e0b, 0.05, 0.015, 0.16, 0.3);
-    if (!orange) {
-      chunk(0.03, 0.03, 0.03, 0x16a34a, -0.1, 0.15, 0.03);
-      chunk(0.03, 0.03, 0.03, 0xdc2626, 0.0, 0.16, -0.05);
-    }
-  } else if (dish.look === 'swallow_dark' || dish.look === 'swallow_yellow') {
-    const dark = dish.look === 'swallow_dark';
-    mound = dome(0.13, dark ? 0x44403c : 0xfde047, -0.09, 0.02);
-    // Soup beside the swallow
-    const soup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 16), mat(dark ? 0x3f6212 : 0xc2410c));
-    soup.position.set(0.11, 0.015, 0);
-    food.add(soup);
-    pieces.push(soup);
-    chunk(0.07, 0.05, 0.06, 0x57260f, 0.12, 0.05, -0.03, 0.6); // meat
-    chunk(0.06, 0.05, 0.06, 0x57260f, 0.08, 0.05, 0.06, -0.3);
-  } else {
-    // Suya: skewers of meat with onion rings
-    for (let i = 0; i < 4; i++) {
-      chunk(0.3, 0.035, 0.045, 0x7c2d12, 0, 0.02 + (i % 2) * 0.012, -0.11 + i * 0.07, (i % 2 ? 1 : -1) * 0.12);
-    }
-    chunk(0.06, 0.02, 0.06, 0xf5d0fe, -0.13, 0.015, 0.14);
-    chunk(0.06, 0.02, 0.06, 0xdc2626, 0.14, 0.015, -0.14);
-  }
-
-  const total = pieces.length + (mound ? 3 : 0);
+  const all = courses(dish.look);
+  const total = all.heaps.length + all.pieces.length;
+  const mesh = new THREE.Mesh(plateOf(dish.look, total, all), plain);
+  group.add(mesh);
   return {
     group,
-    setRemaining(fraction: number) {
-      const clamped = Math.max(0, Math.min(1, fraction));
-      // Side pieces go first, then the mound shrinks in thirds
-      const left = Math.round(clamped * total);
-      const moundLeft = mound ? Math.min(3, left) : 0;
-      const piecesLeft = left - moundLeft;
-      pieces.forEach((piece, i) => { piece.visible = i < piecesLeft; });
-      if (mound) {
-        mound.visible = moundLeft > 0;
-        const scale = moundLeft / 3;
-        mound.scale.set(0.55 + scale * 0.45, Math.max(0.2, scale), 0.55 + scale * 0.45);
-      }
-    },
-    dispose() {
-      group.removeFromParent();
-      group.traverse((child) => {
-        const mesh = child as THREE.Mesh;
-        if (mesh.isMesh && mesh.material !== plateMat) mesh.geometry.dispose();
-      });
-      plate.geometry.dispose();
-      for (const material of owned) material.dispose();
-    },
+    // Side pieces go first, then the heap goes down in thirds
+    setRemaining(fraction: number) { mesh.geometry = plateOf(dish.look, Math.round(Math.max(0, Math.min(1, fraction)) * total), all); },
+    dispose() { group.removeFromParent(); },
   };
 }
 
-/** A round table with four chairs that people can actually sit on. Chairs sit on the X and Z axes. */
-export function createBukaTable(position: THREE.Vector3): THREE.Group {
-  const group = new THREE.Group();
-  group.position.copy(position);
-
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(TABLE_RADIUS, TABLE_RADIUS, 0.06, 28), woodMat);
-  top.position.y = TABLE_TOP - 0.03;
-  top.castShadow = true;
-  group.add(top);
-
-  const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.012, 20), clothMat);
-  cloth.position.y = TABLE_TOP + 0.006;
-  group.add(cloth);
-
-  const column = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, TABLE_TOP - 0.06, 10), woodDarkMat);
-  column.position.y = (TABLE_TOP - 0.06) / 2;
-  group.add(column);
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.06, 16), woodDarkMat);
-  foot.position.y = 0.03;
-  group.add(foot);
-
-  for (let i = 0; i < 4; i++) {
+/** A round table under its oilcloth with four plastic chairs that people can actually sit on. Chairs sit on the X and Z axes. */
+export function buildBukaTable(parts: Map<string, THREE.BufferGeometry>, colour: string): THREE.Group {
+  const chairs = [0, 1, 2, 3].map((i): Put => {
     const angle = (i * Math.PI) / 2;
-    const chair = new THREE.Group();
-    chair.position.set(Math.cos(angle) * CHAIR_DISTANCE, 0, Math.sin(angle) * CHAIR_DISTANCE);
-    // Chair faces the table (its local +Z points at the table centre)
-    chair.rotation.y = Math.atan2(-Math.cos(angle), -Math.sin(angle));
-
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.5), seatMat);
-    seat.position.y = SEAT_HEIGHT - 0.03;
-    chair.add(seat);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.55, 0.06), seatMat);
-    back.position.set(0, SEAT_HEIGHT + 0.3, -0.24);
-    chair.add(back);
-    for (const [x, z] of [[-0.21, -0.21], [0.21, -0.21], [-0.21, 0.21], [0.21, 0.21]]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, SEAT_HEIGHT - 0.06, 0.05), woodDarkMat);
-      leg.position.set(x, (SEAT_HEIGHT - 0.06) / 2, z);
-      chair.add(leg);
-    }
-    group.add(chair);
-  }
-  return group;
-}
-
-/** The side table where the cook puts finished plates for the waiter to collect. */
-export function createPassTable(position: THREE.Vector3): THREE.Group {
-  const group = new THREE.Group();
-  group.position.copy(position);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 0.9), woodMat);
-  top.position.y = 1.0;
-  group.add(top);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.96, 0.8), woodDarkMat);
-  body.position.y = 0.48;
-  group.add(body);
-  return group;
+    return [colour, Math.cos(angle) * CHAIR_DISTANCE, Math.sin(angle) * CHAIR_DISTANCE, Math.atan2(-Math.cos(angle), -Math.sin(angle)), 0, [1.08, 1.11, 1.08]];
+  });
+  return assemble(parts, 'buka table', [['oilcloth', 0, 0], ...chairs]);
 }

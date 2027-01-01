@@ -106,13 +106,6 @@ const ekoGrandHotelLobby = (b: Builder, accent = 0xb45309) => {
   const gold = 0xd4af37;
   const walnut = 0x7c2d12;
 
-  for (let x = -10; x <= 10; x += 3.2) {
-    for (let z = -9; z <= 9; z += 3.2) {
-      b.box(0xe2ddd5, 2.9, 0.04, 2.9, x, 4.85, z, { solid: false });
-      b.box(0xfffbeb, 0.35, 0.06, 0.35, x + 1.0, 4.78, z - 1.0, { glow: true, solid: false });
-    }
-  }
-
   screen(b, 0, -9.1, 8.5, 1.0, 2.5, accent);
   b.box(gold, 5.2, 0.65, 0.06, 0, 3.15, -9.06, { solid: false });
   b.box(marble, 4.8, 0.42, 0.03, 0, 3.15, -9.02, { solid: false });
@@ -336,13 +329,6 @@ const allenBankBranchFloor = (b: Builder, accent = 0x1e3a8a, atmLeft = true) => 
   const granite = 0xf8fafc;
   const gold = 0xd4af37;
   const charcoal = 0x334155;
-
-  for (let x = -9; x <= 9; x += 2.5) {
-    for (let z = -7; z <= 7; z += 2.5) {
-      b.box(0xe2e8f0, 2.2, 0.04, 2.2, x, 4.72, z, { solid: false });
-      b.box(0xf0f9ff, 0.38, 0.06, 0.28, x + 0.65, 4.66, z - 0.65, { glow: true, solid: false });
-    }
-  }
 
   screen(b, 0, -7.55, 7.2, 0.95, 2.0, accent);
   b.box(gold, 4.8, 0.55, 0.06, 0, 2.55, -7.52, { solid: false });
@@ -1183,12 +1169,6 @@ const palmsMallFloor = (b: Builder, accent = 0xdc2626) => {
   const wall = 0xf1f5f9;
   const marble = 0xf8fafc;
 
-  for (let x = -10; x <= 10; x += 2.8) {
-    for (let z = -9; z <= 9; z += 2.8) {
-      b.box(0xe2e8f0, 2.6, 0.04, 2.6, x, 4.82, z, { solid: false });
-      b.box(0xfff7ed, 0.38, 0.06, 0.38, x, 4.75, z, { glow: true, solid: false });
-    }
-  }
   screen(b, -5, -9.05, 6, 1.0, 2.3, 0x7c3aed);
   b.box(accent, 4.5, 0.55, 0.08, 0, 2.55, -9.02, { solid: false });
   for (const wx of [-8, -4, 0, 4, 8]) hospitalWindow(b, wx, -9.0, 2.0);
@@ -1236,7 +1216,6 @@ const IKEJA: PlaceSpec[] = [
   ], [{ at: [-2, 4], facing: Math.PI, outfit: 0xf8fafc, sit: true, gender: 'female' }, { at: [1, -2], facing: 0.6, outfit: 0xfacc15 }], [20, 18]),
   venue('oshodi-interchange', 'Oshodi Transport Interchange', 'Oshodi · terminal', 'BRT · Danfo · Interstate', '#1d4ed8', 0xd4d4d8, 0xe0f2fe, (b) => {
     for (const x of [-6, 0, 6]) counter(b, x, -6, 3, 0x1d4ed8, 0xf8fafc);
-    screen(b, 0, -8.7, 10, 1.4, 3.2, 0xfacc15);
     for (let r = 0; r < 3; r++) bench(b, -4 + r * 4, 3, 3, 0x9ca3af);
     counter(b, 9, 5, 2.4, 0xf59e0b);
   }, [

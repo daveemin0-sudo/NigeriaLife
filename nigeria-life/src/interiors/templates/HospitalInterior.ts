@@ -1,5 +1,5 @@
-import { HOSPITAL_ROOM, dressHospital } from '../places/HospitalDressing';
-import { Builder } from '../../world/kit/ArchKit';
+import { HOSPITAL_ROOM, HOSPITAL_STANDS, dressHospital, furnishHospital, hospitalFloor } from '../places/HospitalDressing';
+import { Fitting } from '../real/RoomKit';
 import { dressFloorPbr } from '../../housing/real/RoomMaterials';
 import * as THREE from 'three';
 import type { InteriorDefinition } from '../InteriorTypes';
@@ -205,6 +205,12 @@ export class HospitalInterior {
     // The room itself is built the first time it is needed (see ensureBuilt)
   }
 
+  private readonly stands = { reception: new THREE.Group(), desk: new THREE.Group(), bed: new THREE.Group(), pharmacy: new THREE.Group() };
+  private readonly fitting = new Fitting(() => this.group, (parts) => furnishHospital(parts, this.stands));
+  /** The furniture is put in as the player comes, behind the fade */
+  public ready(): Promise<void> { return this.fitting.ready(); }
+  public rewarm(): boolean { return this.fitting.rewarm(); }
+
   private isBuilt = false;
   /**
    * Builds the room the first time it is needed: on the way in (behind the fade), or in the game's idle
@@ -217,19 +223,20 @@ export class HospitalInterior {
     return true;
   }
 
+  /** On the public's side of each counter and desk, not in it */
+  private standAt(id: string): THREE.Vector3 {
+    const [x, z] = HOSPITAL_STANDS[id];
+    return new THREE.Vector3(this.group.position.x + x, 0, this.group.position.z + z);
+  }
+
   private build3DInterior(): void {
     // 1. The room: 17 m across, white walls over mint tiles, a terrazzo floor (see HospitalDressing)
-    const room = InteriorPrefabs.createRoom(HOSPITAL_ROOM.width, HOSPITAL_ROOM.length, HOSPITAL_ROOM.height, 0xffffff, 0xf8fafc);
+    const room = InteriorPrefabs.createRoom(HOSPITAL_ROOM.width, HOSPITAL_ROOM.length, HOSPITAL_ROOM.height, 0xffffff, 0xf8fafc, { band: false });
     this.group.add(room);
     const floor = room.getObjectByName('interior_floor_mesh') as THREE.Mesh | undefined;
     if (floor) dressFloorPbr(floor.material as THREE.MeshStandardMaterial, 'terrazzo', HOSPITAL_ROOM.width, HOSPITAL_ROOM.length);
 
     // 2. Fluorescent light: the light only (the fittings would hang in the air over the cut-away view)
-    for (const at of [new THREE.Vector3(-6, 4.2, -4), new THREE.Vector3(6, 4.2, -4), new THREE.Vector3(0, 4.2, 5)]) {
-      const lamp = InteriorPrefabs.createCeilingLight(at, 0xe0f2fe);
-      lamp.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false; });
-      this.group.add(lamp);
-    }
 
     // 3. Exit Door leading back outside
     const exitDoor = InteriorPrefabs.createExitDoor(new THREE.Vector3(0, 0, 11), Math.PI);
@@ -245,67 +252,15 @@ export class HospitalInterior {
       interactionPoint: new THREE.Vector3(this.group.position.x, 0, this.group.position.z + 10),
     });
 
-    // 4. Furniture & Stations
-    // Doctor consultation desk
-    const docDesk = InteriorPrefabs.createDoctorDesk(new THREE.Vector3(6, 0, -5), 0);
-    this.group.add(docDesk);
-
-    // Hospital Bed 1
-    const bed1 = InteriorPrefabs.createHospitalBed(new THREE.Vector3(-6, 0, -5), 0);
-    this.group.add(bed1);
-
-    // Hospital Bed 2
-    const bed2 = InteriorPrefabs.createHospitalBed(new THREE.Vector3(-1.5, 0, -5), 0);
-    this.group.add(bed2);
-
-    // Waiting Area Chairs
-    const chairs = InteriorPrefabs.createWaitingChairs(new THREE.Vector3(-1, 0, 3.5), 5);
-    this.group.add(chairs);
-
-    // Pharmacy: its shelf, stocked on both faces, is in the dressing; this one only marks the station (its back
-    // faced the view as a black slab)
-    const pharmShelf = InteriorPrefabs.createPharmacyShelf(new THREE.Vector3(7, 0, 5), 0);
-    pharmShelf.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false; });
-    this.group.add(pharmShelf);
-
-    // Everything else a hospital's ground floor has
-    const dress = new Builder().around(0, 0);
-    dressHospital(dress, this.group);
-    for (const part of dress.buildRoom('hospital dressing', HOSPITAL_ROOM.width, HOSPITAL_ROOM.length, { roughness: 0.6 })) this.group.add(part);
-
-    // Reception Triage counter
-    const triageCounter = new THREE.Mesh(
-      new THREE.BoxGeometry(3.5, 1.1, 1.2),
-      new THREE.MeshStandardMaterial({ color: 0x0284c7 })
-    );
-    triageCounter.position.set(-4, 0.55, 4);
-    this.group.add(triageCounter);
-
-    // Walk-blocking solids for desks, beds, chairs, shelves and the triage counter
-    this.nav.blockRect(6, -5, 1.2, 0.8);
-    this.nav.blockRect(-6, -5, 1.1, 1.1);
-    this.nav.blockRect(-1.5, -5, 1.1, 1.1);
-    this.nav.blockRect(-1, 3.5, 2.4, 0.55);
-    this.nav.blockRect(7, 5, 0.9, 1.4);
-    this.nav.blockRect(-4, 4, 1.8, 0.65);
-    // Keep the door and station stand points clear
-    this.nav.clearRect(0, 9, 0.8, 0.8);
-    this.nav.clearRect(-4, 4 + 1.2, 0.5, 0.5);
-    this.nav.clearRect(6, -5 + 1.2, 0.5, 0.5);
-    this.nav.clearRect(7, 2.8 + 1.0, 0.5, 0.5);
-    // Ward bed interaction stands beside the mattress, not on it
-    this.nav.clearRect(-6, -3.6, 0.55, 0.55);
-    this.nav.clearRect(-1.5, -3.6, 0.55, 0.55);
-
-    // Red Cross Hospital Emblem on back wall
-    const crossGroup = new THREE.Group();
-    crossGroup.position.set(0, 3.2, -10.8);
-    const crossBarV = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.2, 0.1), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    const crossBarH = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 0.1), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    crossGroup.add(crossBarV);
-    crossGroup.add(crossBarH);
-    this.group.add(crossGroup);
-
+    // 4. The stations (their furniture comes with ready()), what hangs on the walls, and the floor everything takes
+    const { reception: triageCounter, desk: docDesk, bed: bed1, pharmacy: pharmShelf } = this.stands;
+    triageCounter.position.set(-4, 0, 4);
+    docDesk.position.set(6, 0, -5);
+    bed1.position.set(-6, 0, -5);
+    pharmShelf.position.set(7, 0, 3.35);
+    this.group.add(triageCounter, docDesk, bed1, pharmShelf);
+    dressHospital(this.group);
+    for (const [x, z, hw, hl] of hospitalFloor()) this.nav.blockRect(x, z, hw, hl);
     // 5. Build NPCs
     for (const npcDef of this.def.npcs) {
       const npcMesh = new InteriorNPCMesh(npcDef);
@@ -319,11 +274,7 @@ export class HospitalInterior {
         name: `${npcDef.name} (${npcDef.title})`,
         category: 'Hospital Staff',
         description: npcDef.dialogueGreeting,
-        interactionPoint: new THREE.Vector3(
-          this.group.position.x + npcDef.relativePosition.x,
-          0,
-          this.group.position.z + npcDef.relativePosition.z + 1.2
-        ),
+        interactionPoint: this.standAt(npcDef.id),
       });
     }
 
@@ -341,11 +292,7 @@ export class HospitalInterior {
         name: station.name,
         category: station.category,
         description: station.description,
-        interactionPoint: new THREE.Vector3(
-          this.group.position.x + station.relativePosition.x,
-          0,
-          this.group.position.z + station.relativePosition.z
-        ),
+        interactionPoint: this.standAt(station.id),
       });
     }
   }

@@ -5,12 +5,30 @@ import { InteriorNPCMesh } from '../InteriorNPCMesh';
 import type { InteractiveObject } from '../../world/World';
 import type { NavGrid } from '../../interactions/NavGrid';
 import { BukaService, COUNTER_FRONT, WAITER_POST, COOK_POST } from '../buka/BukaService';
+import { Fitting, assemble } from '../real/RoomKit';
 import { Builder } from '../../world/kit/ArchKit';
-import { BUKA_ROOM, dressMamaPut } from '../buka/BukaDressing';
+import { BUKA_ROOM, bukaFloor, dressMamaPut, furnishMamaPut } from '../buka/BukaDressing';
 import { dressFloorPbr } from '../../housing/real/RoomMaterials';
 
 /** A buka, not a hall: 15 m across, so it is full (see BukaDressing) */
 const ROOM = BUKA_ROOM;
+
+/** A puff of steam */
+let steam: THREE.CanvasTexture | null = null;
+function steamPicture(): THREE.CanvasTexture {
+  if (steam) return steam;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  for (const [x, y, r] of [[32, 32, 30], [24, 36, 18], [41, 28, 17]]) {
+    const puff = g.createRadialGradient(x, y, 0, x, y, r);
+    puff.addColorStop(0, 'rgba(255,255,255,0.45)');
+    puff.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = puff;
+    g.fillRect(0, 0, 64, 64);
+  }
+  return (steam = new THREE.CanvasTexture(c));
+}
 
 /** Regulars who are already at their tables. `seat` counts four per table, clockwise from the east chair. */
 const DINERS: Array<{ def: Omit<InteriorNPCDef, 'relativePosition' | 'rotationY'>; seat: number; dish: string; eaten: number }> = [
@@ -65,7 +83,16 @@ export class RestaurantInterior {
   public def: InteriorDefinition;
   /** Table service: orders, seats, the cook and the waiter */
   public service: BukaService;
-  private smokeParticles: THREE.Mesh[] = [];
+  private smokeParticles: THREE.Sprite[] = [];
+  private readonly counter = new THREE.Group();
+  private readonly fitting = new Fitting(() => this.group, (parts) => {
+    this.service.dress(parts);
+    this.counter.add(assemble(parts, 'food counter', [['warmer', 0, 0]]));
+    return furnishMamaPut(parts);
+  });
+  /** The furniture is put in as the player comes, behind the fade */
+  public ready(): Promise<void> { return this.fitting.ready(); }
+  public rewarm(): boolean { return this.fitting.rewarm(); }
   /** The ceiling fans' blades, turning */
   private fanBlades: THREE.Object3D[] = [];
 
@@ -181,18 +208,13 @@ export class RestaurantInterior {
 
     // 1. Room structure
     // Warm painted walls over green tiles (see BukaDressing), a real tiled floor
-    const room = InteriorPrefabs.createRoom(ROOM.width, ROOM.length, ROOM.height, 0xffffff, 0xfcd99a);
+    const room = InteriorPrefabs.createRoom(ROOM.width, ROOM.length, ROOM.height, 0xffffff, 0xfcd99a, { ceiling: 'boards', band: false });
     this.group.add(room);
     const floor = room.getObjectByName('interior_floor_mesh') as THREE.Mesh | undefined;
     if (floor) dressFloorPbr(floor.material as THREE.MeshStandardMaterial, 'ceramic tiles', ROOM.width, ROOM.length);
 
     // 2. Warm ambient lanterns & ceiling lights
     // Their light only: the fittings themselves would hang in the air over the cut-away view
-    for (const at of [new THREE.Vector3(-4, 3.9, -4), new THREE.Vector3(4, 3.9, 2), new THREE.Vector3(-4, 3.9, 5)]) {
-      const lamp = InteriorPrefabs.createCeilingLight(at, 0xfff1d6);
-      lamp.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false; });
-      this.group.add(lamp);
-    }
 
     // 3. Exit Door
     const exitDoor = InteriorPrefabs.createExitDoor(new THREE.Vector3(0, 0, 11), Math.PI);
@@ -207,26 +229,19 @@ export class RestaurantInterior {
       interactionPoint: worldPoint(0, 9.7),
     });
 
+    for (const [x, z, hw, hl] of bukaFloor()) this.nav.blockRect(x, z, hw, hl);
     const dress = new Builder().around(0, 0);
     this.fanBlades = dressMamaPut(dress, this.group);
     for (const part of dress.buildRoom('mama put dressing', ROOM.width, ROOM.length, { roughness: 0.62 })) this.group.add(part);
 
-    // 4. Kitchen: food warmer counter, stove, steam. Tables, chairs and the pass come from the service.
-    const foodWarmer = InteriorPrefabs.createFoodWarmer(new THREE.Vector3(-4, 0, -5), 0);
+    // 4. Kitchen: the food counter (what is tapped to order), steam. The rest of the furniture comes with ready()
+    const foodWarmer = this.counter;
+    foodWarmer.position.set(-4, 0, -5);
     this.group.add(foodWarmer);
 
-    const stove = InteriorPrefabs.createKitchenStove(new THREE.Vector3(-4, 0, -8.5), 0);
-    this.group.add(stove);
-
     for (let p = 0; p < 5; p++) {
-      const smokeGeo = new THREE.DodecahedronGeometry(0.18 + p * 0.08);
-      const smokeMat = new THREE.MeshBasicMaterial({
-        color: 0xf1f5f9,
-        transparent: true,
-        opacity: 0.5 - p * 0.08,
-      });
-      const smoke = new THREE.Mesh(smokeGeo, smokeMat);
-      smoke.position.set(-4 + (p % 2 ? 0.9 : -0.9), 1.6 + p * 0.35, -8.5);
+      const smoke = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamPicture(), transparent: true, opacity: 0.2, depthWrite: false }));
+      smoke.position.set(-4 + (p % 3 - 1) * 1.1, 1.5 + p * 0.4, -8.5);
       this.smokeParticles.push(smoke);
       this.group.add(smoke);
     }
@@ -296,10 +311,12 @@ export class RestaurantInterior {
     // Smoke particle upward drift animation
     for (let i = 0; i < this.smokeParticles.length; i++) {
       const p = this.smokeParticles[i];
-      p.position.y += delta * 0.5;
-      if (p.position.y > 3.8) {
-        p.position.y = 1.6;
-      }
+      p.position.y += delta * 0.32;
+      if (p.position.y > 3.5) p.position.y = 1.4;
+      // (thin over the pot, wider and fainter as it climbs)
+      const up = (p.position.y - 1.4) / 2.1;
+      p.scale.setScalar(0.45 + up * 1.1);
+      p.material.opacity = 0.26 * Math.min(1, up * 6) * (1 - up);
     }
   }
 }

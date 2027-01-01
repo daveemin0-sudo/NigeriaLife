@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import type { Builder } from '../../world/kit/ArchKit';
+import { dado } from '../real/Dado';
+import { assemble, type Put } from '../real/RoomKit';
+import { type Placed, stockShelves } from '../real/Goods';
 import { board } from '../buka/BukaDressing';
 import { buildRealFurniture } from '../../housing/real/RealFurniture';
 
@@ -105,43 +107,6 @@ function monitorScreen(): THREE.Mesh {
   }, 0.8);
 }
 
-function wheelchair(): THREE.Group {
-  const g = new THREE.Group();
-  const frame = new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.6, roughness: 0.35 });
-  const tyre = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 });
-  const seat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.7 });
-  for (const side of [-1, 1]) {
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.025, 8, 28), tyre);
-    wheel.rotation.y = Math.PI / 2;
-    wheel.position.set(side * 0.3, 0.31, -0.05);
-    g.add(wheel);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.008, 6, 24), frame);
-    rim.rotation.y = Math.PI / 2;
-    rim.position.set(side * 0.33, 0.31, -0.05);
-    g.add(rim);
-    const castor = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.02, 6, 14), tyre);
-    castor.rotation.y = Math.PI / 2;
-    castor.position.set(side * 0.22, 0.08, 0.38);
-    g.add(castor);
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.9, 0.025), frame);
-    post.position.set(side * 0.22, 0.6, -0.22);
-    g.add(post);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.025, 0.45), frame);
-    arm.position.set(side * 0.24, 0.72, 0.0);
-    g.add(arm);
-  }
-  const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.05, 0.44), seat);
-  cushion.position.set(0, 0.5, 0.02);
-  g.add(cushion);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.42, 0.04), seat);
-  back.position.set(0, 0.76, -0.22);
-  g.add(back);
-  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.02, 0.14), frame);
-  foot.position.set(0, 0.14, 0.42);
-  g.add(foot);
-  return g;
-}
-
 function put(group: THREE.Group, m: THREE.Object3D, x: number, y: number, z: number, yaw = 0): void {
   m.position.set(x, y, z);
   m.rotation.y = yaw;
@@ -156,20 +121,9 @@ function real(group: THREE.Group, kind: string, x: number, z: number, yaw = 0, y
   group.add(piece);
 }
 
-/** Everything the room is dressed with: merged boxes in `b`, boards and real models straight into `group` */
-export function dressHospital(b: Builder, group: THREE.Group): void {
-  const mint = 0x6ee7b7;
-  const mintLine = 0x34d399;
-  // Mint tiles to shoulder height all round, the white band above them, broken at the door
-  for (const [x0, x1] of [[-HW, -1.2], [1.2, HW]] as const) b.box(mint, x1 - x0, 1.3, 0.04, (x0 + x1) / 2, 0, HL - 0.02, { solid: false });
-  b.box(mint, HOSPITAL_ROOM.width - 0.4, 1.3, 0.04, 0, 0, -HL + 0.02, { solid: false });
-  b.box(0xffffff, HOSPITAL_ROOM.width - 0.4, 0.07, 0.05, 0, 1.3, -HL + 0.025, { solid: false });
-  for (const side of [-1, 1]) {
-    b.box(mint, 0.04, 1.3, HOSPITAL_ROOM.length - 0.4, side * (HW - 0.02), 0, 0, { solid: false });
-    b.box(0xffffff, 0.05, 0.07, HOSPITAL_ROOM.length - 0.4, side * (HW - 0.025), 1.3, 0, { solid: false });
-  }
-  for (let x = -HW + 0.3; x < HW; x += 0.3) b.box(mintLine, 0.012, 1.3, 0.045, x, 0, -HL + 0.02, { solid: false });
-  for (const side of [-1, 1]) for (let z = -HL + 0.3; z < HL; z += 0.3) b.box(mintLine, 0.045, 1.3, 0.012, side * (HW - 0.02), 0, z, { solid: false });
+/** What hangs on its walls, and its plants */
+export function dressHospital(group: THREE.Group): void {
+  group.add(dado(HW, HL, { from: [150, 205, 186], to: [126, 186, 165], grout: '#eef2ee', tile: 0.3, height: 1.3 }));
 
   // On the back wall (the one the view looks at): posters, the eye chart by the doctor, the notice board
   put(group, healthPoster('MALARIA KILLS', ['Sleep under a treated net', 'every night'], '#0f766e', (g, W) => {
@@ -207,79 +161,75 @@ export function dressHospital(b: Builder, group: THREE.Group): void {
   put(group, noticeBoard(), 2.0, 2.0, -HL + 0.03);
   real(group, 'wall_clock', 6, -HL + 0.05, 0, 3.0);
 
-  // The ward: privacy curtains on a rail round each bed (pulled half open), a locker and a drip by each,
-  // and a monitor on its stand by the first
-  for (const bx of [-6, -1.5]) {
-    b.box(0xcbd5e1, 0.04, 0.04, 3.4, bx - 1.5, 2.55, -5, { solid: false });
-    b.box(0xcbd5e1, 0.04, 0.04, 3.4, bx + 1.5, 2.55, -5, { solid: false });
-    // The curtains: pale blue, hung in folds down each side, the front left open for the view
-    for (const side of [-1, 1]) {
-      for (let k = 0; k < 4; k++) b.box(k % 2 ? 0x93c5fd : 0xbfdbfe, 0.05, 2.1, 0.42, bx + side * 1.5, 0.42, -6.5 + k * 0.38, { solid: false });
-    }
-    // The locker at the bed's head, outside its curtain
-    b.box(0xe5e7eb, 0.5, 0.85, 0.45, bx - 1.65, 0, -6.6);
-    b.box(0x94a3b8, 0.42, 0.02, 0.36, bx - 1.65, 0.86, -6.6, { solid: false });
-    b.cylinder(0x38bdf8, 0.05, 0.2, bx - 1.75, 0.87, -6.5, { sides: 8, solid: false });
-  }
-  b.box(0x334155, 0.06, 1.3, 0.06, -3.8, 0, -7.5, { solid: false });
-  b.box(0x1e293b, 0.5, 0.36, 0.08, -3.8, 1.3, -7.5, { solid: false });
-  put(group, monitorScreen(), -3.8, 1.48, -7.45);
-
-  // By the doctor: the examination couch with its paper roll, a step, the weighing scale, a file cabinet
-  b.box(0x0f766e, 0.75, 0.68, 1.9, 7.5, 0, -8.6);
-  b.box(0xf8fafc, 0.68, 0.02, 1.7, 7.5, 0.69, -8.6, { solid: false });
-  b.cylinder(0xffffff, 0.08, 0.7, 7.5, 0.78, -9.55, { sides: 10, solid: false });
-  b.box(0x9ca3af, 0.45, 0.2, 0.35, 6.85, 0, -8.6, { solid: false });
-  b.box(0x475569, 0.45, 0.06, 0.45, 4.6, 0, -8.8, { solid: false });
-  b.box(0x334155, 0.08, 1.35, 0.08, 4.6, 0.06, -9.0, { solid: false });
-  b.box(0xe5e7eb, 0.3, 0.2, 0.08, 4.6, 1.35, -9.0, { solid: false });
-  b.box(0x64748b, 0.5, 1.3, 0.6, 3.3, 0, -HL + 0.35);
-  for (let k = 0; k < 3; k++) b.box(0x94a3b8, 0.4, 0.02, 0.02, 3.3, 0.35 + k * 0.4, -HL + 0.66, { solid: false });
-
-  // The pharmacy: a shelf stocked on both faces (the window is seen from either side), a counter before it
-  const shelfZ = 5.6;
-  b.box(0xf8fafc, 1.9, 2.0, 0.5, 7, 0, shelfZ);
-  const boxes = [0xdc2626, 0x2563eb, 0x16a34a, 0xf97316, 0xf8fafc, 0x7c3aed, 0xfacc15, 0x0ea5e9];
-  for (const face of [-1, 1]) {
-    for (let row = 0; row < 4; row++) {
-      for (let i = 0; i < 7; i++) {
-        const c = boxes[(i * 3 + row * 5 + (face > 0 ? 2 : 0)) % boxes.length];
-        b.box(c, 0.2, 0.22, 0.08, 6.4 + i * 0.2, 0.3 + row * 0.42, shelfZ + face * 0.27, { solid: false });
-      }
-    }
-  }
-  b.box(0x0f766e, 2.1, 1.05, 0.5, 7, 0, shelfZ - 0.85);
-  b.box(0xbae6fd, 2.1, 0.5, 0.03, 7, 1.05, shelfZ - 0.85, { glow: true, solid: false });
-  put(group, board(1.6, 0.36, 400, (g, W, H) => {
+  // The monitor by the first bed, the pharmacy's and reception's names
+  const screen = monitorScreen();
+  screen.scale.setScalar(0.84);
+  put(group, screen, -5.04, 1.43, -5.92);
+  put(group, board(1.9, 0.36, 400, (g, W, H) => {
     g.fillStyle = '#15803d';
     g.fillRect(0, 0, W, H);
     g.fillStyle = '#ffffff';
     g.font = font(48);
     g.textAlign = 'center';
     g.fillText('+ PHARMACY', W / 2, H / 2 + 16);
-  }, 0.5), 7, 2.3, shelfZ - 0.3);
-
-  // Reception's own: the computer, the patients' card box, files; a water dispenser and a plant beside it
-  b.box(0x111827, 0.5, 0.32, 0.04, -4.4, 1.12, 3.8, { solid: false });
-  b.box(0x1e293b, 0.4, 0.03, 0.15, -4.4, 1.1, 3.6, { solid: false });
-  for (let k = 0; k < 4; k++) b.box([0xfacc15, 0x60a5fa, 0xf472b6, 0x4ade80][k], 0.3, 0.05, 0.22, -3.2, 1.1 + k * 0.05, 3.9, { solid: false });
-  b.box(0xf8fafc, 0.35, 1.0, 0.35, -7.4, 0, 5.4);
-  b.cylinder(0x7dd3fc, 0.16, 0.4, -7.4, 1.0, 5.4, { sides: 14, solid: false });
-  real(group, 'pachira_aquatica', -7.4, 8.2, 0);
+  }, 0.1), 7, 2.06, 2.05);
+  put(group, board(1.5, 0.24, 360, (g, W, H) => {
+    g.fillStyle = '#0f7f86';
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = '#ffffff';
+    g.font = font(38);
+    g.textAlign = 'center';
+    g.fillText('RECEPTION', W / 2, H / 2 + 13);
+  }, 0.1), -4, 0.88, 4.61);
+  // The green cross on the back wall
+  put(group, board(0.95, 0.95, 200, (g, W, H) => {
+    g.fillStyle = '#f4f6f4';
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = '#15803d';
+    g.fillRect(W * 0.37, H * 0.1, W * 0.26, H * 0.8);
+    g.fillRect(W * 0.1, H * 0.37, W * 0.8, H * 0.26);
+  }, 0.1), 0, 3.3, -HL + 0.03);
+  real(group, 'pachira_aquatica', -7.4, 8.4, 0);
   real(group, 'pachira_aquatica', 7.4, 9.6, 0);
+}
 
-  // A wheelchair parked by the door (big wheels standing up, small castors in front), the sanitiser stand, a
-  // second row of waiting chairs
-  put(group, wheelchair(), 2.8, 0, 8.8, 0.5);
-  b.occupy(2.45, 3.15, 8.4, 9.2, 0.9);
-  b.box(0x94a3b8, 0.06, 1.1, 0.06, -2.4, 0, 8.9, { solid: false });
-  b.box(0xf8fafc, 0.2, 0.28, 0.14, -2.4, 1.1, 8.9, { solid: false });
-  b.box(0x22c55e, 0.12, 0.06, 0.02, -2.4, 1.24, 8.97, { solid: false });
-  // (to the left of the walk in from the door, behind reception's queue)
-  for (let i = 0; i < 4; i++) {
-    const x = -6.4 + i * 0.85;
-    b.box(0x0ea5e9, 0.6, 0.06, 0.55, x, 0.46, 6.4);
-    b.box(0x0ea5e9, 0.6, 0.55, 0.06, x, 0.5, 6.7, { solid: false });
-    b.box(0x475569, 0.05, 0.46, 0.05, x, 0, 6.4, { solid: false });
-  }
+const S = Math.PI / 2;
+/** Where the beds stand, heads to the back: two behind curtains, and the open ward along the back wall */
+const BEDS: Array<[number, number]> = [[-6, -5], [-1.5, -5], [-7.2, -9.5], [-4.6, -9.5], [-2.0, -9.5]];
+const CURTAINS = [-7.35, -4.65, -2.85, -0.15];
+/** Where each station is stood at, and each of its people spoken to, from */
+export const HOSPITAL_STANDS: Record<string, [number, number]> = {
+  hosp_reception: [-4, 5.1], hosp_doctor_desk: [6, -3.8], hosp_ward_bed: [-6, -3.4], hosp_pharmacy: [7, 4.15],
+  npc_nurse_chidinma: [-3.3, 5.1], npc_dr_adeleke: [6.6, -3.8], npc_pharmacist_kemi: [6.4, 4.15],
+};
+/** The floor the furniture takes, half widths and half lengths */
+export const hospitalFloor = (): Array<[number, number, number, number]> => [
+  ...CURTAINS.map((x): [number, number, number, number] => [x, -5.1, 0.06, 1.66]),
+  ...BEDS.map(([x, z]): [number, number, number, number] => [x, z, 0.52, 1.08]),
+  [-4, 4.05, 1.8, 0.5], [6, -5, 1.0, 0.45], [5.0, -3.75, 0.28, 0.28], [-0.45, 3.35, 1.7, 0.35], [-5.1, 6.5, 1.8, 0.35], [4.6, -1.0, 1.8, 0.35],
+  [7, 3.35, 1.08, 0.27], [7, 1.85, 1.12, 0.3], [7.5, -8.7, 0.62, 1.0], [4.7, -9.9, 0.25, 0.3], [3.1, -10.45, 0.5, 0.33], [-8.05, 5.3, 0.2, 0.2],
+  [2.8, 8.8, 0.38, 0.45], [-2.4, 8.9, 0.14, 0.14], [-3.9, -5.6, 0.35, 0.25], [-4.9, -6.05, 0.3, 0.25],
+];
+
+/** The hospital's furniture (tools/rooms/rooms.mjs), and what it stands for to the touch */
+export function furnishHospital(parts: Map<string, THREE.BufferGeometry>, at: { reception: THREE.Object3D; desk: THREE.Object3D; bed: THREE.Object3D; pharmacy: THREE.Object3D }): THREE.Object3D[] {
+  at.reception.add(assemble(parts, 'reception', [['reception', 0, 0], ['computer', -0.5, 0.06, 0, 0.765], ['papers', 0.9, -0.05, 0.2, 0.765], ['pens', 0.45, 0, 0, 0.765], ['phone', -1.15, -0.02, Math.PI, 0.765]]));
+  at.desk.add(assemble(parts, 'doctor', [['desk', 0, 0], ['computer', -0.45, 0.1, 0, 0.768], ['papers', 0.55, 0.1, 0.15, 0.768], ['pens', 0.15, 0.2, 0, 0.768], ['officechair', 0.95, -1.05, 0.5], ['plasticgreen', -1.0, 1.25, Math.PI - 0.3, 0, [1.05, 1.08, 1.05]]]));
+  at.bed.add(assemble(parts, 'ward bed', [['wardbed', 0, 0]]));
+  at.pharmacy.add(assemble(parts, 'pharmacy counter', [['medcounter', 0, 0]],
+    [...stockShelves(['amoxin', 'painkiller', 'malaria', 'vitamin'], [0.5, 0.75], -1.0, 1.0, 0.2, 1, 0.2), ['gloves', -0.75, 1.02, 0], ['syrup', 0.7, 1.02, 0.1], ['syrup', 0.79, 1.02, 0.08]]));
+  const low: Put[] = [
+    ...BEDS.slice(1).map(([x, z]): Put => ['wardbed', x, z]),
+    ...BEDS.map(([x, z]): Put => ['locker', x - 0.85, z - 0.85]),
+    ['seats4', -0.45, 3.4], ['seats4', -5.1, 6.5, Math.PI], ['seats4', 4.6, -1.0, Math.PI],
+    ['couch', 7.7, -8.7, Math.PI], ['cabinet', 2.85, -10.45], ['cabinet', 3.35, -10.45], ['dispenser', -8.05, 5.3, S], ['wheelchair', 2.8, 8.8, 0.5], ['gelstand', -2.4, 8.9, Math.PI],
+    ['trolleymed', -3.9, -5.6, 0.2],
+  ];
+  const out = [assemble(parts, 'hospital floor', low)];
+  // (tall, each by itself, so that one that comes between the eye and the player can give way)
+  for (const x of CURTAINS) out.push(assemble(parts, 'curtain', [['curtain', x, -5.1]]));
+  out.push(assemble(parts, 'by the beds', [['drip', -0.65, -5.85], ['monitor', -5.02, -6.0], ['drip', -6.35, -10.2], ['scale', 4.7, -9.9]]));
+  out.push(assemble(parts, 'pharmacy shelf', [['wallshelf', 7, 1.5, 0, 0, [0.5, 1, 0.9]]],
+    stockShelves(['amoxin', 'painkiller', 'gauze', 'malaria', 'vitamin', 'syrup', 'saline', 'gloves', 'painkiller'], [0.13, 0.5, 0.86, 1.22, 1.58], -1.03, 1.03, 0.46).map(([n, x, y, z, t]): Placed => [n, x + 7, y, z + 1.5, t])));
+  return out;
 }

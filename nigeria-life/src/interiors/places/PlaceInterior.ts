@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { askAmount } from '../../ui/AmountSheet';
 import { Sequence, steps } from '../../interactions/Sequence';
 import type { InteriorDefinition, InteriorNPCDef } from '../InteriorTypes';
+import type { ShellLook } from '../real/RoomShell';
 import { InteriorPrefabs } from '../InteriorPrefabs';
 import { InteriorNPCMesh } from '../InteriorNPCMesh';
 import { HumanMeshBuilder } from '../../graphics/HumanMeshBuilder';
@@ -181,6 +182,13 @@ export const PlaceOpeners: { open: (what: string, host?: PlaceHost) => void } = 
 /** Puts a finished haircut on the player (set by the game, so the body is rebuilt and saved) */
 export const PlaceLook: { apply: (look: NonNullable<StationChoice['look']>) => void } = { apply: () => {} };
 
+/** A lounge is dark under a black ceiling, a room up in a hotel or a mall has no street at its front, a plain hall has boards overhead */
+export function lookOf(key: string): ShellLook {
+  const dark = /lounge|nightlife|underground|imperial|shrine|rooftop|hustle|cubana/.test(key);
+  const inner = /suite|-room$|-floor|-pool|upper|mall/.test(key);
+  return { ceiling: dark ? 'dark' : /market|viewing|amala|suya|salon|barber|polling|ladipo|chop|station|ibinabo|school/.test(key) ? 'boards' : 'tiles', front: !inner };
+}
+
 export class PlaceInterior {
   public group = new THREE.Group();
   public interactiveList: InteractiveObject[] = [];
@@ -307,7 +315,7 @@ export class PlaceInterior {
     const openAir = !!this.spec.room.openAir;
     const shell = openAir
       ? InteriorPrefabs.createOpenGround(width, length, floor)
-      : InteriorPrefabs.createRoom(width, length, height, floor, wall);
+      : InteriorPrefabs.createRoom(width, length, height, floor, wall, lookOf(this.spec.key));
     this.group.add(shell);
     if (this.spec.room.finish) {
       const mesh = shell.getObjectByName('interior_floor_mesh');
@@ -317,10 +325,6 @@ export class PlaceInterior {
         mesh.material.color.setHex(0xffffff);
         mesh.material.needsUpdate = true;
       }
-    }
-    // Ceiling lights only indoors — open air uses the real sky
-    if (!openAir) {
-      for (let x = -width / 2 + 4; x < width / 2 - 2; x += 7) for (let z = -length / 2 + 4; z < length / 2 - 2; z += 7) this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(x, height - 0.3, z), 0xfff7e6));
     }
     const b = new Builder();
     this.spec.build(b, this.group);

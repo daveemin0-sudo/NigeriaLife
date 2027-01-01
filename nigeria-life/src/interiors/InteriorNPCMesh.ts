@@ -92,15 +92,15 @@ export class InteriorNPCMesh {
       hairstyle = 'short_crop';
       hasTie = true;
     } else if (lowerRole.includes('teller')) {
-      outfit = 'casual_blouse';
-      hairstyle = 'bob_wig';
+      outfit = isFemale ? 'casual_blouse' : 'lecturer_suit';
+      hairstyle = isFemale ? 'bob_wig' : 'short_crop';
     }
 
     // Build the anatomical human rig
     this.humanRig = HumanMeshBuilder.createHuman({
       gender,
-      // A badge shown only up close stands in for the @name pill, which showed through walls
-      username: def.badge === 'near' ? '' : def.name,
+      // Their badge has the name on it: the @name pill under it said it twice
+      username: '',
       skinTone: skinHex,
       outfit,
       outfitColor: def.outfitColor,
@@ -141,6 +141,15 @@ export class InteriorNPCMesh {
     sprite.scale.set(1.8, 0.45, 1);
     sprite.position.y = isFemale ? 2.3 : 2.4;
     sprite.visible = def.badge !== 'near';
+    // As large on the screen close to as it is across the room: in the inside view a badge a step away hid its owner
+    const eye = new THREE.Vector3();
+    sprite.onBeforeRender = (_r, _s, camera) => {
+      const far = eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(this.group.position.clone().setY(2.3).applyMatrix4(this.group.parent?.matrixWorld ?? this.group.matrix));
+      const k = THREE.MathUtils.clamp(far / 5, 0.3, 1);
+      sprite.scale.set(1.8 * k, 0.45 * k, 1);
+      // (and not at all when the eye is all but in it)
+      spriteMat.opacity = far < 1.1 ? 0 : 1;
+    };
     this.badge = sprite;
     this.group.add(sprite);
 

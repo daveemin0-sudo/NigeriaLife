@@ -1,4 +1,5 @@
-import { dressShop } from '../shop/ShopDressing';
+import { dressShop, shopFloor } from '../shop/ShopDressing';
+import { Fitting } from '../real/RoomKit';
 import { dressFloorPbr } from '../../housing/real/RoomMaterials';
 import * as THREE from 'three';
 import type { InteriorDefinition } from '../InteriorTypes';
@@ -119,9 +120,6 @@ export class ShopInterior {
     this.group.add(shell);
     const floor = shell.getObjectByName('interior_floor_mesh') as THREE.Mesh | undefined;
     if (floor) dressFloorPbr(floor.material as THREE.MeshStandardMaterial, 'ceramic tiles', width, length);
-    this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(-4, 4.2, -4), 0xf8fafc));
-    this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(4, 4.2, -4), 0xf8fafc));
-    this.group.add(InteriorPrefabs.createCeilingLight(new THREE.Vector3(0, 4.2, 3), 0xf8fafc));
     this.addDecor();
 
     const exitDoor = InteriorPrefabs.createExitDoor(new THREE.Vector3(0, 0, length / 2), Math.PI);
@@ -187,15 +185,6 @@ export class ShopInterior {
   private addDecor(): void {
     const { width, length } = SHOP.room;
 
-    // Checked floor tiles down the middle aisle
-    const tile = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.6, length - 2.2),
-      new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.35 })
-    );
-    tile.rotation.x = -Math.PI / 2;
-    tile.position.set(0, 0.012, -0.4);
-    this.group.add(tile);
-
     // Offers painted along the back wall, above the shelves
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
@@ -210,32 +199,17 @@ export class ShopInterior {
     ctx.fillText('EVERYDAY LOW PRICES  ·  FRESH BREAD DAILY  ·  COLD DRINKS', 512, 50, 1000);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    const banner = new THREE.Mesh(new THREE.PlaneGeometry(width - 3, 0.7), new THREE.MeshBasicMaterial({ map: texture }));
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(width - 3, 0.7), new THREE.MeshStandardMaterial({ map: texture, roughness: 0.6 }));
     banner.position.set(0, 3.2, -length / 2 + 0.22);
     this.group.add(banner);
 
-    // Crates of fruit by the door, on the side away from the till
-    const crateMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.8 });
-    const fruit = [0xf97316, 0xfacc15, 0x16a34a];
-    fruit.forEach((color, index) => {
-      const x = -7.6;
-      const z = 1.2 + index * 1.15;
-      const crate = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.5, 0.9), crateMat);
-      crate.position.set(x, 0.25, z);
-      this.group.add(crate);
-      const pile = new THREE.Mesh(
-        new THREE.SphereGeometry(0.46, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
-        new THREE.MeshStandardMaterial({ color, roughness: 0.6 })
-      );
-      pile.scale.set(1, 0.55, 0.9);
-      pile.position.set(x, 0.5, z);
-      this.group.add(pile);
-    });
-    this.service.nav.blockRect(-7.6, 2.35, 0.5, 1.75);
-
-    // The rest of the floor: a promotions island, a chest freezer, bread, water by the till, a trolley
-    for (const t of dressShop(this.group)) this.service.nav.blockRect(t.x, t.z, t.hw, t.hl);
+    for (const t of shopFloor()) this.service.nav.blockRect(t.x, t.z, t.hw, t.hl);
   }
+
+  private readonly fitting = new Fitting(() => this.group, (parts) => { this.service.dress(parts); return dressShop(parts); });
+  /** The furniture is put in as the player comes, behind the fade */
+  public ready(): Promise<void> { return this.fitting.ready(); }
+  public rewarm(): boolean { return this.fitting.rewarm(); }
 
   public update(delta: number, time: number): void {
     for (const npc of this.npcs) npc.update(delta, time);

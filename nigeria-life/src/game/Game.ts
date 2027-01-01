@@ -2842,9 +2842,11 @@ export class Game {
     };
     // Only buildings and walls bring the chase camera in: passing a lamp post or a kiosk does not make it jump
     this.cameraManager.blocked = (x, z) => this.solidsHere()?.wallAt(x, z, 0.4) ?? false;
-    this.cameraManager.insideBlocked = (x, z) => {
+    this.cameraManager.insideBlocked = (x, z, low) => {
       const nav = this.world.interiorManager.isPlayerInside() ? this.world.interiorManager.getActiveNav() : null;
-      return nav ? !nav.isFree(x, z) : false;
+      if (!nav) return false;
+      // Standing, the view is over a desk or a bench: only what is as tall as a person brings it in
+      return (low ? null : this.world.interiorManager.cutaway.tallAt(x, z)) ?? !nav.isFree(x, z);
     };
     // Broad Street is crossed on foot at the junction's zebra crossings or over the footbridge, nowhere else
     let toldAt = 0;

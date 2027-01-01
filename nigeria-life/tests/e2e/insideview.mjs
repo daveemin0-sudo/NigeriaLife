@@ -1,7 +1,7 @@
-// The inside view: indoors the camera can come down to eye height, a step behind the player,
-// inside the walls with a ceiling over the room. Forward goes the way the view looks, the view
-// swings round behind the player as they walk, and the choice is kept from room to room and
-// the next time the game is opened. One press more and it is the room seen from above again.
+// The inside view: indoors the camera is at eye height, a step behind the player, inside the
+// walls with a ceiling over the room, from the moment they come in. Forward goes the way the view
+// looks, and the view swings round behind the player as they walk. One press and the room is seen
+// from above; that choice is kept from room to room and the next time the game is opened.
 import { open, reload, newPlayer, closeDialogs, advance, wait, playUntil } from './lib.mjs';
 
 const enter = async (page, key) => {
@@ -52,14 +52,13 @@ export async function run(browser, check) {
   await page.evaluate(() => window.game.world.skyEnvironment.setHour(10));
 
   await enter(page, 'faith-arena');
-  const above = await view(page);
-  const named = await page.evaluate(() => window.game.hud.onCycleCameraPreset());
   // FOV eases toward the preset; under load a single frame can still be mid-lerp (tip saw 61.85 / 40.15).
-  for (let i = 0; i < 10; i++) { await advance(page, 0.05); await wait(20); }
+  const settle = async () => { for (let i = 0; i < 10; i++) { await advance(page, 0.05); await wait(20); } };
+  await settle();
   const eye = await view(page);
-  check('inside view: in Faith Arena the camera button goes from the room seen from above to the inside view: eye height, a step behind the player, inside the walls, under a ceiling, looking the way they face',
-    !above.eye && above.height > 6 && named === 'eye' && eye.eye && eye.inside && eye.height > 1.4 && eye.height < 2.9 && eye.behind < 3 && eye.along > 0.85 && eye.ceiling === true && Math.abs(eye.fov - 62) < 1,
-    { above, named, eye });
+  check('inside view: coming into Faith Arena the view is in the room: eye height, a step behind the player, inside the walls, under a ceiling, looking the way they face',
+    eye.eye && eye.preset === 'eye' && eye.inside && eye.height > 1.4 && eye.height < 2.9 && eye.behind < 3 && eye.along > 0.85 && eye.ceiling === true && Math.abs(eye.fov - 62) < 1,
+    { eye });
 
   // Forward on the keyboard: the way the view looks
   const p0 = await page.evaluate(() => ({ x: window.game.player.position.x, z: window.game.player.position.z, yaw: window.game.cameraManager.eyeYaw }));
@@ -84,6 +83,12 @@ export async function run(browser, check) {
   const swung = await view(page);
   check('inside view: walking off to the side, the view swings round behind the player and stays inside the walls', swung.inside && swung.along > 0.7, swung);
 
+  // One press: the room from above, with no ceiling in the way
+  const next = await page.evaluate(() => window.game.hud.onCycleCameraPreset());
+  await settle();
+  const above = await view(page);
+  check('inside view: one press and the room is seen from above, the ceiling gone', next === 'close' && !above.eye && above.ceiling !== true && above.height > 4 && Math.abs(above.fov - 40) < 1, { next, above });
+
   // Kept into the next room, and the next time the game is opened
   await page.evaluate(() => { const g = window.game; g.world.interiorManager.exitCurrentInterior(g.player, g.cameraManager, g.hud, g.world); });
   await wait(1500);
@@ -93,15 +98,15 @@ export async function run(browser, check) {
   await closeDialogs(page);
   await enter(page, 'central-mosque');
   const mosque = await view(page);
-  check('inside view: the choice is kept into the next place (the hotel lobby) and after the game is opened again (the mosque)', lobby.eye && lobby.inside && lobby.height < 2.9 && mosque.eye && mosque.inside && mosque.ceiling === true, { lobby, mosque });
+  check('inside view: that choice is kept into the next place (the hotel lobby) and after the game is opened again (the mosque)', !lobby.eye && lobby.height > 4 && !mosque.eye && mosque.height > 4, { lobby, mosque });
 
-  // One press more: the room from above again, with no ceiling in the way
-  const next = await page.evaluate(() => window.game.hud.onCycleCameraPreset());
-  for (let i = 0; i < 10; i++) { await advance(page, 0.05); await wait(20); }
+  // And back into the room from the list of views
+  await page.evaluate(() => window.game.cameraManager.setPreset('eye'));
+  await settle();
   const back = await view(page);
-  check('inside view: one press more and the room is seen from above again, the ceiling gone', next === 'close' && !back.eye && back.ceiling !== true && back.height > 4 && Math.abs(back.fov - 40) < 1, { next, back });
+  check('inside view: chosen again, the view is back in the room under its ceiling', back.eye && back.inside && back.height < 2.9 && back.ceiling === true, { back });
 
   check('inside view: no errors in the page', log.errors.length === 0, log.errors.slice(0, 5));
-  await page.evaluate(() => { try { localStorage.removeItem('nl_inside_view_v1'); } catch {} });
+  await page.evaluate(() => { try { localStorage.removeItem('nl_inside_view_v2'); } catch {} });
   await ctx.close();
 }
