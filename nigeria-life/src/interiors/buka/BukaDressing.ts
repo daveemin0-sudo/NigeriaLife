@@ -1,3 +1,7 @@
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { streetWindow } from '../real/RoomShell';
+import { assemble, type Put } from '../real/RoomKit';
+import type { Placed } from '../real/Goods';
 import * as THREE from 'three';
 import type { Builder } from '../../world/kit/ArchKit';
 import { buildRealFurniture } from '../../housing/real/RealFurniture';
@@ -236,79 +240,82 @@ function real(group: THREE.Group, kind: string, x: number, z: number, yaw = 0, y
   return piece;
 }
 
+/** Green glazed tiles, 30 cm, each a little different, white grout between: four by four of them */
+function tiledDado(): THREE.Mesh {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#c9d2c4';
+  g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const k = ((i * 7 + j * 13) % 11) - 5;
+    const shine = g.createLinearGradient(i * 64, j * 64, i * 64 + 64, j * 64 + 64);
+    shine.addColorStop(0, `rgb(${44 + k},${122 + k * 2},${76 + k})`);
+    shine.addColorStop(1, `rgb(${26 + k},${96 + k * 2},${56 + k})`);
+    g.fillStyle = shine;
+    g.fillRect(i * 64 + 1.5, j * 64 + 1.5, 61, 61);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  const H = 1.35;
+  const wall = (w: number, x: number, z: number, turn: number) => {
+    const p = new THREE.PlaneGeometry(w, H);
+    const uv = p.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / 1.2, (uv.getY(i) * H) / 1.2);
+    return p.rotateY(turn).translate(x, H / 2, z);
+  };
+  const [W, L] = [HW * 2, HL * 2];
+  const side = HW - 1.2;
+  return new THREE.Mesh(mergeGeometries([
+    wall(W, 0, -HL + 0.03, 0), wall(L, -HW + 0.03, 0, Math.PI / 2), wall(L, HW - 0.03, 0, -Math.PI / 2),
+    wall(side, -1.2 - side / 2, HL - 0.03, Math.PI), wall(side, 1.2 + side / 2, HL - 0.03, Math.PI),
+  ]), new THREE.MeshStandardMaterial({ map: t, roughness: 0.22 }));
+}
+
+/** Mama Put's furniture (tools/rooms/rooms.mjs): the kitchen behind its counter, the benches, two more tables, crates */
+export function furnishMamaPut(parts: Map<string, THREE.BufferGeometry>): THREE.Object3D[] {
+  const S = Math.PI / 2;
+  const chair = (x: number, z: number, turn: number): Put => ['plasticred', x, z, turn, 0, [1.08, 1.11, 1.08]];
+  const low: Put[] = [
+    ['cooker', -4, -8.5], ['gas', -6.8, -9.9], ['firewood', -6.75, -7.6], ['coolers', -HW + 0.4, -4.4, S], ['pass', -0.9, -5],
+    ['minerals', HW - 2.6, -HL + 0.28], ['washstand', HW - 0.6, 8.5, -S],
+    ['benchtable', -HW + 0.95, 1.5, S], ['benchtable', -HW + 0.95, 5.5, S],
+    ['eaten', -HW + 0.95, 0.9, 0.4, 0.768], ['eaten', -HW + 0.92, 6.1, 2, 0.768],
+  ];
+  const bottles: Placed[] = [['malt', -HW + 1.0, 0.768, 2.2], ['cola', -HW + 0.95, 0.768, 5.1]];
+  for (const [x, z] of [[-4.3, 8.2], [4.2, 6.2]] as const) {
+    low.push(['table4', x, z], chair(x, z - 0.95, 0), chair(x, z + 0.95, Math.PI), ['eaten', x - 0.3, z - 0.15, 1, 0.763]);
+    bottles.push(['malt', x + 0.35, 0.763, z + 0.15], ['cola', x + 0.45, 0.763, z - 0.05], ['water', x - 0.02, 0.763, z + 0.28]);
+  }
+  for (let i = 0; i < 5; i++) low.push(['plasticred', -HW + 0.55, HL - 0.6 - i * 0.02, Math.PI, i * 0.085]);
+  return [assemble(parts, 'buka low', low, bottles, false), assemble(parts, 'buka shelf', [['kitchenshelf', -4, -HL]])];
+}
+
 /**
  * Everything the room is dressed with. Merged boxes go in `b` (one draw for them all); boards, fans and real
  * models go straight into `group`. Returns the fans' blades, for the room to turn.
  */
 export function dressMamaPut(b: Builder, group: THREE.Group): THREE.Object3D[] {
-  const tile = 0x15803d;
-  const tileLine = 0x166534;
-  const wood = 0x78350f;
-  const woodDark = 0x451a03;
-
   // Green tiles to shoulder height all round, with the white band above them, broken at the door
-  for (const [x0, x1] of [[-HW, -1.2], [1.2, HW]] as const) {
-    b.box(tile, x1 - x0, 1.35, 0.04, (x0 + x1) / 2, 0, HL - 0.03, { solid: false });
-    b.box(0xf8fafc, x1 - x0, 0.08, 0.05, (x0 + x1) / 2, 1.35, HL - 0.035, { solid: false });
-  }
-  b.box(tile, BUKA_ROOM.width, 1.35, 0.04, 0, 0, -HL + 0.03, { solid: false });
-  b.box(0xf8fafc, BUKA_ROOM.width, 0.08, 0.05, 0, 1.35, -HL + 0.035, { solid: false });
-  for (const side of [-1, 1]) {
-    b.box(tile, 0.04, 1.35, BUKA_ROOM.length, side * (HW - 0.03), 0, 0, { solid: false });
-    b.box(0xf8fafc, 0.05, 0.08, BUKA_ROOM.length, side * (HW - 0.035), 1.35, 0, { solid: false });
-    // The grout lines, a tile's width apart
-    for (let z = -HL + 0.3; z < HL; z += 0.3) b.box(tileLine, 0.045, 1.35, 0.012, side * (HW - 0.03), 0, z, { solid: false });
-  }
-  for (let x = -HW + 0.3; x < HW; x += 0.3) b.box(tileLine, 0.012, 1.35, 0.045, x, 0, -HL + 0.03, { solid: false });
+  group.add(tiledDado());
+  for (const [x0, x1] of [[-HW, -1.2], [1.2, HW]] as const) b.box(0xe9eae4, x1 - x0, 0.06, 0.05, (x0 + x1) / 2, 1.35, HL - 0.035, { solid: false });
+  b.box(0xe9eae4, BUKA_ROOM.width, 0.06, 0.05, 0, 1.35, -HL + 0.035, { solid: false });
+  for (const side of [-1, 1]) b.box(0xe9eae4, 0.05, 0.06, BUKA_ROOM.length, side * (HW - 0.035), 1.35, 0, { solid: false });
 
-  // Windows to the street along the right wall, with burglar bars
+  // Windows to the side lane along the right wall, with burglar bars
+  const panes: THREE.BufferGeometry[] = [];
   for (const wz of [-3, 2, 7]) {
-    b.box(0xbae6fd, 0.05, 1.1, 1.6, HW - 0.02, 1.55, wz, { glow: true, solid: false });
-    b.box(0x1f2937, 0.07, 1.22, 1.72, HW - 0.04, 1.49, wz, { solid: false });
-    for (let k = -2; k <= 2; k++) b.box(0x27272a, 0.06, 1.1, 0.03, HW - 0.08, 1.55, wz + k * 0.32, { solid: false });
+    panes.push(new THREE.PlaneGeometry(1.6, 1.1).rotateY(-Math.PI / 2).translate(HW - 0.02, 2.1, wz));
+    for (const y of [1.52, 2.62]) b.box(0x3a3f44, 0.09, 0.06, 1.72, HW - 0.04, y, wz, { solid: false });
+    for (const dz of [-0.83, 0.83]) b.box(0x3a3f44, 0.09, 1.16, 0.06, HW - 0.04, 1.52, wz + dz, { solid: false });
+    for (let k = -2; k <= 2; k++) b.box(0x3a3f44, 0.03, 1.1, 0.025, HW - 0.06, 1.55, wz + k * 0.32, { solid: false });
   }
+  group.add(streetWindow(mergeGeometries(panes)));
 
-  // Strip lights on the walls, as every buka has
-  for (const [x, z, alongX] of [[-HW + 0.06, -2, false], [-HW + 0.06, 5, false], [HW - 0.06, -7, false], [0, -HL + 0.06, true]] as const) {
-    if (alongX) b.box(0xf8fafc, 1.2, 0.07, 0.06, x, 3.1, z, { glow: true, solid: false });
-    else b.box(0xf8fafc, 0.06, 0.07, 1.2, x, 3.1, z, { glow: true, solid: false });
-  }
-
-  // The kitchen behind the counter: shelves of pots and plates on the back wall, gas bottle, firewood
-  for (const sy of [1.55, 2.25]) {
-    b.box(wood, 4.4, 0.05, 0.45, -4, sy, -HL + 0.26, { solid: false });
-    for (let i = 0; i < 6; i++) {
-      const px = -5.9 + i * 0.75;
-      if (sy < 2) b.cylinder(i % 2 ? 0xd4d4d8 : 0xa1a1aa, 0.18, 0.28, px, sy + 0.05, -HL + 0.28, { sides: 14, solid: false });
-      else {
-        for (let k = 0; k < 5; k++) b.cylinder(0xf8fafc, 0.12, 0.012, px, sy + 0.05 + k * 0.015, -HL + 0.28, { sides: 16, solid: false });
-      }
-    }
-  }
-  b.cylinder(0x1d4ed8, 0.2, 0.62, -6.8, 0, -9.9, { sides: 14 });
-  b.cylinder(0x1e3a8a, 0.08, 0.12, -6.8, 0.62, -9.9, { sides: 10, solid: false });
-  for (let i = 0; i < 7; i++) b.box(wood, 0.13, 0.13, 0.9, -6.9 + (i % 3) * 0.16, Math.floor(i / 3) * 0.13, -7.7, { yaw: 0.1 * (i % 2), solid: false });
-
-  // The line of food coolers along the left wall by the counter (each a different colour), on a low bench
-  b.box(woodDark, 0.7, 0.5, 4.4, -HW + 0.45, 0, -4.4);
-  const coolers = [0xdc2626, 0x2563eb, 0x16a34a, 0xf97316, 0x7c3aed, 0xdc2626];
-  coolers.forEach((c, i) => {
-    const z = -6.2 + i * 0.72;
-    b.cylinder(c, 0.27, 0.42, -HW + 0.45, 0.5, z, { sides: 18, solid: false });
-    b.cylinder(0xf8fafc, 0.28, 0.05, -HW + 0.45, 0.92, z, { sides: 18, solid: false });
-    b.box(0x111827, 0.1, 0.04, 0.06, -HW + 0.45, 0.97, z, { solid: false });
-  });
-
-  // The drinks fridge in the back corner, crates of minerals stacked beside it (the back and left walls are
-  // the ones the view looks at: what hangs on them is seen)
+  // The drinks fridge in the back corner (the minerals' crates stand beside it)
   real(group, 'double_door_fridge', HW - 0.7, -HL + 0.5, 0);
-  for (let i = 0; i < 6; i++) {
-    const colour = [0xb91c1c, 0x15803d, 0xfacc15][i % 3];
-    const cx = HW - 2.0 - Math.floor(i / 3) * 0.55;
-    const cy = (i % 3) * 0.3;
-    b.box(colour, 0.5, 0.29, 0.5, cx, cy, -HL + 0.35, { solid: i % 3 === 0 });
-    for (let k = 0; k < 4; k++) b.cylinder(0x1c1917, 0.03, 0.04, cx - 0.12 + (k % 2) * 0.24, cy + 0.29, -HL + 0.23 + Math.floor(k / 2) * 0.24, { sides: 6, solid: false });
-  }
 
   // The TV on its bracket on the back wall over the crates, football on
   b.box(0x111827, 1.62, 0.95, 0.08, HW - 2.3, 2.2, -HL + 0.06, { solid: false });
@@ -325,39 +332,10 @@ export function dressMamaPut(b: Builder, group: THREE.Group): THREE.Object3D[] {
   onWall(group, poster('god'), 'back', 1.4, 3.8);
   onWall(group, poster('naija'), 'back', -0.95, 2.0);
 
-  // Long benches along the left wall under the tiles, for those who eat quick and go
-  for (const z of [1.5, 5.5]) {
-    b.box(wood, 0.45, 0.06, 3.2, -HW + 0.35, 0.44, z);
-    for (const dz of [-1.4, 0, 1.4]) b.box(woodDark, 0.38, 0.44, 0.07, -HW + 0.35, 0, z + dz, { solid: false });
-    b.box(wood, 0.5, 0.05, 3.2, -HW + 0.95, 0.74, z);
-    for (const dz of [-1.45, 1.45]) b.box(woodDark, 0.06, 0.74, 0.06, -HW + 0.95, 0, z + dz, { solid: false });
-    b.cylinder(0xf8fafc, 0.14, 0.015, -HW + 0.95, 0.79, z - 0.6, { sides: 16, solid: false });
-    b.cylinder(0x15803d, 0.035, 0.24, -HW + 0.95, 0.79, z + 0.7, { sides: 8, solid: false });
-  }
   real(group, 'wall_clock', -1.5, -HL + 0.05, 0, 3.15);
 
   // The hand-wash corner by the door: the drum with its tap, a basin on a stand, soap
   real(group, 'drum_bucket', HW - 0.7, 9.6, -Math.PI / 2);
-  b.box(0x9ca3af, 0.55, 0.85, 0.4, HW - 0.7, 0, 8.6);
-  b.cylinder(0xe5e7eb, 0.26, 0.1, HW - 0.7, 0.85, 8.6, { sides: 16, solid: false });
-  b.box(0xfde047, 0.1, 0.05, 0.07, HW - 0.5, 0.95, 8.45, { solid: false });
-
-  // Two more tables by the door with plastic chairs, plates and bottles left on them
-  for (const [tx, tz] of [[-4.3, 8.2], [4.2, 6.2]] as const) {
-    b.box(wood, 1.3, 0.05, 0.9, tx, 0.74, tz);
-    for (const lx of [-0.58, 0.58]) for (const lz of [-0.38, 0.38]) b.box(woodDark, 0.06, 0.74, 0.06, tx + lx, 0, tz + lz, { solid: false });
-    b.cylinder(0xf8fafc, 0.15, 0.015, tx - 0.3, 0.79, tz - 0.1, { sides: 16, solid: false });
-    b.cylinder(0xea580c, 0.1, 0.02, tx - 0.3, 0.8, tz - 0.1, { sides: 14, solid: false });
-    b.cylinder(0x15803d, 0.035, 0.24, tx + 0.35, 0.79, tz + 0.15, { sides: 8, solid: false });
-    b.cylinder(0x92400e, 0.035, 0.24, tx + 0.45, 0.79, tz - 0.05, { sides: 8, solid: false });
-    real(group, 'plastic_set_red', tx, tz - 0.95, 0);
-    real(group, 'plastic_set_red', tx, tz + 0.95, Math.PI);
-  }
-
-  // Plastic chairs stacked in the corner, for the lunch rush
-  for (let i = 0; i < 6; i++) b.box(0xdc2626, 0.48, 0.05, 0.48, -HW + 0.5, 0.42 + i * 0.07, HL - 0.6, { solid: i === 0 });
-  b.box(0xdc2626, 0.48, 0.5, 0.05, -HW + 0.5, 0.82, HL - 0.37, { solid: false });
-
   // A standing fan in the dining corner, a plant by the door
   real(group, 'standing_fan', 6.5, 4.4, -2.4);
   real(group, 'pachira_aquatica', -1.9, HL - 0.6, 0);

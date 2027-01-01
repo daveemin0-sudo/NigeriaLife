@@ -10,7 +10,7 @@ import { goodsMaterial, labelsReady, pile, type Placed } from './Goods';
  */
 export type Put = [name: string, x: number, z: number, turn?: number, y?: number, size?: number | [number, number, number]];
 
-const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 });
+export const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 });
 const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.82 });
 const glass = new THREE.MeshStandardMaterial({ color: 0xdcecf0, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.16, depthWrite: false });
 const MADE_OF = { plain, metal, glass } as const;

@@ -10,7 +10,7 @@ import { emitGameEvent } from '../../game/GameEvents';
 import { showGameToast } from '../../ui/GameToast';
 import { type Dish, findDish } from './BukaMenu';
 import {
-  type Meal, createMeal, createBukaTable, createPassTable,
+  type Meal, createMeal, buildBukaTable,
   TABLE_RADIUS, TABLE_TOP, CHAIR_DISTANCE,
 } from './BukaProps';
 
@@ -105,10 +105,10 @@ export class BukaService {
     this.nav.blockRect(COUNTER.x, COUNTER.z, COUNTER.halfWidth, COUNTER.halfLength);
     this.nav.blockRect(STOVE.x, STOVE.z, STOVE.halfWidth, STOVE.halfLength);
     this.nav.blockRect(PASS.x, PASS.z, 0.5, 0.45);
-    this.group.add(createPassTable(PASS));
 
     TABLES.forEach((center, tableIndex) => {
-      const table = createBukaTable(center);
+      const table = new THREE.Group();
+      table.position.copy(center);
       this.tables.push(table);
       this.group.add(table);
       this.nav.blockDisc(center.x, center.z, TABLE_RADIUS);
@@ -143,6 +143,11 @@ export class BukaService {
     this.cook = cook;
     this.waiter.speed = 2.6;
     this.cook.speed = 2.2;
+  }
+
+  /** Puts the tables and the cook's pass in place, once the furniture is here */
+  public dress(parts: Map<string, THREE.BufferGeometry>): void {
+    this.tables.forEach((table, i) => table.add(buildBukaTable(parts, ['plastic', 'plasticgreen', 'plasticred'][i % 3])));
   }
 
   public tableMesh(tableIndex: number): THREE.Group {

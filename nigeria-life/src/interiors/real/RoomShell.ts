@@ -155,6 +155,14 @@ export function setOutsideLight(day: number): void {
   outside.color.setRGB(0.05 + 1.05 * day, 0.06 + 1.04 * day, 0.1 + 1.0 * day);
 }
 
+/** Glass with the street behind it, for a side wall's windows */
+export function streetWindow(panes: THREE.BufferGeometry): THREE.Mesh {
+  const uv = panes.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.3 + (uv.getX(i) * 0.1 + Math.floor(i / 4) * 0.21) % 0.7, 0.12 + uv.getY(i) * 0.34);
+  outside.map ??= streetPicture();
+  return new THREE.Mesh(panes, outside);
+}
+
 const plane = (w: number, h: number, x: number, y: number, z: number, rx = 0, ry = 0, rep?: [number, number]) => {
   const g = new THREE.PlaneGeometry(w, h);
   if (rep) { const uv = g.getAttribute('uv'); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rep[0], uv.getY(i) * rep[1]); }
