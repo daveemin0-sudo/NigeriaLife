@@ -1,4 +1,4 @@
-import { HOSPITAL_ROOM, dressHospital, furnishHospital, hospitalFloor } from '../places/HospitalDressing';
+import { HOSPITAL_ROOM, HOSPITAL_STANDS, dressHospital, furnishHospital, hospitalFloor } from '../places/HospitalDressing';
 import { Fitting } from '../real/RoomKit';
 import { dressFloorPbr } from '../../housing/real/RoomMaterials';
 import * as THREE from 'three';
@@ -223,6 +223,12 @@ export class HospitalInterior {
     return true;
   }
 
+  /** On the public's side of each counter and desk, not in it */
+  private standAt(id: string): THREE.Vector3 {
+    const [x, z] = HOSPITAL_STANDS[id];
+    return new THREE.Vector3(this.group.position.x + x, 0, this.group.position.z + z);
+  }
+
   private build3DInterior(): void {
     // 1. The room: 17 m across, white walls over mint tiles, a terrazzo floor (see HospitalDressing)
     const room = InteriorPrefabs.createRoom(HOSPITAL_ROOM.width, HOSPITAL_ROOM.length, HOSPITAL_ROOM.height, 0xffffff, 0xf8fafc, { band: false });
@@ -255,15 +261,6 @@ export class HospitalInterior {
     this.group.add(triageCounter, docDesk, bed1, pharmShelf);
     dressHospital(this.group);
     for (const [x, z, hw, hl] of hospitalFloor()) this.nav.blockRect(x, z, hw, hl);
-    // Keep the door and station stand points clear
-    this.nav.clearRect(0, 9, 0.8, 0.8);
-    this.nav.clearRect(-4, 4 + 1.2, 0.5, 0.5);
-    this.nav.clearRect(6, -5 + 1.2, 0.5, 0.5);
-    this.nav.clearRect(7, 4.15, 0.5, 0.4);
-    // Ward bed interaction stands beside the mattress, not on it
-    this.nav.clearRect(-6, -3.6, 0.55, 0.55);
-    this.nav.clearRect(-1.5, -3.6, 0.55, 0.55);
-
     // 5. Build NPCs
     for (const npcDef of this.def.npcs) {
       const npcMesh = new InteriorNPCMesh(npcDef);
@@ -277,11 +274,7 @@ export class HospitalInterior {
         name: `${npcDef.name} (${npcDef.title})`,
         category: 'Hospital Staff',
         description: npcDef.dialogueGreeting,
-        interactionPoint: new THREE.Vector3(
-          this.group.position.x + npcDef.relativePosition.x,
-          0,
-          this.group.position.z + npcDef.relativePosition.z + 1.2
-        ),
+        interactionPoint: this.standAt(npcDef.id),
       });
     }
 
@@ -299,11 +292,7 @@ export class HospitalInterior {
         name: station.name,
         category: station.category,
         description: station.description,
-        interactionPoint: new THREE.Vector3(
-          this.group.position.x + station.relativePosition.x,
-          0,
-          this.group.position.z + station.relativePosition.z
-        ),
+        interactionPoint: this.standAt(station.id),
       });
     }
   }

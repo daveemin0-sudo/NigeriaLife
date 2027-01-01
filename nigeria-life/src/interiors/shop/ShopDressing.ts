@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { board } from '../buka/BukaDressing';
 import { assemble, type Put } from '../real/RoomKit';
 import { type GoodName, type Placed, stockShelves } from '../real/Goods';
@@ -62,6 +63,8 @@ export function dressShop(parts: Map<string, THREE.BufferGeometry>): THREE.Objec
     g.font = '800 34px "Righteous", system-ui';
     g.fillText('Buy 2, get 1 free', w / 2, h - 24);
   }, 0.05);
+  // (its back as well: it stands in the middle of the floor)
+  sign.geometry = mergeGeometries([sign.geometry, sign.geometry.clone().rotateY(Math.PI).translate(0, 0, -0.04)]);
   sign.position.set(0.72, 2.1, 2.2);
   out.push(sign);
   return out;

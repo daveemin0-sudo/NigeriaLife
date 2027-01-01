@@ -18,6 +18,13 @@ const BOX_MARGIN = 0.25;
 /** Milliseconds between measurements of where each piece stands (real furniture arrives and settles a moment late) */
 const MEASURE_EVERY = 1500;
 
+/** Anything that reaches this high is in the way of an eye standing behind the player; a desk or a bench is looked over, a shelf is not */
+const EYE_CLEARS = 1.7;
+/** The squares of floor that what is tall is kept by (metres) */
+const TALL_CELL = 0.25;
+/** Milliseconds after coming in that what is tall is looked for again: real furniture arrives late */
+const LATE = 3000;
+
 type Materials = THREE.Material | THREE.Material[];
 
 /** One piece of furniture or structure in a room, faded as a whole. */
@@ -84,9 +91,56 @@ export class RoomCutaway {
   private readonly near: THREE.Mesh[] = [];
   private readonly crossing = new THREE.Vector3();
   private boxesMeasuredAt = -1;
+  /** The squares of floor with something tall on them; null in a home, whose floor map speaks for its walls */
+  private tall: Set<number> | null = null;
+  private tallAgainAt = Infinity;
+
+  /** Is there something here that would stand before an eye at head height? Null where that is not kept. */
+  public tallAt(worldX: number, worldZ: number): boolean | null {
+    if (!this.tall) return null;
+    return this.tall.has(Math.floor((worldX - this.origin.x) / TALL_CELL) * 4096 + Math.floor((worldZ - this.origin.z) / TALL_CELL));
+  }
+
+  /** Marks the floor under every shelf, curtain, screen and inner wall, by the edges of their triangles */
+  private markTall(): void {
+    const room = this.room;
+    if (!room) return;
+    const tall = (this.tall = new Set<number>());
+    const [hw, hl] = [this.size.width / 2 - 0.45, this.size.length / 2 - 0.45];
+    const mark = (x: number, z: number) => {
+      if (Math.abs(x) > hw || Math.abs(z) > hl) return;
+      for (const dx of [-0.15, 0.15]) for (const dz of [-0.15, 0.15]) tall.add(Math.floor((x + dx) / TALL_CELL) * 4096 + Math.floor((z + dz) / TALL_CELL));
+    };
+    const box = new THREE.Box3(), p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const look = (o: THREE.Object3D) => {
+      // (people move about, and what is overhead or an outer wall is not in the way)
+      if (!o.visible || o === this.overhead || /^(shell_wall_|interior_floor|inside view|interior_npc_|interior_ground_plot)/.test(o.name) || RigRegistry.entryOfGroup(o)) return;
+      for (const child of o.children) look(child);
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || (mesh as THREE.SkinnedMesh).isSkinnedMesh || (mesh as unknown as THREE.InstancedMesh).isInstancedMesh) return;
+      const mat = mesh.material as THREE.Material;
+      if (!Array.isArray(mat) && (!mat.visible || (mat.transparent && mat.opacity === 0))) return;
+      const geo = mesh.geometry, at = geo?.getAttribute('position');
+      if (!at) return;
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      box.copy(geo.boundingBox!).applyMatrix4(mesh.matrixWorld);
+      if (box.max.y - this.origin.y < EYE_CLEARS || box.min.y - this.origin.y > 2.2) return;
+      const count = geo.index ? geo.index.count : at.count;
+      for (let i = 0; i + 2 < count; i += 3) {
+        for (let k = 0; k < 3; k++) p[k].fromBufferAttribute(at, geo.index ? geo.index.getX(i + k) : i + k).applyMatrix4(mesh.matrixWorld).sub(this.origin);
+        const [top, foot] = [Math.max(p[0].y, p[1].y, p[2].y), Math.min(p[0].y, p[1].y, p[2].y)];
+        if (top < EYE_CLEARS || foot > 2.2) continue;
+        for (let k = 0; k < 3; k++) {
+          const [a, b] = [p[k], p[(k + 1) % 3]], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.2);
+          for (let s = 0; s <= n; s++) mark(a.x + ((b.x - a.x) * s) / (n || 1), a.z + ((b.z - a.z) * s) / (n || 1));
+        }
+      }
+    };
+    look(room);
+  }
 
   /** Begin looking after a room. Call when the player has been placed in it. */
-  public attach(room: THREE.Object3D, origin: THREE.Vector3): void {
+  public attach(room: THREE.Object3D, origin: THREE.Vector3, home = false): void {
     this.detach();
     const shell = room.getObjectByName('interior_room_shell');
     const size = shell?.userData.size as { width: number; length: number; height: number } | undefined;
@@ -148,6 +202,10 @@ export class RoomCutaway {
       }
     }
     this.sinceCheck = CHECK_EVERY;
+    if (!home) {
+      this.markTall();
+      this.tallAgainAt = performance.now() + LATE;
+    }
   }
 
   /** Shown, and everything it is in shown too */
@@ -181,6 +239,8 @@ export class RoomCutaway {
     this.hangersFoundAt = -1;
     this.boxesMeasuredAt = -1;
     this.room = null;
+    this.tall = null;
+    this.tallAgainAt = Infinity;
     this.pieces = [];
     this.targets = [];
     this.owner.clear();
@@ -205,6 +265,10 @@ export class RoomCutaway {
     if (now - this.boxesMeasuredAt > MEASURE_EVERY) {
       this.boxesMeasuredAt = now;
       for (const piece of this.pieces) piece.box.setFromObject(piece.root).expandByScalar(BOX_MARGIN);
+    }
+    if (now > this.tallAgainAt) {
+      this.tallAgainAt = Infinity;
+      this.markTall();
     }
     if (now - this.hangersFoundAt > 1500) {
       this.hangersFoundAt = now;

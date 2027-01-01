@@ -241,6 +241,13 @@ function real(group: THREE.Group, kind: string, x: number, z: number, yaw = 0, y
   return piece;
 }
 
+/** The floor it all takes, half widths and half lengths (the service marks its own counter, stove and tables) */
+export const bukaFloor = (): Array<[number, number, number, number]> => [
+  [-HW + 0.7, 1.5, 0.55, 1.6], [-HW + 0.7, 5.5, 0.55, 1.6], [-HW + 0.4, -4.4, 0.32, 2.2], [-6.8, -9.9, 0.2, 0.2], [-6.75, -7.6, 0.45, 0.5],
+  [HW - 2.37, -HL + 0.28, 0.45, 0.18], [HW - 0.7, -HL + 0.5, 0.45, 0.4], [HW - 0.6, 8.5, 0.22, 0.27], [HW - 0.7, 9.6, 0.3, 0.3], [-HW + 0.55, HL - 0.6, 0.3, 0.35],
+  [-4.3, 8.2, 0.65, 1.25], [4.2, 6.2, 0.65, 1.25], [6.5, 4.4, 0.22, 0.22], [-1.2, -1.6, 0.22, 0.22], [-1.9, HL - 0.6, 0.2, 0.2],
+];
+
 /** Mama Put's furniture (tools/rooms/rooms.mjs): the kitchen behind its counter, the benches, two more tables, crates */
 export function furnishMamaPut(parts: Map<string, THREE.BufferGeometry>): THREE.Object3D[] {
   const S = Math.PI / 2;
@@ -288,13 +295,13 @@ export function dressMamaPut(b: Builder, group: THREE.Group): THREE.Object3D[] {
   group.add(screen);
 
   // The menu, the posters, the calendar, the signs
-  onWall(group, menuBoard(), 'back', 1.4, 2.4);
+  onWall(group, menuBoard(), 'back', 1.4, 2.56);
   onWall(group, poster('credit'), 'back', -4, 3.1);
   // (The view cuts the side walls down to the tiles: what hangs high goes on the back wall)
   onWall(group, poster('jollof'), 'back', -6.75, 2.95);
   onWall(group, poster('calendar'), 'back', 3.6, 2.2);
-  onWall(group, poster('god'), 'back', 1.4, 3.8);
-  onWall(group, poster('naija'), 'back', -0.95, 2.0);
+  onWall(group, poster('god'), 'back', HW - 2.3, 3.5);
+  onWall(group, poster('naija'), 'back', -0.95, 2.06);
 
   real(group, 'wall_clock', -1.5, -HL + 0.05, 0, 3.15);
 

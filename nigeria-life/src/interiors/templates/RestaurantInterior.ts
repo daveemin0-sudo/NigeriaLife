@@ -7,7 +7,7 @@ import type { NavGrid } from '../../interactions/NavGrid';
 import { BukaService, COUNTER_FRONT, WAITER_POST, COOK_POST } from '../buka/BukaService';
 import { Fitting, assemble } from '../real/RoomKit';
 import { Builder } from '../../world/kit/ArchKit';
-import { BUKA_ROOM, dressMamaPut, furnishMamaPut } from '../buka/BukaDressing';
+import { BUKA_ROOM, bukaFloor, dressMamaPut, furnishMamaPut } from '../buka/BukaDressing';
 import { dressFloorPbr } from '../../housing/real/RoomMaterials';
 
 /** A buka, not a hall: 15 m across, so it is full (see BukaDressing) */
@@ -229,6 +229,7 @@ export class RestaurantInterior {
       interactionPoint: worldPoint(0, 9.7),
     });
 
+    for (const [x, z, hw, hl] of bukaFloor()) this.nav.blockRect(x, z, hw, hl);
     const dress = new Builder().around(0, 0);
     this.fanBlades = dressMamaPut(dress, this.group);
     for (const part of dress.buildRoom('mama put dressing', ROOM.width, ROOM.length, { roughness: 0.62 })) this.group.add(part);

@@ -164,7 +164,7 @@ export function dressHospital(group: THREE.Group): void {
   // The monitor by the first bed, the pharmacy's and reception's names
   const screen = monitorScreen();
   screen.scale.setScalar(0.84);
-  put(group, screen, -4.87, 1.43, -5.92);
+  put(group, screen, -5.04, 1.43, -5.92);
   put(group, board(1.9, 0.36, 400, (g, W, H) => {
     g.fillStyle = '#15803d';
     g.fillRect(0, 0, W, H);
@@ -196,11 +196,18 @@ export function dressHospital(group: THREE.Group): void {
 const S = Math.PI / 2;
 /** Where the beds stand, heads to the back: two behind curtains, and the open ward along the back wall */
 const BEDS: Array<[number, number]> = [[-6, -5], [-1.5, -5], [-7.2, -9.5], [-4.6, -9.5], [-2.0, -9.5]];
+const CURTAINS = [-7.35, -4.65, -2.85, -0.15];
+/** Where each station is stood at, and each of its people spoken to, from */
+export const HOSPITAL_STANDS: Record<string, [number, number]> = {
+  hosp_reception: [-4, 5.1], hosp_doctor_desk: [6, -3.8], hosp_ward_bed: [-6, -3.4], hosp_pharmacy: [7, 4.15],
+  npc_nurse_chidinma: [-3.3, 5.1], npc_dr_adeleke: [6.6, -3.8], npc_pharmacist_kemi: [6.4, 4.15],
+};
 /** The floor the furniture takes, half widths and half lengths */
 export const hospitalFloor = (): Array<[number, number, number, number]> => [
+  ...CURTAINS.map((x): [number, number, number, number] => [x, -5.1, 0.06, 1.66]),
   ...BEDS.map(([x, z]): [number, number, number, number] => [x, z, 0.52, 1.08]),
-  [-4, 4.05, 1.8, 0.5], [6, -5, 1.0, 0.45], [5.0, -3.75, 0.28, 0.28], [-1, 3.3, 1.8, 0.35], [-5.1, 6.5, 1.8, 0.35], [4.6, -1.0, 1.8, 0.35],
-  [7, 3.35, 1.08, 0.27], [7, 1.85, 1.12, 0.3], [7.7, -8.7, 0.42, 1.0], [4.7, -9.9, 0.25, 0.3], [3.1, -10.45, 0.5, 0.33], [-8.05, 5.3, 0.2, 0.2],
+  [-4, 4.05, 1.8, 0.5], [6, -5, 1.0, 0.45], [5.0, -3.75, 0.28, 0.28], [-0.45, 3.35, 1.7, 0.35], [-5.1, 6.5, 1.8, 0.35], [4.6, -1.0, 1.8, 0.35],
+  [7, 3.35, 1.08, 0.27], [7, 1.85, 1.12, 0.3], [7.5, -8.7, 0.62, 1.0], [4.7, -9.9, 0.25, 0.3], [3.1, -10.45, 0.5, 0.33], [-8.05, 5.3, 0.2, 0.2],
   [2.8, 8.8, 0.38, 0.45], [-2.4, 8.9, 0.14, 0.14], [-3.9, -5.6, 0.35, 0.25], [-4.9, -6.05, 0.3, 0.25],
 ];
 
@@ -214,14 +221,14 @@ export function furnishHospital(parts: Map<string, THREE.BufferGeometry>, at: { 
   const low: Put[] = [
     ...BEDS.slice(1).map(([x, z]): Put => ['wardbed', x, z]),
     ...BEDS.map(([x, z]): Put => ['locker', x - 0.85, z - 0.85]),
-    ['seats4', -1, 3.4], ['seats4', -5.1, 6.5, Math.PI], ['seats4', 4.6, -1.0, Math.PI],
-    ['couch', 7.7, -8.7], ['cabinet', 2.85, -10.45], ['cabinet', 3.35, -10.45], ['dispenser', -8.05, 5.3, S], ['wheelchair', 2.8, 8.8, 0.5], ['gelstand', -2.4, 8.9, Math.PI],
+    ['seats4', -0.45, 3.4], ['seats4', -5.1, 6.5, Math.PI], ['seats4', 4.6, -1.0, Math.PI],
+    ['couch', 7.7, -8.7, Math.PI], ['cabinet', 2.85, -10.45], ['cabinet', 3.35, -10.45], ['dispenser', -8.05, 5.3, S], ['wheelchair', 2.8, 8.8, 0.5], ['gelstand', -2.4, 8.9, Math.PI],
     ['trolleymed', -3.9, -5.6, 0.2],
   ];
   const out = [assemble(parts, 'hospital floor', low)];
   // (tall, each by itself, so that one that comes between the eye and the player can give way)
-  for (const x of [-7.35, -4.65, -2.85, -0.15]) out.push(assemble(parts, 'curtain', [['curtain', x, -5.1]]));
-  out.push(assemble(parts, 'by the beds', [['drip', -0.65, -5.85], ['monitor', -4.85, -6.0], ['drip', -6.35, -10.2], ['scale', 4.7, -9.9]]));
+  for (const x of CURTAINS) out.push(assemble(parts, 'curtain', [['curtain', x, -5.1]]));
+  out.push(assemble(parts, 'by the beds', [['drip', -0.65, -5.85], ['monitor', -5.02, -6.0], ['drip', -6.35, -10.2], ['scale', 4.7, -9.9]]));
   out.push(assemble(parts, 'pharmacy shelf', [['wallshelf', 7, 1.5, 0, 0, [0.5, 1, 0.9]]],
     stockShelves(['amoxin', 'painkiller', 'gauze', 'malaria', 'vitamin', 'syrup', 'saline', 'gloves', 'painkiller'], [0.13, 0.5, 0.86, 1.22, 1.58], -1.03, 1.03, 0.46).map(([n, x, y, z, t]): Placed => [n, x + 7, y, z + 1.5, t])));
   return out;

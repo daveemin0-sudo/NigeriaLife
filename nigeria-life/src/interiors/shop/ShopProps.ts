@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Product, ShelfSectionDef } from './ShopCatalog';
 import { GOODS, type GoodName, type Placed, type Unit, goodShape, goodSize, goodsMaterial, stockShelves, takeable } from '../real/Goods';
 import { assemble, fromKit } from '../real/RoomKit';
@@ -28,7 +29,7 @@ export function createProductMesh(product: Product): THREE.Mesh {
 }
 
 /** A name board: white letters on the shop's blue, a yellow line under them */
-function sign(text: string, w: number, h: number, ground: string): THREE.Mesh {
+function sign(text: string, w: number, h: number, ground: string, bothSides = false): THREE.Mesh {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = Math.round((512 * h) / w);
@@ -46,7 +47,9 @@ function sign(text: string, w: number, h: number, ground: string): THREE.Mesh {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: texture, roughness: 0.5, side: THREE.DoubleSide }));
+  // (read from the aisle behind as well: a second face, not the first one seen through, which reads backwards)
+  const face = new THREE.PlaneGeometry(w, h).translate(0, 0, 0.008);
+  return new THREE.Mesh(bothSides ? mergeGeometries([face, face.clone().rotateY(Math.PI)]) : face, new THREE.MeshStandardMaterial({ map: texture, roughness: 0.5 }));
 }
 
 export interface ShelfUnit {
@@ -99,7 +102,7 @@ export function createShelfUnit(section: ShelfSectionDef, fridge: boolean): Shel
   const { mesh, units } = takeable(taken, rest);
   mesh.name = 'goods';
   group.add(mesh);
-  const board = sign(section.name, stand.sign.w, stand.sign.h, fridge ? '#0d5c9c' : '#1d5fae');
+  const board = sign(section.name, stand.sign.w, stand.sign.h, fridge ? '#0d5c9c' : '#1d5fae', stand === STANDS.island);
   board.position.set(0, stand.sign.y, stand.sign.z);
   group.add(board);
 

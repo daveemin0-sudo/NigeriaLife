@@ -93,7 +93,8 @@ export function dressPolice(group: THREE.Group): void {
   group.add(dado(HW, HL, { from: [30, 54, 120], to: [30, 54, 120], height: 1.2 }));
 
   // The back wall: the motto under the flag, the numbers to call, no bribes, the roster; cabinets and a clock
-  put(group, motto(), 0, 1.85, -HL + 0.03);
+  // (over the flag, which stands before the wall)
+  put(group, motto(), 0, 2.9, -HL + 0.03);
   put(group, notice('EMERGENCY', '112', 'Lagos: 767\nCall any time, it is free', '#dc2626'), -4.2, 2.5, -HL + 0.03);
   put(group, notice('SAY NO TO', 'BRIBE', 'Report any officer who asks\nPCRRU: 0805 700 0001', '#f8fafc', '#b91c1c'), -2.9, 2.5, -HL + 0.03);
   put(group, roster(), 3.0, 2.55, -HL + 0.03);
@@ -180,7 +181,7 @@ export function furnishPolice(parts: Map<string, THREE.BufferGeometry>, at: { co
   const low: Put[] = [
     ['desk', -4, 2.3], ['computer', -4.5, 2.4, 0, 0.768], ['papers', -3.4, 2.4, 0.1, 0.768], ['papers', -3.1, 2.35, 0.5, 0.768, [1, 1.4, 1]], ['pens', -3.85, 2.5, 0, 0.768],
     ['plasticgreen', -5.5, 3.3, Math.PI - 0.3, 0, [1.05, 1.08, 1.05]], ['officechair', -5.35, 1.2, 0.7],
-    ['bench', 0, 5, 0, 0, [1.45, 1, 1]], ['bench', 3.5, 7.2], ['bench', 8.8, 2.6, -S], ['queue', -1.5, 3.2], ['queue', 1.5, 3.2], ['belt', 0, 3.2],
+    ['bench', 0, 5, Math.PI, 0, [1.45, 1, 1]], ['bench', 3.5, 7.2, Math.PI], ['bench', 8.8, 2.6, -S], ['queue', -1.5, 3.2], ['queue', 1.5, 3.2], ['belt', 0, 3.2],
     ...[0, 1, 2, 3, 4].map((i): Put => ['cabinet', 3.95 + i * 0.5, -10.45]),
     ['table4', -7.9, 6.6], ['evidence', -7.9, 6.5, 0, 0.765], ['dispenser', -8.95, 9.0, S],
   ];

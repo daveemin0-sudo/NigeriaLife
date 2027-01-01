@@ -417,7 +417,7 @@ export class InteriorManager {
     await this.getActiveTemplate()?.ready?.();
     // Open-air places have no walls — cutaway would only hide scenery
     if (activeGroup && !target.openAir) {
-      this.cutaway.attach(activeGroup, target.interiorOrigin);
+      this.cutaway.attach(activeGroup, target.interiorOrigin, target.type === 'residence');
       this.cutaway.update(0, cameraManager.camera, player.position, true);
     }
 

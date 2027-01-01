@@ -1,6 +1,7 @@
 import { POLICE_ROOM, dressPolice, furnishPolice, policeFloor } from '../places/PoliceDressing';
 import { Fitting } from '../real/RoomKit';
 import { dressFloorPbr } from '../../housing/real/RoomMaterials';
+import { MallPlayer } from '../mall/MallCrowd';
 import * as THREE from 'three';
 import type { InteriorDefinition } from '../InteriorTypes';
 import { InteriorPrefabs } from '../InteriorPrefabs';
@@ -129,7 +130,7 @@ export class PoliceInterior {
           name: 'Kazeem',
           role: 'Inmate',
           title: 'Detained Citizen',
-          relativePosition: new THREE.Vector3(6, 0, -5),
+          relativePosition: new THREE.Vector3(4.6, 0, -2.85), // At the bars, beside the gate
           rotationY: 0,
           outfitColor: 0xf97316, // Orange detention uniform
           dialogueGreeting: 'Bros abeg help me pay bail! They held me for driving one-way near Ikeja bus stop! Help a brother out!',
@@ -158,6 +159,15 @@ export class PoliceInterior {
     this.isBuilt = true;
     this.build3DInterior();
     return true;
+  }
+
+  /** Where each is stood at from: the public's side of a counter, the hall's side of the bars */
+  private standAt(id: string): THREE.Vector3 {
+    // (somebody held in the cell uses its card, and talks to who is in there, from the inside)
+    const [me, o] = [MallPlayer.at(), this.group.position];
+    if (/cell|kazeem/.test(id) && me && Math.abs(me.x - o.x - 6) < 3.2 && Math.abs(me.z - o.z + 5) < 2.7) return new THREE.Vector3(o.x + 6, 0, o.z - 4.3);
+    const [x, z] = ({ police_front_desk: [-4, -2.8], npc_sgt_danladi: [-3.3, -2.8], npc_constable_emeka: [-4, 3.35], police_holding_cell: [6, -1.6], npc_suspect_kazeem: [4.6, -1.6] } as Record<string, [number, number]>)[id];
+    return new THREE.Vector3(this.group.position.x + x, 0, this.group.position.z + z);
   }
 
   private build3DInterior(): void {
@@ -190,11 +200,11 @@ export class PoliceInterior {
     this.group.add(frontDesk, cell);
     dressPolice(this.group);
     for (const [x, z, hw, hl] of policeFloor()) this.nav.blockRect(x, z, hw, hl);
-    this.nav.clearRect(0, 9, 0.8, 0.8);
-    this.nav.clearRect(-4, -4 + 1.2, 0.5, 0.5);
+    // (somebody held in the cell stands in the middle of it)
     this.nav.clearRect(6, -5 + 1.5, 0.6, 0.6);
 
     // 5. Build NPCs
+    const standAt = (id: string) => this.standAt(id);
     for (const npcDef of this.def.npcs) {
       const npcMesh = new InteriorNPCMesh(npcDef);
       this.npcs.push(npcMesh);
@@ -206,11 +216,7 @@ export class PoliceInterior {
         name: `${npcDef.name} (${npcDef.title})`,
         category: 'Police Personnel',
         description: npcDef.dialogueGreeting,
-        interactionPoint: new THREE.Vector3(
-          this.group.position.x + npcDef.relativePosition.x,
-          0,
-          this.group.position.z + npcDef.relativePosition.z + 1.2
-        ),
+        get interactionPoint() { return standAt(npcDef.id); },
       });
     }
 
@@ -226,11 +232,7 @@ export class PoliceInterior {
         name: station.name,
         category: station.category,
         description: station.description,
-        interactionPoint: new THREE.Vector3(
-          this.group.position.x + station.relativePosition.x,
-          0,
-          this.group.position.z + station.relativePosition.z
-        ),
+        get interactionPoint() { return standAt(station.id); },
       });
     }
   }
