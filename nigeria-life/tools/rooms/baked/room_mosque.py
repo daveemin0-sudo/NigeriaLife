@@ -96,7 +96,7 @@ for s in (-1, 1): beams(R, [], [-7.4, -3.2, 1.0, 5.2], s * 6.2 - 0 if s > 0 else
 for s, zz in ((1, 4.0), (1, 7.0)): R.box(12, .2, .32, 0, TOP - .2, zz, 0xefe8d8, 'plaster', group='over', skip=((1, 1),))
 for xx in (-2.2, 2.2): R.box(.32, .2, Z - 1.5, xx, TOP - .2, (Z + 1.5) / 2, 0xefe8d8, 'plaster', group='over', skip=((1, 1),))
 for side, a, b in (('left', -Z, Z), ('right', -Z, Z), ('back', -X, X), ('front', -X, X)): straight(R, side, -X if side in ('left', 'back') and side == 'left' else X if side == 'right' else -Z if side == 'back' else Z, a, b, TOP, [(.22, 0), (.22, -.03), (.15, -.05), (.10, -.10), (.06, -.13), (0, -.14)], 0xf1ebdd, 'plaster', group='over')
-R.lathe([(RAD + .34, -.0), (RAD + .30, -.07), (RAD + .14, -.09), (RAD + .05, -.05), (RAD, .0)], CX, TOP, CZ, 0xf1ebdd, 'plaster', n=64, group='over', longest=.7, inward=False)
+R.lathe([(RAD, .0), (RAD + .05, -.05), (RAD + .14, -.09), (RAD + .30, -.07), (RAD + .34, -.0)], CX, TOP, CZ, 0xf1ebdd, 'plaster', n=64, group='over', longest=.7, inward=False)
 R.lathe([(RAD + .1, -.088), (RAD + .03, -.075), (RAD - .03, -.03), (RAD - .03, .05)], CX, TOP, CZ, GOLD, 'gold', n=64, group='over', longest=.7, inward=True)
 n = 20  # the drum and its windows
 for k in range(n):

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { assetUrl } from '../../assets/assetUrl';
 import { outsideLight } from './RoomShell';
 
 /**
@@ -226,20 +227,10 @@ export const daylight = (): THREE.MeshBasicMaterial => {
   material.color = outsideLight;
   return material;
 };
-/** The hotel's garden through the glass by its pool: lawn, palms and hibiscus, soft as things are behind a window */
+let gardenPicture: THREE.Texture | null = null;
+/** The hotel's garden through the glass by its pool: palms, bushes and a lawn in the sun (tools/rooms/baked/garden.py) */
 export const garden = (): THREE.MeshBasicMaterial => {
-  const material = new THREE.MeshBasicMaterial({ map: once('garden', () => canvasOf(768, 360, (g) => {
-    const roll = dice(149), [w, h] = [768, 360], sky = g.createLinearGradient(0, 0, 0, 200); sky.addColorStop(0, '#a9c8e6'); sky.addColorStop(1, '#eef3ef'); g.fillStyle = sky; g.fillRect(0, 0, w, h);
-    g.filter = 'blur(3px)';
-    for (const [y, c, n] of [[196, 124, 90], [226, 112, 110], [252, 104, 120]] as const) for (let i = 0; i < n; i++) { const x = roll() * w, r = 14 + roll() * 22; g.beginPath(); g.ellipse(x, y + roll() * 26, r, r * 0.8, 0, 0, 7); g.fillStyle = `hsl(${c - 18 + roll() * 20} ${26 + roll() * 20}% ${(252 - y) * 0.28 + 22 + roll() * 14}%)`; g.fill(); }
-    for (const [x, y, s] of [[90, 268, 1.1], [300, 262, 0.85], [470, 272, 1.25], [690, 264, 0.95]]) {
-      g.strokeStyle = '#6a5a44'; g.lineWidth = 9 * s; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 8 * s, y - 90 * s, x - 4 * s, y - 160 * s); g.stroke();
-      for (let i = 0; i < 13; i++) { const a = -Math.PI + (i / 12) * Math.PI + (roll() - 0.5) * 0.2, l = (62 + roll() * 20) * s, [tx, ty] = [x - 4 * s + Math.cos(a) * l, y - 160 * s + Math.sin(a) * l * 0.55 + 22 * s]; g.strokeStyle = `hsl(${88 + roll() * 26} 36% ${26 + roll() * 16}%)`; g.lineWidth = 6 * s; g.beginPath(); g.moveTo(x - 4 * s, y - 160 * s); g.quadraticCurveTo(x - 4 * s + Math.cos(a) * l * 0.6, y - 160 * s + Math.sin(a) * l * 0.8, tx, ty); g.stroke(); }
-    }
-    const lawn = g.createLinearGradient(0, 262, 0, h); lawn.addColorStop(0, '#7f9a52'); lawn.addColorStop(1, '#5d8038'); g.fillStyle = lawn; g.fillRect(0, 270, w, h - 270);
-    for (let i = 0; i < 70; i++) { const x = roll() * w; g.beginPath(); g.ellipse(x, 274 + roll() * 10, 12 + roll() * 12, 9, 0, 0, 7); g.fillStyle = `hsl(${100 + roll() * 20} 34% ${24 + roll() * 12}%)`; g.fill(); if (i % 2) { g.beginPath(); g.arc(x + roll() * 10, 270 + roll() * 8, 3.4, 0, 7); g.fillStyle = ['#d6336c', '#f08a24', '#f4f0e8'][i % 3]; g.fill(); } }
-    g.fillStyle = '#cfc4ac'; g.fillRect(0, 318, w, 16);
-  })), fog: false });
+  const material = new THREE.MeshBasicMaterial({ map: gardenPicture ??= Object.assign(new THREE.TextureLoader().load(assetUrl('textures/rooms/garden.webp')), { colorSpace: THREE.SRGBColorSpace }), fog: false });
   material.color = outsideLight;
   return material;
 };
