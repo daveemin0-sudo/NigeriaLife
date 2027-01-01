@@ -134,6 +134,8 @@ export async function run(browser, check) {
     return Math.abs(p.x) < 60 ? [Math.round(p.x), Math.round(p.z)] : null;
   });
   check('from the port, the guide to the suya man takes the player back to Broad Street', !!suya, suya);
+  // (the ride goes on to the kerb: whoever is on it cannot be put down somewhere else until it is over)
+  await page.evaluate(async () => { const g = window.game; for (let i = 0; i < 40 * 30 && (g.roadRideExperience.isActive || g.rides.ride); i++) { g.advance(1 / 30); if (i % 10 === 0) await new Promise((r) => setTimeout(r, 4)); } });
   await go(10, 0);
   const far = await page.evaluate(() => { const g = window.game; g.hud.onWalkTo({ x: -491, z: 130 }); g.advance(0.1); return { moving: g.player.isMoving, said: document.body.textContent.includes('too far to walk') }; });
   check('a walk from the island to Apapa is refused, and the player told why', !far.moving && far.said, far);

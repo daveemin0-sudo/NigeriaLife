@@ -21,3 +21,8 @@ were taken from public GitHub copies that carry the Sketchfab licence record bes
   (copy: ClydeMondero/grab-rescue). Changed: LASAMBUS colours and markings, back doors hung on hinges, a fitted inside, fewer triangles.
 - "Hospital Stretcher Trolley" by UsmanAzhar2256, https://sketchfab.com/3d-models/hospital-stretcher-trolley-edfeb93b201b4c8da2c7a4fb5dea090c
   (copy: simnova/OpenClinXR). Changed: legs that fold, wheels on their own, fewer triangles.
+
+## Apapa Port (December 2026)
+
+The container ship, the harbour tug, the reach stacker, the forklift and the old lorry in `public/models/port/` are
+made for the game: `tools/port/port.mjs`. Nothing in them comes from elsewhere; the shipping lines' names are invented.

@@ -33,7 +33,7 @@ export interface Landmark {
   /** Doors that lead to a room inside, by the id of the room's building */
   streetDoors?: StreetDoor[];
   /** Called every frame while its city is being shown. `hour` is the game clock, 0 to 24. */
-  update?(delta: number, hour: number): void;
+  update?(delta: number, hour: number, player?: THREE.Vector3): void;
   /** What is going on there now, in plain values, for anything that wants to show or check it. */
   status?(): Record<string, unknown>;
 }
