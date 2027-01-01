@@ -36,12 +36,6 @@ export const venueKit = () => (venues ??= Promise.all([roomKit(), partsOf('rooms
   if (!own.size || !all.size) { venues = null; return new Map(); }
   return (parts = new Map([...(parts ?? []), ...all, ...own]));
 }));
-/** The pieces of the churches, the mosque, the grand hotel and the roof (tools/rooms/halls.mjs), with the bars' */
-let halls: Promise<Map<string, THREE.BufferGeometry>> | null = null;
-export const hallKit = () => (halls ??= Promise.all([venueKit(), partsOf('rooms/halls')]).then(([all, own]) => {
-  if (!own.size || !all.size) { halls = null; return new Map(); }
-  return (parts = new Map([...(parts ?? []), ...all, ...own]));
-}));
 /** Something small made of the kit in the middle of things (a basket, a bag), once the kit is here */
 export const fromKit = (name: string): THREE.Group | null => (parts?.has(name) ? assemble(parts, name, [[name, 0, 0]]) : null);
 
@@ -78,10 +72,10 @@ export class Fitting {
   private fresh = false;
   private placed = false;
   private readonly room: () => THREE.Object3D;
-  private readonly fit: (parts: Map<string, THREE.BufferGeometry>) => THREE.Object3D[];
+  private readonly fit: (parts: Map<string, THREE.BufferGeometry>, room: THREE.Object3D) => THREE.Object3D[];
   private readonly stands: () => THREE.Object3D[];
   private readonly kit: () => Promise<Map<string, THREE.BufferGeometry>>;
-  constructor(room: () => THREE.Object3D, fit: (parts: Map<string, THREE.BufferGeometry>) => THREE.Object3D[], stands: () => THREE.Object3D[] = () => [], kit = roomKit) {
+  constructor(room: () => THREE.Object3D, fit: (parts: Map<string, THREE.BufferGeometry>, room: THREE.Object3D) => THREE.Object3D[], stands: () => THREE.Object3D[] = () => [], kit = roomKit) {
     this.kit = kit;
     this.room = room;
     this.fit = fit;
@@ -91,7 +85,7 @@ export class Fitting {
     return (this.done ??= Promise.all([this.kit(), labelsReady()]).then(([parts]) => {
       if (!parts.size) { this.done = null; return; }
       for (const old of this.stands()) old.removeFromParent();
-      for (const o of this.fit(parts)) { o.traverse((c) => c.layers.set(RENDER_LAYERS.INTERIOR)); if (!o.parent) this.room().add(o); }
+      for (const o of this.fit(parts, this.room())) { o.traverse((c) => c.layers.set(RENDER_LAYERS.INTERIOR)); if (!o.parent) this.room().add(o); }
       this.fresh = this.placed = true;
     }));
   }

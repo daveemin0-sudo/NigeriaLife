@@ -15,6 +15,7 @@ import { MALE } from '../../audio/StreetAmbience';
 import type { PlaceHost } from '../../destinations/PlaceActions';
 import type { PlaceInterior } from './PlaceInterior';
 import { askAmount } from '../../ui/AmountSheet';
+import { CONGREGATION, cutCloth, wardrobe, wearOf, type Crowds, type Wear } from './CrowdClothes';
 
 /**
  * Churches and the mosque, alive. A service goes round all the time the doors are open, so
@@ -40,6 +41,7 @@ const POS = new THREE.Vector3();
 const QUAT = new THREE.Quaternion();
 const EUL = new THREE.Euler(0, 0, 0, 'YXZ');
 const ONE = new THREE.Vector3(1, 1, 1);
+const TALL = new THREE.Vector3(1, 1, 1);
 const MAT = new THREE.Matrix4();
 const HERE = new THREE.Vector3();
 
@@ -147,7 +149,8 @@ class Crowd {
   public readonly group = new THREE.Group();
   private built = false;
   /** Each pose's figures: only the first `shown` instances are drawn, `seats` saying whose each one is */
-  private readonly meshes = new Map<string, Array<{ mesh: THREE.InstancedMesh; shown: number; seats: number[] }>>();
+  private readonly meshes = new Map<string, Array<{ mesh: THREE.InstancedMesh; shown: number; seats: number[]; wear?: { set(k: number, w: Wear): void } }>>();
+  private readonly wears: Wear[] = [];
   private readonly where = new Map<string, Map<number, { m: number; k: number }>>();
   private readonly current: string[] = [];
   private readonly target: string[] = [];
@@ -162,8 +165,9 @@ class Crowd {
   /** Where the player sits: those around it are drawn in full, the rest of the room in the model's light copy */
   private readonly near: [number, number] | null;
 
-  constructor(name: string, looks: HumanConfig[], seats: Seat[], sets: Record<string, PoseSet>, near: [number, number] | null = null) {
+  constructor(name: string, looks: HumanConfig[], seats: Seat[], sets: Record<string, PoseSet>, near: [number, number] | null = null, /** Each in clothes of their own (not a choir, in its robes) */ clothes: Crowds | null = null) {
     this.near = near;
+    if (clothes) seats.forEach((s, i) => this.wears.push(wearOf(clothes, i, looks[s.look].gender === 'female')));
     this.looks = looks;
     this.seats = seats;
     this.sets = sets;
@@ -201,14 +205,16 @@ class Crowd {
         if (!mine.length) continue;
         const geo = bakeToGeometry(holder, { congregation: true, far });
         if (!geo) continue;
-        const mesh = new THREE.InstancedMesh(geo, PEOPLE, mine.length);
+        const own = this.wears.length > 0;
+        if (own) cutCloth(geo, look.outfitColor as number);
+        const mesh = new THREE.InstancedMesh(geo, own ? CONGREGATION : PEOPLE, mine.length);
         mesh.name = `${this.group.name}: ${name}`;
         mesh.frustumCulled = false;
         mesh.visible = false;
         mesh.count = 0;
         this.group.add(mesh);
         const list = this.meshes.get(name) ?? [];
-        list.push({ mesh, shown: 0, seats: [] });
+        list.push({ mesh, shown: 0, seats: [], wear: own ? wardrobe(geo, mine.length) : undefined });
         this.meshes.set(name, list);
         const map = this.where.get(name) ?? new Map<number, { m: number; k: number }>();
         mine.forEach((i, k) => map.set(i, { m: list.length - 1, k }));
@@ -259,6 +265,7 @@ class Crowd {
       at.k = entry.shown++;
       entry.seats[at.k] = i;
       entry.mesh.setMatrixAt(at.k, this.place(i, this.sets[name], 0, 0));
+      entry.wear?.set(at.k, this.wears[i]);
     } else {
       // The last one drawn takes this one's place, so nobody who has left a pose is still sent to be drawn
       const last = --entry.shown;
@@ -266,6 +273,7 @@ class Crowd {
         const moved = entry.seats[last];
         entry.mesh.getMatrixAt(last, MOVED);
         entry.mesh.setMatrixAt(at.k, MOVED);
+        entry.wear?.set(at.k, this.wears[moved]);
         entry.seats[at.k] = moved;
         this.where.get(name)!.get(moved)!.k = at.k;
       }
@@ -282,9 +290,14 @@ class Crowd {
     const twist = sway * Math.sin(this.clock * 2.6 + phase);
     const lift = bob * Math.abs(Math.sin(this.clock * 3.3 + phase));
     POS.set(s.x + Math.sin(s.yaw) * f, (s.y ?? 0) + lift, s.z + Math.cos(s.yaw) * f);
-    EUL.set(0, s.yaw + twist, twist * 0.3);
-    QUAT.setFromEuler(EUL);
-    return MAT.compose(POS, QUAT, ONE);
+    if (!this.wears.length) {
+      EUL.set(0, s.yaw + twist, twist * 0.3);
+      return MAT.compose(POS, QUAT.setFromEuler(EUL), ONE);
+    }
+    // (nobody is as tall as the next one, nor turned just as they are)
+    const own = ((i * 4513) % 97) / 97, tall = 0.94 + 0.11 * own;
+    EUL.set(0, s.yaw + twist + (this.jitter[i] - 0.5) * 0.14, twist * 0.3);
+    return MAT.compose(POS, QUAT.setFromEuler(EUL), TALL.set(tall * (0.97 + 0.08 * this.jitter[i]), tall, tall));
   }
 
   /** How many people are shown in each pose (for the tests) */
@@ -826,7 +839,7 @@ class Church {
           hymn: { pose: { legs: 'stand', arms: 'palms' }, forward: stand },
           kneel: { pose: { legs: 'kneel', arms: 'palms' }, forward: 0.62 },
         };
-    this.crowd = new Crowd(`congregation ${key}`, CHURCH_LOOKS, seats, sets, this.playerSeat);
+    this.crowd = new Crowd(`congregation ${key}`, CHURCH_LOOKS, seats, sets, this.playerSeat, plan.style === 'pentecostal' ? 'arena' : 'church');
     this.group.add(this.crowd.group);
 
     const choirSeats: Seat[] = plan.choir.seats.map(([x, z], i) => ({ x, z, yaw: 0, y: plan.stageY, look: i % 2 }));
@@ -1400,7 +1413,7 @@ class Mosque {
     });
     const sets: Record<string, PoseSet> = {};
     for (const [name, pose] of Object.entries(POSES)) sets[name] = { pose, headY: name === 'salamR' ? 0.95 : name === 'salamL' ? -0.95 : 0 };
-    this.crowd = new Crowd(`congregation ${key}`, MOSQUE_LOOKS, seats, sets, this.playerSpot);
+    this.crowd = new Crowd(`congregation ${key}`, MOSQUE_LOOKS, seats, sets, this.playerSpot, 'mosque');
     this.group.add(this.crowd.group);
     this.addCards();
   }
@@ -1408,7 +1421,7 @@ class Mosque {
   private build(): void {
     if (this.built) return;
     this.built = true;
-    if (!this.room.furnished) this.group.add(this.plain());
+    if (!this.room.furnished) { const plain = this.plain(); this.group.add(plain); this.room.standIns.push(plain); }
     this.crowd.build();
     this.crowd.go(['sit'], 0);
     this.imam = new Figure(this.group, `${this.key}-imam`, 'Imam Abdullahi', MEN(0xf8fafc, 'agbada', { hairstyle: 'fila', skinTone: '#4a2e1c' }), [0, -7.3], Math.PI);

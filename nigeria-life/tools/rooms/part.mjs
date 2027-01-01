@@ -27,7 +27,7 @@ export function part(name, build, { reach = 0.9 } = {}) {
   // (what gives light is not darkened by what stands near it)
   const lit = [...m.parts].filter(([n]) => n.endsWith('|glow'));
   for (const [n] of lit) m.parts.delete(n);
-  shade(m.parts, { reach, dusty: false });
+  if (!process.env.RAW_KIT) shade(m.parts, { reach, dusty: false });
   for (const [n, mats] of [...m.parts, ...lit]) all.set(n, mats);
 }
 

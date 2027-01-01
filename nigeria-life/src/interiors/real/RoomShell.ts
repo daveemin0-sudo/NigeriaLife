@@ -153,7 +153,10 @@ const outside = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
 /** (its colour is shared with whatever else has daylight behind it) */
 export const outsideLight = outside.color;
 /** The light out there: 1 at noon, next to nothing at night. Called as the player goes in, and now and then after */
+let dayNow = 1;
+export const dayOutside = () => dayNow;
 export function setOutsideLight(day: number): void {
+  dayNow = day;
   outside.color.setRGB(0.05 + 1.05 * day, 0.06 + 1.04 * day, 0.1 + 1.0 * day);
 }
 

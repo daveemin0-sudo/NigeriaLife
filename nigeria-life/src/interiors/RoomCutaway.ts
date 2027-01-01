@@ -170,7 +170,7 @@ export class RoomCutaway {
       else roots.push(root);
     }
     for (const root of roots) {
-      if (root === shell || root === this.overhead || root.name === 'interior_ground_plot' || root.name.startsWith('interior_npc_') || root.name.startsWith('upper_wall_')) continue;
+      if (root === shell || root === this.overhead || root.name === 'interior_ground_plot' || root.name === 'lit_room' || root.name.startsWith('interior_npc_') || root.name.startsWith('upper_wall_')) continue;
       // People are never cut away (faded, a person showed as a head over a pair of legs): staff, guests, anyone
       let person = false;
       root.traverse((child) => { if ((child as THREE.SkinnedMesh).isSkinnedMesh || RigRegistry.entryOfGroup(child)) person = true; });

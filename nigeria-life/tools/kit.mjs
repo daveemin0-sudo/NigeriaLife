@@ -1,5 +1,6 @@
 // kit.mjs : what the shaped models are made with: sheets through rows of points, bent tubes, rounded boxes, each with a
 // colour; the shade in their corners from rays cast; and the writing of a small file. Used by vehicles/keke.mjs, street/stalls.mjs
+import { writeFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -99,6 +100,13 @@ export function shade(parts, { reach = 1.1, dusty = true } = {}) {
   }
 }
 
+/** One file to a part: nine numbers a corner (where, which way it faces, its colour), then the number of its shape */
+function raw(dir, name, list) {
+  const out = [];
+  list.forEach((g, n) => { const [p, q, c] = ['position', 'normal', 'color'].map((k) => g.attributes[k].array); for (let i = 0; i < p.length; i += 3) out.push(p[i], p[i + 1], p[i + 2], q[i], q[i + 1], q[i + 2], c[i], c[i + 1], c[i + 2], n); });
+  writeFileSync(`${dir}/${name}.bin`, new Float32Array(out));
+}
+
 export async function write(parts, file, { far = false, looks = {}, ratio = 0.3, rough = false } = {}) {
   await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.ready;
   const doc = new Document();
@@ -113,17 +121,19 @@ export async function write(parts, file, { far = false, looks = {}, ratio = 0.3,
       // The big sheets are made of fewer pieces than they were shaped with; what is small keeps every edge
       // (`rough`: to be seen from across a room, where nothing needs its edges)
       const small = (g) => !rough && (g.computeBoundingSphere(), g.boundingSphere.radius < 0.13);
-      const lighter = (g) => {
+      const lighter = (g, part = ratio, most = rough ? 0.02 : 0.0012) => {
         const t = new Document(), b = t.createBuffer(), acc = (type, a) => t.createAccessor().setType(type).setArray(a).setBuffer(b);
         const prim = t.createPrimitive().setIndices(acc('SCALAR', new Uint32Array(g.index.array)));
         for (const [k, n] of [['POSITION', 'position'], ['NORMAL', 'normal'], ['COLOR_0', 'color']]) prim.setAttribute(k, acc('VEC3', g.attributes[n].array));
-        simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio, error: rough ? 0.02 : 0.0012, lockBorder: false });
+        simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio: part, error: most, lockBorder: false });
         compactPrimitive(prim);
         const o = new THREE.BufferGeometry();
         for (const [k, n] of [['POSITION', 'position'], ['NORMAL', 'normal'], ['COLOR_0', 'color']]) o.setAttribute(n, new THREE.BufferAttribute(prim.getAttribute(k).getArray(), 3));
         o.setIndex(new THREE.BufferAttribute(prim.getIndices().getArray(), 1));
         return o.toNonIndexed();
       };
+      // (for tools/rooms/baked: every shape on its own, as it was made and painted)
+      if (process.env.RAW_KIT) { raw(process.env.RAW_KIT, name, list.map((g) => { const n = (g.index?.count ?? g.attributes.position.count) / 3; return n < 90 ? g : lighter(mergeVertices(g, 2e-4), n > 150 ? 0.36 : 0.6, n > 150 ? 0.012 : 0.006); })); continue; }
       const whole = [];
       if (far) whole.push(...list);
       else {
