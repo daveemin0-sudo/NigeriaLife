@@ -152,6 +152,9 @@ def export(room, got, panos, things, wide, tall, lamp_level, day_level, face, pa
         col = {}
         for p in passes:
             L = got[g, p] * gain[p]; grey = L @ [.2126, .7152, .0722]; metal = v['M'][:, 2:3]
+            for x, z, r, y0, y1, k in getattr(room, 'even', ()):       # a lamp's shade: lit from within, the same all over
+                m = (np.hypot(v['P'][:, 0] - x, v['P'][:, 2] - z) < r) & (v['P'][:, 1] > y0) & (v['P'][:, 1] < y1)
+                if m.any(): L[m] = k * level[p] * np.array([1.18, 1, .74]) * (1 - .25 * np.abs((v['P'][m, 1] - y0) / (y1 - y0) * 2 - 1))[:, None]
             col[p] = v['T'] * (L * (1 - metal) + metal * np.clip(.25 + .9 * grey / level[p], 0, 1.25)[:, None])
         out(g, 'lit', dict(position=v['P'].astype(np.float32), normal=v['N'].astype(np.float32), uv=v['UV'].astype(np.float32), matter=np.round(v['M'] * [1, 255, 255, 255]).clip(0, 255).astype(np.uint8), **{p: root(col[p]) for p in passes}, index=v['F'].astype(np.uint32)))
     for g in dict.fromkeys(f['group'] for f in room.flats):

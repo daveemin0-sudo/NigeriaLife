@@ -81,7 +81,7 @@ R.flat('rug', (-8.0, .014, 1.25), (3.8, 0, 0), (0, 0, -3.74), 0xffffff, 'pile', 
 f = R.flats[-1]; T = f['T']; f['uv'] = np.stack([.032 + .425 * T[..., 1] / 3.74, .21 + .76 * T[..., 0] / 3.8], -1)
 R.flat('rug fringe', (-8.08, .008, 1.3), (3.96, 0, 0), (0, 0, -3.84), 0xcfc4ac, 'cloth', group='floor', per=10)
 R.model('coffee_table_marble', -6.1, -.62, 0, size=.95, of='marble', tint=0xe9e2d4); R.model('antique_vase', -5.75, -.62, 0, .43, height=.30, of='gloss'); R.put('papers', -6.45, -.6, .5, .435, [1, .3, 1], of=aim)
-for x, z in ((-8.5, -2.25), (-8.5, 1.05), (-3.75, 1.1)): R.model('standing_lamp', x, z, 0, size=1.12, of='plastic'); R.lamp('point', (x, 1.45, z), 20, (1, .76, .46), .12, when='both')
+for x, z in ((-8.5, -2.25), (-8.5, 1.05), (-3.75, 1.1)): R.model('standing_lamp', x, z, 0, size=1.12, of='plastic'); R.lamp('point', (x, 1.45, z), 20, (1, .76, .46), .12, when='both'); R.even = getattr(R, 'even', []) + [(x, z, .34, 1.27, 1.76, 2.6)]
 R.put('flowertable', 0, .2, of=furniture({0xe9dcb4: ('jacquard', 0xd9c89a), 0x1b2f4f: ('gloss', 0x1b2f4f), 0x2f5f9a: ('gloss', 0x2f5f9a), 0x24502a: ('leaf', 0x3f5f2a), 0x2f6a30: ('leaf', 0x4a6b2e), 0x3f7d3a: ('leaf', 0x4a6b2e), 0x46863c: ('leaf', 0x4a6b2e)}, rest='cloth'))
 for i, (x, z) in enumerate([(-11.2, .9), (-11.2, -4.6), (1.6, 9.2), (-1.6, 9.2), (11.2, 2.2), (11.2, 9.2)]): R.put('palm', x, z, i * 1.3, 0, 1.25 if i != 4 else 1.1, of=furniture({0xf0ece2: ('marble', 0xe4ddcf), 0x3a2a1c: ('pile', 0x2e2116)}, rest='leaf', woods={}))
 R.put('podium', 2.5, 8.3, -H, of=aim); R.put('luggagetrolley', 8.7, -4.9, .25, of=furniture(rest='leather'))
