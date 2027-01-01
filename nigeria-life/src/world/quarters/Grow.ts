@@ -44,6 +44,8 @@ export interface Growth {
   keepOut: Rect[];
   /** And no tree either (the pavements' own trees come close to the streets, so those are not in it) */
   noTrees: Rect[];
+  /** And what of it the paved ground before the fronts stops at too: all of it, unless told (the stalls of a market stand on it) */
+  unpaved?: Rect[];
   onLand(r: Rect): boolean;
   /** Where its streets are cut and go on in the next piece, along x (or along z, `cut`): the paved ground before the fronts runs right up to there */
   within?: [number, number];
@@ -117,7 +119,7 @@ export function growTown(g: Growth): Town {
           if (r[hi] - r[lo] < 0.3) continue;
         }
         const inner = g.within ? { ...r, [lo]: Math.max(r[lo], g.within[0] + 2.1), [hi]: Math.min(r[hi], g.within[1] - 2.1) } : r;
-        if (g.onLand(inner) && !g.noTrees.some((t) => overlaps(t, r, 0))) town.paved.push(r);
+        if (g.onLand(inner) && !(g.unpaved ?? g.noTrees).some((t) => overlaps(t, r, 0))) town.paved.push(r);
       }
       // Trees behind the pavement, clear of those walking on it, thick by the water
       const off = edge + (shore ? 3.4 : back > 5 ? 1.5 : 0.6);

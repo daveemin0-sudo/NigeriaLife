@@ -110,7 +110,7 @@ export function planLength(i: number): LengthPlan {
   // (Victoria Island's own ground ends at 1080)
   const onLand = (r: Rect) => r.minX > Math.max(x0 + 2, 1082) && r.maxX < x1 - 2 && r.minZ > north + 8 && r.maxZ < LEKKI_BEACH.from - 8;
   const town = growTown({
-    seed: 2600 + i, roads, looks: Object.fromEntries(roads.map((r) => [r.id, isMain(r) ? mainLook : side])), keepOut, noTrees: [...places, ...things.noTrees, ...things.paved, ...things.lakes], onLand, within: [x0, x1],
+    seed: 2600 + i, roads, looks: Object.fromEntries(roads.map((r) => [r.id, isMain(r) ? mainLook : side])), keepOut, noTrees: [...places, ...things.noTrees, ...things.paved, ...things.lakes], unpaved: [...places, ...things.paved, ...things.lakes], onLand, within: [x0, x1],
     shoreside: (road, s) => isMain(road) && s < 0 && x1 <= NARROWS.to + 1,
     rows: {
       x0: x0 + 4, x1: x1 - 4, z0: Math.max(-40, north + 9), z1: 610, built: works ? 0.1 : area.id === 'jakande' ? 0.8 : estate ? built * 0.3 : built * 0.62, trees: area.id === 'refinery' ? 0 : works ? 0.12 : 0.24,
