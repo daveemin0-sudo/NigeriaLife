@@ -16,7 +16,7 @@ const MADE = {
     version: 1, serial: 9, rev: 12, players: {}, listings: {}, negotiations: {}, sales: [], payouts: {}, tenancies: {}, fittings: {},
     titles: Object.fromEntries(['vehicle:car_1', 'plot:lag-banana-w1', 'plot:lag-banana-e2', 'plot:lag-odunlami-w2', 'plot:phc-aba-w2'].map((id) => [id, title(id)])),
     buildings: { 'lag-banana-w1': house('lag-banana-w1', 500.5, -834), 'phc-aba-w2': house('phc-aba-w2', -25, 54) },
-    vehicles: { car_1: { id: 'car_1', modelId: 'suv', condition: 99, mileage: 1, plate: 'LAG-111-AA', boughtNewAt: 1, fuel: 60, parkedAt: { x: 16, z: 490, yaw: 0, city: 'lagos' } } },
+    vehicles: { car_1: { id: 'car_1', modelId: 'camry', condition: 99, mileage: 1, plate: 'LAG-111-AA', boughtNewAt: 1, fuel: 60, parkedAt: { x: 16, z: 490, yaw: 0, city: 'lagos' } } },
   }),
 };
 
