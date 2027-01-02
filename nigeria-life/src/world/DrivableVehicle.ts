@@ -2842,10 +2842,12 @@ export class DrivableVehicle {
     if (kerbs && (stepX !== 0 || stepZ !== 0)) {
       const here = this.onPavement(kerbs, pos.x, pos.z);
       const there = this.onPavement(kerbs, pos.x + stepX, pos.z + stepZ);
-      // Up on it already, and the other way would be refused just the same: nobody is held there. It bumps over, at a crawl
-      if (here > 0 && there > here + 1e-6 && this.bumping <= 0 && this.onPavement(kerbs, pos.x - stepX, pos.z - stepZ) > here + 1e-6) this.bumping = BUMP_FOR;
-      if (here <= 0) this.bumping = 0;
-      else if (this.bumping > 0) {
+      // Caught: the other way is kerb too, within a stride. Nobody is held there: it bumps over, at a crawl
+      if (there > here + 1e-6 && this.bumping <= 0) {
+        const back = 1.2 / Math.max(1e-6, Math.hypot(stepX, stepZ));
+        if (this.onPavement(kerbs, pos.x - stepX * back, pos.z - stepZ * back) > here + 1e-6) this.bumping = BUMP_FOR;
+      }
+      if (this.bumping > 0) {
         this.bumping -= delta;
         this.currentSpeed = THREE.MathUtils.clamp(this.currentSpeed, -BUMP_SPEED, BUMP_SPEED);
       }

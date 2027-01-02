@@ -88,7 +88,7 @@ interface Lane {
   uMin: number;
   uMax: number;
   /** Its stop lines; `over`: the lanes it goes across beyond each, and where along them */
-  stops: Array<{ u: number; group: SignalGroup; over?: Array<{ lane: Lane; u: number }> }>;
+  stops: Array<{ u: number; group: SignalGroup; over?: Array<{ lane: Lane; u: number }>; /** And the other street's lanes that end there and turn across it */ turns?: Lane[] }>;
   /** Too narrow for a delivery van: none on it */
   narrow?: boolean;
   /** Where another street runs into this one without lights, from and to along it: a queue leaves it open */
@@ -154,6 +154,14 @@ function crossings(lanes: readonly Lane[]): void {
   }
   const turned = lanes.filter((l) => l.bend);
   const path = new Map(turned.map((l) => [l, Array.from({ length: 25 }, (_, i) => bendPose(l.bend!, i / 24))]));
+  for (const lane of lanes) {
+    for (const stop of lane.stops) {
+      stop.turns = turned.filter((other) => other.axis !== lane.axis && path.get(other)!.some(([x, z]) => {
+        const beyond = (lane.axis === 'z' ? z : x) * lane.dir - stop.u;
+        return beyond > -1 && beyond < ACROSS + 8 && Math.abs((lane.axis === 'z' ? x : z) - lane.fixed) < 3;
+      }));
+    }
+  }
   for (const lane of turned) {
     const bend = lane.bend!;
     for (const other of lanes) {
@@ -1993,6 +2001,7 @@ export class TrafficSpawner {
             lead.v = 0;
           } else {
             lead.waited = 0;
+            lead.goes = lead.signs = undefined;
             lane.cars.shift();
             lead.v = Math.min(lead.v, paceOf(lane));
             const [x, z, yaw] = turnAt(lane, 0);
@@ -2341,6 +2350,7 @@ export class TrafficSpawner {
         if (u - c.u - c.length / 2 < Math.max(40, Math.max(c.v, c.cruise) * OVER_IN)) return false;
       }
     }
+    for (const other of stop.turns ?? []) for (const c of other.cars) if (this.onRoad(c) && other.uMax - c.u - c.length / 2 < Math.max(30, c.cruise * OVER_IN)) return false;
     const long = lane.axis === 'z';
     /** How far beyond the line somebody is, and how far to the side of its way */
     const ahead = (x: number, z: number) => (long ? z : x) * lane.dir - stop.u;

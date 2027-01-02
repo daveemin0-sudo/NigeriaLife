@@ -54,6 +54,69 @@ export async function run(browser, check) {
   const mine = await light({ hour: 23, player: [-6, -62] });
   check('drivers: at night it waits while the player is on the junction', mine.went === null, mine);
 
+  // ------------------------------------------------------------------ The trafficator and the horn; and nobody cutting in
+  const bridge = await page.evaluate(() => {
+    const g = window.game;
+    g.update = () => {};
+    const t = g.world.trafficSpawner;
+    t.setHour(12);
+    t.walkers = [];
+    const v = g.world.vehicles.drivableVehicles.find((x) => x.type === 'sports_car');
+    g.player.mesh.position.copy(v.mesh.position);
+    g.enterVehicle(v);
+    const [mine, next] = [-1.8, -5].map((x) => t.lanes.find((l) => l.axis === 'z' && l.dir === 1 && Math.abs(l.fixed - x) < 0.6 && l.uMin < -4000));
+    const put = (u) => { v.mesh.position.set(mine.fixed, 0, u); v.mesh.rotation.y = 0; };
+    let [asked, room] = [0, 0];
+    for (let k = 0; k < 16; k++) {
+      let u = -4600 + k * 180;
+      t.playerWas = t.letting = null;
+      for (let i = 0; i < 20; i++) { put((u += 14 / 30)); t.update(1 / 30, v.mesh.position); }
+      const c = next.cars.find((x) => x.u < u - 3);
+      const before = next.cars[next.cars.indexOf(c) - 1];
+      if (!c || (before && before.u < u + 8)) continue;
+      c.u = Math.max(c.u, u - 4 - c.length / 2);
+      c.v = 14;
+      v.signal = 0;
+      v.putSignal(1);
+      v.honk();
+      asked += 1;
+      let open = false;
+      for (let i = 0; i < 240; i++) {
+        put((u += 14 / 30));
+        // (a few say no the first time: the horn again)
+        if (i === 60 && !t.letting && !open) v.honk();
+        t.update(1 / 30, v.mesh.position);
+        open ||= u - c.u - c.length / 2 - 2.3 > 4.5;
+      }
+      if (open) room += 1;
+    }
+    v.signal = 0;
+    // At full speed down the bridge: who moves into the player's lane in front of them, how hard they would have to brake, and whether it was signalled
+    let [moved, hard, unsaid] = [0, 0, 0];
+    for (const lane of [mine, next]) {
+      const signed = new Map();
+      const over = new Set();
+      t.playerWas = null;
+      for (let u = -5200, i = 0; u < -700; i++) {
+        v.mesh.position.set(lane.fixed, 0, (u += 58 / 30));
+        for (const l of t.lanes) if (l.axis === 'z') for (const c of l.cars) if (c.signs && !signed.has(c)) signed.set(c, i);
+        t.update(1 / 30, v.mesh.position);
+        for (const { car: c } of t.leaving) {
+          if (over.has(c)) continue;
+          over.add(c);
+          moved += 1;
+          if (!(i - (signed.get(c) ?? i) > 30)) unsaid += 1;
+          const gap = c.u - u - 2.3 - c.length / 2;
+          if (lane.cars.includes(c) && gap > 0 && (58 - c.v) ** 2 / (2 * gap) > 4.5) hard += 1;
+        }
+        for (const c of over) if (!c.off) { over.delete(c); signed.delete(c); }
+      }
+    }
+    return { asked, room, moved, hard, unsaid };
+  });
+  check('drivers: with a trafficator on and the horn, the driver on that side falls back and makes room', bridge.asked >= 8 && bridge.room >= bridge.asked * 0.75, bridge);
+  check('drivers: whoever changes lane signals for a second first, and nobody moves over in front of a car at full speed', bridge.moved > 10 && bridge.unsaid === 0 && bridge.hard === 0, bridge);
+
   check('drivers: no errors on the page', log.errors.length === 0, log.errors.slice(0, 3));
   await ctx.close();
 }
