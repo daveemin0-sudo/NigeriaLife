@@ -244,24 +244,33 @@ export class Expressway {
     }
   }
 
-  /** Builds one deferred expressway chunk or landmark during idle time. Returns true if work was done. */
-  public prepareIdleStep(): boolean {
-    const next = this.pendingChunks.shift();
-    if (next) {
+  /**
+   * Builds one deferred expressway chunk or landmark during idle time, no further than `within` metres from
+   * the player. Returns true if work was done. What is further is built as the player comes near (update).
+   */
+  public prepareIdleStep(within = Infinity): boolean {
+    const near = (z: number): boolean => Math.abs(z - this.playerZ) <= within;
+    const chunk = this.pendingChunks.findIndex((c) => near((c.z0 + c.z1) / 2));
+    if (chunk >= 0) {
+      const [next] = this.pendingChunks.splice(chunk, 1);
       this.buildChunk(next.z0, next.z1);
       return true;
     }
-    const extra = this.pendingExtras.shift();
-    if (extra) {
-      extra.build();
+    const at = this.pendingExtras.findIndex((e) => near(e.z));
+    if (at >= 0) {
+      this.pendingExtras.splice(at, 1)[0].build();
       return true;
     }
     // Then the places along it, nearest first
-    return this.roadside.prepareIdleStep();
+    return this.roadside.prepareIdleStep(within);
   }
+
+  /** Where along the road the player (or the map) last was */
+  private playerZ = 0;
 
   /** Draws only the pieces near the player */
   public update({ x: playerX, z: playerZ }: { x: number; z: number }): void {
+    this.playerZ = playerZ;
     if (this.pendingChunks.length || this.pendingExtras.length) this.ensureChunksNear(playerZ);
     for (const chunk of this.chunks) chunk.group.visible = Math.abs(chunk.z + CHUNK / 2 - playerZ) < DRAW;
     if (this.water) this.water.visible = playerZ > EXPRESS.lagoonFrom - DRAW && playerZ < EXPRESS.lagoonTo + DRAW;

@@ -86,6 +86,11 @@ export class CityManager {
     this.scene.add(instance.group);
   }
 
+  /** Has this city been put up yet? (Asking does not build it, as `ensure` and `thingsIn` do.) */
+  public isBuilt(cityId: string): boolean {
+    return cityId === 'lagos' || this.cities.has(cityId as CityId);
+  }
+
   /** Which cities have been built in memory so far. */
   public builtCities(): CityId[] {
     return ['lagos', ...this.cities.keys()];
