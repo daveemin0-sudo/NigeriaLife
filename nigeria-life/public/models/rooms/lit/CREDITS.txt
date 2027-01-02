@@ -1,4 +1,4 @@
-The churches, the mosque, the grand hotel's lobby and the bar on the roof: shapes made for this game by tools/rooms, their light worked out
+The churches, the mosque, the grand hotel's lobby, the bar on the roof and the duplex people build for a home: shapes made for this game by tools/rooms, their light worked out
 with Blender's Cycles by tools/rooms/baked. In them, and in public/textures/rooms, are photographs and models by others, with thanks:
 
 Surfaces   Poly Haven   https://polyhaven.com   CC0 1.0   licence: https://polyhaven.com/license

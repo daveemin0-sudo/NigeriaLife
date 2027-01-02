@@ -15,6 +15,8 @@ export interface Plant {
   kind: Planted;
   x: number;
   z: number;
+  /** Off the ground: in a pot */
+  y?: number;
   size: number;
 }
 
@@ -175,7 +177,7 @@ export function dressCompound(group: THREE.Group, plants: readonly Plant[]): voi
     if (!mine.length) continue;
     const rows = kept(new THREE.InstancedMesh(look.shapes.get(kind)!, look.walls, mine.length), `garden ${kind}`) as THREE.InstancedMesh;
     mine.forEach((p, i) => {
-      spot.position.set(p.x, 0.05, p.z);
+      spot.position.set(p.x, p.y ?? 0.05, p.z);
       spot.rotation.y = p.x * 3.1 + p.z * 1.7;
       spot.scale.setScalar(p.size);
       spot.updateMatrix();

@@ -2,9 +2,9 @@
 import fs from 'node:fs';
 import { V, LAY, lathe, tube, at, frame, box, quad, face, lin, pick, between, making, pieces, pieceOf, reseed } from './kit.mjs';
 import { part, slab, flat, rail, lamp, B, Fr, plaster, plain, backWins, sideWins, behind } from './villas.mjs';
-const WHITE = '#f6f3ec', STONE = '#b9aa92', TIMBER = '#9c6b43', DARK = '#2b3034', O = V(0, 0, 0);
-/** A bush in a pot, and a low light in the ground before a wall */
-const pot = (x, z, h = 0.9) => { const p = V(-z, 0, x); lathe(p, [[0.2, 0], [0.27, 0.06], [0.31, 0.5], [0.34, 0.56], [0.29, 0.56], [0.28, 0.5]], { layer: 'plain', tint: '#3a3d3f', at: O }, 14); void h; };
+const WHITE = '#f6f3ec', STONE = '#f0e4cf', TIMBER = '#9c6b43', DARK = '#2b3034', O = V(0, 0, 0);
+
+
 export const HOMES = {
   // 10 m along the street and 8 deep, two floors: a white box on a stone one, glass to the street, a screen of timber by the door
   duplex: () => {
@@ -20,14 +20,14 @@ export const HOMES = {
     for (const [x, y, w, h] of [[-4.9, 3.75, 0.22, 3.25], [1.8, 3.75, 0.22, 3.25]]) B(x, y, 4.28, w, h, 0.5, plain('#f6f3ec'), 'flr'); B(-1.55, 6.88, 4.25, 6.9, 0.12, 0.55, { layer: 'planks', tint: TIMBER, step: 3 }, 'fd');
     rail(-1.55, 3.78, 3.95, 6.45, 0.62, true); rail(3.45, 3.58, 2.1, 3.05, 1.05, true);
     // the wall of stone that stands through both floors beside the door, and the timber screen before the hall
-    B(1.42, 0.3, 3.35, 0.55, 7.15, 1.0, { layer: 'slabs', tint: '#a2937c', step: 3 }); if (!far) for (let x = -1.42; x < -0.72; x += 0.17) B(x, 0.32, 3.34, 0.075, 3.2, 0.09, { layer: 'planks', tint: TIMBER, step: 9 }, 'flr');
+    B(1.42, 0.3, 3.35, 0.55, 7.15, 1.0, { layer: 'slabs', tint: '#e2d3b8', step: 3 }); if (!far) for (let x = -1.42; x < -0.72; x += 0.17) B(x, 0.32, 3.34, 0.075, 3.2, 0.09, { layer: 'planks', tint: TIMBER, step: 9 }, 'flr');
     // the porch: its roof on one thin dark post, two steps, a mat of light
     slab(0.1, 3.05, 4.15, 3.0, 0.2, 1.6, '#43484d'); B(0.1, 3.03, 4.15, 2.9, 0.03, 1.5, { layer: 'planks', tint: TIMBER, step: 3 }, 'd'); B(-1.25, 0, 4.8, 0.13, 3.05, 0.13, plain(DARK), 'flrb'); for (let i = 0; i < 2; i++) B(0.15, 0, 4.62 - i * 0.32, 2.5 - i * 0.2, 0.15 + i * 0.15, 0.4, { layer: 'slabs', tint: '#c9c0ae' }, 'flrt');
     lamp(-0.62, 2.2, 3.12); lamp(0.98, 2.2, 3.12); lamp(4.72, 2.3, 3.12); lamp(-4.85, 2.3, 3.12);
     // planters under the windows
-    if (!far) for (const [x, w] of [[-3.1, 3.1], [3.35, 2.5]]) { B(x, 0, 3.55, w, 0.42, 0.46, plain('#55595c'), 'flrt'); } pot(2.1, 4.35); pot(-1.75, 4.5);
+    if (!far) for (const [x, w] of [[-3.1, 3.1], [3.35, 2.5]]) { B(x, 0, 3.55, w, 0.42, 0.46, plain('#55595c'), 'flrt'); }
     // on the roof: panels that lean to the sun, and behind, the tank and the dish
-    if (!far) for (const x of [-4.0, -2.2, -0.4]) for (const z of [-2.4, 0.3]) { const F = frame(V(-z, 7.42, x), V(0, 0, 1), V(-0.96, 0.28, 0)); quad(V(-z, 7.38, x), V(0, 0, 1.6), V(1.9, 0.56, 0), { layer: 'glassWall', size: 13, at: O }); void F; }
+    if (!far) for (const x of [-4.0, -2.2, -0.4]) for (const z of [-2.4, 0.3]) { const F = frame(V(-z, 7.42, x), V(0, 0, 1), V(-0.96, 0.28, 0)); quad(V(-z, 7.38, x), V(0, 0, 1.6), V(1.9, 0.56, 0), { layer: 'plain', tint: '#1a2740', at: O }); void F; }
     behind(10, -4.0, 6.9);
   },
 };

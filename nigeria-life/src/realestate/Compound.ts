@@ -477,6 +477,7 @@ export function drawCompound(o: CompoundOptions): CompoundDrawing {
     const q = at(u, Math.max(0.3, vf - P / 2 - 0.35));
     b.cylinder(0x3f3f46, 0.24, 0.5, q.x, 0.05, q.z, { topRadius: 0.3, sides: 12 });
     b.cylinder(GOLD, 0.305, 0.04, q.x, 0.5, q.z, { sides: 12 });
+    plants.push({ kind: 'bougainvillea', x: q.x, z: q.z, y: 0.42, size: 0.55 });
     garden.dome(0x2f7d32, 0.34, q.x, 0.52, q.z);
     for (let k = 0; k < 6; k++) {
       const yaw = (k / 6) * Math.PI * 2;
