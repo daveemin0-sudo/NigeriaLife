@@ -99,11 +99,13 @@ export async function run(browser, check) {
       t.playerWas = null;
       for (let u = -5200, i = 0; u < -700; i++) {
         v.mesh.position.set(lane.fixed, 0, (u += 58 / 30));
-        for (const l of t.lanes) if (l.axis === 'z') for (const c of l.cars) if (c.signs && !signed.has(c)) signed.set(c, i);
+        for (const l of t.lanes) for (const c of l.cars) if (c.signs && !signed.has(c)) signed.set(c, i);
         t.update(1 / 30, v.mesh.position);
         for (const { car: c } of t.leaving) {
           if (over.has(c)) continue;
           over.add(c);
+          // (those the player could see, and not the ones already on their way over when this began)
+          if (i < 60 || Math.abs(c.u - u) > 400) continue;
           moved += 1;
           if (!(i - (signed.get(c) ?? i) > 30)) unsaid += 1;
           const gap = c.u - u - 2.3 - c.length / 2;
