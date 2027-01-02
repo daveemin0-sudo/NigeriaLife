@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Builder, signBoard } from '../world/kit/ArchKit';
 import type { Obstruction, Rect } from '../world/plan/CityPlan';
 import { dressEstateOutdoor } from '../housing/real/CompoundOutdoor';
+import type { Plant } from './real/RealHomes';
 
 /**
  * The compound round a finished house: what every house on a good street in Lagos has.
@@ -49,6 +50,8 @@ export interface CompoundDrawing {
   fixed: Obstruction[];
   /** Dedicated parking bays inside the compound for the owner's fleet */
   parkingBays: Array<{ x: number; z: number; yaw: number }>;
+  /** What grows in it, for the real ones to grow there (real/RealHomes) */
+  plants: Plant[];
   /** Beside the house, clear of the drive and the cars: where a bought generator stands */
   generatorSpots: Array<{ x: number; z: number; yaw: number; rect: Rect }>;
 }
@@ -162,6 +165,9 @@ export function drawCompound(o: CompoundOptions): CompoundDrawing {
   const wkR = wkL + wick;
 
   const b = new Builder();
+  // What grows is drawn apart, so that real plants can take its place
+  const garden = new Builder();
+  const plants: Plant[] = [];
   const fixed: Obstruction[] = [];
   const owner = `Compound at ${o.plotName}`;
 
@@ -344,7 +350,7 @@ export function drawCompound(o: CompoundOptions): CompoundDrawing {
       box(b, 0x374151, 0.12, 0.14, 5.4, cpU0 + 0.2, 3.25, cpMidV);
       box(b, 0x374151, 0.12, 0.14, 5.4, cpU1 - 0.2, 3.25, cpMidV);
       box(b, 0x111827, 6.0, 0.05, 5.6, cpMidU, 3.35, cpMidV);
-      box(b, 0x0284c7, 5.8, 0.02, 5.4, cpMidU, 3.32, cpMidV, { glow: true });
+      box(b, 0x8f6138, 5.8, 0.03, 5.4, cpMidU, 3.3, cpMidV);
     }
   } else {
     pavers.push({ u0: Math.min(gL + 0.1, hu0 + 0.4), u1: Math.max(gR - 0.1, hu1 - 0.4), v0: Math.max(vf + 0.5, driveEnd - 2.6), v1: driveEnd });
@@ -388,16 +394,17 @@ export function drawCompound(o: CompoundOptions): CompoundDrawing {
   // --- Palms in the front corners of the garden ---------------------------------------------------
   const palm = (u: number, v: number, height: number) => {
     const q = at(u, v);
-    b.cylinder(0x8b6b47, 0.2, height, q.x, 0.05, q.z, { topRadius: 0.13, sides: 8 });
-    for (let r = 0.6; r < height; r += 0.45) b.cylinder(0x7a5c3a, 0.215 - (r / height) * 0.07, 0.06, q.x, r, q.z, { sides: 8 });
+    plants.push({ kind: 'palm', x: q.x, z: q.z, size: height / 6.6 });
+    garden.cylinder(0x8b6b47, 0.2, height, q.x, 0.05, q.z, { topRadius: 0.13, sides: 8 });
+    for (let r = 0.6; r < height; r += 0.45) garden.cylinder(0x7a5c3a, 0.215 - (r / height) * 0.07, 0.06, q.x, r, q.z, { sides: 8 });
     const top = height + 0.05;
-    b.dome(0x4d7c2a, 0.22, q.x, top - 0.1, q.z);
+    garden.dome(0x4d7c2a, 0.22, q.x, top - 0.1, q.z);
     for (let k = 0; k < 9; k++) {
       const yaw = (k / 9) * Math.PI * 2 + rand() * 0.3;
       const tilt = 0.45 + rand() * 0.35;
       const len = 2.4 + rand() * 0.5;
       const reach = (len / 2) * Math.cos(tilt);
-      b.box(k % 2 ? 0x2f7d32 : 0x3b8f3a, 0.42, 0.04, len, q.x + Math.sin(yaw) * reach, top - (len / 2) * Math.sin(tilt), q.z + Math.cos(yaw) * reach, { yaw, pitch: tilt });
+      garden.box(k % 2 ? 0x2f7d32 : 0x3b8f3a, 0.42, 0.04, len, q.x + Math.sin(yaw) * reach, top - (len / 2) * Math.sin(tilt), q.z + Math.cos(yaw) * reach, { yaw, pitch: tilt });
     }
   };
   const palmV = vf + 1.1;
@@ -408,7 +415,8 @@ export function drawCompound(o: CompoundOptions): CompoundDrawing {
     for (let v = vf + 2.4; v < vBack - 0.6; v += 1.3) {
       if (v > hv0 - 0.6 && v < hv1 + 0.6 && Math.abs(u - (u < 0 ? hu0 : hu1)) < 0.9) continue;
       const q = at(u, v);
-      b.dome(rand() < 0.5 ? LEAF : LEAF_DARK, 0.42 + rand() * 0.12, q.x, 0.05, q.z);
+      plants.push({ kind: plants.length % 4 === 1 ? 'bougainvillea' : plants.length % 4 === 3 ? 'ixora' : 'hedge', x: q.x, z: q.z, size: 1 + (plants.length % 3) * 0.12 });
+      garden.dome(rand() < 0.5 ? LEAF : LEAF_DARK, 0.42 + rand() * 0.12, q.x, 0.05, q.z);
     }
   }
 
@@ -428,12 +436,16 @@ export function drawCompound(o: CompoundOptions): CompoundDrawing {
     box(b, SOIL, u1 - u0 - 0.16, 0.12, lv - 0.12, mu, 0, mv);
     // A low hedge against the fence, flowering ixora along its top
     const back = bedV1 - Math.min(0.2, lv * 0.3);
+    for (let u = u0 + 0.45; u < u1 - 0.3; u += 0.72) {
+      const q = at(u, mv);
+      plants.push({ kind: plants.length % 5 === 2 ? 'hedge' : 'ixora', x: q.x, z: q.z, size: 0.82 + (plants.length % 4) * 0.07 });
+    }
     for (let u = u0 + 0.28; u < u1 - 0.2; u += 0.34) {
       const q = at(u, back);
-      b.dome(LEAF_DARK, 0.22, q.x, 0.1, q.z);
+      garden.dome(LEAF_DARK, 0.22, q.x, 0.1, q.z);
       if (rand() < 0.7) {
         const f = at(u + (rand() - 0.5) * 0.14, back + (rand() - 0.5) * 0.1);
-        b.dome(0xe4572e, 0.07, f.x, 0.28, f.z);
+        garden.dome(0xe4572e, 0.07, f.x, 0.28, f.z);
       }
     }
     // Then the flowers in front: runs of one kind at a time, as a gardener plants them
@@ -447,10 +459,10 @@ export function drawCompound(o: CompoundOptions): CompoundDrawing {
           run = 2 + Math.floor(rand() * 3);
         }
         const q = at(u, row + (rand() - 0.5) * 0.06);
-        b.dome(LEAF, 0.13, q.x, 0.1, q.z);
+        garden.dome(LEAF, 0.13, q.x, 0.1, q.z);
         for (let k = 0; k < 4; k++) {
           const f = at(u + (rand() - 0.5) * 0.16, row + (rand() - 0.5) * 0.12);
-          b.dome(colour, 0.045 + rand() * 0.02, f.x, 0.18 + rand() * 0.05, f.z);
+          garden.dome(colour, 0.045 + rand() * 0.02, f.x, 0.18 + rand() * 0.05, f.z);
         }
       }
     }
@@ -465,15 +477,17 @@ export function drawCompound(o: CompoundOptions): CompoundDrawing {
     const q = at(u, Math.max(0.3, vf - P / 2 - 0.35));
     b.cylinder(0x3f3f46, 0.24, 0.5, q.x, 0.05, q.z, { topRadius: 0.3, sides: 12 });
     b.cylinder(GOLD, 0.305, 0.04, q.x, 0.5, q.z, { sides: 12 });
-    b.dome(0x2f7d32, 0.34, q.x, 0.52, q.z);
+    garden.dome(0x2f7d32, 0.34, q.x, 0.52, q.z);
     for (let k = 0; k < 6; k++) {
       const yaw = (k / 6) * Math.PI * 2;
-      b.box(0x3b8f3a, 0.12, 0.03, 0.75, q.x + Math.sin(yaw) * 0.25, 0.85, q.z + Math.cos(yaw) * 0.25, { yaw, pitch: -0.7 });
+      garden.box(0x3b8f3a, 0.12, 0.03, 0.75, q.x + Math.sin(yaw) * 0.25, 0.85, q.z + Math.cos(yaw) * 0.25, { yaw, pitch: -0.7 });
     }
   }
 
   const group = b.build(owner, { roughness: 0.78 });
   group.add(plate);
+  const drawn = garden.build('drawn garden', { roughness: 0.85 });
+  group.add(drawn);
 
   // Pavers are textured, so they are a mesh of their own
   const texture = paverTexture();
@@ -602,6 +616,7 @@ export function drawCompound(o: CompoundOptions): CompoundDrawing {
     post,
     fixed,
     parkingBays,
+    plants,
     generatorSpots,
   };
 }

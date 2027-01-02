@@ -61,7 +61,7 @@ interface Stood {
 }
 
 /** A shape as it stands in its file, in metres and with nothing left packed (every shape in a batch must be written alike) */
-function unpacked(mesh: THREE.Mesh, names: string[]): THREE.BufferGeometry {
+export function unpacked(mesh: THREE.Mesh, names: string[]): THREE.BufferGeometry {
   mesh.updateMatrix();
   const from = mesh.geometry;
   const out = new THREE.BufferGeometry();

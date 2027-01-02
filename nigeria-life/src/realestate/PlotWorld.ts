@@ -13,6 +13,7 @@ import { hoursDone, isFinished, isLet } from './WorldClock';
 import type { ConstructionStage, PlotBuilding } from './types';
 import { Builder } from '../world/kit/ArchKit';
 import { drawCompound, type CompoundDrawing } from './Compound';
+import { dressCompound, homesReady, standHouse, whenHomesReady } from './real/RealHomes';
 
 export interface ActiveCompound {
   plotId: string;
@@ -351,6 +352,10 @@ export class PlotWorld {
 
   constructor() {
     this.group.name = 'plots';
+    // Houses already standing when the photographs come are changed for the real ones where they stand
+    whenHomesReady(() => {
+      for (const plot of this.land.plots()) this.dress(plot);
+    });
     for (const plot of this.land.plots()) {
       let cityGroup = this.cityGroups.get(plot.city);
       if (!cityGroup) {
@@ -436,9 +441,9 @@ export class PlotWorld {
       child.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (!mesh.isMesh) return;
-        mesh.geometry.dispose();
-        // (the photographs belong to the whole city)
-        if (mesh.material === siteLook.material) return;
+        if (!mesh.userData.shared) mesh.geometry.dispose();
+        // (the photographs belong to the whole city, and a real house is one shape for everyone's)
+        if (mesh.material === siteLook.material || mesh.userData.shared) return;
         const material = mesh.material as THREE.Material & { map?: THREE.Texture | null };
         if (material === bareEarth()) return;
         material.map?.dispose();
@@ -463,11 +468,15 @@ export class PlotWorld {
 
     // Its boundary: a low kerb all the way round, in a colour that says whose it is
     const edge = owner === MY_ID ? 0x16a34a : owner ? 0x64748b : 0xfacc15;
-    box(root, edge, w, 0.16, 0.18, cx, 0.08, rect.minZ, { shadow: false });
-    box(root, edge, w, 0.16, 0.18, cx, 0.08, rect.maxZ, { shadow: false });
-    box(root, edge, 0.18, 0.16, d, rect.minX, 0.08, cz, { shadow: false });
-    box(root, edge, 0.18, 0.16, d, rect.maxX, 0.08, cz, { shadow: false });
-    for (const sx of [rect.minX, rect.maxX]) for (const sz of [rect.minZ, rect.maxZ]) box(root, 0xf8fafc, 0.14, 1.0, 0.14, sx, 0.5, sz);
+    // (surveyor's marks: gone once a real house stands behind its own wall, see dress)
+    const marks = new THREE.Group();
+    marks.name = 'plot marks';
+    root.add(marks);
+    box(marks, edge, w, 0.16, 0.18, cx, 0.08, rect.minZ, { shadow: false });
+    box(marks, edge, w, 0.16, 0.18, cx, 0.08, rect.maxZ, { shadow: false });
+    box(marks, edge, 0.18, 0.16, d, rect.minX, 0.08, cz, { shadow: false });
+    box(marks, edge, 0.18, 0.16, d, rect.maxX, 0.08, cz, { shadow: false });
+    for (const sx of [rect.minX, rect.maxX]) for (const sz of [rect.minZ, rect.maxZ]) box(marks, 0xf8fafc, 0.14, 1.0, 0.14, sx, 0.5, sz);
 
     // The board, at the street edge, facing the street
     const front = frontOf(plot);
@@ -484,14 +493,16 @@ export class PlotWorld {
     const sz = front.z - dz * 0.5 + (dx !== 0 ? side : 0);
     sign.position.set(sx, 2.0, sz);
     sign.rotation.y = Math.atan2(dx, dz);
-    root.add(sign);
-    for (const offset of [-1.1, 1.1]) box(root, 0x4b5563, 0.1, 2.7, 0.1, sx + (dz !== 0 ? offset : 0), 1.35, sz + (dx !== 0 ? offset : 0));
+    marks.add(sign);
+    for (const offset of [-1.1, 1.1]) box(marks, 0x4b5563, 0.1, 2.7, 0.1, sx + (dz !== 0 ? offset : 0), 1.35, sz + (dx !== 0 ? offset : 0));
 
     if (building) {
       const type = buildingType(building.typeId);
       if (type) {
         const effBuilding = effectiveHouseBuilding(plot, type, building);
-        root.add(raise(type, effBuilding, stageOf(building), { dx, dz }, hoursDone(building) / building.hoursNeeded));
+        const drawn = raise(type, effBuilding, stageOf(building), { dx, dz }, hoursDone(building) / building.hoursNeeded);
+        drawn.name = 'drawn building';
+        root.add(drawn);
         // Residential houses get an authentic gated compound with electric fence, sliding gate, driveway & flowers
         if (type.look === 'house' || type.home || type.id === 'duplex' || type.id === 'bungalow') {
           const comp = drawCompound({
@@ -524,6 +535,26 @@ export class PlotWorld {
           this.cityCards.get(plot.city)?.push(gateCard);
         }
       }
+    }
+    this.dress(plot);
+    root.traverse((child) => child.layers.set(RENDER_LAYERS.STREET));
+  }
+
+  /** A finished house there is a real one for: that in place of the drawn one, and its compound in the same photographs */
+  private dress(plot: Plot): void {
+    const building = this.land.building(plot.id);
+    const comp = this.compounds.get(plot.id);
+    const type = building && isFinished(building) ? buildingType(building.typeId) : null;
+    const root = this.roots.get(plot.id)?.root;
+    if (!homesReady() || !building || !type || !comp || !root || root.getObjectByName(`real ${type.id}`)) return;
+    const at = effectiveHouseBuilding(plot, type, building);
+    const house = standHouse(type.id, footprintAt(type, at.x, at.z, at.turns), towardStreet(plot));
+    if (!house) return;
+    root.add(house);
+    dressCompound(comp.drawing.group, comp.drawing.plants);
+    for (const name of ['plot marks', 'drawn building']) {
+      const old = root.getObjectByName(name);
+      if (old) old.visible = false;
     }
     root.traverse((child) => child.layers.set(RENDER_LAYERS.STREET));
   }
