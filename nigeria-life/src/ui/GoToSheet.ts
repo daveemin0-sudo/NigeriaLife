@@ -166,7 +166,7 @@ export class GoToSheet {
     }
     this.rows = parts.flatMap(([, list]) => list);
     let i = 0;
-    const metres = (p: GoToPlace) => { const m = Math.hypot(p.x - at.x, p.z - at.z); return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`; };
+    const metres = (p: GoToPlace) => { const m = Math.hypot(p.x - at.x, p.z - at.z); return m >= 995 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`; };
     this.el.querySelector('.goto-list')!.innerHTML = this.rows.length
       ? parts.map(([title, list]) => `${title ? `<h4 class="goto-title">${title}</h4>` : ''}${list.map((p) => `<button class="goto-row" data-row="${i++}"><span class="goto-icon">${esc(p.icon)}</span><span class="goto-text"><strong>${esc(p.name)}</strong><em>${esc(p.where ?? this.hooks.street(p))}</em></span><span class="goto-far">${p.away ? '✈️' : metres(p)}</span></button>`).join('')}`).join('')
       : `<p class="cat-empty">Nothing called "${esc(wanted)}" in this city. Try the street's name, or a number and a street, like 45 Allen Avenue.</p>`;

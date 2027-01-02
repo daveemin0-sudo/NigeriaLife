@@ -470,3 +470,7 @@ html body .map-pin.map-pin-chosen .map-pin-name { opacity: 1; visibility: visibl
 .view-hint strong { font: 700 14px/1.2 var(--nl-font); }
 .view-hint em { font: 500 12px/1.2 var(--nl-font); opacity: 0.75; }
 @keyframes view-hint-in { from { opacity: 0; transform: translateX(-12px); } }
+
+/* The big map: the name of where it looks is read in the dark theme too, and on a phone the road down the side makes way for a place's card */
+html body .map-rail-head { color: var(--lx-ink, #10231a); }
+@media (max-width: 700px) { html body .world-map-ui-layer:has(.map-context-card[style*="block"]) .map-rail { visibility: hidden; } }

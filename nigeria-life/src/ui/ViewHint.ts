@@ -14,7 +14,7 @@ export class ViewHint {
 
   /** `view` is how the car is seen now: the hint names the other one */
   static offer(view: 'chase' | 'bonnet'): void {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    if (window.matchMedia('(pointer: coarse)').matches) return;
     try {
       if (localStorage.getItem(profileKey(SEEN))) return;
       localStorage.setItem(profileKey(SEEN), '1');

@@ -144,8 +144,9 @@ export class AddressBook {
       return 9;
     };
     const metres = (p: GoToPlace) => (p.away ? 1e7 : Math.hypot(p.x - from.x, p.z - from.z));
-    const hits = list.map((e) => ({ e, s: score(e) })).filter((h) => h.s < 9)
-      .sort((a, b) => a.s - b.s || a.e.order - b.e.order || metres(a.e.place) - metres(b.e.place)).map((h) => h.e.place);
+    const scored = list.map((e) => ({ e, s: score(e) })).filter((h) => h.s < 9)
+      .sort((a, b) => a.s - b.s || a.e.order - b.e.order || metres(a.e.place) - metres(b.e.place));
+    const hits = scored.map((h) => h.e.place);
     // "45 Allen Avenue": the number on that street, or on each that the name could be
     const [, number, street] = /^(\d+ ?[a-z]?) (\D.*)$/.exec(wanted) ?? [];
     if (number) {
@@ -159,7 +160,8 @@ export class AddressBook {
         .filter((d) => !hits.some((h) => h.name === d.label || h.where?.startsWith(d.label))).map((d) => this.door(d.label, d.x, d.z));
       // (the street itself where it has no such number)
       const roads = doors.length || hits.length ? [] : list.filter((e) => fits.includes(e.place.name)).map((e) => e.place);
-      hits.splice(hits.findIndex((h) => plain(h.name) !== wanted) < 0 ? hits.length : hits.findIndex((h) => plain(h.name) !== wanted), 0, ...doors.slice(0, 4), ...roads);
+      // (after what is called just that, before what only has the words in it)
+      hits.splice(scored.filter((h) => h.s <= 1).length, 0, ...doors.slice(0, 4), ...roads);
     }
     // ("Banana Island, Ikoyi": words past the ones it is known by are left off, the last first)
     if (!hits.length && asked.length > 1) return this.find(asked.slice(0, -1).join(' '), from, most);
