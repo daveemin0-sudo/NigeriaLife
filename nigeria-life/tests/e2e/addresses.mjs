@@ -10,7 +10,7 @@ const MAIN = 'local:main';
 const title = (id) => ({ assetId: id, ownerId: MAIN });
 const house = (plotId, x, z) => ({ plotId, typeId: 'duplex', x, z, turns: 0, builderId: MAIN, cost: 1, hoursNeeded: 14, startedAt: 1 });
 const MADE = {
-  nigeria_life_account_data_v1: JSON.stringify({ schemaVersion: 5, id: 'usr_eko_001', username: 'Ada', walletCash: 90_000, bank: { accountNumber: '1', bankName: 'B', balance: 9_000_000 }, businesses: [], worldState: { cityId: 'lagos', x: -9, z: 40, rotationY: 0, hour: 12, day: 9 } }),
+  nigeria_life_account_data_v1: JSON.stringify({ schemaVersion: 5, id: 'usr_eko_001', username: 'Ada', walletCash: 90_000, bank: { accountNumber: '1', bankName: 'B', balance: 9_000_000 }, businesses: [{ id: 'reg_ada', name: 'Ada Stores', owned: true, cityId: 'lagos', districtId: 'Banana Island', streetPosition: { x: 96, y: 0, z: 64 } }], worldState: { cityId: 'lagos', x: -9, z: 40, rotationY: 0, hour: 12, day: 9 } }),
   nigeria_life_character_v2: JSON.stringify({ name: 'Ada' }),
   nigeria_life_world_registry_v1: JSON.stringify({
     version: 1, serial: 9, rev: 12, players: {}, listings: {}, negotiations: {}, sales: [], payouts: {}, tenancies: {}, fittings: {},
@@ -48,6 +48,9 @@ export async function run(browser, check) {
   const own = await page.evaluate(() => window.game.addresses.mine().map((p) => ({ name: p.name, where: p.where, away: p.away })));
   const titles = await page.evaluate(() => Object.entries(window.game.registry.peek().titles).filter(([id, t]) => id.startsWith('plot:') && t.ownerId === 'local:main').map(([id]) => window.game.land.plot(id.slice(5)).name).sort());
   check('addresses: every house and plot the player owns is in the list, another city\'s marked as away', titles.length > 2 && titles.every((name) => own.some((p) => p.name === name)) && own.some((p) => p.away === 'port_harcourt'), { titles, own });
+
+  const kiosks = await page.evaluate(() => window.game.addresses.mine().filter((p) => p.id.startsWith('reg_')).map((p) => [p.name, p.x, p.z]));
+  check('addresses: a business registered on Banana Island is where its kiosk stands, whatever an old save says', kiosks.length > 0 && kiosks.every(([, x, z]) => x === 502 && z === -571.5), kiosks);
 
   const book = await page.evaluate(() => {
     const g = window.game;

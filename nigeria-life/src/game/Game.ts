@@ -225,6 +225,7 @@ import { Qualifications } from '../life/Qualifications';
 import { Wayfinder, type Way } from '../world/plan/Wayfinder';
 import { AutoDrive, type AutoHooks, type Divided } from '../world/AutoDrive';
 import { ViewHint } from '../ui/ViewHint';
+import { spotFor } from '../life/Kiosks';
 import { AddressBook } from '../world/AddressBook';
 import { ABUJA_AREAS } from '../cities/AbujaDistricts';
 import { PH_AREAS } from '../cities/PortHarcourtDistricts';
@@ -2172,7 +2173,9 @@ export class Game {
 
     const scheduleDeferredExpressway = (): void => {
       this.idleShaderTasks.push(() => {
-        if (this.world.expressway.prepareIdleStep()) scheduleDeferredExpressway();
+        // On a phone only the road round the player: the rest is built as they come to it (it was all of the
+        // road ahead of time, about 230 MB that most of a visit never looks at)
+        if (this.world.expressway.prepareIdleStep(this.buildTripsOnDemand ? 1000 : Infinity)) scheduleDeferredExpressway();
       });
     };
     scheduleDeferredExpressway();
@@ -2212,6 +2215,9 @@ export class Game {
       this.player.isDriving ||
       this.player.isMoving ||
       this.world.interiorManager.busy ||
+      // On a phone nothing of the street is built while its player is indoors: at home every stop on the way to
+      // the fridge set it going again, and the next touch waited for it
+      (this.buildTripsOnDemand && this.world.interiorManager.isPlayerInside()) ||
       this.flightExperience.isActive ||
       this.roadRideExperience.isActive ||
       this.world.worldMap.isActive;
@@ -2226,7 +2232,8 @@ export class Game {
       console.warn('[idle-shaders] step skipped:', err);
     }
     if (this.idleShaderTasks.length > 0) {
-      setTimeout(() => void this.runNextIdleShaderStep(), 15);
+      // (on a phone a few frames are drawn between one piece and the next, so a touch is answered)
+      setTimeout(() => void this.runNextIdleShaderStep(), this.buildTripsOnDemand ? 120 : 15);
     } else {
       this.idleQueueRunning = false;
     }
@@ -2630,6 +2637,8 @@ export class Game {
     if (lagos.group) this.world.cityManager.addToLagos(lagos.group, lagos.cards);
     this.world.cityManager.onCityChanged = (city) => {
       this.plotWorld.showCity(city);
+      // The player's vehicles parked here, if the city has only now been built
+      this.ownedVehicles?.sync();
       for (const card of this.plotWorld.of(city as PlotCity).cards) {
         if (!this.world.interactiveObjects.includes(card)) this.world.interactiveObjects.push(card);
       }
@@ -5525,7 +5534,11 @@ export class Game {
       put(city, plot.id, plot.name, type?.icon ?? '🟩', `Your ${type ? type.name.toLowerCase() : 'land'}`, at.x, at.z);
     }
     for (const p of this.myHomes()) if (p.streetPosition) put(p.cityId || 'lagos', p.id, p.name, '🏠', p.status === 'rented' ? 'You rent it' : 'Your home', p.streetPosition.x, p.streetPosition.z);
-    for (const b of BackendService.getInstance().getData().businesses) if (b.owned && b.streetPosition && b.id.startsWith('reg_')) put(b.cityId || 'lagos', b.id, b.name, '💼', 'Your business', b.streetPosition.x, b.streetPosition.z);
+    for (const b of BackendService.getInstance().getData().businesses) {
+      // (where its kiosk is drawn: a position kept in an old save can be from before the map was laid out again)
+      const at = b.owned && b.id.startsWith('reg_') ? spotFor(b.cityId || 'lagos', b.districtId ?? '') ?? b.streetPosition : undefined;
+      if (at) put(b.cityId || 'lagos', b.id, b.name, '💼', 'Your business', at.x, at.z);
+    }
     return out.sort((a, b) => Number(!!a.away) - Number(!!b.away));
   }
 

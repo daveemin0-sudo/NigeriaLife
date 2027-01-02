@@ -180,11 +180,12 @@ export class Roadside {
     });
   }
 
-  /** Draws one place not drawn yet, the nearest to the player first. False when all are drawn. */
-  public prepareIdleStep(): boolean {
+  /** Draws one place not drawn yet, the nearest to the player first. False when all within that distance are drawn. */
+  public prepareIdleStep(within = Infinity): boolean {
     if (!this.undrawn.length) return false;
     let best = 0;
     for (let i = 1; i < this.undrawn.length; i++) if (this.away(this.undrawn[i]) < this.away(this.undrawn[best])) best = i;
+    if (this.away(this.undrawn[best]) > within) return false;
     this.finish(this.undrawn.splice(best, 1)[0]);
     return true;
   }

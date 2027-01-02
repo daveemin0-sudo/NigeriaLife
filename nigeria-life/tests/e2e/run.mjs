@@ -12,7 +12,7 @@ SUITES.push('moneyrun');
 SUITES.push('streettalk');
 SUITES.push('lagosmove', 'victoria', 'ikoyi', 'lekki', 'mainland', 'west');
 SUITES.push('ninekeys');
-SUITES.push('lifefile', 'addresses');
+SUITES.push('lifefile', 'addresses', 'lighterphone');
 const unknown = wanted.filter((name) => !SUITES.includes(name));
 if (unknown.length) {
   console.error(`Unknown suite: ${unknown.join(', ')}. Choose from: ${SUITES.join(', ')}`);
