@@ -17,6 +17,7 @@ import { RENDER_LAYERS, type InteriorDefinition } from '../InteriorTypes';
 import { InteriorPrefabs } from '../InteriorPrefabs';
 import { InteriorNPCMesh } from '../InteriorNPCMesh';
 import type { InteractiveObject } from '../../world/World';
+import { HomeShell, hasShell } from '../../housing/real/HomeShell';
 import { HouseDecorationSystem, type PlacedItem } from '../../housing/HouseDecorationSystem';
 import { Television, CHANNELS } from '../../housing/Television';
 import { TV_SCREEN, buildFurniture, sitSpots } from '../../housing/FurnitureModels';
@@ -910,8 +911,8 @@ export class ResidentialInterior {
   private warmedFor = '';
 
   /** Behind the fade: the furniture models come in before the room is shown (within twelve seconds) */
-  public ready(): Promise<void> {
-    return furnitureSettled(12_000);
+  public async ready(): Promise<void> {
+    await Promise.all([furnitureSettled(12_000), this.raiseShell()]);
   }
 
   public rewarm(): boolean {
@@ -928,6 +929,7 @@ export class ResidentialInterior {
   public applyPower(): void {
     const supply = HomePower.get().supply();
     const lit = supply.any;
+    if (this.shell) this.shell.lampsOn = lit ? 1 : 0.04;
     this.group.traverse((o) => {
       if (o.userData.powerGlow) o.visible = lit;
       if (o.name !== 'ceiling_light') return;
@@ -1883,11 +1885,12 @@ export class ResidentialInterior {
     // 8. Attach House Decoration System Placed Items Group
     const decorationSystem = HouseDecorationSystem.getInstance();
     this.group.add(decorationSystem.placedItemsGroup);
-    decorationSystem.onPaint = (hex) => this.wallPaint.color.setHex(hex);
+    decorationSystem.onPaint = (hex) => { this.wallPaint.color.setHex(hex); this.shell?.paint(decorationSystem.ownLook ? hex : null); };
     decorationSystem.onFloor = (_hex, roughness, style) => {
       this.floorStyle = style;
       this.floorMat.roughness = roughness;
       this.dressFloor();
+      this.shell?.lay(decorationSystem.ownLook ? style : null);
     };
     decorationSystem.onChanged = () => this.furnitureChanged();
     this.room = {
@@ -2102,6 +2105,22 @@ export class ResidentialInterior {
   // =========================================================================
 
   /** Builds the home to a plan: a self-contain is one room, a five-bedroom has five bedrooms */
+  /** The home's walls, floors and ceilings with their light worked out beforehand, where its plan has them */
+  private shell: HomeShell | null = null;
+
+  /** Waited for while the door opens: the home is not seen half made */
+  private async raiseShell(): Promise<void> {
+    const plan = this.plan;
+    if (!plan || this.shell || !hasShell(plan) || isEstateMansionHome(this.showHomeContext())) return;
+    const lit = await HomeShell.load(plan);
+    if (!lit || this.plan !== plan || this.shell) return;
+    this.shell = new HomeShell(this.group, plan, lit, this.upperGroup);
+    const decor = HouseDecorationSystem.getInstance();
+    this.shell.paint(decor.ownLook ? decor.wallHex() : null);
+    this.shell.lay(decor.ownLook ? decor.floorStyle : null);
+    this.shell.lampsOn = HomePower.get().supply().any ? 1 : 0.04;
+  }
+
   private applyPlan(plan: HomePlan): void {
     if (this.plan?.key === plan.key) return;
     this.plan = plan;
@@ -2142,6 +2161,8 @@ export class ResidentialInterior {
     this.planCards = [];
     const oldCeiling = this.group.getObjectByName('inside view ceiling');
     if (oldCeiling) oldCeiling.removeFromParent();
+    this.shell?.clear();
+    this.shell = null;
 
     const g = { add: (part: THREE.Object3D) => { this.group.add(part); this.planParts.push(part); } };
     const W = plan.width;
@@ -2319,7 +2340,7 @@ export class ResidentialInterior {
   ): void {
     const std = ResidentialInterior.standardNow?.() ?? this.standard;
     // Luxury mansion parlour owns the living room — skip HomeDress crates / teal props / cylinders.
-    if (std === 'luxury') return;
+    if (std === 'luxury' || hasShell(plan)) return;
     const { group, footprints } = buildHomeDressing(plan, std);
     group.traverse((child) => child.layers.set(RENDER_LAYERS.INTERIOR));
     add(group);
@@ -2960,7 +2981,7 @@ export class ResidentialInterior {
     this.partitions(up.walls, add, solid);
     add(this.finishWalls(up.walls, W, L, T, wallH));
 
-    {
+    if (!hasShell(plan)) {
       const std = ResidentialInterior.standardNow?.() ?? this.standard;
       const { group, footprints } = buildHomeDressingUpper(plan, std);
       group.traverse((child) => child.layers.set(RENDER_LAYERS.INTERIOR));
@@ -3240,6 +3261,10 @@ export class ResidentialInterior {
       }
     }
     this.followStairs();
+    if (eye && this.shell && this.plan) {
+      const o = this.group.position;
+      this.shell.look(this.group, this.storey, Math.abs(eye.position.x - o.x) < this.plan.width / 2 && Math.abs(eye.position.z - o.z) < this.plan.length / 2 && eye.position.y < 3.1);
+    }
 
     // Sync mansion + show-home lamps to Lagos hour (game owns night; captures only setHour)
     {

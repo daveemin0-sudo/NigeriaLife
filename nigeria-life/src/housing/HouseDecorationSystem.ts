@@ -836,6 +836,11 @@ export class HouseDecorationSystem {
     this.onFloor?.(fi.hex, fi.roughness, this.floorStyle);
   }
 
+  /** The player has chosen paint or a floor for this home themselves */
+  public get ownLook(): boolean {
+    try { return localStorage.getItem(this.lookKey) !== null; } catch { return false; }
+  }
+
   public wallHex(): number {
     return WALL_COLOURS.find((colour) => colour.id === this.wallColour)?.hex ?? WALL_COLOURS[0].hex;
   }
