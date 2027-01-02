@@ -490,7 +490,8 @@ export class World {
 
   public removeVehicle(vehicle: DrivableVehicle, card: InteractiveObject): void {
     this.vehicles.removeDrivable(vehicle);
-    for (const city of ['lagos', 'abuja', 'port_harcourt']) {
+    // (only the cities there are: looking through the others' lists would build them)
+    for (const city of this.cityManager.builtCities()) {
       const list = this.cityManager.thingsIn(city);
       const at = list.indexOf(card);
       if (at >= 0) list.splice(at, 1);

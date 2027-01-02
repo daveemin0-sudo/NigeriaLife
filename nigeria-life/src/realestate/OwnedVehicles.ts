@@ -140,6 +140,9 @@ export class OwnedVehicles {
       entry.card.description = this.describe(veh, owner === MY_ID);
     }
     for (const record of parked.values()) {
+      // In a city nobody has been to yet: it waits for the city. Putting the car there would build all of
+      // Abuja, out of sight, as the game starts in Lagos (75 MB and its pictures, for one parked car)
+      if (!this.world.cityManager.isBuilt(record.parkedAt!.city ?? 'lagos')) continue;
       if (!this.spawned.has(record.id)) this.put(record, record.parkedAt!.x, record.parkedAt!.z, record.parkedAt!.yaw);
     }
   }
