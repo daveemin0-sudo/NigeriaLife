@@ -33,6 +33,9 @@ import { TyreMarks } from './vehicles/TyreMarks';
 
 /** Below this speed (m/s, about 11 km/h) a car may be driven over the kerb, off the road */
 const KERB_SPEED = 3;
+/** A car caught on a kerb with no way on or back bumps over it, this slowly, for so many seconds at most */
+const BUMP_SPEED = 2;
+const BUMP_FOR = 3;
 
 export type VehicleType =
   | 'danfo'
@@ -95,6 +98,8 @@ export class DrivableVehicle {
    */
   public static decks: { up(x: number, z: number, y: number): boolean; canGo(x: number, z: number, y: number): boolean } | null = null;
   private kerbToastAt = 0;
+  /** Seconds left of bumping over a kerb it was caught on */
+  private bumping = 0;
   /** The bus stops and the people waiting at them, for danfos and kekes: set once by the game */
   public static busStops: BusStops | null = null;
   /** Pays a boarding passenger's fare through the game server, when there is one (set by the game) */
@@ -103,6 +108,8 @@ export class DrivableVehicle {
   public static makeWay: ((x: number, z: number, dirX: number, dirZ: number, range: number, halfWidth: number) => number) | null = null;
   /** Vehicles ahead hear the horn: they hurry on where the road is free and move over (set by the game) */
   public static hootTraffic: ((x: number, z: number, dirX: number, dirZ: number, range: number, halfWidth: number) => number) | null = null;
+  /** The horn with a trafficator on (-1 left, 1 right): the driver coming on that side is asked to let this car in. False if there is nobody there (set by the game) */
+  public static askIn: ((x: number, z: number, dirX: number, dirZ: number, side: -1 | 1, speed: number) => boolean) | null = null;
   /** Handling tests drive on a road with nobody else on it */
   public static ignoreBodies = false;
   /** The camera is on the bonnet of the car the player drives (the horn bubble would fill the screen) */
@@ -140,6 +147,9 @@ export class DrivableVehicle {
   /** The side it is signalling (-1 left, 1 right) and how much longer the signal stays on after the turn */
   private indicating: -1 | 0 | 1 = 0;
   private indicateHold = 0;
+  /** The trafficator its driver has put on (-1 left, 1 right), and where and which way the car was going then */
+  private signal: -1 | 0 | 1 = 0;
+  private readonly signalFrom = { x: 0, z: 0, yaw: 0, over: 0 };
   /** Hazards on (after a crash, broken down) */
   public hazards = false;
   /** What it has been through: dents, scratches, broken lamps, the bonnet, smoke (cars, not bikes or kekes) */
@@ -1916,6 +1926,7 @@ export class DrivableVehicle {
 
   public exit(): THREE.Vector3 {
     this.driver = null;
+    this.signal = 0;
     this.slide = this.slip = this.knockedRound = this.slidFor = 0;
     this.burning = false;
     DrivableVehicle.marks.lift(this.id);
@@ -1935,6 +1946,32 @@ export class DrivableVehicle {
     return this.driver !== null && DrivableVehicle.eyeOnTheBonnet?.() === true;
   }
 
+  /** The trafficator lit now: the one the driver put on, or the side the car is turning to */
+  public get signalling(): -1 | 0 | 1 {
+    return this.signal || this.indicating;
+  }
+
+  /** The trafficator's stalk: on to this side, or off again if it was on */
+  public putSignal(side: -1 | 1): void {
+    this.signal = this.signal === side ? 0 : side;
+    const { x, z } = this.mesh.position;
+    Object.assign(this.signalFrom, { x, z, yaw: this.mesh.rotation.y, over: 0 });
+  }
+
+  /** It goes off by itself, as in any car: once the car is over in the next lane, or round the corner, with the wheel straight again */
+  private endSignal(delta: number): void {
+    const from = this.signalFrom;
+    const { x, z } = this.mesh.position;
+    // (measured from the road's own line, which runs along x or z, rather than from wherever the nose pointed)
+    const line = Math.round(from.yaw / (Math.PI / 2)) * (Math.PI / 2);
+    const along = Math.abs(from.yaw - line) < 0.35 ? line : from.yaw;
+    const left = (x - from.x) * Math.cos(along) - (z - from.z) * Math.sin(along);
+    const turned = Math.atan2(Math.sin(this.mesh.rotation.y - from.yaw), Math.cos(this.mesh.rotation.y - from.yaw));
+    const done = (-this.signal * left > 2.5 || -this.signal * turned > 0.9) && Math.abs(this.steerInput) < 0.25;
+    from.over = done ? from.over + delta : 0;
+    if (from.over > 0.7) this.signal = 0;
+  }
+
   public honk(): string {
     this.hornTimer = 1.2;
     this.hornDisplayGroup.visible = !this.seenFromTheBonnet();
@@ -1947,7 +1984,10 @@ export class DrivableVehicle {
     // The car or okada in front hears it too, further off the faster the player is going
     const reach = 24 + Math.max(0, this.currentSpeed) * 1.2;
     // (what its driver says to that, and when, is over their own car: see DriversTalk)
-    if (this.driver) DrivableVehicle.hootTraffic?.(me.x, me.z, Math.sin(yaw), Math.cos(yaw), reach, me.halfWidth);
+    // (with a trafficator on, it is for whoever is coming on that side)
+    const side = this.driver ? this.signalling : 0;
+    const asked = side !== 0 && DrivableVehicle.askIn?.(me.x, me.z, Math.sin(yaw), Math.cos(yaw), side, this.currentSpeed);
+    if (this.driver && !asked) DrivableVehicle.hootTraffic?.(me.x, me.z, Math.sin(yaw), Math.cos(yaw), reach, me.halfWidth);
     if (moved > 0 && this.driver) {
       const lines = ['"Ehen, I don comot! Drive jeje o."', '"Oga driver, no jam me o!"', '"I dey pass, abeg no vex!"', '"Na wa for this horn sef!"', '"Easy, easy, road dey!"'];
       showGameToast(`🚶 ${lines[Math.floor(Math.random() * lines.length)]}`, 'info', 2600);
@@ -2438,10 +2478,11 @@ export class DrivableVehicle {
       this.indicateHold -= delta;
       if (this.indicateHold <= 0) this.indicating = 0;
     }
+    if (this.signal) this.endSignal(delta);
     this.lights?.update(delta, {
       braking: (brake && this.currentSpeed > 0.2) || this.stoppedOnBrake >= 0 || (brake && Math.abs(this.currentSpeed) < 0.2),
       reversing: this.currentSpeed < -0.1,
-      indicate: this.indicating,
+      indicate: this.signalling,
       hazard: this.hazards,
       night: DrivableVehicle.night(),
       driven: true,
@@ -2801,7 +2842,16 @@ export class DrivableVehicle {
     if (kerbs && (stepX !== 0 || stepZ !== 0)) {
       const here = this.onPavement(kerbs, pos.x, pos.z);
       const there = this.onPavement(kerbs, pos.x + stepX, pos.z + stepZ);
-      if (there > here + 1e-6) {
+      // Caught: the other way is kerb too, within a stride. Nobody is held there: it bumps over, at a crawl
+      if (there > here + 1e-6 && this.bumping <= 0) {
+        const back = 1.2 / Math.max(1e-6, Math.hypot(stepX, stepZ));
+        if (this.onPavement(kerbs, pos.x - stepX * back, pos.z - stepZ * back) > here + 1e-6) this.bumping = BUMP_FOR;
+      }
+      if (this.bumping > 0) {
+        this.bumping -= delta;
+        this.currentSpeed = THREE.MathUtils.clamp(this.currentSpeed, -BUMP_SPEED, BUMP_SPEED);
+      }
+      if (there > here + 1e-6 && this.bumping <= 0) {
         const alongX = stepX !== 0 && this.onPavement(kerbs, pos.x + stepX, pos.z) <= here + 1e-6;
         const alongZ = stepZ !== 0 && this.onPavement(kerbs, pos.x, pos.z + stepZ) <= here + 1e-6;
         const slideX = alongX && (!alongZ || Math.abs(stepX) >= Math.abs(stepZ));

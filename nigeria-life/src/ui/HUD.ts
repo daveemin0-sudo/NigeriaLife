@@ -145,6 +145,8 @@ export class HUD {
   /** The player greeted, shook hands with or chatted to this person */
   public onSpokenTo?: (id: string) => void;
   public onHonkVehicle?: () => void;
+  /** A trafficator: -1 left, 1 right; the same again puts it off */
+  public onSignal?: (side: -1 | 1) => void;
   public onAutoDrive?: () => void;
   public onRefuelVehicle?: () => void;
   /** Opens the pump at a filling station (or the nearest one's directions) */
@@ -510,7 +512,9 @@ export class HUD {
         <div class="driving-actions-bar">
           <button class="btn-hud-refuel" id="btn-drive-refuel" title="Refuel Fuel Tank [Key R]" style="background: #059669; color: #fff; border: 0; padding: 6px 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px;">⛽ Refuel [R]</button>
           <button class="btn-hud-horn" id="btn-drive-auto" title="The car drives itself [Key K]">🚗 Auto [K]</button>
+          <button class="btn-hud-horn sig-left" data-signal="-1" title="Left trafficator [Key <]">◀ [&lt;]</button>
           <button class="btn-hud-horn" id="btn-drive-horn" title="Honk Horn [Key H]">📢 Honk [H]</button>
+          <button class="btn-hud-horn sig-right" data-signal="1" title="Right trafficator [Key >]">[&gt;] ▶</button>
           <button class="btn-hud-gate" id="btn-drive-gate" title="Open / Close Compound Gate [Key G / O]" style="display: none; background: #0284c7; color: #fff; border: 0; padding: 6px 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px;">🚪 Open Gate [G]</button>
           <button class="btn-hud-exit-veh" id="btn-drive-exit" title="Exit Vehicle [Key F]">🚪 Exit [F]</button>
         </div>
@@ -829,6 +833,8 @@ export class HUD {
     document.getElementById('btn-drive-horn')?.addEventListener('click', () => {
       this.onHonkVehicle?.();
     });
+
+    document.querySelectorAll<HTMLElement>('#driving-hud [data-signal]').forEach((b) => b.addEventListener('click', () => this.onSignal?.(b.dataset.signal === '-1' ? -1 : 1)));
 
     document.getElementById('btn-drive-refuel')?.addEventListener('click', () => {
       this.onRefuelVehicle?.();

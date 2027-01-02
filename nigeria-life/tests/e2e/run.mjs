@@ -9,7 +9,7 @@ const SUITES = ['input', 'scroll', 'phone', 'self', 'plan', 'streets', 'ways', '
 SUITES.push('realstreet', 'directions');
 const wanted = process.argv.slice(2);
 SUITES.push('moneyrun');
-SUITES.push('streettalk');
+SUITES.push('streettalk', 'manners');
 SUITES.push('lagosmove', 'victoria', 'ikoyi', 'lekki', 'mainland', 'west');
 SUITES.push('ninekeys');
 SUITES.push('lifefile', 'addresses', 'lighterphone');
