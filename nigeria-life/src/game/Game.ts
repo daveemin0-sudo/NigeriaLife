@@ -2154,7 +2154,9 @@ export class Game {
 
     const scheduleDeferredExpressway = (): void => {
       this.idleShaderTasks.push(() => {
-        if (this.world.expressway.prepareIdleStep()) scheduleDeferredExpressway();
+        // On a phone only the road round the player: the rest is built as they come to it (it was all of the
+        // road ahead of time, about 230 MB that most of a visit never looks at)
+        if (this.world.expressway.prepareIdleStep(this.buildTripsOnDemand ? 1000 : Infinity)) scheduleDeferredExpressway();
       });
     };
     scheduleDeferredExpressway();
@@ -2194,6 +2196,9 @@ export class Game {
       this.player.isDriving ||
       this.player.isMoving ||
       this.world.interiorManager.busy ||
+      // On a phone nothing of the street is built while its player is indoors: at home every stop on the way to
+      // the fridge set it going again, and the next touch waited for it
+      (this.buildTripsOnDemand && this.world.interiorManager.isPlayerInside()) ||
       this.flightExperience.isActive ||
       this.roadRideExperience.isActive ||
       this.world.worldMap.isActive;
@@ -2208,7 +2213,8 @@ export class Game {
       console.warn('[idle-shaders] step skipped:', err);
     }
     if (this.idleShaderTasks.length > 0) {
-      setTimeout(() => void this.runNextIdleShaderStep(), 15);
+      // (on a phone a few frames are drawn between one piece and the next, so a touch is answered)
+      setTimeout(() => void this.runNextIdleShaderStep(), this.buildTripsOnDemand ? 120 : 15);
     } else {
       this.idleQueueRunning = false;
     }
@@ -2612,6 +2618,8 @@ export class Game {
     if (lagos.group) this.world.cityManager.addToLagos(lagos.group, lagos.cards);
     this.world.cityManager.onCityChanged = (city) => {
       this.plotWorld.showCity(city);
+      // The player's vehicles parked here, if the city has only now been built
+      this.ownedVehicles?.sync();
       for (const card of this.plotWorld.of(city as PlotCity).cards) {
         if (!this.world.interactiveObjects.includes(card)) this.world.interactiveObjects.push(card);
       }

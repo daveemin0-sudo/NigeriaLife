@@ -10,22 +10,23 @@ export async function run(browser, check) {
   const { page, log } = await open(ctx, { w: 360, h: 800, url: withQuery('quality=veryLow') });
   await closeDialogs(page);
   // Long enough for the background queue (the map, the crowd, the expressway) to finish
-  await page.waitForFunction(() => { const g = window.game; return !g.warming && g.idleShaderTasks.length === 0 && !g.idleQueueRunning && g.world.expressway.pendingChunks.length === 0 && g.world.expressway.roadside.undrawnCount === 0; }, { timeout: 150000, polling: 1000 }).catch(() => {});
+  await page.waitForFunction(() => { const g = window.game; return !g.warming && g.idleShaderTasks.length === 0 && !g.idleQueueRunning && true; }, { timeout: 150000, polling: 1000 }).catch(() => {});
   await wait(1500);
   const idle = await page.evaluate(() => {
     const g = window.game;
     return {
       level: g.graphics.level,
       queueEmpty: g.idleShaderTasks.length === 0,
-      expresswayLeft: g.world.expressway.pendingChunks.length,
+      expresswayNear: g.world.expressway.pendingChunks.filter((c) => Math.abs((c.z0 + c.z1) / 2 - g.player.position.z) < 1000).length,
+      expresswayFar: g.world.expressway.pendingChunks.length,
       rideStreets: g.roadRideExperience.streets.size,
       flightWorld: !!g.flightExperience.world,
       cabin: !!g.flightExperience.cabin,
       terminal: g.world.interiorManager.airport.isBuilt,
     };
   });
-  check('tripsondemand: on Very Low the background work finishes (map, crowd, expressway) without building a ride, the flight or the terminal',
-    idle.level === 'veryLow' && idle.queueEmpty && idle.expresswayLeft === 0 && idle.rideStreets === 0 && !idle.flightWorld && !idle.cabin && !idle.terminal, idle);
+  check('tripsondemand: on Very Low the background work finishes (map, crowd, the road near by) without building the far road, a ride, the flight or the terminal',
+    idle.level === 'veryLow' && idle.queueEmpty && idle.expresswayNear === 0 && idle.expresswayFar > 20 && idle.rideStreets === 0 && !idle.flightWorld && !idle.cabin && !idle.terminal, idle);
 
   // A ride: its street and car are built as it starts, and it draws
   const ride = await page.evaluate(() => {

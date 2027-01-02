@@ -322,6 +322,36 @@ export class ResidentialInterior {
     };
   }
 
+  /**
+   * The estate mansion's marble parlour (tray ceiling, TV wall, 25+ real pieces) and its wing, made the first
+   * time the player comes home to one. They were made for everybody as the game started, and their models'
+   * pictures alone held 230 MB on a phone whose player lives in a room in Mushin.
+   */
+  private buildMansion(): void {
+    if (this.mansionParlour) return;
+    // (its lamps are set for the hour on the next frame)
+    this.mansionNightApplied = null;
+    const mansionParlour = buildMansionParlour();
+    mansionParlour.position.set(-6, 0, 4);
+    this.mansionParlour = mansionParlour;
+    const mansionWing = buildMansionWing();
+    this.mansionWing = mansionWing;
+    for (const root of [mansionParlour, mansionWing]) {
+      root.traverse((o) => {
+        o.layers.set(RENDER_LAYERS.INTERIOR);
+        if (!(o as THREE.Mesh).isMesh) return;
+        for (let p: THREE.Object3D | null = o; p && p !== root; p = p.parent) {
+          if (/ceiling|tray|downlight/i.test(p.name)) {
+            this.lids.push(o);
+            o.visible = this.lidsShown;
+            break;
+          }
+        }
+      });
+      this.group.add(root);
+    }
+  }
+
   private syncMansionParlour(standard: HomeStandard): void {
     const root = this.mansionParlour;
     if (!root) return;
@@ -825,6 +855,7 @@ export class ResidentialInterior {
     }
     this.handOver(standard);
     // Mansion parlour + wing survive hand-over: architecture + licensed GLBs, not the old box kit.
+    if (standard === 'luxury' && isEstateMansionHome(this.showHomeContext())) this.buildMansion();
     this.syncMansionParlour(standard);
     this.syncMansionWing(standard);
     this.life.reblock();
@@ -1795,26 +1826,7 @@ export class ResidentialInterior {
     const coffeeTable = placeKit('coffee_table', -6, 5, 'basic', 'comfortable');
     this.coffeeTable = coffeeTable;
 
-    // Luxury mansion parlour — marble, tray ceiling, TV wall, 25+ real pieces.
-    // Not registered with only()/builtIns: handOver hides those; this stays for luxury.
-    const mansionParlour = buildMansionParlour();
-    mansionParlour.position.set(-6, 0, 4);
-    mansionParlour.visible = this.standard === 'luxury';
-    this.group.add(mansionParlour);
-    this.mansionParlour = mansionParlour;
-
-    const mansionWing = buildMansionWing();
-    mansionWing.visible = this.standard === 'luxury';
-    this.group.add(mansionWing);
-    this.mansionWing = mansionWing;
-    for (const root of [mansionParlour, mansionWing]) {
-      root.traverse((o) => {
-        if (!(o as THREE.Mesh).isMesh) return;
-        for (let p: THREE.Object3D | null = o; p && p !== root; p = p.parent) {
-          if (/ceiling|tray|downlight/i.test(p.name)) { this.lids.push(o); break; }
-        }
-      });
-    }
+    // (The estate mansion's parlour and wing: buildMansion, the first time the home is one)
 
     // TV: real console + screen (named tv_screen inside GLB)
     const tvUnit = placeKit('home_cinema', -15.4, 4, 'basic', 'comfortable');
