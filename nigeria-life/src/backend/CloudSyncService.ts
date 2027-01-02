@@ -69,7 +69,8 @@ function deviceId(): string {
   }
 }
 
-function denied(key: string): boolean {
+/** Never leaves this device with the life: the sign-in, the server's address, this browser's own names */
+export function denied(key: string): boolean {
   return DENY.some((prefix) => key === prefix || key.startsWith(prefix));
 }
 

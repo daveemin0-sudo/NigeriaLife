@@ -4,6 +4,7 @@
 // back to from here.
 
 import { PROFILE_ID } from '../backend/Profile';
+import { isTestVersion, livesHere, loadLifeFile, readLifeFile, saveLifeFile, type LifeFile, type LifeInFile } from '../backend/LifeFile';
 
 export interface TitleHost {
   /** Who the player is and how they are doing, for the card */
@@ -20,6 +21,8 @@ export interface TitleHost {
   canSignIn?(): boolean;
   /** Opens the sign-in screen for a player who has an account */
   signIn?(): void;
+  /** Saves the game as it stands this moment (before the life is written to a file) */
+  saveNow?(): void;
 }
 
 interface Life {
@@ -65,6 +68,8 @@ export class TitleScreen {
   private readonly host: TitleHost;
   private open = true;
   private last = performance.now();
+  /** A life read from a file, waiting for a yes */
+  private file: LifeFile | null = null;
 
   constructor(host: TitleHost) {
     this.host = host;
@@ -85,7 +90,22 @@ export class TitleScreen {
       else if (act === 'signin') this.host.signIn?.();
       else if (act === 'new') this.render(true);
       else if (act === 'cancel') this.render(false);
-      else if (act === 'start') {
+      else if (act === 'file-pick') this.pick();
+      else if (act === 'file-save') {
+        this.host.saveNow?.();
+        saveLifeFile(this.host.summary().name);
+        this.say('Saved. The file is in your downloads.');
+      } else if (act === 'file-cancel') {
+        this.file = null;
+        this.render();
+      } else if (act === 'file-load' && this.file) {
+        void loadLifeFile(this.file).then((ok) => {
+          if (ok) return;
+          this.file = null;
+          this.render();
+          this.say('This browser has no room for that life. Nothing was changed.');
+        });
+      } else if (act === 'start') {
         const taken = new Set(lives().map((life) => life.id));
         let n = 2;
         while (taken.has(`life${n}`)) n++;
@@ -97,7 +117,7 @@ export class TitleScreen {
   }
 
   private onKey = (event: KeyboardEvent) => {
-    if (!this.open) return;
+    if (!this.open || this.file || (event.target as HTMLElement | null)?.closest?.('[data-title^="file-"]')) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       // The big button: the story for a new life, their own life for anybody else
@@ -117,6 +137,33 @@ export class TitleScreen {
     return this.open;
   }
 
+  /** Chooses a file with a life in it, and asks before anything is replaced */
+  private pick(): void {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.id = 'title-file';
+    input.hidden = true;
+    input.addEventListener('change', () => {
+      const chosen = input.files?.[0];
+      input.remove();
+      if (!chosen) return;
+      void readLifeFile(chosen).then((file) => {
+        if (!this.open) return;
+        this.file = file;
+        this.render();
+        if (!file) this.say('That file is not a saved Nigeria Life. Nothing was changed.');
+      });
+    });
+    document.getElementById('title-file')?.remove();
+    document.body.appendChild(input);
+    input.click();
+  }
+
+  private say(text: string): void {
+    const line = this.el.querySelector('.ts-file-say');
+    if (line) line.textContent = text;
+  }
+
   private render(asking = false): void {
     const s = this.host.summary();
     const all = lives();
@@ -124,6 +171,14 @@ export class TitleScreen {
     const account = this.host.canSignIn?.() ? '<button type="button" class="lx-btn lx-btn-soft ts-account" data-title="signin" id="title-signin">I already have an account</button>' : '';
     const tale = this.host.story?.() ?? null;
     const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    const fresh = !!s.fresh && !others.length;
+    const files = isTestVersion() ? `
+      <div class="ts-files">
+        <span>Test version</span>
+        <button type="button" class="lx-btn lx-btn-soft" data-title="file-pick" id="title-file-pick">Load my life</button>
+        ${fresh ? '' : '<button type="button" class="lx-btn lx-btn-soft" data-title="file-save" id="title-file-save">Save my life</button>'}
+        <p class="ts-file-say" role="status"></p>
+      </div>` : '';
     this.el.innerHTML = `
       <div class="ts-top">
         <div class="ts-mark"><b>NL</b><i></i></div>
@@ -131,7 +186,7 @@ export class TitleScreen {
         <p class="ts-line">Lagos · Abuja · Port Harcourt</p>
       </div>
       <div class="ts-card lx-pop is-open" id="title-card">
-        ${s.fresh && !asking && !others.length ? `
+        ${this.file ? this.fileAsk(this.file, esc) : s.fresh && !asking && !others.length ? `
           <div class="ts-ask ts-welcome">
             ${tale ? `<strong>You paid for a room in Lagos. So did eight other people.</strong>
             <p>You have one bag, one key and ${esc(s.money)}. Your danfo is already on Third Mainland Bridge, and somebody is following it.</p>
@@ -161,9 +216,29 @@ export class TitleScreen {
           <button type="button" class="lx-btn lx-btn-soft ts-new" data-title="new" id="title-new">New life</button>
           ${account}
           ${others.length ? `<div class="ts-lives"><span>Your other lives</span>${others.map((life) => `<button type="button" class="ts-life" data-title="life:${esc(life.id)}">${esc(life.name)}</button>`).join('')}</div>` : ''}`}
+        ${this.file || asking ? '' : files}
       </div>
-      <p class="ts-tip">${s.fresh && !others.length ? (tale ? 'Tap Enter Lagos, or press Enter' : 'Tap Start your life, or press Enter') : 'Tap Continue, or press Enter'}</p>
+      <p class="ts-tip">${this.file ? 'Nothing changes until you tap Load' : s.fresh && !others.length ? (tale ? 'Tap Enter Lagos, or press Enter' : 'Tap Start your life, or press Enter') : 'Tap Continue, or press Enter'}</p>
     `;
+  }
+
+  /** Whose life the file holds, and what it takes the place of */
+  private fileAsk(file: LifeFile, esc: (t: string) => string): string {
+    const many = (n: number, one: string, more: string) => (n ? [`${n.toLocaleString()} ${n === 1 ? one : more}`] : []);
+    const money = (life: LifeInFile) => [`₦${life.naira.toLocaleString()}`, ...(life.usd ? [`$${life.usd.toLocaleString()}`] : []), ...(life.gbp ? [`£${life.gbp.toLocaleString()}`] : [])].join(', ');
+    const owns = (life: LifeInFile) => [money(life), ...many(life.businesses, 'business', 'businesses'), ...many(life.vehicles, 'vehicle', 'vehicles'), ...many(life.plots, 'plot of land', 'plots of land'), ...many(life.buildings, 'building', 'buildings'), ...many(life.planes, 'plane', 'planes')].join(' · ');
+    this.host.saveNow?.();
+    const here = livesHere();
+    return `
+          <div class="ts-ask" id="title-file-ask">
+            <strong>Load ${esc(file.lives.map((life) => life.name).join(' and '))}?</strong>
+            ${file.lives.map((life) => `<p>${file.lives.length > 1 ? `<b>${esc(life.name)}:</b> ` : ''}${esc(owns(life))}</p>`).join('')}
+            <p>${here.length ? `This replaces ${here.length > 1 ? 'every life' : 'the life'} on this test version: ${esc(here.map((life) => `${life.name} (${money(life)})`).join(', '))}. Save it first if you want to keep it.` : 'There is no other life on this test version.'}</p>
+            <div class="ts-row">
+              <button type="button" class="lx-btn lx-btn-soft" data-title="file-cancel">Not now</button>
+              <button type="button" class="lx-btn lx-btn-brand" data-title="file-load" id="title-file-load">Load</button>
+            </div>
+          </div>`;
   }
 
   /** Drawn again (the game server has answered: the way in to an account can be offered) */

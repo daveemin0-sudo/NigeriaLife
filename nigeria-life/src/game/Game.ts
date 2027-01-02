@@ -5219,7 +5219,7 @@ export class Game {
   }
 
   /** Records the player's city, street position and the time of day in the saved game. */
-  private saveWorldState(): void {
+  public saveWorldState(): void {
     // The story's bridge is not where they live: they are put back where they were when it ends
     if (this.story?.playing) return;
     // Not until the saved city has been stepped back into. The boot spawn would otherwise overwrite it.
