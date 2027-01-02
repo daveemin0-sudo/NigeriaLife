@@ -1164,9 +1164,9 @@ export class HUD {
         if (transport.fare > 0) emitGameEvent('drive', { city: this.world?.cityManager.currentCityId });
       }
 
-      // 1. If transport requires fare, deduct cash from wallet
+      // 1. If transport requires fare, it is paid from the wallet, and what that lacks from the bank, as a cab is
       if (!ridden && transport.fare > 0) {
-        const success = this.backend.spendCash(
+        const success = this.backend.pay(
           transport.fare,
           `Transport (${transport.label}) to ${dest.name}`,
           'TRAVEL_COST'

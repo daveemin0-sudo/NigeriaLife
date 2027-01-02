@@ -137,7 +137,7 @@ export class AddressBook {
       if (e.name === wanted) return 0;
       if (e.name.startsWith(wanted)) return 1;
       if (asked.every((w) => e.words.some((n) => n.startsWith(w)))) return 2;
-      if (e.name.includes(wanted)) return 3;
+      if (e.name.includes(wanted) || (wanted.length > 4 && e.name.replace(/ /g, '').startsWith(wanted.replace(/ /g, '')))) return 3;
       const more = e.more.split(' ');
       if (asked.every((w) => e.words.some((n) => n.startsWith(w)) || more.some((n) => n.startsWith(w)))) return 4;
       if (asked.every((w) => e.words.some((n) => n.startsWith(w) || (w.length > 4 && !/\d/.test(w) && nearly(w, n))))) return 5;

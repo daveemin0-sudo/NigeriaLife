@@ -407,6 +407,8 @@ export class WorldMapUI {
     search?.addEventListener('input', () => this.showSearchResults(search.value));
     search?.addEventListener('focus', () => this.showSearchResults(search.value));
     search?.addEventListener('keydown', (e) => {
+      // What is typed here is a name, not the game's keys (a space was lost to them)
+      if (e.key !== 'Escape') e.stopPropagation();
       if (e.key === 'Enter') (document.querySelector('#map-search-results .map-search-hit') as HTMLElement | null)?.click();
       if (e.key === 'Escape') {
         search.value = '';
