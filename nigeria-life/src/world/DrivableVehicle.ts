@@ -33,6 +33,9 @@ import { TyreMarks } from './vehicles/TyreMarks';
 
 /** Below this speed (m/s, about 11 km/h) a car may be driven over the kerb, off the road */
 const KERB_SPEED = 3;
+/** A car caught on a kerb with no way on or back bumps over it, this slowly, for so many seconds at most */
+const BUMP_SPEED = 2;
+const BUMP_FOR = 3;
 
 export type VehicleType =
   | 'danfo'
@@ -95,6 +98,8 @@ export class DrivableVehicle {
    */
   public static decks: { up(x: number, z: number, y: number): boolean; canGo(x: number, z: number, y: number): boolean } | null = null;
   private kerbToastAt = 0;
+  /** Seconds left of bumping over a kerb it was caught on */
+  private bumping = 0;
   /** The bus stops and the people waiting at them, for danfos and kekes: set once by the game */
   public static busStops: BusStops | null = null;
   /** Pays a boarding passenger's fare through the game server, when there is one (set by the game) */
@@ -2837,7 +2842,14 @@ export class DrivableVehicle {
     if (kerbs && (stepX !== 0 || stepZ !== 0)) {
       const here = this.onPavement(kerbs, pos.x, pos.z);
       const there = this.onPavement(kerbs, pos.x + stepX, pos.z + stepZ);
-      if (there > here + 1e-6) {
+      // Up on it already, and the other way would be refused just the same: nobody is held there. It bumps over, at a crawl
+      if (here > 0 && there > here + 1e-6 && this.bumping <= 0 && this.onPavement(kerbs, pos.x - stepX, pos.z - stepZ) > here + 1e-6) this.bumping = BUMP_FOR;
+      if (here <= 0) this.bumping = 0;
+      else if (this.bumping > 0) {
+        this.bumping -= delta;
+        this.currentSpeed = THREE.MathUtils.clamp(this.currentSpeed, -BUMP_SPEED, BUMP_SPEED);
+      }
+      if (there > here + 1e-6 && this.bumping <= 0) {
         const alongX = stepX !== 0 && this.onPavement(kerbs, pos.x + stepX, pos.z) <= here + 1e-6;
         const alongZ = stepZ !== 0 && this.onPavement(kerbs, pos.x, pos.z + stepZ) <= here + 1e-6;
         const slideX = alongX && (!alongZ || Math.abs(stepX) >= Math.abs(stepZ));
