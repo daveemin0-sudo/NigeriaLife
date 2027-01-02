@@ -108,6 +108,7 @@ import { carryToServer, type Carried } from '../realestate/Carry';
 import { VehicleSync } from '../multiplayer/VehicleSync';
 import { ServerLink } from '../realestate/ServerLink';
 import { OwnedVehicles } from '../realestate/OwnedVehicles';
+import { MY_ID } from '../realestate/Registry';
 import { PlotWorld, frontOf, towardStreet } from '../realestate/PlotWorld';
 import { briefOf, briefOfBuilding } from '../housing/HomePlan';
 import { STATIONS as RED_LINE, fareBetween } from '../world/expressway/RedLine';
@@ -161,8 +162,8 @@ import { RideService } from '../phone/services/RideService';
 import { myProfile } from '../social/Profile';
 import { profileKey } from '../backend/Profile';
 import { MiniMap } from '../ui/MiniMap';
-import { GoToSheet, PlacesBeen, type GoToPlace } from '../ui/GoToSheet';
-import { streetName } from '../world/Streets';
+import { GoToSheet, PlacesBeen, type GoToPlace, type GoToWay } from '../ui/GoToSheet';
+import { roadAt, streetName } from '../world/Streets';
 import { Shifts } from '../jobs/HandWork';
 import { CareerShift } from '../jobs/CareerShift';
 import { uniformFor } from '../jobs/Uniforms';
@@ -194,6 +195,7 @@ import { CrowdWardrobe, NpcWardrobeStore } from '../world/population/CrowdWardro
 import { fabricUniforms } from '../graphics/people/GarmentFabrics';
 import { printsHeld } from '../graphics/people/GarmentPrints';
 import { Billboards } from '../world/expressway/Billboards';
+import type { Zone } from '../world/plan/CityPlan';
 import { EXPRESS, ROADSIDE, SIDE_ROADS } from '../world/expressway/layout';
 import { carryLagosSpot } from '../backend/LagosMoves';
 import { parseSavedAccount } from '../backend/SaveSchema';
@@ -222,7 +224,11 @@ import { CloudSyncService } from '../backend/CloudSyncService';
 import { Qualifications } from '../life/Qualifications';
 import { Wayfinder, type Way } from '../world/plan/Wayfinder';
 import { AutoDrive, type AutoHooks, type Divided } from '../world/AutoDrive';
-import { LAGOS_AREAS, PLACE_DOORS } from '../world/LagosAreas';
+import { ViewHint } from '../ui/ViewHint';
+import { AddressBook } from '../world/AddressBook';
+import { ABUJA_AREAS } from '../cities/AbujaDistricts';
+import { PH_AREAS } from '../cities/PortHarcourtDistricts';
+import { LAGOS_AREAS, MORE_AREAS, PLACE_DOORS } from '../world/LagosAreas';
 import { TrafficSpawner, contactShadowGeometry, contactShadowMaterial } from '../world/traffic/TrafficSpawner';
 import { DrivableVehicle } from '../world/DrivableVehicle';
 import { TyreMarks } from '../world/vehicles/TyreMarks';
@@ -952,6 +958,18 @@ export class Game {
       this.player.setDestination(new THREE.Vector3(point.x, 0, point.z), then);
     };
     this.hud.wayTo = (x, z) => this.wayTo(x, z);
+    // The big map and the phone's Ride app look places up in the same book as "Where to?"
+    this.hud.worldMapUI.addresses = {
+      find: (text) => this.addresses.find(text, this.player.position, 10).filter((p) => !p.away).map((p) => this.addresses.destination(p)),
+      mine: () => this.addresses.mine().filter((p) => !p.away).map((p) => this.addresses.destination(p)),
+      areas: () => (this.world.cityManager.currentCityId === 'lagos' ? [...LAGOS_AREAS, ...MORE_AREAS] : []),
+      at: (x, z) => { const a = this.addresses.at(x, z); return a && this.addresses.destination({ ...a, where: this.areaOf(a.x, a.z) }); },
+    };
+    this.rides.atlas = {
+      find: (text) => this.addresses.find(text, this.player.position, 30).filter((p) => !p.away).map((p) => this.addresses.destination(p)),
+      mine: () => this.addresses.mine().filter((p) => !p.away).map((p) => this.addresses.destination(p)),
+      byId: (id) => this.addresses.byId(id),
+    };
 
     // 9d-2. Into a place from anywhere on its grounds, or by touching its building
     const enterHere = new EnterHere({
@@ -1729,7 +1747,7 @@ export class Game {
         return reason;
       },
       driveTo: (destinationId) => {
-        const d = DestinationRegistry.getInstance().getById(destinationId);
+        const d = this.addresses.byId(destinationId);
         if (!d) return 'That place is not on the map.';
         if (d.city !== cityId()) {
           this.flyInstead(d.city);
@@ -5440,19 +5458,110 @@ export class Game {
     at: () => this.player.currentVehicle?.mesh.position ?? this.player.position,
     home: () => {
       const front = this.world.interiorManager.homeFront?.()?.outside;
-      return front ? { id: 'home', name: 'Home', icon: '🏠', x: front.x, z: front.z } : null;
+      return front ? { id: 'home', name: 'Home', icon: '🏠', x: front.x, z: front.z, where: this.homeAddress(this.currentHome()).replace(/^(.*), \D+$/, '$1') } : null;
     },
     places: () => this.placesToGo(),
-    street: (x, z) => streetName(DrivableVehicle.roads?.() ?? [], x, z, null, 40, this.world.cityManager.currentCityId),
-    go: (place) => this.showTheWay(place),
+    mine: () => this.addresses.mine(),
+    near: () => { const p = this.standingAt(); return this.addresses.near(p.x, p.z); },
+    find: (text) => this.addresses.find(text, this.standingAt()),
+    street: (place) => this.addresses.whereOf(place),
+    ways: (place) => this.waysTo(place),
+    go: (place, way) => this.setOffFor(place, way),
     going: () => this.routeGuide.destination,
     stop: () => { this.routeGuide.stop(); this.routeGuide.onCancelled?.(); },
     openMap: () => document.getElementById('nav-btn-map')?.click(),
   });
 
+  private standingAt(): { x: number; z: number } {
+    return this.player.currentVehicle?.mesh.position ?? this.player.position;
+  }
+
+  /** Everywhere in this city by name or address, for "Where to?", the big map and the Ride app */
+  public readonly addresses = new AddressBook({
+    city: () => this.world.cityManager.currentCityId,
+    // (Allen Avenue and Awolowo Way are built with Ikorodu Road, and are not in the plan's own list)
+    roads: () => [...(DrivableVehicle.roads?.() ?? []), ...(this.world.cityManager.currentCityId === 'lagos' ? SIDE_ROADS.filter((r) => !r.goesOn).map((r): Zone => {
+      const [a, b] = [r.side * EXPRESS.half, r.side * (EXPRESS.half + EXPRESS.walk + r.length)];
+      return { id: `${r.id}:road`, kind: 'carriageway', street: r.name, axis: 'x', clear: 0, minX: Math.min(a, b), maxX: Math.max(a, b), minZ: r.z - r.half, maxZ: r.z + r.half };
+    }) : [])],
+    places: () => this.placesToGo(),
+    given: () => {
+      const city = this.world.cityManager.currentCityId;
+      const plots = this.land.plots(city).map((p) => { const at = frontOf(p); return { name: p.name, x: at.x, z: at.z, rect: p.rect }; });
+      const estate = city === 'lagos' ? this.world.interactiveObjects.filter((o) => o.interactionPoint && o.id.startsWith('estate-house-')).map((o) => ({ name: o.name, x: o.interactionPoint.x, z: o.interactionPoint.z })) : [];
+      return [...plots, ...estate];
+    },
+    plots: () => this.land.plots(this.world.cityManager.currentCityId).map((p) => {
+      const at = frontOf(p);
+      return { id: p.id, name: p.name, icon: '📍', x: at.x, z: at.z, where: `${this.land.askingPrice(p.id) === null ? 'A plot' : 'Land for sale'}, ${this.areaOf(at.x, at.z)}` };
+    }),
+    mine: () => this.whatIsMine(),
+    area: (x, z) => this.areaOf(x, z),
+    buildings: (x, z, reach) => (this.solidsIn(this.world.cityManager.currentCityId)?.all ?? [])
+      .filter((s) => s.wall && Math.min(s.maxX - s.minX, s.maxZ - s.minZ) > 4.5 && s.minX < x + reach && s.maxX > x - reach && s.minZ < z + reach && s.maxZ > z - reach)
+      .map((s) => ({ x: (s.minX + s.maxX) / 2, z: (s.minZ + s.maxZ) / 2 })),
+    version: () => `${this.registry.peek().rev}|${this.myHomes().length}|${this.world.interiorManager.isPlayerInside()}`,
+  });
+
+  private areaOf(x: number, z: number): string {
+    const { name, sub } = this.world.placeNameAt(new THREE.Vector3(x, 0, z));
+    return this.world.cityManager.currentCityId === 'lagos' ? name : sub.split(' · ')[0];
+  }
+
+  /** The houses, the land and the businesses that are the player's, with where each is: this city's first */
+  private whatIsMine(): GoToPlace[] {
+    const here = this.world.cityManager.currentCityId;
+    const state = this.registry.peek();
+    const out: GoToPlace[] = [];
+    const put = (city: string, id: string, name: string, icon: string, what: string, x: number, z: number) => {
+      const away = city === here ? undefined : city;
+      out.push({ id, name, icon, x, z, away, where: `${what}, ${away ? this.cityLabel(city) : this.areaOf(x, z)}` });
+    };
+    for (const city of Object.keys(CITY_NAME)) for (const plot of this.land.plots(city)) {
+      const lives = this.land.livesIn(plot.id);
+      if (!lives && state.titles[`plot:${plot.id}`]?.ownerId !== MY_ID) continue;
+      const type = state.buildings[plot.id] ? buildingType(state.buildings[plot.id].typeId) : null;
+      const at = frontOf(plot);
+      put(city, plot.id, plot.name, type?.icon ?? '🟩', `Your ${type ? type.name.toLowerCase() : 'land'}`, at.x, at.z);
+    }
+    for (const p of this.myHomes()) if (p.streetPosition) put(p.cityId || 'lagos', p.id, p.name, '🏠', p.status === 'rented' ? 'You rent it' : 'Your home', p.streetPosition.x, p.streetPosition.z);
+    for (const b of BackendService.getInstance().getData().businesses) if (b.owned && b.streetPosition && b.id.startsWith('reg_')) put(b.cityId || 'lagos', b.id, b.name, '💼', 'Your business', b.streetPosition.x, b.streetPosition.z);
+    return out.sort((a, b) => Number(!!a.away) - Number(!!b.away));
+  }
+
+  /** On foot and a walk of some minutes off: the ways there, each with what it costs */
+  private waysTo(place: GoToPlace): GoToWay[] {
+    const from = this.standingAt();
+    if (this.player.isDriving || this.whereabouts() !== 'street' || Math.hypot(place.x - from.x, place.z - from.z) < 250) return [];
+    const to = this.addresses.destination(place);
+    const fare = (n: number) => (n ? `₦${n.toLocaleString()}` : 'Free');
+    const car = this.ownedVehicles.ownCar();
+    return [
+      { id: 'walk', icon: '🚶', name: 'Walk, follow the arrows', cost: 'Free' },
+      ...(car ? [{ id: 'drive', icon: '🚗', name: `Drive your ${car.name}, follow the arrows`, cost: 'Free' }] : []),
+      ...(['danfo', 'keke', 'taxi'] as const).flatMap((mode) => to.transportAvailability.filter((t) => t.mode === mode).map((t) => ({ id: mode, icon: t.icon, name: t.label, cost: fare(t.fare) }))),
+    ];
+  }
+
+  private setOffFor(place: GoToPlace, way?: string): void {
+    if (place.away) return this.flyInstead(place.away);
+    const to = this.addresses.destination(place);
+    const ride = to.transportAvailability.find((t) => t.mode === way);
+    if (way === 'drive') {
+      if (!this.onATrip()) this.driveTo(place.name, new THREE.Vector3(place.x, 0, place.z));
+    } else if (way && way !== 'walk' && ride) this.hud.worldMapUI.onTravelWithTransport?.(to, ride, false);
+    else return this.showTheWay(place);
+    PlacesBeen.add(this.world.cityManager.currentCityId, place);
+  }
+
   private placesToGo(): GoToPlace[] {
     const city = this.world.cityManager.currentCityId;
-    const out: GoToPlace[] = city === 'lagos' ? LAGOS_AREAS.map((a) => ({ ...a })) : [];
+    const out: GoToPlace[] = city === 'lagos' ? [...LAGOS_AREAS, ...MORE_AREAS].map((a) => ({ ...a })) : (city === 'abuja' ? ABUJA_AREAS : PH_AREAS).map((a) => {
+      // (from the middle of the district to the road nearest it)
+      const road = roadAt(DrivableVehicle.roads?.() ?? [], a.x, a.z, null, 400);
+      const at = road ? { x: Math.max(road.minX, Math.min(road.maxX, road.axis === 'z' ? (road.minX + road.maxX) / 2 : a.x)), z: Math.max(road.minZ, Math.min(road.maxZ, road.axis === 'x' ? (road.minZ + road.maxZ) / 2 : a.z)) } : a;
+      return { id: `area-${a.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, name: a.name, icon: '🏘️', ...at };
+    });
     const seen = new Set(out.map((p) => p.name));
     const add = (p: GoToPlace) => { if (!seen.has(p.name)) { seen.add(p.name); out.push(p); } };
     const things = this.world.interactiveObjects;
@@ -5541,6 +5650,7 @@ export class Game {
     this.player.currentVehicle = vehicle;
     this.hud.showDrivingHUD(vehicle.name);
     UIStateManager.getInstance().setMode('driving');
+    ViewHint.offer(this.cameraManager.driveView);
     emitGameEvent('drive', { city: this.world.cityManager.currentCityId });
   }
 
@@ -5568,6 +5678,7 @@ export class Game {
       this.player.isDriving = false;
       this.player.currentVehicle = null;
       this.hud.hideDrivingHUD();
+      ViewHint.done();
       // The seller at the window goes with the car
       LagosStreetLifeSystem.getInstance().updateTrafficHawker(0, 0, false);
       UIStateManager.getInstance().setMode('street');

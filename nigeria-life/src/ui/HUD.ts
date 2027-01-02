@@ -1208,7 +1208,7 @@ export class HUD {
 
     // The card of a place on the map: how far it is on foot, with the way drawn along the streets
     const doorOf = (lm: MapLandmark): THREE.Vector3 | null => {
-      const destination = DestinationRegistry.getInstance().getById(lm.id);
+      const destination = this.worldMapUI.placeOf(lm.id);
       if (destination) return destination.streetPosition;
       const spot = this.world?.interactiveObjects.find((o) => o.id === LANDMARK_STREET_SPOTS[lm.id]);
       return spot?.interactionPoint ?? WorldDataManager.getInstance().getDistrictById(lm.districtId)?.streetSpawnPoint ?? null;
@@ -1293,6 +1293,8 @@ export class HUD {
 
     if (this.world) {
       this.world.worldMap.locate = (lm) => this.worldMapUI.locate?.(lm) ?? null;
+
+      this.world.worldMap.onPickGround = (x, z) => this.worldMapUI.pickGround(x, z);
 
       this.world.worldMap.onHoverItem = (item, screenPos) => {
         this.worldMapUI.showHoverTooltip(item, screenPos);

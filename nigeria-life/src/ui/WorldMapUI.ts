@@ -137,9 +137,19 @@ export class WorldMapUI {
     this.railReach = reach;
     const span = reach.maxZ - reach.minZ;
     // The stops along the track where they are on the road
-    this.railEl.querySelectorAll<HTMLElement>('.map-rail-stop').forEach((stop) => {
-      stop.style.top = `${((Number(stop.dataset.z) - reach.minZ) / span) * 100}%`;
+    const tall = (this.railEl.querySelector('.map-rail-track') as HTMLElement).clientHeight || 1;
+    const laid = `${east}|${reach.minZ}|${reach.maxZ}|${tall}`;
+    let last = -Infinity;
+    if (this.railEl.dataset.laid !== laid) [...this.railEl.querySelectorAll<HTMLElement>('.map-rail-stop')].sort((a, b) => Number(a.dataset.z) - Number(b.dataset.z)).forEach((stop) => {
+      const at = ((Number(stop.dataset.z) - reach.minZ) / span) * tall;
+      stop.style.top = `${(at / tall) * 100}%`;
+      // (on a short screen two names would lie over one another: the lower one steps down, its dot stays)
+      const name = stop.querySelector('.map-rail-name') as HTMLElement;
+      const down = Math.max(0, last + name.offsetHeight + 2 - at);
+      name.style.transform = down ? `translateY(${down.toFixed(1)}px)` : '';
+      last = at + down;
     });
+    this.railEl.dataset.laid = laid;
     const view = this.railEl.querySelector('#map-rail-view') as HTMLElement;
     view.style.top = `${((z - reach.minZ) / span) * 100}%`;
     const mine = this.railEl.querySelector('#map-rail-me') as HTMLElement;
@@ -173,6 +183,68 @@ export class WorldMapUI {
   public onOpenEconomy?: (propertyId: string) => void;
   public onEnterInterior?: (buildingId: string) => void;
 
+  /** Any address of the city the player is in, their own houses, and the names of its areas (set by the game) */
+  public addresses: {
+    find(text: string): DestinationDefinition[];
+    mine(): DestinationDefinition[];
+    areas(): Array<{ name: string; x: number; z: number }>;
+    at(x: number, z: number): DestinationDefinition | null;
+  } | null = null;
+  /** The addresses that have been looked up on the map, by id */
+  private readonly looked = new Map<string, DestinationDefinition>();
+  private chosenPin: MapMarker | null = null;
+
+  /** A place by its id: one on the record, or an address that was looked up */
+  public placeOf(id: string): DestinationDefinition | null {
+    return DestinationRegistry.getInstance().getById(id) ?? this.looked.get(id) ?? null;
+  }
+
+  /** Is the map that is up the map of the city the player is in? */
+  private get atHome(): boolean {
+    const standing = this.standing?.();
+    return !standing || standing.here === standing.viewing;
+  }
+
+  /** An address brought up on the map: a pin on it, its card open with the ways there */
+  public showAddress(dest: DestinationDefinition): void {
+    this.looked.set(dest.id, dest);
+    this.onFocusPoint?.(dest.streetPosition.x, dest.streetPosition.z);
+    this.pinChosen(dest);
+    this.showLandmarkDetails({ id: dest.id, name: dest.name, districtId: '', type: 'landmark', position: dest.streetPosition, icon: dest.mapIcon, title: dest.name, subtitle: dest.districtName, description: dest.destinationDescription, actions: [] });
+  }
+
+  /** A tap on the map away from every pin: the address there */
+  public pickGround(x: number, z: number): boolean {
+    const dest = this.atHome ? this.addresses?.at(x, z) : null;
+    if (!dest) return false;
+    this.showAddress(dest);
+    return true;
+  }
+
+  private addressPin(dest: DestinationDefinition, kind: string): MapMarker {
+    const pin = document.createElement('button');
+    pin.className = `map-pin ${kind}`;
+    pin.title = dest.name;
+    pin.innerHTML = '<span class="map-pin-icon"></span><span class="map-pin-name"></span>';
+    pin.querySelector('.map-pin-icon')!.textContent = dest.mapIcon;
+    pin.querySelector('.map-pin-name')!.textContent = dest.name;
+    pin.addEventListener('click', () => this.showAddress(dest));
+    this.pinLayerEl.appendChild(pin);
+    const marker: MapMarker = { el: pin, position: new THREE.Vector3(dest.streetPosition.x, 9, dest.streetPosition.z), real: true };
+    this.markers.push(marker);
+    return marker;
+  }
+
+  private pinChosen(dest: DestinationDefinition): void {
+    if (this.chosenPin) {
+      this.chosenPin.el.remove();
+      this.markers = this.markers.filter((m) => m !== this.chosenPin);
+      this.chosenPin = null;
+    }
+    // (one that has its own pin needs no other)
+    if (!this.markers.some((m) => Math.hypot(m.position.x - dest.streetPosition.x, m.position.z - dest.streetPosition.z) < 3 && m.el.classList.contains('map-pin-mine'))) this.chosenPin = this.addressPin(dest, 'map-pin-chosen');
+  }
+
   constructor() {
     this.container = document.createElement('div');
     this.container.id = 'world-map-ui-root';
@@ -202,7 +274,7 @@ export class WorldMapUI {
           </div>
           <div class="map-search" id="map-search">
             <span class="map-search-ico">${MAP_ICON.search}</span>
-            <input id="map-search-input" type="search" placeholder="Find a place: bank, food, stadium" autocomplete="off" spellcheck="false" />
+            <input id="map-search-input" type="search" placeholder="A place or an address" autocomplete="off" spellcheck="false" />
             <div class="map-search-results" id="map-search-results" style="display: none;"></div>
           </div>
           <div class="map-stat-pill money-stat">
@@ -410,7 +482,16 @@ export class WorldMapUI {
       const here = city === viewing;
       hits.push({ id: p.id, name: p.name, icon: p.icon, where: p.where ?? registry.getById(p.id)?.districtName ?? 'Along the road', city, here, rank: score + (here ? 0 : 10) });
     }
-    return hits.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name)).slice(0, 10);
+    hits.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
+    // And any area, street, house or plot of the city the player is in, in the order its book has them
+    const found = this.atHome ? this.addresses?.find(text) ?? [] : [];
+    const more = found.filter((d) => !hits.some((h) => h.id === d.id || h.name === d.name)).map((d) => {
+      this.looked.set(d.id, d);
+      return { id: d.id, name: d.name, icon: d.mapIcon, where: d.districtName, city: d.city, here: true, rank: 0 };
+    });
+    // (a name that begins as typed first, then what it finds by a word further on or by its kind)
+    const first = hits.filter((h) => h.rank <= 1);
+    return [...more.slice(0, 1).filter((d) => d.name.toLowerCase().startsWith(text.trim().toLowerCase())), ...first, ...more, ...hits].filter((h, i, all) => all.findIndex((o) => o.id === h.id) === i).slice(0, 10);
   }
 
   private showSearchResults(text: string): void {
@@ -458,6 +539,8 @@ export class WorldMapUI {
           this.onPickExtra?.(extra.id);
           return;
         }
+        const address = this.looked.get(hit.id);
+        if (address && !DestinationRegistry.getInstance().getById(hit.id)) return this.showAddress(address);
         this.goToPlace(hit.id, hit.city);
       });
       list.appendChild(row);
@@ -663,6 +746,18 @@ export class WorldMapUI {
       });
     }
     this.pinExtras();
+    this.chosenPin = null;
+    if (!this.atHome || !this.addresses) return;
+    // The areas that are not among the districts, and the player's own houses, land and businesses
+    for (const a of this.addresses.areas()) {
+      if (this.markers.some((m) => m.el.textContent === a.name)) continue;
+      const label = document.createElement('div');
+      label.className = 'map-area-name';
+      label.textContent = a.name;
+      this.pinLayerEl.appendChild(label);
+      this.markers.push({ el: label, position: new THREE.Vector3(a.x, 0.6, a.z) });
+    }
+    for (const dest of this.addresses.mine()) this.addressPin(dest, 'map-pin-mine');
   }
 
   private pinExtras(): void {
@@ -816,7 +911,7 @@ export class WorldMapUI {
     const stats = document.getElementById('map-card-stats');
     if (stats) stats.style.display = 'none';
 
-    const canonicalDest = DestinationRegistry.getInstance().getById(lm.id);
+    const canonicalDest = this.placeOf(lm.id);
 
     // A place in another city is looked at, not gone to: getting there is a flight or a coach
     const standing = this.standing?.();
@@ -856,11 +951,17 @@ export class WorldMapUI {
       if (name) name.textContent = canonicalDest.name;
       // Open or shut at this hour, by the same record the door goes by
       const now = openNow(canonicalDest.hours, InteriorManager.getInstance().clock());
-      if (sub) {
+      const isAddress = canonicalDest.district === 'address';
+      if (sub && isAddress) {
+        sub.textContent = canonicalDest.districtName;
+        sub.classList.remove('shut');
+      } else if (sub) {
         sub.textContent = now.text === 'Open all day' ? '🟢 Open all day' : `${now.open ? '🟢' : '🔴'} ${now.text} (${canonicalDest.openingHours})`;
         sub.classList.toggle('shut', !now.open);
       }
-      if (desc) desc.textContent = canonicalDest.destinationDescription;
+      if (desc) desc.textContent = isAddress ? '' : canonicalDest.destinationDescription;
+      if (isAddress && chip) chip.textContent = `${canonicalDest.mapIcon} ADDRESS`;
+      if (isAddress && zone) zone.textContent = '';
 
       if (actions) {
         // The ways there: on foot first, then the player's own car with their driver, then what can be paid for
@@ -870,10 +971,10 @@ export class WorldMapUI {
         // (on foot only where there is a way on foot: nobody sets out across the lagoon)
         const options = [...(way ? listed.filter((t) => t.mode === 'walk') : []), ...(drive ? [drive] : []), ...(own ? [own] : []), ...listed.filter((t) => t.mode !== 'walk')];
         actions.innerHTML = `
-          <div class="sheet-label">What you can do here</div>
+          ${isAddress ? '' : `<div class="sheet-label">What you can do here</div>
           <div class="sheet-chips">
             ${canonicalDest.services.map((s) => `<span class="sheet-chip">${s}</span>`).join('')}
-          </div>
+          </div>`}
 
           <div class="sheet-label">How will you get there?</div>
           <div class="transport-grid">
@@ -892,7 +993,7 @@ export class WorldMapUI {
           ${onFoot ? `<p class="sheet-note" id="map-card-way">🚶 ${onFoot}</p>` : ''}
 
           <button class="sheet-go-btn" id="btn-card-go"></button>
-          <button class="sheet-link-btn" id="btn-card-walk-exterior">Stop outside instead of going in</button>
+          ${isAddress ? '' : '<button class="sheet-link-btn" id="btn-card-walk-exterior">Stop outside instead of going in</button>'}
         `;
 
         const tiles = Array.from(actions.querySelectorAll<HTMLElement>('.transport-tile'));

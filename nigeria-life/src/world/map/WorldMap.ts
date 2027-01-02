@@ -55,6 +55,8 @@ export class WorldMap {
 
   // Callbacks
   public onSelectItem?: (event: MapSelectionEvent) => void;
+  /** A tap on the ground away from every place: true when there is an address there to show */
+  public onPickGround?: (x: number, z: number) => boolean;
   public onHoverDistrict?: (district: DistrictData | null) => void;
   public onHoverItem?: (
     item: { type: 'landmark' | 'property' | 'business'; data: any } | null,
@@ -387,6 +389,8 @@ export class WorldMap {
         });
         return;
       }
+
+      if (this.renderer.realWorld && this.onPickGround?.(groundHit.x, groundHit.z)) return;
 
       // District bounds fallback
       for (const dist of data.getDistricts()) {

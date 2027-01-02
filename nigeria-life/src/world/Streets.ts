@@ -61,6 +61,8 @@ interface Corners {
   /** The corners on each road, in the order they come along it */
   on: number[][];
   next: Array<Array<{ to: number; cost: number }>>;
+  /** Which roads can be driven to from most of the others (a few back streets end short of the road they come out on) */
+  joined: boolean[];
 }
 const kept = new WeakMap<readonly Zone[], Corners>();
 
@@ -100,19 +102,43 @@ function cornersOf(roads: readonly Zone[]): Corners {
       next[v].push({ to: u, cost });
     }
   });
-  const made = { lanes, at, on, next };
+  // The largest set of roads that join up
+  const set = lanes.map(() => -1);
+  const size: number[] = [];
+  for (let i = 0; i < lanes.length; i++) {
+    if (set[i] >= 0) continue;
+    const todo = [i];
+    set[i] = size.length;
+    size.push(0);
+    for (let r = todo.pop(); r !== undefined; r = todo.pop()) {
+      size[set[i]]++;
+      on.forEach((list, k) => {
+        if (set[k] < 0 && list.some((n) => on[r!].includes(n))) {
+          set[k] = set[i];
+          todo.push(k);
+        }
+      });
+    }
+  }
+  const most = size.indexOf(Math.max(...size));
+  const made = { lanes, at, on, next, joined: set.map((s) => s === most) };
   kept.set(roads, made);
   return made;
 }
 
 /** The way along the carriageways from one point to another, as the corners passed on it */
 export function driveRoute(roads: readonly Zone[], from: Spot, to: Spot): THREE.Vector3[] | null {
-  const { lanes, at, on, next } = cornersOf(roads);
+  const { lanes, at, on, next, joined } = cornersOf(roads);
   if (!lanes.length) return null;
   /** A point brought onto a road's middle line */
   const onto = (r: Zone, p: Spot): Spot => (r.axis === 'z' ? { x: centre(r).x, z: Math.min(r.maxZ, Math.max(r.minZ, p.z)) } : { x: Math.min(r.maxX, Math.max(r.minX, p.x)), z: centre(r).z });
-  const nearest = (p: Spot) => lanes.reduce((best, r, i) => (distTo(r, p.x, p.z) < distTo(lanes[best], p.x, p.z) ? i : best), 0);
-  const [rs, re] = [nearest(from), nearest(to)];
+  const nearest = (p: Spot, of = lanes.map((_, i) => i)) => of.reduce((best, i) => (distTo(lanes[i], p.x, p.z) < distTo(lanes[best], p.x, p.z) ? i : best), of[0]);
+  let [rs, re] = [nearest(from), nearest(to)];
+  // To or from a back street that no road runs into: by the road it comes out on
+  if (rs !== re && !(joined[rs] && joined[re])) {
+    const open = lanes.map((_, i) => i).filter((i) => joined[i]);
+    [rs, re] = [nearest(from, open), nearest(to, open)];
+  }
   const start = onto(lanes[rs], from);
   const end = onto(lanes[re], to);
   /** The corners either side of a point on a road, and how far they are */

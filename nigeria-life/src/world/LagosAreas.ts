@@ -1,6 +1,6 @@
-import { LEKKI, midway } from './lekki/LekkiLayout';
+import { LEKKI, LEKKI_AREAS, midway } from './lekki/LekkiLayout';
 import { MAINLAND_AREAS } from './mainland/MainlandLayout';
-import { WEST, WEST_LAND } from './west/WestLayout';
+import { WEST, WEST_AREAS, WEST_LAND } from './west/WestLayout';
 
 /** On the road to Epe, a little past where the side street near `x` comes in */
 const onRoad = (x: number) => ({ x: midway(x) + 30, z: LEKKI.z });
@@ -38,6 +38,18 @@ export const LAGOS_AREAS: Array<{ id: string; name: string; icon: string; x: num
   ...upTheRoad('ikeja', '🏬'),
   ...upTheRoad('agege', '🍞'),
 ];
+
+const named = (name: string) => LAGOS_AREAS.some((a) => a.name === name);
+
+/** And every other area of Lagos, for finding it by name: too many for the signs over the road */
+export const MORE_AREAS: Array<{ id: string; name: string; icon: string; x: number; z: number }> = [
+  { id: 'area-lagos-island', name: 'Lagos Island', icon: '🏙️', x: 0, z: -40 },
+  { id: 'area-makoko', name: 'Makoko', icon: '🛶', x: 5, z: -2625 },
+  ...LEKKI_AREAS.map((a, i) => ({ id: `area-${a.id}`, name: a.name, icon: '🏘️', x: midway((a.from + (LEKKI_AREAS[i + 1]?.from ?? LEKKI.to)) / 2) + 30, z: LEKKI.z })),
+  ...WEST_AREAS.map((a, i) => ({ id: `area-${a.id}`, name: a.name, icon: '🏘️', x: WEST.x, z: ((WEST_AREAS[i - 1]?.to ?? WEST.north) + a.to) / 2 })),
+  ...MAINLAND_AREAS.flatMap((a) => upTheRoad(a.id, '🏘️')),
+  { id: 'area-ebute-metta', name: 'Ebute Metta', icon: '🏘️', x: 5, z: -2950 },
+].filter((a, i, all) => !named(a.name) && all.findIndex((o) => o.name === a.name) === i);
 
 /** Doors on the street that can be gone to, by the id of the thing that is pressed there (not the people, the cars or the things inside homes) */
 export const PLACE_DOORS = /^(quilox-club|lagos-bank|mama-put|beauty-salon|bet-shop|sabo-textiles|pharmacy|supermarket|victory-phones|barber-shop|fuel-station|mechanic|amala-shitta|roadside-|redline-.*-e$)/;

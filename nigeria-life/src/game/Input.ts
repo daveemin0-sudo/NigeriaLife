@@ -1,3 +1,4 @@
+import { ViewHint } from '../ui/ViewHint';
 import * as THREE from 'three';
 import { Player } from '../player/Player';
 import { World, type InteractiveObject, type InteractionTarget } from '../world/World';
@@ -214,6 +215,7 @@ export class InputManager {
       } else if (k === 'v' && this.player.isDriving && this.cameraManager) {
         // At the wheel: behind the car, or over its bonnet
         const view = this.cameraManager.toggleDriveView();
+        ViewHint.done();
         this.hud.showNotification(view === 'bonnet' ? '📷 Bonnet view: the road as the driver sees it' : '📷 Chase view: behind the car');
       } else if (k === 'v') {
         // Toggle camera preset (Third-Person -> Street -> Isometric -> Aerial)
