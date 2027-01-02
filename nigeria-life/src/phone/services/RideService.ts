@@ -92,6 +92,8 @@ export class RideService {
         : 'Your own car. Your driver brings it round and drives you. Free.',
     };
   }
+  /** Any address of the city by what is typed, and the player's own houses (set by the game) */
+  public atlas: { find(text: string): DestinationDefinition[]; mine(): DestinationDefinition[]; byId(id: string): DestinationDefinition | null } | null = null;
   public ride: ActiveRide | null = null;
   public onChange: (() => void) | null = null;
   private readonly backend = BackendService.getInstance();
@@ -105,6 +107,18 @@ export class RideService {
   public destinations(): DestinationDefinition[] {
     const city = this.world?.cityId() ?? 'lagos';
     return DestinationRegistry.getInstance().getAll().filter((dest) => dest.city === city);
+  }
+
+  /** What a driver knows by this: the named places, and any address in the city */
+  public find(text: string): DestinationDefinition[] {
+    const wanted = text.trim().toLowerCase();
+    const named = this.destinations().filter((dest) => `${dest.name} ${dest.category} ${dest.districtName}`.toLowerCase().includes(wanted));
+    const found = this.atlas?.find(text) ?? [];
+    return [...found, ...named.filter((dest) => !found.some((one) => one.id === dest.id || one.name === dest.name))];
+  }
+
+  public placeOf(id: string): DestinationDefinition | null {
+    return DestinationRegistry.getInstance().getById(id) ?? this.atlas?.byId(id) ?? null;
   }
 
   public vehiclesFor(destination: DestinationDefinition): TransportOption[] {
@@ -140,7 +154,7 @@ export class RideService {
   }
 
   public book(destinationId: string, mode: string): RideResult {
-    const destination = DestinationRegistry.getInstance().getById(destinationId);
+    const destination = this.placeOf(destinationId);
     const vehicle = !destination ? undefined : mode === 'car' ? RideService.ownOption(destination) ?? undefined : destination.transportAvailability.find((option) => option.mode === mode);
     if (!destination || !vehicle || (vehicle.mode !== 'car' && !BOOKABLE.has(vehicle.mode))) return { ok: false, reason: 'That ride is not available.' };
     const elsewhere = this.otherCity(destination);

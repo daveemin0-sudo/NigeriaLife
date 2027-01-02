@@ -353,6 +353,9 @@ export function buildPhLandmarks(): PhLandmarks {
   return { group, obstructions: [...b.obstructions('Port Harcourt landmark', 0, 0), ...lit.obstructions('Port Harcourt landmark', 0, 0), ...extra], places };
 }
 
+/** The districts by name and the middle of each, for finding one */
+export const PH_AREAS = DISTRICTS.filter((d, i, all) => all.findIndex((o) => o.name === d.name) === i).map(({ name, rect }) => ({ name, x: (rect.minX + rect.maxX) / 2, z: (rect.minZ + rect.maxZ) / 2 }));
+
 /** Where in Port Harcourt a point is, for the corner of the screen */
 export function phWhere(x: number, z: number): { name: string; sub: string } {
   const gap = (r: Rect) => Math.hypot(Math.max(r.minX - x, 0, x - r.maxX), Math.max(r.minZ - z, 0, z - r.maxZ));

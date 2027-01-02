@@ -494,6 +494,9 @@ export function plantTrees(points: Array<{ x: number; z: number; s: number }>, k
 }
 
 /** Where in Abuja a point is, for the corner of the screen: the road (or the place) and the district */
+/** The districts by name and the middle of each, for finding one */
+export const ABUJA_AREAS = DISTRICTS.filter((d, i, all) => all.findIndex((o) => o.name === d.name) === i).map(({ name, rect }) => ({ name, x: (rect.minX + rect.maxX) / 2, z: (rect.minZ + rect.maxZ) / 2 }));
+
 /** Where each of the places stands, for naming the ground in front of it (kept when the city is built) */
 const landmarkDoors: Array<{ name: string; x: number; z: number }> = [];
 

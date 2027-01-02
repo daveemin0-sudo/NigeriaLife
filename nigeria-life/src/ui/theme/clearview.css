@@ -456,3 +456,21 @@
   body[data-ui-mode="driving"] { --dv-side: calc(env(safe-area-inset-right, 0px) + 98px); }
   html body #nl-minimap.nl-minimap { width: 84px !important; height: 84px !important; }
 }
+
+/* The player's own houses on the big map, and an address that was looked up */
+html body .map-pin.map-pin-mine .map-pin-icon { background: #0e7a4e; border-color: #fff; }
+html body .map-pin.map-pin-chosen { z-index: 3; }
+html body .map-pin.map-pin-chosen .map-pin-icon { background: #b91c1c; border-color: #fff; }
+html body .map-pin.map-pin-chosen .map-pin-name { opacity: 1; visibility: visible; }
+
+/* Said once at the wheel, on a computer: how to change the view */
+.view-hint { position: fixed; left: 24px; bottom: 84px; z-index: 40; display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 10px; border-radius: 16px; background: rgba(12, 22, 17, 0.9); color: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); pointer-events: none; animation: view-hint-in 0.3s ease-out; }
+.view-hint kbd { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #fff; color: #0f1a14; font: 800 18px var(--nl-font); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18); }
+.view-hint span { display: flex; flex-direction: column; gap: 2px; }
+.view-hint strong { font: 700 14px/1.2 var(--nl-font); }
+.view-hint em { font: 500 12px/1.2 var(--nl-font); opacity: 0.75; }
+@keyframes view-hint-in { from { opacity: 0; transform: translateX(-12px); } }
+
+/* The big map: the name of where it looks is read in the dark theme too, and on a phone the road down the side makes way for a place's card */
+html body .map-rail-head { color: var(--lx-ink, #10231a); }
+@media (max-width: 700px) { html body .world-map-ui-layer:has(.map-context-card[style*="block"]) .map-rail { visibility: hidden; } }

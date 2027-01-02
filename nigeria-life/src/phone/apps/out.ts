@@ -1,6 +1,5 @@
 import type { PhoneApp } from '../PhoneApp';
 import { esc, naira, row, empty, chips, meter, count } from '../../ui/kit/html';
-import { DestinationRegistry } from '../../destinations/DestinationRegistry';
 import type { Shop } from '../services/DeliveryService';
 import { SoundEngine } from '../../audio/SoundEngine';
 
@@ -91,7 +90,7 @@ export const rideApp: PhoneApp = {
     if (route === 'train') return trainPage(host);
 
     if (route.startsWith('d:')) {
-      const destination = DestinationRegistry.getInstance().getById(route.slice(2));
+      const destination = rides.placeOf(route.slice(2));
       if (!destination) return { title: 'Ride', body: empty('🗺️', 'Unknown place', 'Drivers do not know that place.') };
       const vehicles = rides.vehiclesFor(destination);
       const blocked = rides.cannotBook();
@@ -125,8 +124,10 @@ export const rideApp: PhoneApp = {
       };
     }
 
-    const search = host.get('ride.search', '').toLowerCase();
-    const places = rides.destinations().filter((dest) => !search || `${dest.name} ${dest.category} ${dest.districtName}`.toLowerCase().includes(search));
+    const search = host.get('ride.search', '').trim();
+    const places = search ? rides.find(search) : rides.destinations();
+    const mine = search ? [] : rides.atlas?.mine() ?? [];
+    const line = (dest: (typeof places)[number]) => row({ icon: dest.mapIcon, title: esc(dest.name), sub: dest.district === 'address' ? esc(dest.districtName) : `${esc(dest.category)} · ${esc(dest.districtName)}`, trailing: '›', attrs: `data-go="d:${esc(dest.id)}" data-place="${esc(dest.id)}"` });
     const blocked = rides.cannotBook();
     return {
       title: 'Ride',
@@ -148,11 +149,12 @@ export const rideApp: PhoneApp = {
             <button class="nl-btn ${hail.online ? 'nl-btn--danger' : 'nl-btn--primary'} nl-btn--block" id="ride-hail-btn" data-act="hail">${hail.online ? 'Go offline' : 'Go online and take passengers'}</button>
           </div>`;
         })()}
-        <input class="nl-field nl-field--search" id="ride-search" type="search" placeholder="Search places" value="${esc(host.get('ride.search', ''))}" data-bind="ride.search" />
+        <input class="nl-field nl-field--search" id="ride-search" type="search" placeholder="A place or an address" value="${esc(host.get('ride.search', ''))}" data-bind="ride.search" />
+        ${mine.length ? `<div class="nl-section">Your houses, land and businesses</div><div class="nl-list" id="ride-mine">${mine.map(line).join('')}</div><div class="nl-section">Places</div>` : ''}
         <div class="nl-list" id="ride-places">
           ${places.length === 0
-            ? empty('🧭', 'No place matches', search ? 'Try a different search.' : 'Drivers have no destinations in this city yet.')
-            : places.map((dest) => row({ icon: dest.mapIcon, title: esc(dest.name), sub: `${esc(dest.category)} · ${esc(dest.districtName)}`, trailing: '›', attrs: `data-go="d:${esc(dest.id)}" data-place="${esc(dest.id)}"` })).join('')}
+            ? empty('🧭', 'No place matches', search ? 'Try a street, or a number and a street, like 45 Allen Avenue.' : 'Drivers have no destinations in this city yet.')
+            : places.map(line).join('')}
         </div>
       `,
     };

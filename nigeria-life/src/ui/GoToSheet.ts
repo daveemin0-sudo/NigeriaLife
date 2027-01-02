@@ -7,6 +7,18 @@ export interface GoToPlace {
   icon: string;
   x: number;
   z: number;
+  /** Its address and its area, for the line under its name */
+  where?: string;
+  /** The city it is in, when that is another one */
+  away?: string;
+}
+
+/** A way of getting to a place, for somebody who is not at the wheel already */
+export interface GoToWay {
+  id: string;
+  icon: string;
+  name: string;
+  cost: string;
 }
 
 export interface GoToHooks {
@@ -15,12 +27,19 @@ export interface GoToHooks {
   at(): { x: number; z: number };
   /** The player's own home on the street, if they have one here */
   home(): GoToPlace | null;
-  /** Every place that can be gone to in the city the player is in */
+  /** Every place with a name in the city the player is in */
   places(): GoToPlace[];
-  /** The street a place is on */
-  street(x: number, z: number): string;
-  /** Shows the way there */
-  go(place: GoToPlace): void;
+  /** The player's own houses and land, and the doors next to where they are */
+  mine(): GoToPlace[];
+  near(): GoToPlace[];
+  /** Everything that answers to what was typed: a place, an area, a street, a number on a street */
+  find(text: string): GoToPlace[];
+  /** The address and area of a place */
+  street(place: GoToPlace): string;
+  /** The ways there that are open to the player now; none when there is only the one they are on */
+  ways(place: GoToPlace): GoToWay[];
+  /** Shows the way there, or sets off by the way that was chosen */
+  go(place: GoToPlace, way?: string): void;
   /** The way being shown now, if any, and stopping it */
   going(): string | null;
   stop(): void;
@@ -53,6 +72,9 @@ export class PlacesBeen {
   }
 }
 
+/** A door, a street or a plot: where it was it still is */
+const AN_ADDRESS = /^(at-|lag-|abj-|phc-)/;
+
 /** The places everybody asks for, first in the list until the player has some of their own */
 const WELL_KNOWN = [/^Broad Street$/, /^Quilox/, /^Eko Grand Hotel/, /^Banana Island$/, /^Computer Village/, /^Murtala Muhammed Airport/];
 
@@ -66,6 +88,8 @@ export class GoToSheet {
   private readonly hooks: GoToHooks;
   private rows: GoToPlace[] = [];
   private typed = '';
+  /** The place whose ways there are being shown */
+  private chosen: GoToPlace | null = null;
 
   constructor(hooks: GoToHooks) {
     this.hooks = hooks;
@@ -95,12 +119,13 @@ export class GoToSheet {
 
   public open(): void {
     this.typed = '';
+    this.chosen = null;
     this.el.classList.remove('is-typing');
     const going = this.hooks.going();
     this.el.innerHTML = `
       <div class="cat-grab" aria-hidden="true"></div>
       <div class="cat-head"><div class="cat-title"><strong>🧭 Where to?</strong>${going ? `<span class="cat-wallet">Going to ${esc(going)}</span>` : ''}</div><button class="cat-round" data-close aria-label="Close">✕</button></div>
-      <div class="cat-search"><input type="search" placeholder="Type a place: Quilox, bank, airport" autocomplete="off" spellcheck="false" aria-label="Find a place" /></div>
+      <div class="cat-search"><input type="search" placeholder="Type a place or an address" autocomplete="off" spellcheck="false" aria-label="Find a place" /></div>
       <div class="cat-body goto-list"></div>
       <div class="goto-foot">${going ? '<button class="goto-more" data-stop>Stop the directions</button>' : ''}<button class="goto-more" data-map>Choose on the map</button></div>`;
     this.list();
@@ -120,17 +145,20 @@ export class GoToSheet {
 
   private list(): void {
     const at = this.hooks.at();
-    const all = this.hooks.places();
-    const wanted = this.typed.trim().toLowerCase();
+    const wanted = this.typed.trim();
     const parts: Array<[string, GoToPlace[]]> = [];
     if (wanted) {
-      const score = (p: GoToPlace) => { const n = p.name.toLowerCase(); return n.startsWith(wanted) ? 0 : n.split(/[^a-z0-9]+/).some((w) => w.startsWith(wanted)) ? 1 : n.includes(wanted) ? 2 : this.hooks.street(p.x, p.z).toLowerCase().includes(wanted) ? 3 : 9; };
-      parts.push(['', all.map((p) => ({ p, s: score(p) })).filter((r) => r.s < 9).sort((a, b) => a.s - b.s || Math.hypot(a.p.x - at.x, a.p.z - at.z) - Math.hypot(b.p.x - at.x, b.p.z - at.z)).slice(0, 12).map((r) => r.p)]);
+      parts.push(['', this.hooks.find(wanted)]);
     } else {
+      const all = this.hooks.places();
       const home = this.hooks.home();
+      const mine = this.hooks.mine().filter((p) => !home?.where?.includes(p.name));
+      const near = this.hooks.near();
       // (where each stands now: a place can have moved since, or gone)
-      const been = PlacesBeen.in(this.hooks.city()).map((b) => all.find((p) => p.id === b.id) ?? all.find((p) => p.name === b.name)).filter((p): p is GoToPlace => !!p);
+      const been = PlacesBeen.in(this.hooks.city()).map((b) => all.find((p) => p.id === b.id) ?? all.find((p) => p.name === b.name) ?? (AN_ADDRESS.test(b.id) ? b : undefined)).filter((p): p is GoToPlace => !!p);
       if (home) parts.push(['', [home]]);
+      if (mine.length) parts.push(['Your houses, land and businesses', mine]);
+      if (near.length) parts.push(['Next to you', near]);
       if (been.length) parts.push(['Places you have been', been]);
       const known = WELL_KNOWN.map((name) => all.find((p) => name.test(p.name))).filter((p): p is GoToPlace => !!p && !been.some((b) => b.name === p.name));
       const more = known.length ? known : all.slice(0, 6);
@@ -138,10 +166,19 @@ export class GoToSheet {
     }
     this.rows = parts.flatMap(([, list]) => list);
     let i = 0;
-    const metres = (p: GoToPlace) => { const m = Math.hypot(p.x - at.x, p.z - at.z); return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`; };
+    const metres = (p: GoToPlace) => { const m = Math.hypot(p.x - at.x, p.z - at.z); return m >= 995 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`; };
     this.el.querySelector('.goto-list')!.innerHTML = this.rows.length
-      ? parts.map(([title, list]) => `${title ? `<h4 class="goto-title">${title}</h4>` : ''}${list.map((p) => `<button class="goto-row" data-row="${i++}"><span class="goto-icon">${esc(p.icon)}</span><span class="goto-text"><strong>${esc(p.name)}</strong><em>${esc(this.hooks.street(p.x, p.z))}</em></span><span class="goto-far">${metres(p)}</span></button>`).join('')}`).join('')
-      : `<p class="cat-empty">Nothing called "${esc(this.typed.trim())}" in this city.</p>`;
+      ? parts.map(([title, list]) => `${title ? `<h4 class="goto-title">${title}</h4>` : ''}${list.map((p) => `<button class="goto-row" data-row="${i++}"><span class="goto-icon">${esc(p.icon)}</span><span class="goto-text"><strong>${esc(p.name)}</strong><em>${esc(p.where ?? this.hooks.street(p))}</em></span><span class="goto-far">${p.away ? '✈️' : metres(p)}</span></button>`).join('')}`).join('')
+      : `<p class="cat-empty">Nothing called "${esc(wanted)}" in this city. Try the street's name, or a number and a street, like 45 Allen Avenue.</p>`;
+  }
+
+  /** On foot and it is a way off: how they would like to get there */
+  private askHow(place: GoToPlace, ways: GoToWay[]): void {
+    this.chosen = place;
+    this.el.classList.remove('is-typing');
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    this.rows = [];
+    this.el.querySelector('.goto-list')!.innerHTML = `<h4 class="goto-title">How will you get to ${esc(place.name)}?</h4>${ways.map((w) => `<button class="goto-row" data-way="${esc(w.id)}"><span class="goto-icon">${esc(w.icon)}</span><span class="goto-text"><strong>${esc(w.name)}</strong></span><span class="goto-far">${esc(w.cost)}</span></button>`).join('')}`;
   }
 
   private onClick(event: MouseEvent): void {
@@ -158,8 +195,16 @@ export class GoToSheet {
       this.hooks.openMap();
       return;
     }
+    if (target.dataset.way && this.chosen) {
+      const to = this.chosen;
+      this.close();
+      this.hooks.go(to, target.dataset.way);
+      return;
+    }
     const place = this.rows[Number(target.dataset.row)];
     if (!place) return;
+    const ways = place.away ? [] : this.hooks.ways(place);
+    if (ways.length) return this.askHow(place, ways);
     this.close();
     this.hooks.go(place);
   }
