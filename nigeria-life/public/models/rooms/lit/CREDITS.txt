@@ -1,0 +1,13 @@
+The churches, the mosque, the grand hotel's lobby, the bar on the roof and the duplex people build for a home: shapes made for this game by tools/rooms, their light worked out
+with Blender's Cycles by tools/rooms/baked. In them, and in public/textures/rooms, are photographs and models by others, with thanks:
+
+Surfaces   Poly Haven   https://polyhaven.com   CC0 1.0   licence: https://polyhaven.com/license
+  black_walnut_veneer_02, wood_floor_deck, wood_plank_wall, rough_linen, floral_jacquard, leather_white, beige_wall_001
+Surfaces   ambientCG    https://ambientcg.com   CC0 1.0   licence: https://docs.ambientcg.com/license
+  Marble001, Marble014, Marble016, Terrazzo012, Carpet012
+Models     Poly Haven   https://polyhaven.com   CC0 1.0
+  Chandelier_03, potted_plant_01, potted_plant_02, GreenChair_01, antique_ceramic_vase_01, throw_pillows_01
+Models     Amazon Berkeley Objects, (c) Amazon.com   CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  https://amazon-berkeley-objects.s3.us-east-1.amazonaws.com/index.html
+  velvet sofa B07B4DBBPG, coffee table B07H8SSJTX, standing lamp B07DBHCKKD, rug B07HSF58KC
+  Changed: made of fewer triangles, their pictures made smaller, the light of the room put on them

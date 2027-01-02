@@ -2,12 +2,12 @@
 import { V, quad, box, face, wall, window_, reveal, tube, lathe, frame, at, rnd, pick, between, aircon, making } from './kit.mjs';
 import { edges, prism } from './fine.mjs'; import { hipRoof, tank, dish, door } from './block.mjs';
 // Laid out as the house is seen from its street: x to the right, y up, z out towards you. (In the file every building looks to -x.)
-const O = V(0, 0, 0); const Fr = (x, y, z) => frame(V(-z, y, x), V(0, 0, 1), V(-1, 0, 0));
-const B = (x, y, z, w, h, d, o, faces = 'flrbt') => box(Fr(x - w / 2, y, z + d / 2 - d), 0, w, 0, h, 0, d, { step: 4, ...o, at: O }, faces);
+const O = V(0, 0, 0); export const Fr = (x, y, z) => frame(V(-z, y, x), V(0, 0, 1), V(-1, 0, 0));
+export const B = (x, y, z, w, h, d, o, faces = 'flrbt') => box(Fr(x - w / 2, y, z + d / 2 - d), 0, w, 0, h, 0, d, { step: 4, ...o, at: O }, faces);
 const DARK = '#2c3135', WHITE = '#f3f1ea', SLATE = '#4a4f55', STONE = '#b7a78e', TIMBER = '#9a6a42';
-const plaster = (tint, k) => ({ layer: 'plaster', tint, step: 4, ...(k ? { k } : {}) }); const plain = (tint) => ({ layer: 'plain', tint, step: 4 });
+export const plaster = (tint, k) => ({ layer: 'plaster', tint, step: 4, ...(k ? { k } : {}) }); export const plain = (tint) => ({ layer: 'plain', tint, step: 4 });
 /** A part of the house: a box with its openings cut in each side. An opening: [middle, height, width, tall, what] measured along that side as you face it */
-function part(x, y, z, w, h, d, wo, open = {}) {
+export function part(x, y, z, w, h, d, wo, open = {}) {
   const E = edges([[-z - d / 2, x - w / 2], [-z - d / 2, x + w / 2], [-z + d / 2, x + w / 2], [-z + d / 2, x - w / 2]]);
   ['front', 'right', 'back', 'left'].forEach((side, i) => {
     const e = E[i], holes = []; e.o = e.o.clone().setY(y);
@@ -21,20 +21,20 @@ function part(x, y, z, w, h, d, wo, open = {}) {
     wall(e, e.w, h, holes, wo);
   });
 }
-const slab = (x, y, z, w, h, d, tint = SLATE) => B(x, y, z, w, h, d, plain(tint), 'flrbtd');
-const flat = (x, y, z, w, d) => quad(V(-z - d / 2, y, x + w / 2), V(d, 0, 0), V(0, 0, -w), { layer: 'dirtyConcrete', tint: '#b9b4a8', step: 4, at: O });
-function rail(x, y, z, w, d, glass) { const F = Fr(x - w / 2, y, z); // a balcony: its slab, a rail round three sides
+export const slab = (x, y, z, w, h, d, tint = SLATE) => B(x, y, z, w, h, d, plain(tint), 'flrbtd');
+export const flat = (x, y, z, w, d) => quad(V(-z - d / 2, y, x + w / 2), V(d, 0, 0), V(0, 0, -w), { layer: 'dirtyConcrete', tint: '#b9b4a8', step: 4, at: O });
+export function rail(x, y, z, w, d, glass) { const F = Fr(x - w / 2, y, z); // a balcony: its slab, a rail round three sides
   slab(x, y - 0.2, z + d / 2, w, 0.2, d, '#f3f1ea'); const g = { ...plain('#aac0c8'), step: 9, at: O }; if (glass) { box(F, 0.05, w - 0.05, 0.06, 0.92, d - 0.07, d - 0.03, g, 'fb'); for (const u of [0.03, w - 0.07]) box(F, u, u + 0.04, 0.06, 0.92, 0, d - 0.05, g, 'lr'); box(F, 0, w, 0.92, 0.98, d - 0.1, d, { layer: 'metal', tint: '#9aa1a5', step: 9 }, 'fbt'); }
   else { if (making.far) { face(F, 0, 0, w, 0.9, d, { ...plain('#dcd8cc') }); return; } for (let u = 0.12; u < w - 0.08; u += 0.3) lathe(at(F, u, 0, d - 0.1), [[0.09, 0], [0.09, 0.08], [0.05, 0.14], [0.1, 0.34], [0.05, 0.6], [0.08, 0.76]], { layer: 'plain', tint: WHITE, at: O }, 6); box(F, 0, w, 0.76, 0.9, d - 0.2, d, plain(WHITE), 'flrtbd'); for (const u of [0, w - 0.18]) box(F, u, u + 0.18, 0, 0.9, 0, d, plain(WHITE), 'flrt'); } }
-const lamp = (x, y, z) => { if (!making.far) box(Fr(x, y, z), 0, 0.14, 0, 0.3, 0, 0.14, { layer: 'plain', tint: [2.2, 1.9, 1.3], step: 9, at: O }, 'flrtd'); };
+export const lamp = (x, y, z) => { if (!making.far) box(Fr(x, y, z), 0, 0.14, 0, 0.3, 0, 0.14, { layer: 'plain', tint: [2.2, 1.9, 1.3], step: 9, at: O }, 'flrtd'); };
 /** What stands behind every such house: the tank on its frame, the generator in its box, the air conditioners, a dish */
-function behind(w, back, h) {
+export function behind(w, back, h) {
   const F = Fr(-w / 2 + 1.2, 0, back - 1.5); if (!making.far) { for (const [u, n] of [[0, 0], [1.6, 0], [0, 1.2], [1.6, 1.2]]) box(F, u, u + 0.1, 0, 3.4, n, n + 0.1, { layer: 'metal', tint: '#6d6f70', step: 9, at: O }, 'flrb'); box(F, -0.1, 1.8, 3.4, 3.5, -0.1, 1.4, { layer: 'metal', tint: '#6d6f70', step: 9, at: O }, 'flrbtd'); }
   tank(at(F, 0.85, 3.5, 0.65), 0.78, 1.7); B(w / 2 - 2, 0, back - 0.95, 2.1, 1.35, 1.1, { layer: 'metal', tint: '#d9b23a', step: 9 }, 'flrbt'); dish(V(-back - 1, h + 0.62, w / 2 - 2.4), 0.55, 2.4);
 }
 const cond = (e) => { if (!making.far) aircon(e.F, e.u, e.v); };
-const sideWins = (d, floors, st, o = {}) => Array.from({ length: floors }, (_, f) => [[-d * 0.26, 1.0 + f * st, 1.3, 1.45, 'sash', o], [d * 0.22, 1.0 + f * st, 1.3, 1.45, 'sash', { ...o, ac: 0.6 }]]).flat();
-const backWins = (w, floors, st, o = {}) => Array.from({ length: floors }, (_, f) => [[-w * 0.32, 1.0 + f * st, 1.5, 1.45, 'sash', { ...o, ac: 0.5 }], [0, (f ? 1.0 : 0.05) + f * st, f ? 1.5 : 1, f ? 1.45 : 2.2, f ? 'sash' : 'door', o], [w * 0.3, 1.0 + f * st, 1.5, 1.45, 'sash', o]]).flat();
+export const sideWins = (d, floors, st, o = {}) => Array.from({ length: floors }, (_, f) => [[-d * 0.26, 1.0 + f * st, 1.3, 1.45, 'sash', o], [d * 0.22, 1.0 + f * st, 1.3, 1.45, 'sash', { ...o, ac: 0.6 }]]).flat();
+export const backWins = (w, floors, st, o = {}) => Array.from({ length: floors }, (_, f) => [[-w * 0.32, 1.0 + f * st, 1.5, 1.45, 'sash', { ...o, ac: 0.5 }], [0, (f ? 1.0 : 0.05) + f * st, f ? 1.5 : 1, f ? 1.45 : 2.2, f ? 'sash' : 'door', o], [w * 0.3, 1.0 + f * st, 1.5, 1.45, 'sash', o]]).flat();
 export const VILLAS = [
   // Contemporary: two white boxes, the upper one out over the drive, tall glass, a screen of timber
   ['v1', 15, 12, 7.6, () => {

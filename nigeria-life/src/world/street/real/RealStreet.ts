@@ -6,6 +6,7 @@ import type { Obstruction } from '../../plan/CityPlan';
 import { assetUrl } from '../../../assets/assetUrl';
 import { nextFrame, sheetMaterial, streetPictures, surfaceMaterial } from './StreetSurfaces';
 import { siteLook } from './BuildingWork';
+import { openHomes } from '../../../realestate/real/RealHomes';
 import { buildSites, unfinished } from './Sites';
 import { StreetSun, streetSunIn } from './StreetSun';
 import { RealBlocks, type Grown, type Paint, type Passing } from './RealBlocks';
@@ -209,6 +210,8 @@ export class RealStreet {
     city.add(paving, this.blocks.group);
     await compile(city);
     this.group.add(city);
+    // The houses players have built, in the same look (the city stands without them if they can't be had)
+    void openHomes(`${BASE}homes.glb`, this.surface()).catch((e) => console.warn('the real houses could not be opened', e));
     return city;
   }
 
