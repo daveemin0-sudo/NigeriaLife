@@ -599,6 +599,19 @@ export class Game {
       }
     };
 
+    // The trafficators: the first time, what they are good for is said once
+    let told = false;
+    const signal = (side: -1 | 1) => {
+      const car = this.player.isDriving ? this.player.currentVehicle : null;
+      if (!car) return;
+      car.putSignal(side);
+      if (told || !car.signalling) return;
+      told = true;
+      showGameToast(`${side < 0 ? 'Left' : 'Right'} trafficator on. Horn, and the driver there will let you in.`, 'info', 3200);
+    };
+    this.input.onSignal = signal;
+    this.hud.onSignal = signal;
+
     this.input.onBuyFromWindow = (item) => {
       const streetLife = LagosStreetLifeSystem.getInstance();
       if (this.player.isDriving && streetLife.isHawkerAtWindow) streetLife.buyFromWindowHawker(item);
@@ -1182,6 +1195,8 @@ export class Game {
       speed: () => this.player.currentVehicle?.currentSpeed ?? 0,
       fuel: () => this.player.currentVehicle?.fuel ?? 0,
       honk: () => this.hud.onHonkVehicle?.(),
+      signal: (side) => this.hud.onSignal?.(side),
+      signalling: () => this.player.currentVehicle?.signalling ?? 0,
       getOut: () => this.hud.onExitVehicle?.(),
       refuel: () => this.hud.onRefuelVehicle?.(),
       music: () => SoundEngine.getInstance().toggleRadio(),
@@ -2897,6 +2912,8 @@ export class Game {
     DrivableVehicle.makeWay = (x, z, dirX, dirZ, range, halfWidth) => (this.world.cityManager.currentCityId === 'lagos' ? crowd.scatter(x, z, dirX, dirZ, range, halfWidth) : 0);
     DrivableVehicle.hootTraffic = (x, z, dirX, dirZ, range, halfWidth) =>
       (this.world.cityManager.currentCityId === 'lagos' ? this.world.trafficSpawner : this.world.cityManager.lifeHere()?.traffic)?.hoot(x, z, dirX, dirZ, range, halfWidth) ?? 0;
+    DrivableVehicle.askIn = (x, z, dirX, dirZ, side, speed) =>
+      (this.world.cityManager.currentCityId === 'lagos' ? this.world.trafficSpawner : this.world.cityManager.lifeHere()?.traffic)?.askIn(x, z, dirX, dirZ, side, speed) ?? false;
     const roadsByCity = new Map<string, ReturnType<typeof zonesFor>>();
     const carriageways = new Map<string, RectIndex<ReturnType<typeof zonesFor>[number]>>();
     // The roads a car drives on: the city's streets, and in Lagos Banana Island's estate roads too
@@ -5401,6 +5418,7 @@ export class Game {
       document.getElementById('nav-btn-map')?.click();
       return;
     }
+    TrafficSpawner.playerSignal = () => (this.player.isDriving ? this.player.currentVehicle?.signalling ?? 0 : 0);
     TrafficSpawner.playerYields = () => DrivableVehicle.auto?.yielding ?? false;
     const auto = new AutoDrive(this.autoHooks());
     auto.take(this.routeGuide.way, this.player.currentVehicle?.mesh.position);

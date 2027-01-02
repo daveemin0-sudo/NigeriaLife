@@ -8,6 +8,8 @@ import * as THREE from 'three';
 const LINES = {
   moves: ['Okay, okay, pass!', 'Oya, dey go!', "I'm coming out, calm down!", 'Pass, my oga!'],
   hurries: ['I dey move na!', "Okay, I'm going!", 'No vex, I dey go!'],
+  lets: ['Oya, enter!', 'Enter, my oga!', 'I don see you, enter!', 'Okay, come in!'],
+  refuses: ['Wait your turn na!', 'I dey rush too o!', 'No space here!'],
   stays: ['Where you want make I enter?', 'Fly go na!', 'Oga, calm down!', 'Go-slow dey front!'],
 } as const;
 export type Answer = keyof typeof LINES;

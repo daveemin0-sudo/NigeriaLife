@@ -15,6 +15,9 @@ export interface DriveHooks {
   speed(): number;
   fuel(): number;
   honk(): void;
+  /** The trafficators: -1 left, 1 right; the same again puts it off. And which is lit now */
+  signal(side: -1 | 1): void;
+  signalling(): -1 | 0 | 1;
   getOut(): void;
   refuel(): void;
   /** The car stereo: starts or stops the music; says whether it is on */
@@ -54,6 +57,7 @@ export class DriveControls {
       <div class="drive-steer" aria-label="Steering wheel">
         <svg class="drive-wheel" viewBox="0 0 100 100" aria-hidden="true"><circle class="dw-rim" cx="50" cy="50" r="42"/><path class="dw-spokes" d="M10 47h24M66 47h24M50 66v24"/><circle class="dw-hub" cx="50" cy="50" r="16"/><path class="dw-top" d="M42 8.8a42 42 0 0 1 16 0"/></svg>
       </div>
+      <button class="drive-signal sig-left" data-signal="-1" aria-label="Left trafficator">◀</button><button class="drive-signal sig-right" data-signal="1" aria-label="Right trafficator">▶</button>
       <div class="drive-speed"><b data-speed>0</b><span>km/h</span></div>
       <div class="drive-right">
         <div class="drive-row">
@@ -134,6 +138,7 @@ export class DriveControls {
       const target = (event.target as HTMLElement).closest<HTMLElement>('button');
       if (!target) return;
       if ('horn' in target.dataset) this.hooks.honk();
+      else if (target.dataset.signal) this.hooks.signal(target.dataset.signal === '-1' ? -1 : 1);
       else if ('out' in target.dataset) this.hooks.getOut();
       else if ('auto' in target.dataset) this.hooks.auto();
       else if ('refuel' in target.dataset) this.hooks.refuel();
@@ -169,6 +174,7 @@ export class DriveControls {
       this.held.clear();
       this.el.querySelectorAll('.is-down').forEach((b) => b.classList.remove('is-down'));
       this.seller.hidden = true;
+      delete document.body.dataset.signal;
       return;
     }
     const speed = this.el.querySelector('[data-speed]')!;
@@ -178,6 +184,7 @@ export class DriveControls {
     const seller = this.seller;
     const words = seller.querySelector('[data-said]')!;
     let shown = '';
+    let lit = 0;
     const put = (el: Element, text: string) => { if (el.textContent !== text) el.textContent = text; };
     const tick = () => {
       put(speed, String(Math.round(Math.abs(this.hooks.speed()) * 3.6)));
@@ -185,6 +192,13 @@ export class DriveControls {
       put(fuel, `⛽${left}%`);
       fuel.classList.toggle('is-low', left < 20);
       auto.classList.toggle('is-on', this.hooks.autoOn());
+      // (here and on the desk's panel the lit one blinks: see clearview.css)
+      const signal = this.hooks.signalling();
+      if (signal !== lit) {
+        lit = signal;
+        if (signal) document.body.dataset.signal = signal < 0 ? 'left' : 'right';
+        else delete document.body.dataset.signal;
+      }
       const line = LagosStreetLifeSystem.getInstance().windowLine;
       const now = line ? `${line.selling ? 1 : 0}${line.text}` : '';
       if (now !== shown) {

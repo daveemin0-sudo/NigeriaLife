@@ -60,6 +60,8 @@ export class InputManager {
   public onToggleVehicle?: () => void;
   public onHonkVehicle?: () => void;
   public onAutoDrive?: () => void;
+  /** The trafficators: , (<) for left and . (>) for right, while driving */
+  public onSignal?: (side: -1 | 1) => void;
   /** J or G pressed while driving: buy from the hawker at the window, if one is there */
   public onBuyFromWindow?: (item: 'water' | 'gala') => void;
   public onRefuelVehicle?: () => void;
@@ -202,6 +204,8 @@ export class InputManager {
         this.onHonkVehicle?.();
       } else if (k === 'k') {
         this.onAutoDrive?.();
+      } else if ((k === ',' || k === '<' || k === '.' || k === '>') && this.player.isDriving) {
+        if (!e.repeat) this.onSignal?.(k === ',' || k === '<' ? -1 : 1);
       } else if (k === 'g' || k === 'o') {
         if (!this.onToggleGate?.()) {
           this.onBuyFromWindow?.('gala');
